@@ -1,0 +1,1771 @@
+lockfile_version: '4'
+apm_version: 0.40.1
+manifest_targets:
+- claude
+- copilot
+dependencies:
+- repo_url: fission-ai/openspec
+  materialization_repo_url: Fission-AI/OpenSpec
+  name: OpenSpec
+  host: github.com
+  resolved_commit: ba2f20bb44853bdd7a1147ee390c4de89c9338c5
+  resolved_ref: v2.4.0
+  version: unknown
+  package_type: skill_bundle
+  deployed_files:
+  - .agents/skills/openspec
+  - .agents/skills/openspec-apply-change
+  - .agents/skills/openspec-apply-change/LICENSE
+  - .agents/skills/openspec-apply-change/SKILL.md
+  - .agents/skills/openspec-archive-change
+  - .agents/skills/openspec-archive-change/LICENSE
+  - .agents/skills/openspec-archive-change/SKILL.md
+  - .agents/skills/openspec-bulk-archive-change
+  - .agents/skills/openspec-bulk-archive-change/LICENSE
+  - .agents/skills/openspec-bulk-archive-change/SKILL.md
+  - .agents/skills/openspec-continue-change
+  - .agents/skills/openspec-continue-change/LICENSE
+  - .agents/skills/openspec-continue-change/SKILL.md
+  - .agents/skills/openspec-explore
+  - .agents/skills/openspec-explore/LICENSE
+  - .agents/skills/openspec-explore/SKILL.md
+  - .agents/skills/openspec-ff-change
+  - .agents/skills/openspec-ff-change/LICENSE
+  - .agents/skills/openspec-ff-change/SKILL.md
+  - .agents/skills/openspec-new-change
+  - .agents/skills/openspec-new-change/LICENSE
+  - .agents/skills/openspec-new-change/SKILL.md
+  - .agents/skills/openspec-onboard
+  - .agents/skills/openspec-onboard/LICENSE
+  - .agents/skills/openspec-onboard/SKILL.md
+  - .agents/skills/openspec-propose
+  - .agents/skills/openspec-propose/LICENSE
+  - .agents/skills/openspec-propose/SKILL.md
+  - .agents/skills/openspec-sync-specs
+  - .agents/skills/openspec-sync-specs/LICENSE
+  - .agents/skills/openspec-sync-specs/SKILL.md
+  - .agents/skills/openspec-update-change
+  - .agents/skills/openspec-update-change/LICENSE
+  - .agents/skills/openspec-update-change/SKILL.md
+  - .agents/skills/openspec-verify-change
+  - .agents/skills/openspec-verify-change/LICENSE
+  - .agents/skills/openspec-verify-change/SKILL.md
+  - .agents/skills/openspec/LICENSE
+  - .agents/skills/openspec/SKILL.md
+  - .agents/skills/openspec/references/answers.md
+  - .agents/skills/openspec/references/where-things-stand.md
+  - .claude/skills/openspec
+  - .claude/skills/openspec-apply-change
+  - .claude/skills/openspec-apply-change/LICENSE
+  - .claude/skills/openspec-apply-change/SKILL.md
+  - .claude/skills/openspec-archive-change
+  - .claude/skills/openspec-archive-change/LICENSE
+  - .claude/skills/openspec-archive-change/SKILL.md
+  - .claude/skills/openspec-bulk-archive-change
+  - .claude/skills/openspec-bulk-archive-change/LICENSE
+  - .claude/skills/openspec-bulk-archive-change/SKILL.md
+  - .claude/skills/openspec-continue-change
+  - .claude/skills/openspec-continue-change/LICENSE
+  - .claude/skills/openspec-continue-change/SKILL.md
+  - .claude/skills/openspec-explore
+  - .claude/skills/openspec-explore/LICENSE
+  - .claude/skills/openspec-explore/SKILL.md
+  - .claude/skills/openspec-ff-change
+  - .claude/skills/openspec-ff-change/LICENSE
+  - .claude/skills/openspec-ff-change/SKILL.md
+  - .claude/skills/openspec-new-change
+  - .claude/skills/openspec-new-change/LICENSE
+  - .claude/skills/openspec-new-change/SKILL.md
+  - .claude/skills/openspec-onboard
+  - .claude/skills/openspec-onboard/LICENSE
+  - .claude/skills/openspec-onboard/SKILL.md
+  - .claude/skills/openspec-propose
+  - .claude/skills/openspec-propose/LICENSE
+  - .claude/skills/openspec-propose/SKILL.md
+  - .claude/skills/openspec-sync-specs
+  - .claude/skills/openspec-sync-specs/LICENSE
+  - .claude/skills/openspec-sync-specs/SKILL.md
+  - .claude/skills/openspec-update-change
+  - .claude/skills/openspec-update-change/LICENSE
+  - .claude/skills/openspec-update-change/SKILL.md
+  - .claude/skills/openspec-verify-change
+  - .claude/skills/openspec-verify-change/LICENSE
+  - .claude/skills/openspec-verify-change/SKILL.md
+  - .claude/skills/openspec/LICENSE
+  - .claude/skills/openspec/SKILL.md
+  - .claude/skills/openspec/references/answers.md
+  - .claude/skills/openspec/references/where-things-stand.md
+  deployed_file_hashes:
+    .agents/skills/openspec-apply-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .agents/skills/openspec-apply-change/SKILL.md: sha256:db257a5123c9552bbc37da1c16bbfd388111d3e11c967d7b734aa05216e08e64
+    .agents/skills/openspec-archive-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .agents/skills/openspec-archive-change/SKILL.md: sha256:f640747037f784e5efea61d85e6110339035480944513b50ff92301eb97e08c0
+    .agents/skills/openspec-bulk-archive-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .agents/skills/openspec-bulk-archive-change/SKILL.md: sha256:3c0f601b335dca8fbe2be006708d2cb5a884706a3f3f92d59b7f747c7f4dda70
+    .agents/skills/openspec-continue-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .agents/skills/openspec-continue-change/SKILL.md: sha256:fefdb1d0bf284b22dc7dac270a110b083a905d49d0a9b4e998620c65ced98710
+    .agents/skills/openspec-explore/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .agents/skills/openspec-explore/SKILL.md: sha256:ac415d02f5f26087426857121e5845f4b7dfc2f8b669c44980b4473fba123c33
+    .agents/skills/openspec-ff-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .agents/skills/openspec-ff-change/SKILL.md: sha256:529ca0f084e7081d63f37d1f7f350267e459c0fd2f0aeddba552f153d918268d
+    .agents/skills/openspec-new-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .agents/skills/openspec-new-change/SKILL.md: sha256:914c8202a299e391b8b29f8e9a9c025e0e8cc9b50f152b8a25a53576ec26202e
+    .agents/skills/openspec-onboard/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .agents/skills/openspec-onboard/SKILL.md: sha256:f72abc4d4b5ea2ed4f278e2e11389318798843eee59ad4c1471ace008a286f38
+    .agents/skills/openspec-propose/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .agents/skills/openspec-propose/SKILL.md: sha256:b293df391b46cc3f8e2de010d87ba6798e6a63bef90436daf6d4469f7b7e9992
+    .agents/skills/openspec-sync-specs/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .agents/skills/openspec-sync-specs/SKILL.md: sha256:282d66a928e6548bb70436e3dee129410a4b4a676a614934da84bda1a054a7e4
+    .agents/skills/openspec-update-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .agents/skills/openspec-update-change/SKILL.md: sha256:1351cbf78f8662eeab888848a0f210ebddcb0bb3bbf7a94a978b4f93bff9fa6a
+    .agents/skills/openspec-verify-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .agents/skills/openspec-verify-change/SKILL.md: sha256:dcb3bf9c19835f269e3df8009dc7c57baa9a5652cea5edef4a65c4b2814f086c
+    .agents/skills/openspec/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .agents/skills/openspec/SKILL.md: sha256:45ffd80e750302e53d659442368de1340ab20997499bd290e3e7c59819064fa4
+    .agents/skills/openspec/references/answers.md: sha256:062cbaaa328e488cee99b3918acda9dd595e827cc04a6a136bd7520f1eb4dd46
+    .agents/skills/openspec/references/where-things-stand.md: sha256:7abd5d2b62a3818a7a8e920d2207e609150564b7fd9c26043e922463380f8371
+    .claude/skills/openspec-apply-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .claude/skills/openspec-apply-change/SKILL.md: sha256:db257a5123c9552bbc37da1c16bbfd388111d3e11c967d7b734aa05216e08e64
+    .claude/skills/openspec-archive-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .claude/skills/openspec-archive-change/SKILL.md: sha256:f640747037f784e5efea61d85e6110339035480944513b50ff92301eb97e08c0
+    .claude/skills/openspec-bulk-archive-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .claude/skills/openspec-bulk-archive-change/SKILL.md: sha256:3c0f601b335dca8fbe2be006708d2cb5a884706a3f3f92d59b7f747c7f4dda70
+    .claude/skills/openspec-continue-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .claude/skills/openspec-continue-change/SKILL.md: sha256:fefdb1d0bf284b22dc7dac270a110b083a905d49d0a9b4e998620c65ced98710
+    .claude/skills/openspec-explore/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .claude/skills/openspec-explore/SKILL.md: sha256:ac415d02f5f26087426857121e5845f4b7dfc2f8b669c44980b4473fba123c33
+    .claude/skills/openspec-ff-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .claude/skills/openspec-ff-change/SKILL.md: sha256:529ca0f084e7081d63f37d1f7f350267e459c0fd2f0aeddba552f153d918268d
+    .claude/skills/openspec-new-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .claude/skills/openspec-new-change/SKILL.md: sha256:914c8202a299e391b8b29f8e9a9c025e0e8cc9b50f152b8a25a53576ec26202e
+    .claude/skills/openspec-onboard/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .claude/skills/openspec-onboard/SKILL.md: sha256:f72abc4d4b5ea2ed4f278e2e11389318798843eee59ad4c1471ace008a286f38
+    .claude/skills/openspec-propose/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .claude/skills/openspec-propose/SKILL.md: sha256:b293df391b46cc3f8e2de010d87ba6798e6a63bef90436daf6d4469f7b7e9992
+    .claude/skills/openspec-sync-specs/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .claude/skills/openspec-sync-specs/SKILL.md: sha256:282d66a928e6548bb70436e3dee129410a4b4a676a614934da84bda1a054a7e4
+    .claude/skills/openspec-update-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .claude/skills/openspec-update-change/SKILL.md: sha256:1351cbf78f8662eeab888848a0f210ebddcb0bb3bbf7a94a978b4f93bff9fa6a
+    .claude/skills/openspec-verify-change/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .claude/skills/openspec-verify-change/SKILL.md: sha256:dcb3bf9c19835f269e3df8009dc7c57baa9a5652cea5edef4a65c4b2814f086c
+    .claude/skills/openspec/LICENSE: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+    .claude/skills/openspec/SKILL.md: sha256:45ffd80e750302e53d659442368de1340ab20997499bd290e3e7c59819064fa4
+    .claude/skills/openspec/references/answers.md: sha256:062cbaaa328e488cee99b3918acda9dd595e827cc04a6a136bd7520f1eb4dd46
+    .claude/skills/openspec/references/where-things-stand.md: sha256:7abd5d2b62a3818a7a8e920d2207e609150564b7fd9c26043e922463380f8371
+  content_hash: sha256:404ddd490223d8f51e86f0deab4848e2ad38efbc18ba5dec6d46953f1baffdc4
+  carried_licenses:
+  - path: .agents/skills/draft-openspec-docs/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: .agents/skills/release-openspec/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: .agents/skills/verify-openspec-docs/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: .agents/skills/write-openspec-docs/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: skills/openspec-apply-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: skills/openspec-archive-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: skills/openspec-bulk-archive-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: skills/openspec-continue-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: skills/openspec-explore/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: skills/openspec-ff-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: skills/openspec-new-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: skills/openspec-onboard/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: skills/openspec-propose/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: skills/openspec-sync-specs/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: skills/openspec-update-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: skills/openspec-verify-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: skills/openspec/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.10.0-amazonq/skills/openspec-explore/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.16.0-claude-skills/openspec-apply-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.16.0-claude-skills/openspec-archive-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.16.0-claude-skills/openspec-bulk-archive-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.16.0-claude-skills/openspec-continue-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.16.0-claude-skills/openspec-explore/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.16.0-claude-skills/openspec-ff-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.16.0-claude-skills/openspec-new-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.16.0-claude-skills/openspec-onboard/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.16.0-claude-skills/openspec-propose/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.16.0-claude-skills/openspec-sync-specs/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.16.0-claude-skills/openspec-update-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.16.0-claude-skills/openspec-verify-change/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.9.0-agents-skills/openspec-propose/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+  - path: test/fixtures/released-output/v1.9.0-codex-agents-skills/openspec-propose/LICENSE
+    source: LICENSE
+    hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- repo_url: github/awesome-copilot
+  name: git-commit
+  host: github.com
+  resolved_commit: 661f6a79af554bc8dde726805b757a35b3a6224a
+  resolved_ref: main
+  version: unknown
+  virtual_path: skills/git-commit
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/git-commit
+  - .agents/skills/git-commit/LICENSE
+  - .agents/skills/git-commit/SKILL.md
+  - .claude/skills/git-commit
+  - .claude/skills/git-commit/LICENSE
+  - .claude/skills/git-commit/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/git-commit/LICENSE: sha256:e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823
+    .agents/skills/git-commit/SKILL.md: sha256:a95bb7e996516a1c73df745b0598ba650d7161eb1da559712e8fabb5dacb7c5c
+    .claude/skills/git-commit/LICENSE: sha256:e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823
+    .claude/skills/git-commit/SKILL.md: sha256:a95bb7e996516a1c73df745b0598ba650d7161eb1da559712e8fabb5dacb7c5c
+  content_hash: sha256:4dd3e1b182db4b2313a255c68bc07abb93a6398c10f3a8b8a75758f77cff99b8
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823
+- repo_url: tttpob/bioinfo-skills
+  name: pixi
+  host: github.com
+  resolved_commit: 3eac669e5f7abb0d65e64963cd49ac2ad8938fda
+  resolved_ref: main
+  version: unknown
+  virtual_path: pixi
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/pixi
+  - .agents/skills/pixi/LICENSE
+  - .agents/skills/pixi/README.md
+  - .agents/skills/pixi/SKILL.md
+  - .agents/skills/pixi/references/official-docs.md
+  - .agents/skills/pixi/references/official/LICENSE
+  - .agents/skills/pixi/references/official/conda-pypi.md
+  - .agents/skills/pixi/references/official/configuration.md
+  - .agents/skills/pixi/references/official/environment.md
+  - .agents/skills/pixi/references/official/first-workspace.md
+  - .agents/skills/pixi/references/official/global-tools.md
+  - .agents/skills/pixi/references/official/llms.txt
+  - .agents/skills/pixi/references/official/lock-file.md
+  - .agents/skills/pixi/references/official/manifest.md
+  - .agents/skills/pixi/references/official/multi-environment.md
+  - .agents/skills/pixi/references/official/pyproject.md
+  - .agents/skills/pixi/references/official/sources.json
+  - .agents/skills/pixi/references/official/tasks.md
+  - .agents/skills/pixi/workflows/dependencies.md
+  - .agents/skills/pixi/workflows/environments.md
+  - .agents/skills/pixi/workflows/global.md
+  - .agents/skills/pixi/workflows/initialize.md
+  - .agents/skills/pixi/workflows/inspect.md
+  - .agents/skills/pixi/workflows/run.md
+  - .claude/skills/pixi
+  - .claude/skills/pixi/LICENSE
+  - .claude/skills/pixi/README.md
+  - .claude/skills/pixi/SKILL.md
+  - .claude/skills/pixi/references/official-docs.md
+  - .claude/skills/pixi/references/official/LICENSE
+  - .claude/skills/pixi/references/official/conda-pypi.md
+  - .claude/skills/pixi/references/official/configuration.md
+  - .claude/skills/pixi/references/official/environment.md
+  - .claude/skills/pixi/references/official/first-workspace.md
+  - .claude/skills/pixi/references/official/global-tools.md
+  - .claude/skills/pixi/references/official/llms.txt
+  - .claude/skills/pixi/references/official/lock-file.md
+  - .claude/skills/pixi/references/official/manifest.md
+  - .claude/skills/pixi/references/official/multi-environment.md
+  - .claude/skills/pixi/references/official/pyproject.md
+  - .claude/skills/pixi/references/official/sources.json
+  - .claude/skills/pixi/references/official/tasks.md
+  - .claude/skills/pixi/workflows/dependencies.md
+  - .claude/skills/pixi/workflows/environments.md
+  - .claude/skills/pixi/workflows/global.md
+  - .claude/skills/pixi/workflows/initialize.md
+  - .claude/skills/pixi/workflows/inspect.md
+  - .claude/skills/pixi/workflows/run.md
+  deployed_file_hashes:
+    .agents/skills/pixi/LICENSE: sha256:e3ee90b8448a78d6073d2c027beba85522bcb6be8265e746ff64a2787c0c2ecd
+    .agents/skills/pixi/README.md: sha256:206b8488b0c67409e8a93070898c22bb0023d60273bc6a0809acf83f88087045
+    .agents/skills/pixi/SKILL.md: sha256:50a5b73ac6d95873eafd582a2ccaabaaa61ee743668b277bdc95d8dcaf426de0
+    .agents/skills/pixi/references/official-docs.md: sha256:adedc9dbfe89a5aa632e961aee85562e795a59c3515c15fc1d48ca84fbe704e4
+    .agents/skills/pixi/references/official/LICENSE: sha256:679d42a76b82a6dc20ffd9048ab45fb2e5557a526113aaedc7419e12f3cfab38
+    .agents/skills/pixi/references/official/conda-pypi.md: sha256:a30189bb4061e98e8434c10fd68af67c653fc3d6726ec07264043e87c71e7de1
+    .agents/skills/pixi/references/official/configuration.md: sha256:d233e46c54597d1ab90e5143020cbd30c3596257042cf24b4ef7c800b6b26329
+    .agents/skills/pixi/references/official/environment.md: sha256:0cd310606001ec7f89268bbaaf0325cd2e91f4645593749b100bbfe745089ffa
+    .agents/skills/pixi/references/official/first-workspace.md: sha256:9f6d61e007c2bf46952e864ac3308072176e58ac2f852a827e1d539891b6c0a3
+    .agents/skills/pixi/references/official/global-tools.md: sha256:ad466962993fb0585e221d4e5067aa96be04958153303a95362044ebaa57af80
+    .agents/skills/pixi/references/official/llms.txt: sha256:b2247b656304fba491c8007d534fed8793110de9ec94f8c62e97642e472bbba0
+    .agents/skills/pixi/references/official/lock-file.md: sha256:e56e645d73309aa52b2551b2ed722857d8dfbfc2a7175eefd98247d4a7bde8f6
+    .agents/skills/pixi/references/official/manifest.md: sha256:542fa28a913eca4b0ebfcd693bd60733d5beae8978672ee3a30149c95bb81210
+    .agents/skills/pixi/references/official/multi-environment.md: sha256:05fab07c2911bb4e5bdb9287ee864e83d97c08a46f88304cfc45e6b3ddf13033
+    .agents/skills/pixi/references/official/pyproject.md: sha256:364ac61a2d50f16810973db873061bb9ee9baf69abc8d0cb956f47f511e61d9b
+    .agents/skills/pixi/references/official/sources.json: sha256:d36d25c00584f410ee2551bff272d837533781948764cc53afb2e1f719a64ebf
+    .agents/skills/pixi/references/official/tasks.md: sha256:13c30a43bded864724d4cba729d5e5fd75cfd3d2e262a339753506cafb30cc8e
+    .agents/skills/pixi/workflows/dependencies.md: sha256:a75fb1bd363b6b5902023b8b7a0207186175b97c398f23a1b9688f1352f4f45c
+    .agents/skills/pixi/workflows/environments.md: sha256:12fa6a690da3513ce667f5370f1d0f0a250ce350f382aa629a00ad130b78646a
+    .agents/skills/pixi/workflows/global.md: sha256:2bd419f7bf4dd5b3c40ddba7a343087723e7032d79f58530ac337cebad5a1713
+    .agents/skills/pixi/workflows/initialize.md: sha256:2d1b1895ccd227af6382366c346edaa8f64d3a85417476ace9ae4613b0e1a83d
+    .agents/skills/pixi/workflows/inspect.md: sha256:7a72d64ac6b6d5bdfef14b05893605ff83343bfd5750d23c21c7a763792fbc28
+    .agents/skills/pixi/workflows/run.md: sha256:d1a7b8e169b8aa84f211db4b1f49b3b8e7e04439351cdbfc38e5ba6aaac468bd
+    .claude/skills/pixi/LICENSE: sha256:e3ee90b8448a78d6073d2c027beba85522bcb6be8265e746ff64a2787c0c2ecd
+    .claude/skills/pixi/README.md: sha256:206b8488b0c67409e8a93070898c22bb0023d60273bc6a0809acf83f88087045
+    .claude/skills/pixi/SKILL.md: sha256:50a5b73ac6d95873eafd582a2ccaabaaa61ee743668b277bdc95d8dcaf426de0
+    .claude/skills/pixi/references/official-docs.md: sha256:adedc9dbfe89a5aa632e961aee85562e795a59c3515c15fc1d48ca84fbe704e4
+    .claude/skills/pixi/references/official/LICENSE: sha256:679d42a76b82a6dc20ffd9048ab45fb2e5557a526113aaedc7419e12f3cfab38
+    .claude/skills/pixi/references/official/conda-pypi.md: sha256:a30189bb4061e98e8434c10fd68af67c653fc3d6726ec07264043e87c71e7de1
+    .claude/skills/pixi/references/official/configuration.md: sha256:d233e46c54597d1ab90e5143020cbd30c3596257042cf24b4ef7c800b6b26329
+    .claude/skills/pixi/references/official/environment.md: sha256:0cd310606001ec7f89268bbaaf0325cd2e91f4645593749b100bbfe745089ffa
+    .claude/skills/pixi/references/official/first-workspace.md: sha256:9f6d61e007c2bf46952e864ac3308072176e58ac2f852a827e1d539891b6c0a3
+    .claude/skills/pixi/references/official/global-tools.md: sha256:ad466962993fb0585e221d4e5067aa96be04958153303a95362044ebaa57af80
+    .claude/skills/pixi/references/official/llms.txt: sha256:b2247b656304fba491c8007d534fed8793110de9ec94f8c62e97642e472bbba0
+    .claude/skills/pixi/references/official/lock-file.md: sha256:e56e645d73309aa52b2551b2ed722857d8dfbfc2a7175eefd98247d4a7bde8f6
+    .claude/skills/pixi/references/official/manifest.md: sha256:542fa28a913eca4b0ebfcd693bd60733d5beae8978672ee3a30149c95bb81210
+    .claude/skills/pixi/references/official/multi-environment.md: sha256:05fab07c2911bb4e5bdb9287ee864e83d97c08a46f88304cfc45e6b3ddf13033
+    .claude/skills/pixi/references/official/pyproject.md: sha256:364ac61a2d50f16810973db873061bb9ee9baf69abc8d0cb956f47f511e61d9b
+    .claude/skills/pixi/references/official/sources.json: sha256:d36d25c00584f410ee2551bff272d837533781948764cc53afb2e1f719a64ebf
+    .claude/skills/pixi/references/official/tasks.md: sha256:13c30a43bded864724d4cba729d5e5fd75cfd3d2e262a339753506cafb30cc8e
+    .claude/skills/pixi/workflows/dependencies.md: sha256:a75fb1bd363b6b5902023b8b7a0207186175b97c398f23a1b9688f1352f4f45c
+    .claude/skills/pixi/workflows/environments.md: sha256:12fa6a690da3513ce667f5370f1d0f0a250ce350f382aa629a00ad130b78646a
+    .claude/skills/pixi/workflows/global.md: sha256:2bd419f7bf4dd5b3c40ddba7a343087723e7032d79f58530ac337cebad5a1713
+    .claude/skills/pixi/workflows/initialize.md: sha256:2d1b1895ccd227af6382366c346edaa8f64d3a85417476ace9ae4613b0e1a83d
+    .claude/skills/pixi/workflows/inspect.md: sha256:7a72d64ac6b6d5bdfef14b05893605ff83343bfd5750d23c21c7a763792fbc28
+    .claude/skills/pixi/workflows/run.md: sha256:d1a7b8e169b8aa84f211db4b1f49b3b8e7e04439351cdbfc38e5ba6aaac468bd
+  content_hash: sha256:97f3eee9be68541f7f4d948811b0aa9d96b15c7e351270cb542c99843492448e
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:e3ee90b8448a78d6073d2c027beba85522bcb6be8265e746ff64a2787c0c2ecd
+deployments:
+- kind: project-relative
+  target: claude
+  value: .claude/rules/cgo.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:24ea0a514a0c8d07e57f23ba9b4a1daf56f8162db6a4112e8c530dae9ac006ef
+- kind: project-relative
+  target: claude
+  value: .claude/rules/go-modules.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:22626ecd04ae884e3eaaa4e421ff2c57551137cc7409468e75c387346535767f
+- kind: project-relative
+  target: claude
+  value: .claude/rules/go-tidy.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:63ce0edea394267f40f7864c2c7188b9f316f090ec04096807a02f54ee9ab2b0
+- kind: project-relative
+  target: claude
+  value: .claude/skills/git-commit
+  runtime: null
+  scope: project
+  owners:
+  - github/awesome-copilot/skills/git-commit
+  active_owner: github/awesome-copilot/skills/git-commit
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/git-commit/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - github/awesome-copilot/skills/git-commit
+  active_owner: github/awesome-copilot/skills/git-commit
+  content_hash: sha256:e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823
+- kind: project-relative
+  target: claude
+  value: .claude/skills/git-commit/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - github/awesome-copilot/skills/git-commit
+  active_owner: github/awesome-copilot/skills/git-commit
+  content_hash: sha256:a95bb7e996516a1c73df745b0598ba650d7161eb1da559712e8fabb5dacb7c5c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-apply-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-apply-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-apply-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:db257a5123c9552bbc37da1c16bbfd388111d3e11c967d7b734aa05216e08e64
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-archive-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-archive-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-archive-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:f640747037f784e5efea61d85e6110339035480944513b50ff92301eb97e08c0
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-bulk-archive-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-bulk-archive-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-bulk-archive-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:3c0f601b335dca8fbe2be006708d2cb5a884706a3f3f92d59b7f747c7f4dda70
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-continue-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-continue-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-continue-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:fefdb1d0bf284b22dc7dac270a110b083a905d49d0a9b4e998620c65ced98710
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-explore
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-explore/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-explore/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:ac415d02f5f26087426857121e5845f4b7dfc2f8b669c44980b4473fba123c33
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-ff-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-ff-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-ff-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:529ca0f084e7081d63f37d1f7f350267e459c0fd2f0aeddba552f153d918268d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-new-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-new-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-new-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:914c8202a299e391b8b29f8e9a9c025e0e8cc9b50f152b8a25a53576ec26202e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-onboard
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-onboard/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-onboard/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:f72abc4d4b5ea2ed4f278e2e11389318798843eee59ad4c1471ace008a286f38
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-propose
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-propose/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-propose/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:b293df391b46cc3f8e2de010d87ba6798e6a63bef90436daf6d4469f7b7e9992
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-sync-specs
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-sync-specs/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-sync-specs/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:282d66a928e6548bb70436e3dee129410a4b4a676a614934da84bda1a054a7e4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-update-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-update-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-update-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:1351cbf78f8662eeab888848a0f210ebddcb0bb3bbf7a94a978b4f93bff9fa6a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-verify-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-verify-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec-verify-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:dcb3bf9c19835f269e3df8009dc7c57baa9a5652cea5edef4a65c4b2814f086c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:45ffd80e750302e53d659442368de1340ab20997499bd290e3e7c59819064fa4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec/references/answers.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:062cbaaa328e488cee99b3918acda9dd595e827cc04a6a136bd7520f1eb4dd46
+- kind: project-relative
+  target: claude
+  value: .claude/skills/openspec/references/where-things-stand.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:7abd5d2b62a3818a7a8e920d2207e609150564b7fd9c26043e922463380f8371
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:e3ee90b8448a78d6073d2c027beba85522bcb6be8265e746ff64a2787c0c2ecd
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/README.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:206b8488b0c67409e8a93070898c22bb0023d60273bc6a0809acf83f88087045
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:50a5b73ac6d95873eafd582a2ccaabaaa61ee743668b277bdc95d8dcaf426de0
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official-docs.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:adedc9dbfe89a5aa632e961aee85562e795a59c3515c15fc1d48ca84fbe704e4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:679d42a76b82a6dc20ffd9048ab45fb2e5557a526113aaedc7419e12f3cfab38
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official/conda-pypi.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:a30189bb4061e98e8434c10fd68af67c653fc3d6726ec07264043e87c71e7de1
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official/configuration.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:d233e46c54597d1ab90e5143020cbd30c3596257042cf24b4ef7c800b6b26329
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official/environment.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:0cd310606001ec7f89268bbaaf0325cd2e91f4645593749b100bbfe745089ffa
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official/first-workspace.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:9f6d61e007c2bf46952e864ac3308072176e58ac2f852a827e1d539891b6c0a3
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official/global-tools.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:ad466962993fb0585e221d4e5067aa96be04958153303a95362044ebaa57af80
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official/llms.txt
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:b2247b656304fba491c8007d534fed8793110de9ec94f8c62e97642e472bbba0
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official/lock-file.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:e56e645d73309aa52b2551b2ed722857d8dfbfc2a7175eefd98247d4a7bde8f6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official/manifest.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:542fa28a913eca4b0ebfcd693bd60733d5beae8978672ee3a30149c95bb81210
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official/multi-environment.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:05fab07c2911bb4e5bdb9287ee864e83d97c08a46f88304cfc45e6b3ddf13033
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official/pyproject.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:364ac61a2d50f16810973db873061bb9ee9baf69abc8d0cb956f47f511e61d9b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official/sources.json
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:d36d25c00584f410ee2551bff272d837533781948764cc53afb2e1f719a64ebf
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/references/official/tasks.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:13c30a43bded864724d4cba729d5e5fd75cfd3d2e262a339753506cafb30cc8e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/workflows/dependencies.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:a75fb1bd363b6b5902023b8b7a0207186175b97c398f23a1b9688f1352f4f45c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/workflows/environments.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:12fa6a690da3513ce667f5370f1d0f0a250ce350f382aa629a00ad130b78646a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/workflows/global.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:2bd419f7bf4dd5b3c40ddba7a343087723e7032d79f58530ac337cebad5a1713
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/workflows/initialize.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:2d1b1895ccd227af6382366c346edaa8f64d3a85417476ace9ae4613b0e1a83d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/workflows/inspect.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:7a72d64ac6b6d5bdfef14b05893605ff83343bfd5750d23c21c7a763792fbc28
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pixi/workflows/run.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:d1a7b8e169b8aa84f211db4b1f49b3b8e7e04439351cdbfc38e5ba6aaac468bd
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/git-commit
+  runtime: null
+  scope: project
+  owners:
+  - github/awesome-copilot/skills/git-commit
+  active_owner: github/awesome-copilot/skills/git-commit
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/git-commit/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - github/awesome-copilot/skills/git-commit
+  active_owner: github/awesome-copilot/skills/git-commit
+  content_hash: sha256:e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/git-commit/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - github/awesome-copilot/skills/git-commit
+  active_owner: github/awesome-copilot/skills/git-commit
+  content_hash: sha256:a95bb7e996516a1c73df745b0598ba650d7161eb1da559712e8fabb5dacb7c5c
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-apply-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-apply-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-apply-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:db257a5123c9552bbc37da1c16bbfd388111d3e11c967d7b734aa05216e08e64
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-archive-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-archive-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-archive-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:f640747037f784e5efea61d85e6110339035480944513b50ff92301eb97e08c0
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-bulk-archive-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-bulk-archive-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-bulk-archive-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:3c0f601b335dca8fbe2be006708d2cb5a884706a3f3f92d59b7f747c7f4dda70
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-continue-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-continue-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-continue-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:fefdb1d0bf284b22dc7dac270a110b083a905d49d0a9b4e998620c65ced98710
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-explore
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-explore/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-explore/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:ac415d02f5f26087426857121e5845f4b7dfc2f8b669c44980b4473fba123c33
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-ff-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-ff-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-ff-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:529ca0f084e7081d63f37d1f7f350267e459c0fd2f0aeddba552f153d918268d
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-new-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-new-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-new-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:914c8202a299e391b8b29f8e9a9c025e0e8cc9b50f152b8a25a53576ec26202e
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-onboard
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-onboard/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-onboard/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:f72abc4d4b5ea2ed4f278e2e11389318798843eee59ad4c1471ace008a286f38
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-propose
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-propose/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-propose/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:b293df391b46cc3f8e2de010d87ba6798e6a63bef90436daf6d4469f7b7e9992
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-sync-specs
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-sync-specs/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-sync-specs/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:282d66a928e6548bb70436e3dee129410a4b4a676a614934da84bda1a054a7e4
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-update-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-update-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-update-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:1351cbf78f8662eeab888848a0f210ebddcb0bb3bbf7a94a978b4f93bff9fa6a
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-verify-change
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-verify-change/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec-verify-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:dcb3bf9c19835f269e3df8009dc7c57baa9a5652cea5edef4a65c4b2814f086c
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:2351e1e9ba9604dfdd59e4fe588bbe98ee227057094ba72be40b94357d6fcbb2
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:45ffd80e750302e53d659442368de1340ab20997499bd290e3e7c59819064fa4
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec/references/answers.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:062cbaaa328e488cee99b3918acda9dd595e827cc04a6a136bd7520f1eb4dd46
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/openspec/references/where-things-stand.md
+  runtime: null
+  scope: project
+  owners:
+  - fission-ai/openspec
+  active_owner: fission-ai/openspec
+  content_hash: sha256:7abd5d2b62a3818a7a8e920d2207e609150564b7fd9c26043e922463380f8371
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:e3ee90b8448a78d6073d2c027beba85522bcb6be8265e746ff64a2787c0c2ecd
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/README.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:206b8488b0c67409e8a93070898c22bb0023d60273bc6a0809acf83f88087045
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:50a5b73ac6d95873eafd582a2ccaabaaa61ee743668b277bdc95d8dcaf426de0
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official-docs.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:adedc9dbfe89a5aa632e961aee85562e795a59c3515c15fc1d48ca84fbe704e4
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:679d42a76b82a6dc20ffd9048ab45fb2e5557a526113aaedc7419e12f3cfab38
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official/conda-pypi.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:a30189bb4061e98e8434c10fd68af67c653fc3d6726ec07264043e87c71e7de1
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official/configuration.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:d233e46c54597d1ab90e5143020cbd30c3596257042cf24b4ef7c800b6b26329
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official/environment.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:0cd310606001ec7f89268bbaaf0325cd2e91f4645593749b100bbfe745089ffa
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official/first-workspace.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:9f6d61e007c2bf46952e864ac3308072176e58ac2f852a827e1d539891b6c0a3
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official/global-tools.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:ad466962993fb0585e221d4e5067aa96be04958153303a95362044ebaa57af80
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official/llms.txt
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:b2247b656304fba491c8007d534fed8793110de9ec94f8c62e97642e472bbba0
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official/lock-file.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:e56e645d73309aa52b2551b2ed722857d8dfbfc2a7175eefd98247d4a7bde8f6
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official/manifest.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:542fa28a913eca4b0ebfcd693bd60733d5beae8978672ee3a30149c95bb81210
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official/multi-environment.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:05fab07c2911bb4e5bdb9287ee864e83d97c08a46f88304cfc45e6b3ddf13033
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official/pyproject.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:364ac61a2d50f16810973db873061bb9ee9baf69abc8d0cb956f47f511e61d9b
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official/sources.json
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:d36d25c00584f410ee2551bff272d837533781948764cc53afb2e1f719a64ebf
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/references/official/tasks.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:13c30a43bded864724d4cba729d5e5fd75cfd3d2e262a339753506cafb30cc8e
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/workflows/dependencies.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:a75fb1bd363b6b5902023b8b7a0207186175b97c398f23a1b9688f1352f4f45c
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/workflows/environments.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:12fa6a690da3513ce667f5370f1d0f0a250ce350f382aa629a00ad130b78646a
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/workflows/global.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:2bd419f7bf4dd5b3c40ddba7a343087723e7032d79f58530ac337cebad5a1713
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/workflows/initialize.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:2d1b1895ccd227af6382366c346edaa8f64d3a85417476ace9ae4613b0e1a83d
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/workflows/inspect.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:7a72d64ac6b6d5bdfef14b05893605ff83343bfd5750d23c21c7a763792fbc28
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/pixi/workflows/run.md
+  runtime: null
+  scope: project
+  owners:
+  - tttpob/bioinfo-skills/pixi
+  active_owner: tttpob/bioinfo-skills/pixi
+  content_hash: sha256:d1a7b8e169b8aa84f211db4b1f49b3b8e7e04439351cdbfc38e5ba6aaac468bd
+- kind: project-relative
+  target: copilot
+  value: .github/instructions/apm.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:248cba2eb533768e960dbc31c78f660581f4b5457075aaaa3bcb6786b258fc65
+- kind: project-relative
+  target: copilot
+  value: .github/instructions/cgo.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:4040633a68903658f2afa9b70b887949cc4343f16ff5f0100bea99885ed8bcd1
+- kind: project-relative
+  target: copilot
+  value: .github/instructions/git.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:6aa4074dac0f5050e00d185fa230f85ec4f7ddc39ac4de80e3f90b0412685336
+- kind: project-relative
+  target: copilot
+  value: .github/instructions/go-modules.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:18b0809feda8d5451222badb15620c60c5b94c229698ed5d10c78ccf571ee648
+- kind: project-relative
+  target: copilot
+  value: .github/instructions/go-tidy.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:41eabda502473e1b8aecaafc0fa72668a95910ca53188d572d974f38d1f6dc07
+- kind: project-relative
+  target: copilot
+  value: .github/instructions/openspec.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:ff671efe64e0143caea3e3efff10f348edb030f50d0cafb633f2f9f0d168b318
+- kind: project-relative
+  target: copilot
+  value: .github/instructions/pixi.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:b2cb7edf9fd7ea252ee0aeea460351fb86fe322105e8961df631d7f080ed1c00
+- kind: project-relative
+  target: copilot
+  value: .github/instructions/task.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:65fc9bf3ead2cb5bdc8d70ec51c78b827eaff0f8d1fc9f8623c0132260127f6b
+- kind: uri
+  target: lsp
+  value: gopls
+  runtime: claude
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: uri
+  target: lsp
+  value: gopls
+  runtime: copilot
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+lsp_servers:
+- gopls
+lsp_configs:
+  gopls:
+    name: gopls
+    command: gopls
+    args:
+    - serve
+    extensionToLanguage:
+      .go: go
+lsp_target_servers:
+  claude:
+  - gopls
+  copilot:
+  - gopls
+lsp_config_provenance:
+  gopls: project:.
+local_deployed_files:
+- .claude/rules/cgo.md
+- .claude/rules/go-modules.md
+- .claude/rules/go-tidy.md
+- .github/instructions/apm.instructions.md
+- .github/instructions/cgo.instructions.md
+- .github/instructions/git.instructions.md
+- .github/instructions/go-modules.instructions.md
+- .github/instructions/go-tidy.instructions.md
+- .github/instructions/openspec.instructions.md
+- .github/instructions/pixi.instructions.md
+- .github/instructions/task.instructions.md
+local_deployed_file_hashes:
+  .claude/rules/cgo.md: sha256:24ea0a514a0c8d07e57f23ba9b4a1daf56f8162db6a4112e8c530dae9ac006ef
+  .claude/rules/go-modules.md: sha256:22626ecd04ae884e3eaaa4e421ff2c57551137cc7409468e75c387346535767f
+  .claude/rules/go-tidy.md: sha256:63ce0edea394267f40f7864c2c7188b9f316f090ec04096807a02f54ee9ab2b0
+  .github/instructions/apm.instructions.md: sha256:248cba2eb533768e960dbc31c78f660581f4b5457075aaaa3bcb6786b258fc65
+  .github/instructions/cgo.instructions.md: sha256:4040633a68903658f2afa9b70b887949cc4343f16ff5f0100bea99885ed8bcd1
+  .github/instructions/git.instructions.md: sha256:6aa4074dac0f5050e00d185fa230f85ec4f7ddc39ac4de80e3f90b0412685336
+  .github/instructions/go-modules.instructions.md: sha256:18b0809feda8d5451222badb15620c60c5b94c229698ed5d10c78ccf571ee648
+  .github/instructions/go-tidy.instructions.md: sha256:41eabda502473e1b8aecaafc0fa72668a95910ca53188d572d974f38d1f6dc07
+  .github/instructions/openspec.instructions.md: sha256:ff671efe64e0143caea3e3efff10f348edb030f50d0cafb633f2f9f0d168b318
+  .github/instructions/pixi.instructions.md: sha256:b2cb7edf9fd7ea252ee0aeea460351fb86fe322105e8961df631d7f080ed1c00
+  .github/instructions/task.instructions.md: sha256:65fc9bf3ead2cb5bdc8d70ec51c78b827eaff0f8d1fc9f8623c0132260127f6b
