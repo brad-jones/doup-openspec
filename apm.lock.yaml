@@ -389,15 +389,6 @@ dependencies:
 deployments:
 - kind: project-relative
   target: claude
-  value: .claude/rules/adr.md
-  runtime: null
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:4e176e4eb6fdb81c2556d540beb958d9fdaf70c03b44e0dc93506e403007882b
-- kind: project-relative
-  target: claude
   value: .claude/rules/cgo.md
   runtime: null
   scope: project
@@ -425,6 +416,15 @@ deployments:
   content_hash: sha256:63ce0edea394267f40f7864c2c7188b9f316f090ec04096807a02f54ee9ab2b0
 - kind: project-relative
   target: claude
+  value: .claude/rules/no-backwards-compat.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:6a0b7bdc0b71cccd043035ac5ffca41d0819a52f76529d8a62de4cb2c5865ede
+- kind: project-relative
+  target: claude
   value: .claude/skills/adr
   runtime: null
   scope: project
@@ -440,7 +440,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:ec07e8f4e9c737dee1fed5ca82831b8a3adb191a371edd080082baea5def7e26
+  content_hash: sha256:470b0349c42b41a37d1c89bbe1e7d3712f9da148211fd9c58b0e47d92b6b4fc1
 - kind: project-relative
   target: claude
   value: .claude/skills/git-commit
@@ -1070,7 +1070,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:ec07e8f4e9c737dee1fed5ca82831b8a3adb191a371edd080082baea5def7e26
+  content_hash: sha256:470b0349c42b41a37d1c89bbe1e7d3712f9da148211fd9c58b0e47d92b6b4fc1
 - kind: project-relative
   target: copilot
   value: .agents/skills/git-commit
@@ -1739,6 +1739,15 @@ deployments:
   content_hash: sha256:41eabda502473e1b8aecaafc0fa72668a95910ca53188d572d974f38d1f6dc07
 - kind: project-relative
   target: copilot
+  value: .github/instructions/no-backwards-compat.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:77dfe91f5586705f2959615c2d3e99a45b20da2412ecb49615f732e632d2e32a
+- kind: project-relative
+  target: copilot
   value: .github/instructions/openspec.instructions.md
   runtime: null
   scope: project
@@ -1802,10 +1811,10 @@ lsp_config_provenance:
 local_deployed_files:
 - .agents/skills/adr
 - .agents/skills/adr/SKILL.md
-- .claude/rules/adr.md
 - .claude/rules/cgo.md
 - .claude/rules/go-modules.md
 - .claude/rules/go-tidy.md
+- .claude/rules/no-backwards-compat.md
 - .claude/skills/adr
 - .claude/skills/adr/SKILL.md
 - .github/instructions/adr.instructions.md
@@ -1814,22 +1823,24 @@ local_deployed_files:
 - .github/instructions/git.instructions.md
 - .github/instructions/go-modules.instructions.md
 - .github/instructions/go-tidy.instructions.md
+- .github/instructions/no-backwards-compat.instructions.md
 - .github/instructions/openspec.instructions.md
 - .github/instructions/pixi.instructions.md
 - .github/instructions/task.instructions.md
 local_deployed_file_hashes:
-  .agents/skills/adr/SKILL.md: sha256:ec07e8f4e9c737dee1fed5ca82831b8a3adb191a371edd080082baea5def7e26
-  .claude/rules/adr.md: sha256:4e176e4eb6fdb81c2556d540beb958d9fdaf70c03b44e0dc93506e403007882b
+  .agents/skills/adr/SKILL.md: sha256:470b0349c42b41a37d1c89bbe1e7d3712f9da148211fd9c58b0e47d92b6b4fc1
   .claude/rules/cgo.md: sha256:24ea0a514a0c8d07e57f23ba9b4a1daf56f8162db6a4112e8c530dae9ac006ef
   .claude/rules/go-modules.md: sha256:22626ecd04ae884e3eaaa4e421ff2c57551137cc7409468e75c387346535767f
   .claude/rules/go-tidy.md: sha256:63ce0edea394267f40f7864c2c7188b9f316f090ec04096807a02f54ee9ab2b0
-  .claude/skills/adr/SKILL.md: sha256:ec07e8f4e9c737dee1fed5ca82831b8a3adb191a371edd080082baea5def7e26
+  .claude/rules/no-backwards-compat.md: sha256:6a0b7bdc0b71cccd043035ac5ffca41d0819a52f76529d8a62de4cb2c5865ede
+  .claude/skills/adr/SKILL.md: sha256:470b0349c42b41a37d1c89bbe1e7d3712f9da148211fd9c58b0e47d92b6b4fc1
   .github/instructions/adr.instructions.md: sha256:408984f216bf87191163a3467a0f803f146ce5c9d72b491dac6878646c9854f3
   .github/instructions/apm.instructions.md: sha256:248cba2eb533768e960dbc31c78f660581f4b5457075aaaa3bcb6786b258fc65
   .github/instructions/cgo.instructions.md: sha256:4040633a68903658f2afa9b70b887949cc4343f16ff5f0100bea99885ed8bcd1
   .github/instructions/git.instructions.md: sha256:6aa4074dac0f5050e00d185fa230f85ec4f7ddc39ac4de80e3f90b0412685336
   .github/instructions/go-modules.instructions.md: sha256:18b0809feda8d5451222badb15620c60c5b94c229698ed5d10c78ccf571ee648
   .github/instructions/go-tidy.instructions.md: sha256:41eabda502473e1b8aecaafc0fa72668a95910ca53188d572d974f38d1f6dc07
+  .github/instructions/no-backwards-compat.instructions.md: sha256:77dfe91f5586705f2959615c2d3e99a45b20da2412ecb49615f732e632d2e32a
   .github/instructions/openspec.instructions.md: sha256:ff671efe64e0143caea3e3efff10f348edb030f50d0cafb633f2f9f0d168b318
   .github/instructions/pixi.instructions.md: sha256:b2cb7edf9fd7ea252ee0aeea460351fb86fe322105e8961df631d7f080ed1c00
   .github/instructions/task.instructions.md: sha256:65fc9bf3ead2cb5bdc8d70ec51c78b827eaff0f8d1fc9f8623c0132260127f6b

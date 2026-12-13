@@ -3,6 +3,8 @@ schema: spec-driven
 context: |
   Architecture decisions are recorded as MADR ADRs in docs/decisions/, indexed by docs/decisions/README.md.
   Read the relevant ADRs before planning a change. Do not contradict an accepted ADR; supersede it with the adr skill.
+  Backwards compatibility is of no concern: every earlier doup version (Rust, Zig, Go, Bun) is a proof of concept, & doup
+  has no users yet. Never plan migrations, shims or deprecations, & never mark a change BREAKING for that reason.
 
 rules:
   specs:
