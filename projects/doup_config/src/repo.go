@@ -1,0 +1,307 @@
+package src
+
+import (
+	_ "embed"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+//go:embed schemas/repo.schema.json
+var repoSchema []byte
+
+// RepoEnvPrefixBase is the env prefix of the repo config, see RepoEnvPrefix.
+const RepoEnvPrefixBase = "DOUP_REPO"
+
+var repoKind = &fileKind{
+	names:         []string{"doup.json", "doup.yaml", "doup.yml"},
+	envPrefix:     RepoEnvPrefixBase,
+	stopAtGitRoot: true,
+	secretRefs:    true,
+	schema:        compileSchema("repo.schema.json", repoSchema),
+}
+
+// DoupRepoConfigFile is the configuration found at the root of a git repo that is to be updated by doup.
+type DoupRepoConfigFile struct {
+	// SchemaURI is `$schema`, kept so it round trips.
+	SchemaURI string `json:"$schema,omitzero"`
+
+	// With is an untyped property bag shared by every plugin. In ViewResolved it has been merged into the With of the
+	// platform & every ecosystem, whose own keys win. eg: a `github_token` needed by several plugins can be given once
+	// here. Plugins ignore keys they don't know.
+	With map[string]any `json:"with,omitzero"`
+
+	// Platform is the platform doup submits pull requests to, eg: github, gitlab.
+	Platform DoupRepoPlugin `json:"platform"`
+
+	// Ecosystems are the ecosystems of dependencies doup keeps up to date, eg: npm, go modules. At least one.
+	Ecosystems []DoupRepoPlugin `json:"ecosystems"`
+
+	source string
+}
+
+func (*DoupRepoConfigFile) kind() *fileKind { return repoKind }
+
+// Source is the path the config was loaded from, empty if it wasn't loaded from a file.
+func (c *DoupRepoConfigFile) Source() string { return c.source }
+
+func (c *DoupRepoConfigFile) setSource(path string) { c.source = path }
+
+// Save writes the config back to the file it was loaded from, see the README. Fails with ErrNoSource if it wasn't
+// loaded from a file.
+func (c *DoupRepoConfigFile) Save() error { return save(c, c.source) }
+
+// ToFile writes the config to path, as JSON or YAML depending on its extension.
+func (c *DoupRepoConfigFile) ToFile(path string) error { return toFile(c, path) }
+
+// ToJSON serializes the config as JSON.
+func (c *DoupRepoConfigFile) ToJSON() ([]byte, error) { return toJSON(c) }
+
+// ToYAML serializes the config as YAML.
+func (c *DoupRepoConfigFile) ToYAML() ([]byte, error) { return toYAML(c) }
+
+// LockPath is where this config's lock file lives: next to the config file. Empty when the config was not loaded
+// from a file.
+func (c *DoupRepoConfigFile) LockPath() string {
+	if c.source == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(c.source), LockFileName)
+}
+
+// Plugins returns the platform followed by every ecosystem, in config order.
+func (c *DoupRepoConfigFile) Plugins() []*DoupRepoPlugin {
+	plugins := make([]*DoupRepoPlugin, 0, len(c.Ecosystems)+1)
+	plugins = append(plugins, &c.Platform)
+	for i := range c.Ecosystems {
+		plugins = append(plugins, &c.Ecosystems[i])
+	}
+	return plugins
+}
+
+// pointers returns the JSON pointer of every plugin, matching Plugins.
+func (c *DoupRepoConfigFile) pointers() []string {
+	pointers := []string{"/platform"}
+	for i := range c.Ecosystems {
+		pointers = append(pointers, "/ecosystems/"+strconv.Itoa(i))
+	}
+	return pointers
+}
+
+// hydrate parses every plugin's `use` (& checks any script), checks plugin ids, every `${secret:...}` reference is
+// well formed & every network rule is valid.
+func (c *DoupRepoConfigFile) hydrate(baseDir string, view View) error {
+	if err := checkSecretRefs(c.With, "/with"); err != nil {
+		return err
+	}
+	pointers := c.pointers()
+	scripts := scriptResolver{baseDir: baseDir}
+	for i, plugin := range c.Plugins() {
+		role := RoleEcosystem
+		if i == 0 {
+			role = RolePlatform
+		}
+		ref, err := ParsePluginRef(plugin.Use, role)
+		if err != nil {
+			return err
+		}
+		if ref.Script != nil {
+			if ref.Script.Path, err = scripts.resolve(plugin.Use); err != nil {
+				return err
+			}
+		}
+		plugin.ref, plugin.role = ref, role
+
+		if err := checkSecretRefs(plugin.With, pointers[i]+"/with"); err != nil {
+			return err
+		}
+		if plugin.Network != nil && !plugin.Network.Disabled {
+			if err := checkRules(plugin.Network.Allow, pointers[i]+"/network/allow", view); err != nil {
+				return err
+			}
+			if err := checkRules(plugin.Network.Deny, pointers[i]+"/network/deny", view); err != nil {
+				return err
+			}
+		}
+	}
+	return c.checkPluginIDs()
+}
+
+// checkPluginIDs checks no two plugins have the same `id` & no `id` is the name of another plugin. Plugins without an
+// `id` may share a name.
+func (c *DoupRepoConfigFile) checkPluginIDs() error {
+	plugins, pointers := c.Plugins(), c.pointers()
+	for i, plugin := range plugins {
+		if plugin.ID == "" {
+			continue
+		}
+		for j, other := range plugins {
+			if i != j && other.Name() == plugin.ID {
+				return &DuplicatePluginIDError{ID: plugin.ID, First: pointers[i], Second: pointers[j]}
+			}
+		}
+	}
+	return nil
+}
+
+// applyDefaults merges the top-level With into every plugin's With, shallowly: a plugin's own key replaces the shared
+// one whole, even when both are objects.
+func (c *DoupRepoConfigFile) applyDefaults() {
+	if len(c.With) == 0 {
+		return
+	}
+	for _, plugin := range c.Plugins() {
+		with, _ := cloneValue(c.With).(map[string]any)
+		for key, value := range plugin.With {
+			with[key] = value
+		}
+		plugin.With = with
+	}
+}
+
+// checkBot checks every `${secret:NAME}` in a plugin's With is one of the bot config's secrets, & that a plugin with
+// `network: false` references none.
+func (c *DoupRepoConfigFile) checkBot(bot *DoupBotConfigFile) error {
+	pointers := c.pointers()
+	for i, plugin := range c.Plugins() {
+		first := ""
+		_, err := replaceSecretRefs(cloneValue(plugin.With), pointers[i]+"/with",
+			func(name, pointer string) (string, error) {
+				if _, ok := bot.Secrets[name]; !ok {
+					return "", &UnknownSecretError{Name: name, Plugin: plugin.Name(), Pointer: pointer}
+				}
+				if first == "" {
+					first = pointer
+				}
+				return "", nil
+			})
+		if err != nil {
+			return err
+		}
+		if first != "" && plugin.Network != nil && plugin.Network.Disabled {
+			return &SecretsNeedNetworkError{Plugin: plugin.Name(), Pointer: first}
+		}
+	}
+	return nil
+}
+
+// RepoEnvPrefix is the env prefix scoping overrides to the bot's repo at index, eg: `DOUP_REPO_0`, see WithEnvScope.
+func RepoEnvPrefix(index int) string {
+	return RepoEnvPrefixBase + "_" + strconv.Itoa(index)
+}
+
+// DoupRepoPlugin is a plugin doup runs against a repo.
+type DoupRepoPlugin struct {
+	// ID names the plugin when set, like a GitHub Actions step's `id`. It is optional & must be unique in the config,
+	// see Name. Useful to tell apart the same plugin used more than once.
+	ID string `json:"id,omitzero"`
+
+	// Use says which plugin to run, see ParsePluginRef & Reference.
+	Use string `json:"use"`
+
+	// With is an untyped property bag, passed to the plugin as JSON, which validates it itself. Its strings may
+	// reference the bot config's secrets as `${secret:NAME}`, which the plugin only ever sees as a placeholder.
+	With map[string]any `json:"with,omitzero"`
+
+	// Network is where the plugin may reach on the network, nil being the default: every public destination.
+	Network *PluginNetwork `json:"network,omitzero"`
+
+	// ref is Use parsed when the config was loaded, for a script it holds the resolved path. role is where the plugin
+	// sat in the config. Both are only used while Use is still what was parsed.
+	ref  PluginRef
+	role PluginRole
+}
+
+// Reference is what Use refers to. For a script plugin of a loaded config, its path is absolute & resolved. If Use
+// was changed after loading (or the plugin was never loaded) it is parsed again, as an ecosystem plugin unless it
+// was the platform, so a script is not resolved & a reference that is not valid gives a zero PluginRef.
+func (p *DoupRepoPlugin) Reference() PluginRef {
+	if p.ref.Use != "" && p.ref.Use == p.Use {
+		return p.ref
+	}
+	role := p.role
+	if role == "" {
+		role = RoleEcosystem
+	}
+	ref, err := ParsePluginRef(p.Use, role)
+	if err != nil {
+		return PluginRef{}
+	}
+	return ref
+}
+
+// Name is a short name that doesn't change with the plugin's version: its `id` when it has one, otherwise a name
+// derived from Use, see PluginRef.Name.
+func (p *DoupRepoPlugin) Name() string {
+	if p.ID != "" {
+		return p.ID
+	}
+	return p.Reference().Name()
+}
+
+// scriptResolver finds the script plugins of a config, which must be inside the repository.
+type scriptResolver struct {
+	baseDir string
+
+	base, root string
+	ready      bool
+}
+
+// resolve returns the absolute path of the script, with symlinks resolved. The script is looked for from the dir of
+// the config & must be a regular file inside the repository, whose root is the nearest dir with a `.git` (a dir or a
+// file) at or above the config's, or the config's dir when there is none. Its extension has been checked already.
+func (r *scriptResolver) resolve(use string) (string, error) {
+	if !r.ready {
+		base, err := filepath.Abs(r.baseDir)
+		if err != nil {
+			return "", err
+		}
+		r.base, r.root, r.ready = base, repoRoot(base), true
+	}
+	path := filepath.Join(r.base, filepath.FromSlash(use))
+	if !within(r.root, path) {
+		return "", &ScriptOutsideRepoError{Use: use}
+	}
+
+	target, err := filepath.EvalSymlinks(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", &ScriptNotFoundError{Use: use, Path: path}
+	}
+	if err != nil {
+		return "", err
+	}
+	realRoot, err := filepath.EvalSymlinks(r.root)
+	if err != nil {
+		return "", err
+	}
+	if !within(realRoot, target) {
+		return "", &ScriptOutsideRepoError{Use: use}
+	}
+	if info, err := os.Stat(target); err != nil || !info.Mode().IsRegular() {
+		return "", &ScriptNotFoundError{Use: use, Path: path}
+	}
+	return target, nil
+}
+
+// repoRoot is the nearest dir at or above dir that has a `.git`, dir itself when there is none.
+func repoRoot(dir string) string {
+	for current := dir; ; {
+		if _, err := os.Stat(filepath.Join(current, ".git")); err == nil {
+			return current
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return dir
+		}
+		current = parent
+	}
+}
+
+// within reports whether path is root or something inside it.
+func within(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
