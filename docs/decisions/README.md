@@ -20,20 +20,19 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0003](0003-build-the-cli-with-cobra-and-fang.md)                   | Build the CLI with cobra & fang                                         | accepted |
 | [0004](0004-container-runtime-behind-a-strategy.md)                 | Run containers through a pluggable runtime strategy                     | accepted |
 | [0005](0005-plugins-access-secrets-only-through-a-proxy.md)         | Plugins access secrets only through a proxy                             | accepted |
-| [0006](0006-share-one-proxy-across-plugins.md)                      | Share one proxy across all plugins                                      | proposed |
+| [0006](0006-share-one-proxy-across-plugins.md)                      | Share one proxy across all plugins                                      | accepted |
 | [0007](0007-describe-the-plugin-interface-with-extended-openrpc.md) | Describe the plugin interface with an extended OpenRPC                  | accepted |
 | [0008](0008-generate-plugin-bindings-with-our-own-generator.md)     | Generate plugin bindings with our own generator                         | proposed |
 | [0009](0009-use-content-length-framing.md)                          | Use Content-Length framing for JSON-RPC messages                        | proposed |
 | [0010](0010-script-plugins-declare-dependencies-inline.md)          | Script plugins declare their dependencies inline                        | accepted |
 | [0011](0011-log-with-slog-and-trace-with-opentelemetry.md)          | Log with slog & trace with OpenTelemetry, exported only when configured | accepted |
 | [0012](0012-plugins-log-through-a-host-log-notification.md)         | Plugins log through a host.log notification, with stderr as a fallback  | accepted |
+| [0013](0013-replace-and-scrub-secrets-in-bodies-as-a-stream.md)     | The proxy replaces & scrubs secrets in bodies, as a stream              | accepted |
 
 ## Open Questions
 
 Decisions not yet made, to be settled (with the `adr` skill) & recorded here:
 
-- **Proxy isolation:** confirm a shared proxy can isolate plugins' secrets, see
-  [ADR-0006](0006-share-one-proxy-across-plugins.md).
 - **Protocol description:** how the extended OpenRPC describes transport, serialization & framing, see
   [ADR-0007](0007-describe-the-plugin-interface-with-extended-openrpc.md). Also whether requests carry trace context
   (eg: a W3C `traceparent`) into plugins, deferred by [ADR-0012](0012-plugins-log-through-a-host-log-notification.md).

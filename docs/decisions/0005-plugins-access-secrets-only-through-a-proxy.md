@@ -41,3 +41,8 @@ Whether one proxy is shared by all plugins or each plugin gets its own sidecar i
 
 - Good, because a compromised or malicious plugin cannot leak real secrets.
 - Bad, because all plugin network traffic must be routed through the proxy.
+
+## More Information
+
+How the proxy handles secrets in request & response bodies is decided in
+[ADR-0013](0013-replace-and-scrub-secrets-in-bodies-as-a-stream.md).
