@@ -30,7 +30,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0013](0013-replace-and-scrub-secrets-in-bodies-as-a-stream.md)     | The proxy replaces & scrubs secrets in bodies, as a stream                             | accepted |
 | [0014](0014-describe-the-protocol-in-a-top-level-object.md)         | Describe transport, framing & serialization in a top-level protocol object             | accepted |
 | [0015](0015-carry-trace-context-in-a-reserved-meta-parameter.md)    | Carry trace context into plugins in a reserved _meta parameter                         | accepted |
-| [0016](0016-describe-config-files-with-json-schema.md)              | Describe config files with JSON Schema, as snake_case JSON or YAML                     | proposed |
+| [0016](0016-describe-config-files-with-json-schema.md)              | Describe config files with JSON Schema, as snake_case JSON or YAML                     | accepted |
 | [0017](0017-reference-plugins-by-image-with-ranges-after-at.md)     | Reference plugins by OCI image, with npm style ranges after `@`, pinned by a lock file | accepted |
 | [0018](0018-keep-config-and-proxy-uncoupled.md)                     | Keep doup_config & doup_proxy uncoupled, sharing only leaf modules                     | accepted |
 

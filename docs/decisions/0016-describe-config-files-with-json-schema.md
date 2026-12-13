@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-13
 decision-makers: Brad Jones
 tags:
@@ -54,8 +54,11 @@ Schema natively through `$schema`.
 
 ### Confirmation
 
-The config module's tests validate example configs against the embedded schemas & check each Go type round trips. This
-ADR is `proposed` until the [add-doup-config](../../openspec/changes/add-doup-config/) change is implemented & reviewed.
+The config module's tests validate example configs against the embedded schemas & check each Go type round trips.
+
+## More Information
+
+Accepted once the [add-doup-config](../../openspec/changes/add-doup-config/) change was implemented & reviewed.
 
 ## Pros and Cons of the Options
 
