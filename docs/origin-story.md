@@ -84,9 +84,10 @@ much, if any code at all.
 
 Consider these my rough notes that we will get OpenSpec to help build into a set of well defined specs.
 
-> Something to explore, some of these sections are really decision records as opposed to specs. Perhaps we should look
-> at employing the use of [adr/madr](https://github.com/adr/madr) to compliment OpenSpec. We could probably even build
-> an `/adr` skill and add it to our apm harness.
+> Some of these sections are really decision records as opposed to specs. They have been recorded as
+> [MADR](https://github.com/adr/madr) ADRs in [docs/decisions](decisions/README.md) to complement OpenSpec, see
+> [ADR-0000](decisions/0000-record-decisions-with-madr-alongside-openspec.md). The `adr` skill in our apm harness
+> manages them.
 
 #### Primary Tech Stack: Go
 
