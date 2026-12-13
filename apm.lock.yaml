@@ -416,15 +416,6 @@ deployments:
   content_hash: sha256:63ce0edea394267f40f7864c2c7188b9f316f090ec04096807a02f54ee9ab2b0
 - kind: project-relative
   target: claude
-  value: .claude/rules/no-backwards-compat.md
-  runtime: null
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:6a0b7bdc0b71cccd043035ac5ffca41d0819a52f76529d8a62de4cb2c5865ede
-- kind: project-relative
-  target: claude
   value: .claude/skills/adr
   runtime: null
   scope: project
@@ -1814,7 +1805,6 @@ local_deployed_files:
 - .claude/rules/cgo.md
 - .claude/rules/go-modules.md
 - .claude/rules/go-tidy.md
-- .claude/rules/no-backwards-compat.md
 - .claude/skills/adr
 - .claude/skills/adr/SKILL.md
 - .github/instructions/adr.instructions.md
@@ -1832,7 +1822,6 @@ local_deployed_file_hashes:
   .claude/rules/cgo.md: sha256:24ea0a514a0c8d07e57f23ba9b4a1daf56f8162db6a4112e8c530dae9ac006ef
   .claude/rules/go-modules.md: sha256:22626ecd04ae884e3eaaa4e421ff2c57551137cc7409468e75c387346535767f
   .claude/rules/go-tidy.md: sha256:63ce0edea394267f40f7864c2c7188b9f316f090ec04096807a02f54ee9ab2b0
-  .claude/rules/no-backwards-compat.md: sha256:6a0b7bdc0b71cccd043035ac5ffca41d0819a52f76529d8a62de4cb2c5865ede
   .claude/skills/adr/SKILL.md: sha256:470b0349c42b41a37d1c89bbe1e7d3712f9da148211fd9c58b0e47d92b6b4fc1
   .github/instructions/adr.instructions.md: sha256:408984f216bf87191163a3467a0f803f146ce5c9d72b491dac6878646c9854f3
   .github/instructions/apm.instructions.md: sha256:248cba2eb533768e960dbc31c78f660581f4b5457075aaaa3bcb6786b258fc65
