@@ -36,8 +36,10 @@ reads the extended OpenRPC specs & generates bindings that wrap an established J
 
 1. **Go**, first, wrapping [sourcegraph/jsonrpc2](https://github.com/sourcegraph/jsonrpc2).
 2. **TypeScript**, wrapping [vscode-jsonrpc](https://www.npmjs.com/package/vscode-jsonrpc).
-3. **Python**, last; the library is still to be chosen, candidates include
-   [riga/jsonrpyc](https://github.com/riga/jsonrpyc) & [mburkard/openrpc](https://gitlab.com/mburkard/openrpc).
+3. **Python**, last; the library is still to be chosen. It must support Content-Length framing
+   ([ADR-0009](0009-use-content-length-framing.md)) or leave framing to the bindings, which rules out
+   [riga/jsonrpyc](https://github.com/riga/jsonrpyc) (newline only). Candidates include
+   [mburkard/openrpc](https://gitlab.com/mburkard/openrpc).
 
 This stays `proposed` until the project name & Python library are settled.
 

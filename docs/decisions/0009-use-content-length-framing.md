@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-13
 decision-makers: Brad Jones
 tags:
@@ -29,15 +29,28 @@ should we use?
 
 ## Decision Outcome
 
-Proposed option: "Content-Length headers", as this is believed to be the framing all the candidate libraries support.
+Chosen option: "Content-Length headers", because both chosen libraries support it natively & it is the framing LSP has
+proven. The Python library must support it too, or leave framing to the generated bindings.
 
-This stays `proposed` until each library chosen in ADR-0008 is confirmed to support it.
+It is declared as `framing: content-length` in each document's `protocol` object
+([ADR-0014](0014-describe-the-protocol-in-a-top-level-object.md)).
 
 ### Consequences
 
 - Good, because it is the framing LSP uses, so it is well known & proven.
 - Good, because message bodies may contain newlines.
+- Bad, because it rules out Python libraries that only frame by newline, such as riga/jsonrpyc.
 
 ### Confirmation
 
-Confirm that sourcegraph/jsonrpc2, vscode-jsonrpc & the chosen Python library all support Content-Length framing.
+The bindings' tests exchange messages with each other across languages over stdio.
+
+## More Information
+
+Accepted after checking each library's source:
+
+| Library                    | Content-Length                   | Newline delimited                 |
+| -------------------------- | -------------------------------- | --------------------------------- |
+| Go: sourcegraph/jsonrpc2   | Yes, `VSCodeObjectCodec`         | Yes, the plain object stream      |
+| TypeScript: vscode-jsonrpc | Yes, its default reader & writer | No, it would need a custom reader |
+| Python: riga/jsonrpyc      | No                               | Yes, & only newline               |

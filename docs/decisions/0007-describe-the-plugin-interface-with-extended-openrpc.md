@@ -89,6 +89,7 @@ published as an alternative standard.
 
 ## More Information
 
-Still to be explored: how to describe the transport (eg: `stdio`), serialization (eg: JSON, msgpack, flatbuffers) &
-message framing. One idea is a new `protocol` block; another is to use OpenRPC's existing `servers` block. See
+How a document describes its transport, serialization & message framing is decided in
+[ADR-0014](0014-describe-the-protocol-in-a-top-level-object.md), & the `_meta` member reserved in every method's params
+in [ADR-0015](0015-carry-trace-context-in-a-reserved-meta-parameter.md). See
 [the origin story](../origin-story.md#openrpc-with-tweaks) for the draft example.

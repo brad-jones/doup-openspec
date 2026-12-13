@@ -65,3 +65,8 @@ the protocol plugins already speak, without losing anything written to stderr.
 
 - Good, because no protocol change is needed.
 - Bad, because every plugin & third party tool must agree on a line format, & anything else must be guessed at.
+
+## More Information
+
+Trace context is now carried into plugins, so `host.log` notifications can be attached to the right call, see
+[ADR-0015](0015-carry-trace-context-in-a-reserved-meta-parameter.md). Plugins still create no spans of their own.
