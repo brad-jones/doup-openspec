@@ -22,7 +22,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0005](0005-plugins-access-secrets-only-through-a-proxy.md)         | Plugins access secrets only through a proxy                                | accepted |
 | [0006](0006-share-one-proxy-across-plugins.md)                      | Share one proxy across all plugins                                         | accepted |
 | [0007](0007-describe-the-plugin-interface-with-extended-openrpc.md) | Describe the plugin interface with an extended OpenRPC                     | accepted |
-| [0008](0008-generate-plugin-bindings-with-our-own-generator.md)     | Generate plugin bindings with our own generator                            | proposed |
+| [0008](0008-generate-plugin-bindings-with-our-own-generator.md)     | Generate plugin bindings with our own generator                            | accepted |
 | [0009](0009-use-content-length-framing.md)                          | Use Content-Length framing for JSON-RPC messages                           | accepted |
 | [0010](0010-script-plugins-declare-dependencies-inline.md)          | Script plugins declare their dependencies inline                           | accepted |
 | [0011](0011-log-with-slog-and-trace-with-opentelemetry.md)          | Log with slog & trace with OpenTelemetry, exported only when configured    | accepted |
@@ -35,5 +35,4 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 
 Decisions not yet made, to be settled (with the `adr` skill) & recorded here:
 
-- **Python bindings:** which JSON-RPC library to wrap; it must support Content-Length framing or leave framing to the
-  bindings, see [ADR-0008](0008-generate-plugin-bindings-with-our-own-generator.md).
+- None at the moment.
