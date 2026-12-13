@@ -236,8 +236,9 @@ sorted map keys & a trailing newline. YAML SHALL be written in block style with 
 
 ### Requirement: Errors never contain config values
 
-No error message SHALL contain a config value, since any value may be a secret. Errors SHALL say where the problem is
-(the file & a JSON pointer, or an env var name) & SHALL be distinguishable by kind so callers can act on them.
+No error message SHALL contain a config value, since any value may be a secret. File paths (eg: a `key_path` or a script
+plugin's path) & network rules are never secret, so errors MAY name them. Errors SHALL say where the problem is (the
+file & a JSON pointer, or an env var name) & SHALL be distinguishable by kind so callers can act on them.
 
 #### Scenario: Schema error hides the value
 

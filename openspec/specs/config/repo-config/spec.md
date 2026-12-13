@@ -1,0 +1,216 @@
+# config/repo-config Specification
+
+## Purpose
+
+Defines the repo config (`doup.*`), which sits in each repo being updated. It says which platform plugin opens pull
+requests, which ecosystem plugins update dependencies, & what config, secrets & network each plugin gets.
+
+## Requirements
+
+### Requirement: Platform & ecosystem plugins
+
+A repo config SHALL have exactly one `platform` plugin & at least one plugin in `ecosystems`. Each plugin SHALL have a
+`use` (see the plugin-references capability) & optional `with` & `network`.
+
+#### Scenario: No ecosystems
+
+- **WHEN** a repo config has a `platform` & `ecosystems: []`
+- **THEN** loading fails with a schema error at `/ecosystems`
+
+#### Scenario: Plugins in order
+
+- **WHEN** a repo config's plugins are listed
+- **THEN** the platform comes first, then each ecosystem in the order written
+
+### Requirement: Plugin config
+
+A plugin's `with` SHALL be a free-form object handed to the plugin as is. The plugin, not doup, validates it.
+
+#### Scenario: Nested plugin config
+
+- **WHEN** a plugin has `with: { registries: [{ url: https://x }] }`
+- **THEN** the config is valid & the plugin's `with` holds that value unchanged
+
+### Requirement: Shared plugin config
+
+A top-level `with` SHALL be shared by every plugin. In the merged view, it is merged into the `with` of the platform &
+of each ecosystem. The merge SHALL be shallow: a plugin's own key replaces the shared key whole, even when both values
+are objects.
+
+#### Scenario: Shared key applied
+
+- **GIVEN** top-level `with: { github_token: a }` & a plugin with no `with`
+- **WHEN** the config is loaded
+- **THEN** that plugin's merged `with` is `{ github_token: a }`
+
+#### Scenario: Shallow merge
+
+- **GIVEN** top-level `with: { opts: { a: 1, b: 2 } }` & a plugin with `with: { opts: { a: 3 } }`
+- **WHEN** the config is loaded
+- **THEN** that plugin's merged `opts` is `{ a: 3 }`
+
+### Requirement: Secret references
+
+A string in `with` SHALL be able to reference a bot config secret as `${secret:NAME}`, anywhere in the string & any
+number of times. `NAME` SHALL match `[a-z][a-z0-9_]*`, & `$${secret:` SHALL give a literal `${secret:`. Loading SHALL
+keep references as written in both views. Only the repo config treats `${secret:` as special.
+
+#### Scenario: Reference kept on load
+
+- **WHEN** a plugin has `with: { auth: "Bearer ${secret:github_token}" }`
+- **THEN** both views hold `Bearer ${secret:github_token}`
+
+#### Scenario: Malformed reference
+
+- **WHEN** a plugin has `with: { t: "${secret:Bad-Name}" }`
+- **THEN** loading fails with an error naming where the reference is
+
+#### Scenario: Not special in the bot config
+
+- **WHEN** a bot config value contains `${secret:x}`
+- **THEN** it is kept as plain text
+
+### Requirement: Env vars can't inject secret references
+
+When an `${env:...}` reference or a `DOUP_REPO_*` var puts an env var's value into a repo config, any `${secret:` in
+that value SHALL be escaped. An env var's value can then never be read as a secret reference.
+
+#### Scenario: Smuggled reference
+
+- **GIVEN** `X='${secret:github_token}'` & a plugin with `with: { t: "${env:X}" }`
+- **WHEN** the config is loaded
+- **THEN** the merged `t` is the literal text `${secret:github_token}`, not a reference
+
+### Requirement: Secret references must exist
+
+A repo config SHALL be checked against the bot config it runs under. Loading SHALL fail when:
+
+- a `${secret:NAME}` reference names a secret the bot config doesn't define;
+- a plugin with `network: false` references any secret.
+
+Both errors SHALL name the plugin & where the reference is.
+
+#### Scenario: Unknown secret
+
+- **GIVEN** a bot config with no `npm_token` secret
+- **WHEN** a repo config references `${secret:npm_token}`
+- **THEN** loading fails with an error naming the plugin & `npm_token`
+
+#### Scenario: Secret without network
+
+- **WHEN** a plugin with `network: false` references `${secret:github_token}`
+- **THEN** loading fails with an error saying secrets need network access
+
+### Requirement: Env vars a repo config may reference
+
+In bot mode, a repo config's `${env:...}` references SHALL only read the vars the bot config's `repo_env` allows. A
+reference to any other var SHALL use its default if it has one, & otherwise fail. A var that is not allowed SHALL never
+be read. In local mode, a repo config may reference any var.
+
+#### Scenario: Var not allowed, no default
+
+- **GIVEN** `repo_env: [GITHUB_API_URL]`
+- **WHEN** a repo config references `${env:AWS_SECRET_ACCESS_KEY}`
+- **THEN** loading fails with an error saying the var is not allowed
+
+#### Scenario: Var not allowed, with default
+
+- **GIVEN** `repo_env` is empty & `FOO=bar` is set
+- **WHEN** a repo config has `${env:FOO:-x}`
+- **THEN** the merged value is `x`
+
+### Requirement: Plugin network access
+
+A plugin's `network` SHALL be one of:
+
+- left out, or `true`: the default, every public destination, with the proxy cache on;
+- `false`: no network at all;
+- an object with optional `allow` & `deny` network rules & `cache` (default `true`).
+
+Every rule SHALL be checked as in the bot config.
+
+#### Scenario: Network off
+
+- **WHEN** a plugin has `network: false`
+- **THEN** that plugin's network access is none
+
+#### Scenario: Allow list
+
+- **WHEN** a plugin has `network: { allow: [registry.npmjs.org] }`
+- **THEN** that plugin's allow list is `registry.npmjs.org` & its cache is on
+
+### Requirement: Plugin names
+
+Each plugin SHALL have a short name that doesn't change with its version. A plugin with an `id` SHALL be named by its
+`id`. Otherwise its name SHALL be derived from its `use`:
+
+- an official plugin: its short name, eg: `bun`;
+- a script plugin: its file name without the extension;
+- any other image: its repository without the registry, with `/` turned into `-`.
+
+#### Scenario: Named by id
+
+- **WHEN** a plugin has `id: npm-frontend` & `use: npm`
+- **THEN** its name is `npm-frontend`
+
+#### Scenario: Official plugin name
+
+- **WHEN** a plugin's `use` is `bun@^1` or `ghcr.io/brad-jones/doup-openspec/ecosystem-bun:1.2.3`
+- **THEN** its name is `bun`
+
+#### Scenario: Third-party image name
+
+- **WHEN** a plugin's `use` is `ghcr.io/acme/doup-npm:1.0.0`
+- **THEN** its name is `acme-doup-npm`
+
+#### Scenario: Script plugin name
+
+- **WHEN** a plugin's `use` is `./.doup/ecosystems/apm.ts`
+- **THEN** its name is `apm`
+
+### Requirement: Plugin ids
+
+Any plugin MAY have an `id`, matching `[a-z][a-z0-9-]*`. No two plugins in a repo config SHALL have the same `id`, & an
+`id` SHALL NOT equal the name of another plugin. Either failure SHALL name both plugins.
+
+#### Scenario: Two ids for the same plugin
+
+- **GIVEN** two ecosystems with `use: regex-replace`, different `with` & the ids `plugin1` & `plugin2`
+- **WHEN** the config is loaded
+- **THEN** it is valid & their names are `plugin1` & `plugin2`
+
+#### Scenario: Duplicate id
+
+- **WHEN** two plugins both have `id: npm`
+- **THEN** loading fails with an error naming both plugins
+
+#### Scenario: id clashes with a derived name
+
+- **WHEN** one plugin has `use: bun` & another has `id: bun`
+- **THEN** loading fails with an error naming both plugins
+
+#### Scenario: Invalid id
+
+- **WHEN** a plugin has `id: My_Plugin`
+- **THEN** loading fails with a schema error
+
+### Requirement: The same plugin may be used more than once
+
+A repo config SHALL accept the same `use` more than once, eg: a generic plugin configured differently by each `with`.
+Without ids, such plugins share a derived name.
+
+#### Scenario: Repeated plugin without ids
+
+- **GIVEN** two ecosystems with `use: regex-replace`, different `with` & no `id`
+- **WHEN** the config is loaded
+- **THEN** it is valid & both are named `regex-replace`
+
+### Requirement: Where the lock file lives
+
+The lock file of a repo config loaded from a file SHALL be `doup.lock` in the same directory. A repo config with no file
+has no lock file.
+
+#### Scenario: Lock path
+
+- **WHEN** the repo config is loaded from `/repo/doup.yaml`
+- **THEN** its lock file is `/repo/doup.lock`

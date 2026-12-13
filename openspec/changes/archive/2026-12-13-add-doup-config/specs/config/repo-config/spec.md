@@ -123,7 +123,7 @@ be read. In local mode, a repo config may reference any var.
 
 A plugin's `network` SHALL be one of:
 
-- left out: the default, every public destination, with the proxy cache on;
+- left out, or `true`: the default, every public destination, with the proxy cache on;
 - `false`: no network at all;
 - an object with optional `allow` & `deny` network rules & `cache` (default `true`).
 
