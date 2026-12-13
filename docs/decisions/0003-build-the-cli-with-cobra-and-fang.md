@@ -34,5 +34,5 @@ experience (styled help, errors, version & completion handling) on top of it.
 
 - Good, because cobra is mature & widely understood.
 - Good, because fang gives a polished experience with little effort.
-- Neutral, because cobra's context support is the likely hook for logging & tracing, which is still to be explored (see
-  <https://cobra.dev/docs/how-to-guides/context-and-tracing/>).
+- Neutral, because cobra's context support is the hook for logging & tracing, see
+  [ADR-0011](0011-log-with-slog-and-trace-with-opentelemetry.md).
