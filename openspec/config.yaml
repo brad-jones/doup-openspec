@@ -1,5 +1,22 @@
 schema: spec-driven
 
+context: |
+  Architecture decisions are recorded as MADR ADRs in docs/decisions/, indexed by docs/decisions/README.md.
+  Read the relevant ADRs before planning a change. Do not contradict an accepted ADR; supersede it with the adr skill.
+
+rules:
+  specs:
+    - Keep technology choices (languages, libraries, protocols) out of specs; they belong in ADRs
+  design:
+    - Record decisions that outlive this change or span capabilities as ADRs with the adr skill
+    - Link to ADRs from design.md rather than restating their decisions
+    - If the change settles an open question or a proposed ADR in docs/decisions/README.md, update that ADR or record a new one
+
+operations:
+  archive:
+    guidance:
+      - Before archiving, check that lasting decisions in design.md are recorded as ADRs and that the ADR index is current
+
 # Project context (optional)
 # Add only constraints that should guide OpenSpec artifacts and workflows.
 # Include constraints an agent cannot infer by reading the code.
