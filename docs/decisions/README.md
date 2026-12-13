@@ -12,24 +12,27 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 
 ## Decisions
 
-| ADR                                                                 | Title                                                                      | Status   |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------- |
-| [0000](0000-record-decisions-with-madr-alongside-openspec.md)       | Record architecture decisions with MADR alongside OpenSpec                 | accepted |
-| [0001](0001-build-the-host-in-go.md)                                | Build the doup host in Go                                                  | accepted |
-| [0002](0002-plugins-are-oci-containers-speaking-json-rpc.md)        | Plugins are OCI containers speaking JSON-RPC 2.0 over stdio                | accepted |
-| [0003](0003-build-the-cli-with-cobra-and-fang.md)                   | Build the CLI with cobra & fang                                            | accepted |
-| [0004](0004-container-runtime-behind-a-strategy.md)                 | Run containers through a pluggable runtime strategy                        | accepted |
-| [0005](0005-plugins-access-secrets-only-through-a-proxy.md)         | Plugins access secrets only through a proxy                                | accepted |
-| [0006](0006-share-one-proxy-across-plugins.md)                      | Share one proxy across all plugins                                         | accepted |
-| [0007](0007-describe-the-plugin-interface-with-extended-openrpc.md) | Describe the plugin interface with an extended OpenRPC                     | accepted |
-| [0008](0008-generate-plugin-bindings-with-our-own-generator.md)     | Generate plugin bindings with our own generator                            | accepted |
-| [0009](0009-use-content-length-framing.md)                          | Use Content-Length framing for JSON-RPC messages                           | accepted |
-| [0010](0010-script-plugins-declare-dependencies-inline.md)          | Script plugins declare their dependencies inline                           | accepted |
-| [0011](0011-log-with-slog-and-trace-with-opentelemetry.md)          | Log with slog & trace with OpenTelemetry, exported only when configured    | accepted |
-| [0012](0012-plugins-log-through-a-host-log-notification.md)         | Plugins log through a host.log notification, with stderr as a fallback     | accepted |
-| [0013](0013-replace-and-scrub-secrets-in-bodies-as-a-stream.md)     | The proxy replaces & scrubs secrets in bodies, as a stream                 | accepted |
-| [0014](0014-describe-the-protocol-in-a-top-level-object.md)         | Describe transport, framing & serialization in a top-level protocol object | accepted |
-| [0015](0015-carry-trace-context-in-a-reserved-meta-parameter.md)    | Carry trace context into plugins in a reserved _meta parameter             | accepted |
+| ADR                                                                 | Title                                                                                  | Status   |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------- |
+| [0000](0000-record-decisions-with-madr-alongside-openspec.md)       | Record architecture decisions with MADR alongside OpenSpec                             | accepted |
+| [0001](0001-build-the-host-in-go.md)                                | Build the doup host in Go                                                              | accepted |
+| [0002](0002-plugins-are-oci-containers-speaking-json-rpc.md)        | Plugins are OCI containers speaking JSON-RPC 2.0 over stdio                            | accepted |
+| [0003](0003-build-the-cli-with-cobra-and-fang.md)                   | Build the CLI with cobra & fang                                                        | accepted |
+| [0004](0004-container-runtime-behind-a-strategy.md)                 | Run containers through a pluggable runtime strategy                                    | accepted |
+| [0005](0005-plugins-access-secrets-only-through-a-proxy.md)         | Plugins access secrets only through a proxy                                            | accepted |
+| [0006](0006-share-one-proxy-across-plugins.md)                      | Share one proxy across all plugins                                                     | accepted |
+| [0007](0007-describe-the-plugin-interface-with-extended-openrpc.md) | Describe the plugin interface with an extended OpenRPC                                 | accepted |
+| [0008](0008-generate-plugin-bindings-with-our-own-generator.md)     | Generate plugin bindings with our own generator                                        | accepted |
+| [0009](0009-use-content-length-framing.md)                          | Use Content-Length framing for JSON-RPC messages                                       | accepted |
+| [0010](0010-script-plugins-declare-dependencies-inline.md)          | Script plugins declare their dependencies inline                                       | accepted |
+| [0011](0011-log-with-slog-and-trace-with-opentelemetry.md)          | Log with slog & trace with OpenTelemetry, exported only when configured                | accepted |
+| [0012](0012-plugins-log-through-a-host-log-notification.md)         | Plugins log through a host.log notification, with stderr as a fallback                 | accepted |
+| [0013](0013-replace-and-scrub-secrets-in-bodies-as-a-stream.md)     | The proxy replaces & scrubs secrets in bodies, as a stream                             | accepted |
+| [0014](0014-describe-the-protocol-in-a-top-level-object.md)         | Describe transport, framing & serialization in a top-level protocol object             | accepted |
+| [0015](0015-carry-trace-context-in-a-reserved-meta-parameter.md)    | Carry trace context into plugins in a reserved _meta parameter                         | accepted |
+| [0016](0016-describe-config-files-with-json-schema.md)              | Describe config files with JSON Schema, as snake_case JSON or YAML                     | proposed |
+| [0017](0017-reference-plugins-by-image-with-ranges-after-at.md)     | Reference plugins by OCI image, with npm style ranges after `@`, pinned by a lock file | accepted |
+| [0018](0018-keep-config-and-proxy-uncoupled.md)                     | Keep doup_config & doup_proxy uncoupled, sharing only leaf modules                     | accepted |
 
 ## Open Questions
 
