@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-13
+date: 2026-12-14
 decision-makers: Brad Jones
 tags:
   - plugins
@@ -36,8 +36,9 @@ trace context reach plugins?
 Chosen option: "A reserved `_meta` member of `params`", because it works with every JSON-RPC library, it follows MCP's
 convention & it gives the host what it needs to correlate plugin logs today.
 
-- Every request & notification may carry `params._meta`, an object of protocol metadata. Methods never declare it
-  themselves; the extended OpenRPC reserves it for every method, & the bindings generator adds it.
+- Every request & notification whose params are passed by name (a JSON object) may carry `params._meta`, an object of
+  protocol metadata. Methods never declare it themselves; the extended OpenRPC reserves the name in every method's
+  params, & the bindings generator adds it.
 - The host sends `_meta.traceparent` & `_meta.tracestate` ([W3C Trace Context](https://www.w3.org/TR/trace-context/)) on
   every request.
 - The SDKs keep `_meta` in the context of the call being handled, & copy its trace context onto the `host.log`
@@ -49,8 +50,9 @@ convention & it gives the host what it needs to correlate plugin logs today.
 - Good, because plugin logs are attached to the right call, even with calls running concurrently.
 - Good, because plugins that ignore `_meta` are unaffected.
 - Good, because if plugins create spans later, the trace context they need is already there.
-- Bad, because every method must take its params by name (`paramStructure: by-name`), as `_meta` can't be added to
-  positional params. doup's interfaces already do.
+- Bad, because `_meta` can't be added to positional params, so a call passing its params by position carries no trace
+  context. The extended OpenRPC still allows `by-position` & `either`, but doup's own interfaces always use
+  `paramStructure: by-name`.
 - Bad, because `_meta` is a reserved name that a method's own params can't use.
 
 ## Pros and Cons of the Options
