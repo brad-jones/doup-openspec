@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-13
+date: 2026-12-14
 decision-makers: Brad Jones
 tags:
   - plugins
@@ -25,18 +25,26 @@ should the host run containers?
 
 - Call the Docker daemon directly
 - Use goccy/go-linux only
-- A `doup_container` abstraction using the strategy pattern
+- A `doup_sandbox` abstraction using the strategy pattern
 
 ## Decision Outcome
 
-Chosen option: "A `doup_container` abstraction using the strategy pattern", because it ships with the well understood
+Chosen option: "A `doup_sandbox` abstraction using the strategy pattern", because it ships with the well understood
 Docker daemon by default, while keeping a second implementation backed by goccy/go-linux possible.
+
+Its API is **intent based**: callers say what they want, never how. They don't get docker ids, networks or types. A
+runtime, opened with a strategy, starts at most one **gateway** (doup's proxy, the only container with a route out). It
+creates a **sandbox** per plugin, an isolated network that only the gateway can be reached from. In a sandbox, a
+container is either **started** (a long running plugin, its stdio attached) or **run** to completion (a tool). The
+strategy interface is internal: a front end shared by every strategy does validation, hardening policy, tracing & runs
+to completion, so a strategy only implements primitives.
 
 ### Consequences
 
 - Good, because the rest of the host is decoupled from the container runtime.
 - Good, because it builds on
-  [doup-go's doup_container](https://github.com/brad-jones/doup-go/tree/master/projects/doup_container).
+  [doup-go's doup_container](https://github.com/brad-jones/doup-go/tree/master/projects/doup_container), reshaped for
+  [ADR-0006](0006-share-one-proxy-across-plugins.md)'s one shared proxy: doup-go gave each sandbox a gateway of its own.
 - Bad, because the abstraction must be kept to what every strategy can support.
 
 ## Pros and Cons of the Options
@@ -50,3 +58,9 @@ Docker daemon by default, while keeping a second implementation backed by goccy/
 
 - Good, because it may remove the need for a daemon.
 - Bad, because it is too new to bet doup on alone.
+
+## More Information
+
+Amended while planning the `add-doup-sandbox` OpenSpec change (see its `design.md`): the abstraction was first named
+`doup_container`. It became `doup_sandbox`, with the intent based API above, because most of what it does is isolate
+plugins rather than merely run containers.

@@ -43,8 +43,11 @@ The proxy must also enforce these safeguards, which doup-bun lacked:
    session by the proxy address a connection arrived on alone. Linux accepts a packet for any of its addresses on any
    interface, so a plugin able to send raw packets can reach the proxy's address on another plugin's network. Checking
    that the peer is on the same network as that address stops this without relying on the host's firewall.
-2. **Plugin containers, & the containers they run, drop all Linux capabilities by default**, & always `NET_RAW`, so they
-   can't send raw packets at all.
+2. **Plugin containers, & the containers they run, drop all Linux capabilities by default**, & can never be granted
+   `NET_RAW` or `NET_ADMIN`, nor run privileged. So they can't send raw packets, or change their own addresses & routes.
+   With `NET_ADMIN`, a container could add an address in another plugin's network to its own interface & a route to the
+   proxy's address there. The proxy would then see both addresses on that network, & safeguard 1's peer check would
+   pass.
 3. **A response to a request that carries a secret is only ever served to requests carrying the same secret, & is never
    stored when it echoes one.** The response cache is shared between plugins, so a response obtained with one plugin's
    secret must never be served to a plugin that doesn't hold that secret, & a response that echoes a secret must never
@@ -59,7 +62,7 @@ The proxy must also enforce these safeguards, which doup-bun lacked:
 - Bad, because isolation between plugins is enforced by the proxy, so it must stay covered by cross session tests.
 - Bad, because a response to a request that carries a secret is only cached per credential, so it is fetched upstream
   for every other secret, & always when it echoes a secret.
-- Neutral, because a tool that needs a capability must be granted it explicitly (never `NET_RAW`).
+- Neutral, because a tool that needs a capability must be granted it explicitly (never `NET_RAW` or `NET_ADMIN`).
 
 ### Confirmation
 
@@ -71,8 +74,8 @@ The proxy's tests cover two sessions sharing one proxy, showing that:
   & is never stored when it echoes one;
 - the proxy refuses to forward to any of its own addresses.
 
-An end to end test runs a plugin container that tries to open a raw socket & to spoof a connection to the proxy's
-address on another plugin's network, & checks both fail.
+An end to end test runs a plugin container that tries to open a raw socket, to add an address in another plugin's
+network or a route to it, & to connect to the proxy's address on that network, & checks all of them fail.
 
 ## Pros and Cons of the Options
 
@@ -119,3 +122,8 @@ secret is never stored.
 The `add-doup-proxy` change covers safeguards 1, 3 & 4 with in-process tests over several local addresses. The end to
 end test with real containers (a raw socket & a spoofed connection) lands with the container runtime change, as does
 safeguard 2.
+
+Safeguard 2 was amended while planning that change, `add-doup-sandbox` (see its `design.md`, D4): it first only named
+`NET_RAW`, but `NET_ADMIN` allows the same attack without raw sockets, by giving a container another network's address.
+`SYS_ADMIN` was considered too & left grantable: changing an existing network namespace needs `NET_ADMIN` in the user
+namespace that owns it. `add-doup-sandbox` lands safeguard 2 & the end to end test.
