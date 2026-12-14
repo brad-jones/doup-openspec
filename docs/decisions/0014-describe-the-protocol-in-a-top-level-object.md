@@ -86,3 +86,7 @@ JSON-RPC 2.0 is defined in terms of JSON.
 For `http`, a `framing: none` value, or reusing `content-length` for HTTP's own header, was rejected: either would only
 restate what HTTP already does. Imports over HTTP (eg: the peer also serving a URL, or server-sent events) are left out
 until needed. The wire format of each value is defined in `projects/doup_openrpc/SPEC.md`.
+
+Each `doup_bindgen` target may support only a subset of the protocol values, & refuses a document that needs others. No
+target supports `transport: http` yet; it is added when something needs it. See
+[ADR-0021](0021-generated-bindings-import-a-per-language-runtime-library.md).

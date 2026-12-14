@@ -76,3 +76,7 @@ concept (not kept): a Go host using sourcegraph/jsonrpc2's Content-Length codec 
 pygls inline, in the `astral-sh/uv` image ([ADR-0010](0010-script-plugins-declare-dependencies-inline.md)). Two
 concurrent host calls each called back into the host & sent `host.log` notifications; each call's `_meta.traceparent`
 came back on its own logs, & non-ASCII text & newlines survived the framing.
+
+Generated bindings import a hand-written runtime library per language
+([ADR-0021](0021-generated-bindings-import-a-per-language-runtime-library.md)), & schemas become native types through
+our own mapper ([ADR-0022](0022-map-json-schema-to-native-types-with-our-own-mapper.md)).
