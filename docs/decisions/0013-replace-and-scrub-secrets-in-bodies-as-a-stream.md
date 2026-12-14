@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-13
+date: 2026-12-14
 decision-makers: Brad Jones
 tags:
   - security
@@ -87,5 +87,26 @@ bounded memory.
 
 ## More Information
 
-Extends [ADR-0005](0005-plugins-access-secrets-only-through-a-proxy.md). Responses to requests that carry a secret are
-never cached ([ADR-0006](0006-share-one-proxy-across-plugins.md)), so scrubbed bodies never reach the shared cache.
+Extends [ADR-0005](0005-plugins-access-secrets-only-through-a-proxy.md). A response in which the proxy scrubbed a secret
+is never stored in the shared cache ([ADR-0006](0006-share-one-proxy-across-plugins.md), safeguard 3), so scrubbed
+bodies never reach it.
+
+Refined while planning the `add-doup-proxy` OpenSpec change (design D8):
+
+- **URLs:** placeholders are also swapped in request URLs, in the path & query, where each is replaced by the value
+  escaped for its part (`url.PathEscape` or `url.QueryEscape`). Placeholders only hold `[A-Za-z0-9_]`, so they are never
+  percent-encoded themselves. The host & fragment are never touched.
+- **Never over plain HTTP to a public address.** Placeholders in a request's headers or URL are refused there, as anyone
+  on the way could read the secret. A body can't be refused before it's read, so its placeholders are left as they are
+  instead, & the request is sent with them.
+- **Request bodies only swap placeholders as written.** A placeholder's URL & JSON escaped forms are the placeholder
+  itself, but its base64 encoding isn't a fixed string: the characters at each end carry bits of the neighbouring bytes,
+  & when the value's length differs from the placeholder's, every character after it in the run shifts. Injecting a
+  working credential means decoding, replacing & re-encoding the whole base64 run, which is cheap in a short header but
+  unbounded in a body. Buffering each run was rejected as it breaks the rule that a body is never held in memory;
+  re-encoding runs as a stream, guessing where they start & end, was rejected as a wrong guess silently corrupts bodies
+  that hold no secret; & swapping only the encoded "core" was rejected as the edge characters would still corrupt the
+  credential. A base64 encoded placeholder in a request body is passed on unchanged, & a plugin needing an encoded
+  secret puts it in a header (eg: `Authorization: Basic`).
+- **Responses don't share the problem**, as scrubbing only has to destroy the secret, not produce a working one, so
+  swapping the core of each base64 alignment is enough there.

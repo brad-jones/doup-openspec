@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-13
+date: 2026-12-14
 decision-makers: Brad Jones
 tags:
   - security
@@ -45,8 +45,10 @@ The proxy must also enforce these safeguards, which doup-bun lacked:
    that the peer is on the same network as that address stops this without relying on the host's firewall.
 2. **Plugin containers, & the containers they run, drop all Linux capabilities by default**, & always `NET_RAW`, so they
    can't send raw packets at all.
-3. **Responses to requests that carry a secret are never cached.** The response cache is shared between plugins, so a
-   response obtained with one plugin's secret, which may even echo the secret, must never be served to another.
+3. **A response to a request that carries a secret is only ever served to requests carrying the same secret, & is never
+   stored when it echoes one.** The response cache is shared between plugins, so a response obtained with one plugin's
+   secret must never be served to a plugin that doesn't hold that secret, & a response that echoes a secret must never
+   be stored at all.
 4. **The proxy never connects to any of its own addresses**, whatever a session's network rules allow, so it can't be
    made to forward a request into another session.
 
@@ -55,7 +57,8 @@ The proxy must also enforce these safeguards, which doup-bun lacked:
 - Good, because only one proxy container runs per doup invocation.
 - Good, because isolation holds whatever container runtime is used, not just Docker with its default firewall.
 - Bad, because isolation between plugins is enforced by the proxy, so it must stay covered by cross session tests.
-- Bad, because responses to requests that carry a secret are always fetched upstream, never from the cache.
+- Bad, because a response to a request that carries a secret is only cached per credential, so it is fetched upstream
+  for every other secret, & always when it echoes a secret.
 - Neutral, because a tool that needs a capability must be granted it explicitly (never `NET_RAW`).
 
 ### Confirmation
@@ -64,7 +67,8 @@ The proxy's tests cover two sessions sharing one proxy, showing that:
 
 - each connection is attributed to the session of its network, & one with a peer from another network is refused;
 - a plugin sending another plugin's placeholder sends it as is, never the other plugin's secret;
-- a response to a request that carried a secret is never served from the cache;
+- a response to a request that carried a secret is only ever served from the cache to requests carrying the same secret,
+  & is never stored when it echoes one;
 - the proxy refuses to forward to any of its own addresses.
 
 An end to end test runs a plugin container that tries to open a raw socket & to spoof a connection to the proxy's
@@ -104,3 +108,14 @@ with throwaway proof of concept tests & containers, which were not kept:
   rules.
 - **The proxy calling itself:** asking the proxy to forward to its own address on another network was refused, but only
   as a side effect of it forwarding in origin-form & denying non-public addresses by default, hence safeguard 4.
+
+Safeguard 3 was amended while planning the `add-doup-proxy` OpenSpec change (design D14). It first said responses to
+requests that carry a secret are never cached. But the leak found above was a **shared entry** that every session could
+read, not caching itself, & authenticated `GET`s need caching, eg: GitHub's API, where the token is there to raise rate
+limits & a revalidation answered `304` is close to free. So the cache is partitioned by credential instead: an entry
+obtained with secrets only ever answers requests carrying the same secrets, & a response in which the proxy scrubbed a
+secret is never stored.
+
+The `add-doup-proxy` change covers safeguards 1, 3 & 4 with in-process tests over several local addresses. The end to
+end test with real containers (a raw socket & a spoofed connection) lands with the container runtime change, as does
+safeguard 2.

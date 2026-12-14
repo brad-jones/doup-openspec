@@ -37,6 +37,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0020](0020-keep-git-credentials-off-disk-and-out-of-arguments.md)       | Keep git credentials off disk & out of process arguments                               | accepted |
 | [0021](0021-generated-bindings-import-a-per-language-runtime-library.md) | Generated bindings import a per-language runtime library                               | accepted |
 | [0022](0022-map-json-schema-to-native-types-with-our-own-mapper.md)      | Map JSON Schema to native types with our own mapper, falling back to raw JSON          | accepted |
+| [0023](0023-control-the-proxy-with-json-rpc-over-its-stdio.md)           | Control the proxy with JSON-RPC over its stdio, described in extended OpenRPC          | accepted |
 
 ## Open Questions
 

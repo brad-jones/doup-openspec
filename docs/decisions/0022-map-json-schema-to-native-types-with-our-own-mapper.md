@@ -36,12 +36,13 @@ has no natural type?
 
 Chosen option: "Our own target-neutral mapper over a documented subset, falling back to raw JSON".
 
-- The generator builds a target-neutral model of the types: scalar, list, map, record, string enum, any, raw JSON,
-  nullable & named. Each target's emitter turns it into native types.
+- The generator builds a target-neutral model of the types: scalar, list, map, record, string enum, tagged union, null,
+  any, raw JSON, nullable & named. Each target's emitter turns it into native types.
 - The supported subset is the one listed in the `bindings/types` spec: scalar types; nullable types, through a type list
   with `null` or an `anyOf`/`oneOf` with `{ type: null }`; arrays; objects with `properties`, as records; objects
-  without, as maps; string enums & consts; `$ref`s to schema components; `allOf` of exactly one schema; & `true`/`{}` as
-  any JSON value. Validation keywords, eg: `pattern` or `minimum`, don't change types.
+  without, as maps; string enums & consts; `$ref`s to schema components; `allOf` of exactly one schema; `true`/`{}` as
+  any JSON value; `type: null`, `const: null` & `enum: [null]` as null; & tagged unions, a `oneOf`/`anyOf` of objects
+  told apart by a required string `const` property. Validation keywords, eg: `pattern` or `minimum`, don't change types.
 - A schema outside the subset becomes a raw JSON value, eg: Go's `json.RawMessage`, & the generator warns, naming the
   schema's JSON pointer. It never fails generation.
 - The subset may grow, eg: with tagged unions, without a new ADR. The `bindings/types` spec says what it is.
@@ -87,3 +88,7 @@ types generated from a fixture that uses every row & a fallback.
 
 Recorded while planning the `add-doup-bindgen` OpenSpec change (designs D6 & D7). The runtime the generated types are
 used with is [ADR-0021](0021-generated-bindings-import-a-per-language-runtime-library.md).
+
+Tagged unions were added to the subset by the `add-doup-proxy` OpenSpec change (design D12), as the proxy's secrets (a
+value or an OIDC credential, itself one of five providers) need them. The same change added null-only schemas, as some
+of the proxy's requests, eg: `sessions.close`, have a result that is always `null`.
