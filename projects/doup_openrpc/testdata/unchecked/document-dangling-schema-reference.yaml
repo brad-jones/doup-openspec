@@ -1,0 +1,19 @@
+# expect: /exports/0/result/schema/properties/dependency/$ref
+openrpc: "2.0.0-rc1"
+info:
+  title: Fixture
+  version: 1.0.0
+protocol:
+  transport: stdio
+  framing: content-length
+  serialization: json
+exports:
+  - name: firstDep
+    params: []
+    result:
+      name: result
+      schema:
+        type: object
+        properties:
+          dependency:
+            $ref: "#/components/schemas/Missing"

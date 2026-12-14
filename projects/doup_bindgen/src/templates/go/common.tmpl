@@ -1,0 +1,79 @@
+{{- define "header" -}}
+{{.Header}}
+
+package {{.Package}}
+{{if .Imports}}
+import (
+{{- range .Imports}}
+{{if .}}	{{.}}{{end}}
+{{- end}}
+)
+{{end}}
+{{- end}}
+
+{{- define "doc"}}{{range .}}{{.}}
+{{end}}{{end}}
+
+{{- define "type"}}
+{{template "doc" .Doc -}}
+{{if eq .Kind "struct" -}}
+type {{.Name}} struct {
+{{- range .Fields}}
+{{- range .Doc}}
+	{{.}}
+{{- end}}
+	{{.Name}} {{.Type}} `{{.Tag}}`
+{{- end}}
+}
+{{- else if eq .Kind "enum" -}}
+type {{.Name}} string
+
+// The values of {{.Name}}.
+const (
+{{- range .Consts}}
+	{{.Name}} {{$.Name}} = {{.Value}}
+{{- end}}
+)
+{{- else if eq .Kind "alias" -}}
+type {{.Name}} = {{.Underlying}}
+{{- else -}}
+type {{.Name}} {{.Underlying}}
+{{- end}}
+{{end}}
+
+{{- define "entry"}}
+			{
+				Name:           {{.Wire}},
+				Kind:           {{.Kind}},
+				ParamStructure: {{.ParamStructure}},
+{{- if .ParamNames}}
+				Params:         {{.ParamNames}},
+{{- end}}
+{{- if .Required}}
+				Required:       {{.Required}},
+{{- end}}
+				Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+{{- if .HasParams}}
+					var params {{.ParamsType}}
+					if err := doupjsonrpc.DecodeParams(raw, &params); err != nil {
+						return nil, err
+					}
+{{- end}}
+{{- if .Notification}}
+					return nil, impl.{{.Name}}(ctx{{if .HasParams}}, params{{end}})
+{{- else}}
+					return impl.{{.Name}}(ctx{{if .HasParams}}, params{{end}})
+{{- end}}
+				},
+			},
+{{- end}}
+
+{{- define "call"}}
+{{- if .Notification}}
+	return c.conn.Notify(ctx, {{.Wire}}, {{.CallParams}})
+{{- else}}
+	var result {{.Result}}
+	err := c.conn.Call(ctx, {{.Wire}}, {{.CallParams}}, &result)
+	return result, err
+{{- end}}
+{{- end}}

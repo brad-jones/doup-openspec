@@ -41,14 +41,18 @@ Every change is listed in SPEC.md's [Changes from OpenRPC 1.4.1](./SPEC.md#chang
 
 ## Layout
 
-| Path                                   | Holds                                                                                                           |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| [SPEC.md](./SPEC.md)                   | The standard.                                                                                                   |
-| [spec.schema.json](./spec.schema.json) | The meta-schema, a JSON Schema draft 2020-12 schema every valid document passes.                                |
-| [examples/](./examples/)               | Example documents.                                                                                              |
-| [testdata/](./testdata/)               | Fixtures: `valid/` & `invalid/` documents, & `unchecked/` ones that break a rule the meta-schema doesn't check. |
-| [scripts/check.ts](./scripts/check.ts) | The check run by `task test:doup_openrpc`, see [Validating a document](#validating-a-document).                 |
-| [LICENSE](./LICENSE)                   | The Apache-2.0 license of SPEC.md & spec.schema.json, see [Licensing](#licensing).                              |
+| Path                                         | Holds                                                                                                                   |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| [SPEC.md](./SPEC.md)                         | The standard.                                                                                                           |
+| [spec.schema.json](./spec.schema.json)       | The meta-schema, a JSON Schema draft 2020-12 schema every valid document passes.                                        |
+| [examples/](./examples/)                     | Example documents.                                                                                                      |
+| [testdata/](./testdata/)                     | Fixtures: `valid/` & `invalid/` documents, & `unchecked/` ones that break a rule the meta-schema doesn't check.         |
+| [scripts/check.ts](./scripts/check.ts)       | The check run by `task test:doup_openrpc`, see [Validating a document](#validating-a-document).                         |
+| [go.mod](./go.mod) & [lib.go](./lib.go)      | The Go library that loads documents & checks every rule, see [Loading a document from Go](#loading-a-document-from-go). |
+| [src/](./src/)                               | The Go library's implementation & unit tests.                                                                           |
+| [gen/](./gen/)                               | Generated code: `gen/metaschema/` embeds a copy of the meta-schema in the Go library.                                   |
+| [scripts/generate.ts](./scripts/generate.ts) | Regenerates `gen/`, run by `task generate:doup_openrpc` whenever `spec.schema.json` changes.                            |
+| [LICENSE](./LICENSE)                         | The Apache-2.0 license of SPEC.md & spec.schema.json, see [Licensing](#licensing).                                      |
 
 ## Writing a document
 
@@ -79,7 +83,9 @@ the examples:
 
 In this repo, `pixi run -- task test:doup_openrpc` (also run by `task test`) checks that the meta-schema compiles, that
 every example, fixture & complete document embedded in SPEC.md or this README behaves as expected, & that YAML & JSON
-documents map onto JSON, with no duplicate keys.
+documents map onto JSON, with no duplicate keys. The Go library's tests (`task test:unit`) then check that every
+`invalid/` & `unchecked/` fixture fails to load, with a problem at or under the JSON pointer on its first line (`#
+expect: <pointer>`).
 
 Elsewhere, validate a document against [spec.schema.json](./spec.schema.json) with any JSON Schema draft 2020-12
 validator, after parsing it from YAML or JSON. Passing it is necessary, but not enough. A validator alone won't catch:
@@ -91,19 +97,57 @@ validator, after parsing it from YAML or JSON. Passing it is necessary, but not 
 - example params that aren't one of the method's params;
 - rules broken by an object given as a reference, eg: a notification's example pairing with a result.
 
-SPEC.md lists them all in [Rules the Meta-Schema Doesn't Check](./SPEC.md#rules-the-meta-schema-doesnt-check).
+SPEC.md lists them all in [Rules the Meta-Schema Doesn't Check](./SPEC.md#rules-the-meta-schema-doesnt-check). From Go,
+use this project's library, which checks every rule.
+
+### Loading a document from Go
+
+`Load` reads a `.yaml`, `.yml` or `.json` document & checks it against every rule of the standard: the meta-schema, &
+every rule in [Rules the Meta-Schema Doesn't Check](./SPEC.md#rules-the-meta-schema-doesnt-check). It never reads
+another file or fetches anything. A reference resolves only within the document, to the meta-schema by its `$id`, or to
+the JSON Schema draft 2020-12 meta-schema.
+
+```go
+import doupopenrpc "github.com/brad-jones/doup-openspec/projects/doup_openrpc"
+
+doc, err := doupopenrpc.Load("plugin.openrpc.yaml") // or Parse(data, doupopenrpc.YAML, name)
+var invalid *doupopenrpc.InvalidDocumentError
+if errors.As(err, &invalid) {
+	for _, p := range invalid.Problems {
+		fmt.Printf("%d:%d: %s: %s\n", p.Line, p.Column, p.Pointer, p.Message)
+	}
+}
+```
+
+A document that breaks any rule fails with an `*InvalidDocumentError` listing every problem, not only the first, sorted
+by position. Each `Problem` has the JSON pointer of the value it concerns, its line & column in the file (a missing
+member gets its parent's) & a message naming the rule it breaks.
+
+A loaded `*Document` is a normalized, typed view of the interface:
+
+- `doc.Exports()` & `doc.Imports()` are its methods, whether exports are written as `exports` or `methods`. Imports are
+  empty when the document has none.
+- References are replaced by what they refer to, & defaults are applied: a method's `ParamStructure` is `Either` & a
+  param's `Required` is false unless written otherwise.
+- `doc.Protocol` is nil when the document has no `protocol`.
+- `doc.Components.Schemas` & `doc.Components.Errors` are ordered maps of the schema & error components.
+- Each `*Method`, `*ContentDescriptor` & `*ErrorObject` keeps the JSON pointer it was read from, which is the Reference
+  Object's location when it is given by reference. A `*Schema` keeps the raw JSON Schema, with `Resolve()` to follow its
+  `$ref` within the document & `Child(...)` to reach its subschemas.
+- `doc.JSON()` is the document as compact JSON, with its members in the order written. It is what a component's
+  `rpc.discover` returns.
 
 ## What comes next
 
-- A Go library in this project, that parses documents, normalises `methods` to `exports` & checks every rule, including
-  those the meta-schema doesn't
-  ([ADR-0008](../../docs/decisions/0008-generate-plugin-bindings-with-our-own-generator.md)). It will reuse `testdata/`.
-- `doup_bindgen`, which generates bindings for both sides of an interface from a document.
+- **Done**: the Go library in this project, which loads documents, normalises `methods` to `exports` & checks every
+  rule, see [Loading a document from Go](#loading-a-document-from-go).
+- [`doup_bindgen`](../doup_bindgen/), which generates bindings for both sides of an interface from a document, using
+  this library ([ADR-0008](../../docs/decisions/0008-generate-plugin-bindings-with-our-own-generator.md)).
 - The real documents for the proxy, ecosystem & platform plugin interfaces, written with the proxy & plugins.
 
 ## Licensing
 
 [SPEC.md](./SPEC.md) & [spec.schema.json](./spec.schema.json) are derived from the
 [OpenRPC Specification 1.4.1](https://github.com/open-rpc/spec), so like it they are licensed under the Apache License
-2.0, see [LICENSE](./LICENSE). Everything else here, including the examples, fixtures & script, is MIT licensed, like
-the rest of the repo.
+2.0, see [LICENSE](./LICENSE). So is `gen/metaschema/spec.schema.json`, a byte for byte copy of spec.schema.json.
+Everything else here, including the Go code, examples, fixtures & scripts, is MIT licensed, like the rest of the repo.

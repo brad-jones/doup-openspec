@@ -1,0 +1,25 @@
+# expect: /exports/0/errors/1
+openrpc: "2.0.0-rc1"
+info:
+  title: Fixture
+  version: 1.0.0
+protocol:
+  transport: stdio
+  framing: content-length
+  serialization: json
+exports:
+  - name: discoverDeps
+    params: []
+    result:
+      name: dependencies
+      schema:
+        type: array
+    errors:
+      - $ref: "#/components/errors/InvalidConfig"
+      - code: 1000
+        message: Something else went wrong.
+components:
+  errors:
+    InvalidConfig:
+      code: 1000
+      message: The plugin's config is invalid.

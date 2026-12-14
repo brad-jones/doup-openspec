@@ -1,0 +1,30 @@
+{{template "header" .}}
+// NewPeer serves the peer's side of the interface over stream, eg: the stdin & stdout of the component's process. It
+// handles the imports with the Imports newImports returns, which may call the component's exports through the
+// ExportsClient it is given. Wait for the connection to end with Done().
+func NewPeer(stream io.ReadWriteCloser, newImports func(*ExportsClient) Imports, opts ...doupjsonrpc.Option) *doupjsonrpc.Conn {
+	return doupjsonrpc.NewConn(stream, func(conn *doupjsonrpc.Conn) *doupjsonrpc.Table {
+		return importsTable(newImports(&ExportsClient{conn: conn}))
+	}, opts...)
+}
+
+// ExportsClient calls the component's exports.
+type ExportsClient struct {
+	conn *doupjsonrpc.Conn
+}
+
+var _ Exports = (*ExportsClient)(nil)
+{{range .Exports}}
+{{template "doc" .Doc -}}
+func (c *ExportsClient) {{.Signature}} {
+{{- template "call" .}}
+}
+{{end}}
+{{- if .Discover}}
+// Discover calls rpc.discover, returning the component's document as JSON.
+func (c *ExportsClient) Discover(ctx context.Context) (json.RawMessage, error) {
+	var result json.RawMessage
+	err := c.conn.Call(ctx, "rpc.discover", nil, &result)
+	return result, err
+}
+{{end}}

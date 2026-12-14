@@ -88,7 +88,65 @@ tasks:
       Register each executable project's `build:<project_name>` task here
       (as a `- task: build:<project_name>` cmd) so that `task build` builds them all.
     cmds:
-      - echo "No executable projects to build yet."
+      - task: build:doup_bindgen
+
+  build:doup_bindgen:
+    desc: Cross compile the doup_bindgen executable for every supported platform, into projects/doup_bindgen/bin/.
+    deps: [generate:doup_openrpc]
+    sources:
+      - projects/doup_bindgen/**/*.go
+      - projects/doup_bindgen/src/templates/**/*
+      - projects/doup_bindgen/go.mod
+      - projects/doup_bindgen/go.sum
+      - projects/doup_openrpc/**/*.go
+      - projects/doup_openrpc/gen/**/*
+      - projects/doup_openrpc/go.mod
+      - projects/doup_openrpc/go.sum
+    generates:
+      - projects/doup_bindgen/bin/*
+    cmds:
+      - for: [linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64, windows-arm64]
+        cmd: >-
+          GOOS={{index (splitList "-" .ITEM) 0}} GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
+          go build -trimpath -o projects/doup_bindgen/bin/doup_bindgen-{{.ITEM}}{{if hasPrefix "windows" .ITEM}}.exe{{end}}
+          ./projects/doup_bindgen/cmd
+
+  generate:doup_openrpc:
+    desc: Generate doup_openrpc's gen/, an embeddable copy of the extended OpenRPC meta-schema.
+    sources:
+      - projects/doup_openrpc/spec.schema.json
+      - projects/doup_openrpc/scripts/generate.ts
+    generates:
+      - projects/doup_openrpc/gen/**/*
+    cmds:
+      - bun projects/doup_openrpc/scripts/generate.ts
+
+  generate:doup_bindgen:
+    desc: Regenerate the bindings doup_bindgen's end to end tests use, into projects/doup_bindgen/tests/gen/.
+    summary: |
+      Each fixture document is generated into its own package, named after the fixture: the tests' own
+      testdata/types.openrpc.yaml & testdata/calls.openrpc.yaml, & the standard's examples/plugin.openrpc.yaml.
+    deps: [generate:doup_openrpc]
+    sources:
+      - projects/doup_bindgen/lib.go
+      - projects/doup_bindgen/cmd/**/*
+      - projects/doup_bindgen/src/**/*
+      - projects/doup_openrpc/lib.go
+      - projects/doup_openrpc/src/**/*.go
+      - projects/doup_openrpc/gen/**/*
+      - projects/doup_bindgen/tests/testdata/*.openrpc.yaml
+      - projects/doup_openrpc/examples/plugin.openrpc.yaml
+    generates:
+      - projects/doup_bindgen/tests/gen/**/*
+    cmds:
+      - for:
+          - types=projects/doup_bindgen/tests/testdata/types.openrpc.yaml
+          - calls=projects/doup_bindgen/tests/testdata/calls.openrpc.yaml
+          - plugin=projects/doup_openrpc/examples/plugin.openrpc.yaml
+        cmd: >-
+          go run ./projects/doup_bindgen/cmd --target go
+          --out projects/doup_bindgen/tests/gen/{{index (splitList "=" .ITEM) 0}}
+          {{index (splitList "=" .ITEM) 1}}
 
   fmt:
     desc: Format the code to ensure everything looks consistently the same and easy to read.

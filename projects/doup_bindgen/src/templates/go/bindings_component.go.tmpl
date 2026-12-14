@@ -1,0 +1,22 @@
+{{template "header" .}}
+// NewComponent serves the component's side of the interface over stream, eg: doupjsonrpc.Stdio(). It handles the
+// exports with the Exports newExports returns, which may call the peer's imports through the Imports it is given.
+// Wait for the connection to end with Done().
+func NewComponent(stream io.ReadWriteCloser, newExports func(Imports) Exports, opts ...doupjsonrpc.Option) *doupjsonrpc.Conn {
+	return doupjsonrpc.NewConn(stream, func(conn *doupjsonrpc.Conn) *doupjsonrpc.Table {
+		return exportsTable(newExports(&importsClient{conn: conn}))
+	}, opts...)
+}
+
+// importsClient calls the peer's imports.
+type importsClient struct {
+	conn *doupjsonrpc.Conn
+}
+
+var _ Imports = (*importsClient)(nil)
+{{range .Imported}}
+{{template "doc" .Doc -}}
+func (c *importsClient) {{.Signature}} {
+{{- template "call" .}}
+}
+{{end}}

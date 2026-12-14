@@ -1,3 +1,4 @@
+# expect: /exports/1/name
 openrpc: "2.0.0-rc1"
 info:
   title: Fixture

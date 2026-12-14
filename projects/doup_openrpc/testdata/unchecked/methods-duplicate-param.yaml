@@ -1,0 +1,23 @@
+# expect: /exports/0/params/1
+openrpc: "2.0.0-rc1"
+info:
+  title: Fixture
+  version: 1.0.0
+protocol:
+  transport: stdio
+  framing: content-length
+  serialization: json
+exports:
+  - name: readFile
+    params:
+      - name: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        schema:
+          type: string
+    result:
+      name: content
+      schema:
+        type: string

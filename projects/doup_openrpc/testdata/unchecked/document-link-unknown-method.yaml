@@ -1,0 +1,19 @@
+# expect: /exports/0/links/0/method
+openrpc: "2.0.0-rc1"
+info:
+  title: Fixture
+  version: 1.0.0
+protocol:
+  transport: stdio
+  framing: content-length
+  serialization: json
+exports:
+  - name: getUser
+    params: []
+    result:
+      name: user
+      schema:
+        type: object
+    links:
+      - name: userAddress
+        method: getAddress

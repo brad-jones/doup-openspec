@@ -1,0 +1,175 @@
+# yaml-language-server: $schema=../../../doup_openrpc/spec.schema.json
+# Every row of doup_bindgen's type mapping, for the end to end tests' round trips. `go generate` it with
+# `task generate:doup_bindgen`.
+openrpc: "2.0.0-rc1"
+info:
+  title: Types
+  version: 1.0.0
+protocol:
+  transport: stdio
+  framing: content-length
+  serialization: json
+imports:
+  - name: ping
+    paramStructure: by-name
+    params:
+      - name: message
+        schema:
+          type: string
+    result:
+      name: pong
+      schema:
+        type: object
+        properties:
+          echo:
+            type: string
+exports:
+  - name: ping
+    paramStructure: by-name
+    params:
+      - name: count
+        required: true
+        schema:
+          type: integer
+    result:
+      name: pong
+      schema:
+        type: object
+        properties:
+          echo:
+            type: string
+  - name: everything
+    paramStructure: by-name
+    params:
+      - name: value
+        required: true
+        schema:
+          $ref: "#/components/schemas/Everything"
+      - name: condition
+        description: A conditional schema, outside the supported subset.
+        schema:
+          if:
+            type: string
+          then:
+            minLength: 1
+    result:
+      name: value
+      schema:
+        $ref: "#/components/schemas/Everything"
+components:
+  schemas:
+    Everything:
+      title: Everything
+      description: Every supported shape of schema.
+      type: object
+      required:
+        - str
+        - int
+        - num
+        - bool
+        - strings
+        - requiredNullable
+        - level
+        - priority
+        - node
+      properties:
+        str:
+          type: string
+          pattern: "^v"
+        int:
+          type: integer
+          minimum: 0
+        num:
+          type: number
+        bool:
+          type: boolean
+        strings:
+          type: array
+          items:
+            type: string
+        anything:
+          type: array
+        attributes:
+          description: Any object.
+          type: object
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+        requiredNullable:
+          type: [string, "null"]
+        optionalNullable:
+          type: [string, "null"]
+        anyOfNullable:
+          anyOf:
+            - type: integer
+            - type: "null"
+        oneOfNullableRecord:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Occurrence"
+        nullableList:
+          type: [array, "null"]
+          items:
+            type: string
+        optionalString:
+          type: string
+        optionalRecord:
+          $ref: "#/components/schemas/Occurrence"
+        level:
+          $ref: "#/components/schemas/Level"
+        priority:
+          enum: [1, 2, 3]
+        kind:
+          const: dependency
+        wrapped:
+          allOf:
+            - type: string
+        any:
+          description: Any JSON value.
+        alsoAny: true
+        source:
+          type: object
+          properties:
+            url:
+              type: string
+        occurrences:
+          type: array
+          items:
+            type: object
+            required: [path]
+            properties:
+              path:
+                type: string
+        node:
+          $ref: "#/components/schemas/Node"
+        union:
+          oneOf:
+            - type: string
+            - type: integer
+        legacy:
+          type: string
+          deprecated: true
+    Occurrence:
+      type: object
+      required: [manifestPath]
+      properties:
+        manifestPath:
+          type: string
+        lockPath:
+          type: string
+    Level:
+      enum: [debug, info, warn, error]
+    Node:
+      description: A tree.
+      type: object
+      required: [name, children]
+      properties:
+        name:
+          type: string
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/Node"
+    Version:
+      type: string

@@ -1,0 +1,60 @@
+{{template "header" .}}
+// These bindings need this version of the doup_jsonrpc runtime.
+const _ = doupjsonrpc.GeneratedCodeVersion1
+{{range .Types}}
+{{template "type" .}}
+{{- end}}
+
+// Exports are the methods the component provides & its peer calls. The component implements them, & passes them to
+// NewComponent. The peer calls them through the ExportsClient NewPeer gives it.
+type Exports interface {
+{{- range .Exports}}
+{{- range .Doc}}
+	{{.}}
+{{- end}}
+	{{.Signature}}
+{{- end}}
+}
+
+// Imports are the methods the peer provides & the component calls. The peer implements them, & passes them to
+// NewPeer. The component calls them through the Imports NewComponent gives it.
+type Imports interface {
+{{- range .Imported}}
+{{- range .Doc}}
+	{{.}}
+{{- end}}
+	{{.Signature}}
+{{- end}}
+}
+{{if .Errors}}
+// The errors the methods declare. A handler returns one to answer with it, optionally with data, eg:
+// `ErrFoo.WithData(v)`. A caller recognises one with errors.Is.
+var (
+{{- range .Errors}}
+{{- range .Doc}}
+	{{.}}
+{{- end}}
+	{{.Name}} = &doupjsonrpc.Error{Code: {{.Code}}, Message: {{.Message}}{{if .Data}}, Data: json.RawMessage({{.Data}}){{end}}}
+{{- end}}
+)
+{{end}}
+// exportsTable is the table of the exports, handled by impl.
+func exportsTable(impl Exports) *doupjsonrpc.Table {
+	return &doupjsonrpc.Table{
+		Discover: {{.Discover}},
+		Document: DocumentJSON,
+		Methods: []doupjsonrpc.Method{
+{{- range .Exports}}{{template "entry" .}}{{end}}
+		},
+	}
+}
+
+// importsTable is the table of the imports, handled by impl.
+func importsTable(impl Imports) *doupjsonrpc.Table {
+	return &doupjsonrpc.Table{
+		Document: DocumentJSON,
+		Methods: []doupjsonrpc.Method{
+{{- range .Imported}}{{template "entry" .}}{{end}}
+		},
+	}
+}
