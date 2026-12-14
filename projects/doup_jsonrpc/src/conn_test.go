@@ -42,6 +42,32 @@ func TestCallingBackWhileHandling(t *testing.T) {
 	assert.Equal(t, []string{"serde@1.0.0"}, deps)
 }
 
+// A component started on its own goroutine may be called, & its handler call back, before NewConn has returned there.
+func TestCallingBackBeforeNewConnReturns(t *testing.T) {
+	x, y := net.Pipe()
+	component := make(chan *Conn, 1)
+	go func() {
+		component <- NewConn(x, func(c *Conn) *Table {
+			return &Table{Methods: []Method{{
+				Name: "ping", Kind: Request,
+				Call: func(ctx context.Context, _ json.RawMessage) (any, error) {
+					return "pong", c.Notify(ctx, "host.log", nil)
+				},
+			}}}
+		})
+	}()
+	peer := NewConn(y, static(&Table{Methods: []Method{{
+		Name: "host.log", Kind: Notification,
+		Call: func(context.Context, json.RawMessage) (any, error) { return nil, nil },
+	}}}))
+	defer func() { _ = peer.Close() }()
+
+	var result string
+	require.NoError(t, peer.Call(context.Background(), "ping", nil, &result))
+	assert.Equal(t, "pong", result)
+	_ = (<-component).Close()
+}
+
 func TestTwoCallsInFlight(t *testing.T) {
 	release := make(chan struct{})
 	table := &Table{Methods: []Method{{

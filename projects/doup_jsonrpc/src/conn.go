@@ -23,7 +23,10 @@ func Ptr[T any](v T) *T { return &v }
 // Conn is one side of a bidirectional JSON-RPC connection: it handles the calls the other side makes, from a Table,
 // & makes calls to the other side.
 type Conn struct {
+	// rpc is set once jsonrpc2 has started reading, which handlers may already be running by, so it is only read
+	// through jsonrpc, after ready is closed.
 	rpc    *jsonrpc2.Conn
+	ready  chan struct{}
 	stream *objectStream
 
 	mu     sync.Mutex
@@ -55,7 +58,7 @@ func NewConn(stream io.ReadWriteCloser, newTable func(*Conn) *Table, opts ...Opt
 	for _, opt := range opts {
 		opt(&o)
 	}
-	c := &Conn{stream: newObjectStream(stream)}
+	c := &Conn{stream: newObjectStream(stream), ready: make(chan struct{})}
 	var table *Table
 	if newTable != nil {
 		table = newTable(c)
@@ -67,7 +70,14 @@ func NewConn(stream io.ReadWriteCloser, newTable func(*Conn) *Table, opts ...Opt
 		// jsonrpc2 would log late responses & protocol errors to stderr. Err() reports why the connection ended.
 		jsonrpc2.SetLogger(log.New(io.Discard, "", 0)),
 	)
+	close(c.ready)
 	return c
+}
+
+// jsonrpc is the underlying jsonrpc2 connection, once NewConn has made it.
+func (c *Conn) jsonrpc() *jsonrpc2.Conn {
+	<-c.ready
+	return c.rpc
 }
 
 // Call calls method with params, waiting for its result, which is decoded into result unless it is nil. params is nil
@@ -86,7 +96,7 @@ func (c *Conn) Call(ctx context.Context, method string, params, result any) erro
 	if raw != nil {
 		p = raw
 	}
-	err = c.rpc.Call(ctx, method, p, result)
+	err = c.jsonrpc().Call(ctx, method, p, result)
 	return c.callError(method, err)
 }
 
@@ -100,7 +110,7 @@ func (c *Conn) Notify(ctx context.Context, method string, params any) error {
 	if raw != nil {
 		p = raw
 	}
-	return c.callError(method, c.rpc.Notify(ctx, method, p))
+	return c.callError(method, c.jsonrpc().Notify(ctx, method, p))
 }
 
 func (c *Conn) callError(method string, err error) error {
@@ -121,7 +131,7 @@ func (c *Conn) callError(method string, err error) error {
 }
 
 // Done is closed when the connection ends.
-func (c *Conn) Done() <-chan struct{} { return c.rpc.DisconnectNotify() }
+func (c *Conn) Done() <-chan struct{} { return c.jsonrpc().DisconnectNotify() }
 
 // Err is why the connection ended: ErrClosed when Close was called, io.EOF when the other side closed it, a
 // *ProtocolError when it broke the framing, or the stream's own error. It is nil while the connection is open.
@@ -158,7 +168,7 @@ func (c *Conn) Close() error {
 	// A connection that already ended keeps the reason it ended for.
 	c.closed = c.stream.readErr() == nil
 	c.mu.Unlock()
-	if err := c.rpc.Close(); err != nil && !errors.Is(err, jsonrpc2.ErrClosed) {
+	if err := c.jsonrpc().Close(); err != nil && !errors.Is(err, jsonrpc2.ErrClosed) {
 		return err
 	}
 	return nil
