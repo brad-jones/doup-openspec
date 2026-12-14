@@ -33,6 +33,8 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0016](0016-describe-config-files-with-json-schema.md)              | Describe config files with JSON Schema, as snake_case JSON or YAML                     | accepted |
 | [0017](0017-reference-plugins-by-image-with-ranges-after-at.md)     | Reference plugins by OCI image, with npm style ranges after `@`, pinned by a lock file | accepted |
 | [0018](0018-keep-config-and-proxy-uncoupled.md)                     | Keep doup_config & doup_proxy uncoupled, sharing only leaf modules                     | accepted |
+| [0019](0019-drive-git-through-the-git-cli.md)                       | Drive git through the git CLI                                                          | proposed |
+| [0020](0020-keep-git-credentials-off-disk-and-out-of-arguments.md)  | Keep git credentials off disk & out of process arguments                               | proposed |
 
 ## Open Questions
 
