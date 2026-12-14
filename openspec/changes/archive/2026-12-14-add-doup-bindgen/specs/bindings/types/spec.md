@@ -1,0 +1,209 @@
+# Spec Delta
+
+## Purpose
+
+Defines how the schemas in a document become native types in generated bindings, so each side works with typed values
+rather than raw JSON. Also defines what happens to a schema that has no natural native type.
+
+## ADDED Requirements
+
+### Requirement: Schema components become named types
+
+Every schema in `components.schemas` SHALL become a named type, named after its component key (see
+`bindings/generator`). Every schema that refers to that component SHALL use that type.
+
+#### Scenario: Referenced component
+
+- **GIVEN** a `Dependency` schema component
+- **WHEN** a result schema is `{ type: array, items: { $ref: "#/components/schemas/Dependency" } }`
+- **THEN** the result's type is a list of the `Dependency` type
+
+### Requirement: Inline schemas are named after where they are used
+
+An inline schema that needs a named type, ie: an object with properties or a string enum, SHALL be named after where it
+is used:
+
+- a method's params as a whole: `<Method>Params`;
+- a param: `<Method><Param>`;
+- a result: `<Method>Result`;
+- a property: `<Parent><Property>`;
+- an array's items: `<Parent>Item`.
+
+When the same method name is both imported & exported, the import's types SHALL be prefixed `Import` & the export's
+`Export`.
+
+#### Scenario: Inline property object
+
+- **WHEN** a `Dependency` component has an inline object property `source`
+- **THEN** that property's type is named `DependencySource`
+
+#### Scenario: Same method name both ways
+
+- **WHEN** a document imports & exports a method named `ping`, each with params
+- **THEN** their params types are named `ImportPingParams` & `ExportPingParams`
+
+### Requirement: Scalar types
+
+A schema whose `type` is `string`, `integer`, `number` or `boolean` SHALL become the target's matching native type. With
+the `go` target these SHALL be `string`, `int64`, `float64` & `bool`.
+
+#### Scenario: Integer param
+
+- **WHEN** Go bindings are generated for a param whose schema is `{ type: integer }`
+- **THEN** the param's type is `int64`
+
+### Requirement: Arrays
+
+A schema whose `type` is `array` SHALL become a list of the type of its `items`, or a list of any JSON value when it has
+no `items`.
+
+#### Scenario: Array of strings
+
+- **WHEN** Go bindings are generated for `{ type: array, items: { type: string } }`
+- **THEN** the type is `[]string`
+
+### Requirement: Objects with properties
+
+An object schema with `properties` SHALL become a record type with one field per property, named after the property &
+encoded under the property's name. Members not listed in `properties` SHALL be ignored when decoding, unless
+`additionalProperties` is a schema.
+
+#### Scenario: Object component
+
+- **WHEN** Go bindings are generated for a `Dependency` component with properties `name` & `currentVersion`
+- **THEN** the `Dependency` type is a struct with fields `Name` & `CurrentVersion`, encoded as `name` & `currentVersion`
+
+### Requirement: Required & optional members
+
+A property listed in its object's `required` SHALL always be encoded. Any other property SHALL be optional. An optional
+property without a value SHALL be left out when encoding, & a missing one SHALL decode as "no value", distinct from its
+type's zero value.
+
+#### Scenario: Optional member left out
+
+- **GIVEN** an `Occurrence` component whose `lockPath` is optional
+- **WHEN** an `Occurrence` without a `lockPath` is encoded
+- **THEN** the JSON object has no `lockPath` member
+
+#### Scenario: Optional member decoded
+
+- **WHEN** `{ "manifestPath": "Cargo.toml", "currentVersion": "1.0.0" }` is decoded as an `Occurrence`
+- **THEN** its `lockPath` has no value, which is distinguishable from an empty string
+
+### Requirement: Nullable values
+
+A schema whose `type` is a type & `null`, or an `anyOf` or `oneOf` of a schema & `{ type: null }`, SHALL become that
+type, able to hold "no value", which SHALL encode as `null`. An optional, nullable property SHALL read both a missing
+member & `null` as "no value", & SHALL encode "no value" by leaving the member out.
+
+#### Scenario: Required nullable member
+
+- **WHEN** a required property `registry` with `type: [string, "null"]` has no value & is encoded
+- **THEN** the JSON object has `"registry": null`
+
+#### Scenario: Optional nullable member
+
+- **WHEN** `{ "registry": null }` is decoded into a type whose optional `registry` is `[string, "null"]`, & encoded
+  again
+- **THEN** the encoded object has no `registry` member
+
+### Requirement: Maps
+
+An object schema without `properties` SHALL become a map from strings to the type of its `additionalProperties`. When
+`additionalProperties` is absent or `true`, the map's values SHALL be any JSON value.
+
+#### Scenario: Attributes object
+
+- **WHEN** Go bindings are generated for a param whose schema is `{ type: object }`
+- **THEN** the param's type is `map[string]any`
+
+### Requirement: String enums
+
+A schema whose `enum` or `const` values are all strings SHALL become a named string type with one named constant per
+value.
+
+#### Scenario: Log level
+
+- **WHEN** Go bindings are generated for `host.log`'s param `level`, with `enum: [debug, info, warn, error]`
+- **THEN** the param's type is `HostLogLevel`, with the constants `HostLogLevelDebug`, `HostLogLevelInfo`,
+  `HostLogLevelWarn` & `HostLogLevelError`
+
+### Requirement: Any JSON value
+
+A schema that allows any JSON value, ie: `true` or `{}`, SHALL become a type that holds any JSON value.
+
+#### Scenario: Empty schema
+
+- **WHEN** Go bindings are generated for a result whose schema is `{}`
+- **THEN** the result's type is `any`
+
+### Requirement: Raw JSON fallback
+
+A schema outside the supported subset SHALL become a raw JSON type, which holds the JSON value undecoded, & the
+generator SHALL warn about it.
+
+#### Scenario: Union
+
+- **WHEN** Go bindings are generated for a property whose schema is `oneOf: [{ type: string }, { type: integer }]`
+- **THEN** its type is `json.RawMessage` & the generator warns, naming the property's JSON pointer
+
+### Requirement: Schemas outside the supported subset
+
+These schemas SHALL be outside the supported subset:
+
+- `oneOf` or `anyOf`, unless they only make a schema nullable;
+- `allOf` with more than one member;
+- `if`/`then`/`else`, `not`, `patternProperties`, `dependentSchemas` & `prefixItems`;
+- a `type` list other than one type & `null`;
+- `properties` together with an `additionalProperties` schema;
+- an `enum` mixing JSON types.
+
+#### Scenario: Conditional schema
+
+- **WHEN** Go bindings are generated for a param whose schema uses `if` & `then`
+- **THEN** the param's type is `json.RawMessage`
+
+#### Scenario: Nullable through anyOf
+
+- **WHEN** Go bindings are generated for `anyOf: [{ type: string }, { type: "null" }]`
+- **THEN** the type is a nullable string, not raw JSON
+
+### Requirement: Validation keywords don't change types
+
+Keywords that only constrain values SHALL NOT change the generated types, & the bindings SHALL NOT check values against
+them. Examples are `minLength`, `pattern`, `format`, `minimum` & `minItems`.
+
+#### Scenario: Pattern on a string
+
+- **WHEN** Go bindings are generated for `{ type: string, pattern: "^v" }`
+- **THEN** the type is `string`, & a value not matching the pattern is encoded & decoded as is
+
+### Requirement: Recursive schemas
+
+A schema that refers to itself, directly or through other schemas, SHALL be supported.
+
+#### Scenario: Tree
+
+- **WHEN** Go bindings are generated for a `Node` component whose `children` property is an array of `Node`
+- **THEN** the bindings build, & a nested tree encodes & decodes intact
+
+### Requirement: Descriptions become documentation
+
+A schema's, param's or method's `summary` & `description` SHALL become the documentation of its generated type, field or
+function. Anything marked `deprecated` SHALL be marked deprecated in the target's convention.
+
+#### Scenario: Deprecated param
+
+- **WHEN** Go bindings are generated for a param marked `deprecated: true`
+- **THEN** its field's doc comment has a `Deprecated:` paragraph
+
+### Requirement: Values survive a round trip
+
+A JSON value that is valid against a supported schema SHALL decode into its generated type & encode back to an equal
+JSON value. The only exception SHALL be an optional, nullable member that is `null`, which is encoded as absent.
+
+#### Scenario: Example result round trip
+
+- **WHEN** the example result of `discoverDeps` in the standard's plugin example is decoded as its generated type &
+  encoded again
+- **THEN** the JSON is equal to the example, apart from the optional `registry: null`, which is left out
