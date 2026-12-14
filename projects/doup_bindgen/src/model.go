@@ -25,6 +25,8 @@ const (
 	KindAny    // any JSON value
 	KindRaw    // a JSON value left undecoded, for a schema outside the supported subset
 	KindNamed  // Named
+	KindUnion  // a Named's tagged union of records
+	KindNull   // only null
 )
 
 // Type is a type as it is used in one place.
@@ -46,13 +48,35 @@ type Named struct {
 	Nullable bool
 	Fields   []*Field // a record's fields
 	Values   []string // a string enum's values
-	Doc      Doc
+	Union    *Union   // a tagged union's tag & variants
+	// ImpliedTag is set on a record that is a variant of a tagged union: the tag is implied by the type, so the record
+	// has no field for it, yet always encodes it.
+	ImpliedTag *ImpliedTag
+	Doc        Doc
 	// Pointer is where the type's schema is written.
 	Pointer string
 	// Component is the key of the schema component this is, if it is one.
 	Component string
 	// Params is the method whose params as a whole this record is, if it is one.
 	Params *Method
+}
+
+// Union is a tagged union: a value that is exactly one of its variants, each a record, told apart by the tag.
+type Union struct {
+	// Tag is the name of the member every variant has, whose value names the variant.
+	Tag      string
+	Variants []*Variant
+}
+
+// Variant is one of a tagged union's records, & the tag's value that chooses it.
+type Variant struct {
+	Value string
+	Type  *Type
+}
+
+// ImpliedTag is the tag & its value that a variant's record always has.
+type ImpliedTag struct {
+	Name, Value string
 }
 
 // Field is a member of a record, or a param of a method.
@@ -143,6 +167,8 @@ type builder struct {
 	inline     map[string]*Type
 	resolving  map[string]bool
 	validField func(string) bool
+	// unions are the tagged unions built, whose variants are only checked once every type is defined.
+	unions []*Named
 }
 
 // buildModel builds the model of a loaded document. validField says whether the target can name a record's member, as
@@ -187,7 +213,9 @@ func buildModel(doc *doupopenrpc.Document, validField func(string) bool) *Model 
 	}
 
 	b.breakAliasCycles()
+	b.finishUnions()
 	b.markIndirectFields()
+	b.pruneUnused()
 	return b.model
 }
 
@@ -340,17 +368,27 @@ func (b *builder) shape(s *doupopenrpc.Schema, name []string, into *Named) *Type
 		if !ok {
 			continue
 		}
-		if len(branches) != 2 || siblings(union) {
-			return b.warn(s, "`%s` is outside the supported subset, unless it only makes a schema nullable", union)
-		}
-		for i := range branches {
-			if isNullSchema(branches[i]) {
-				t := *b.schemaInto(s.Child(union, strconv.Itoa(1-i)), name, into)
-				t.Nullable = true
+		if !siblings(union) {
+			var members []*doupopenrpc.Schema
+			nullable := false
+			for i := range branches {
+				if isNullSchema(branches[i]) {
+					nullable = true
+				} else {
+					members = append(members, s.Child(union, strconv.Itoa(i)))
+				}
+			}
+			if nullable && len(members) == 1 && len(branches) == 2 {
+				t := *b.schemaInto(members[0], name, into)
+				t.Nullable = t.Kind != KindNull
 				return &t
 			}
+			if t := b.taggedUnion(s, members, nullable, name, into); t != nil {
+				return t
+			}
 		}
-		return b.warn(s, "`%s` is outside the supported subset, unless it only makes a schema nullable", union)
+		return b.warn(s, "`%s` is outside the supported subset, unless it only makes a schema nullable or is a tagged "+
+			"union", union)
 	}
 
 	// The type: one type, optionally with null.
@@ -371,7 +409,11 @@ func (b *builder) shape(s *doupopenrpc.Schema, name []string, into *Named) *Type
 		return b.warn(s, "a `type` list other than one type & null is outside the supported subset")
 	}
 	if nullable && len(types) == 0 {
-		return b.warn(s, "a schema that only allows null is outside the supported subset")
+		values, _ := enumValues(obj)
+		if slices.ContainsFunc(values, func(v any) bool { return v != nil }) {
+			return b.warn(s, "an `enum` or `const` other than null beside `type: null` allows no value")
+		}
+		return &Type{Kind: KindNull}
 	}
 	typ := ""
 	if len(types) == 1 {
@@ -379,7 +421,7 @@ func (b *builder) shape(s *doupopenrpc.Schema, name []string, into *Named) *Type
 	}
 
 	t := b.typed(s, obj, typ, name, into)
-	if nullable && t.Kind != KindRaw {
+	if nullable && t.Kind != KindRaw && t.Kind != KindNull {
 		t.Nullable = true
 	}
 	return t
@@ -486,6 +528,9 @@ func (b *builder) enum(s *doupopenrpc.Schema, values []any, typ string, name []s
 	if kinds["integer"] && kinds["number"] {
 		delete(kinds, "integer")
 	}
+	if nullable && len(kinds) == 0 {
+		return &Type{Kind: KindNull}
+	}
 	if len(kinds) != 1 || kinds["structured"] {
 		return b.warn(s, "an `enum` mixing JSON types is outside the supported subset")
 	}
@@ -540,6 +585,113 @@ func (b *builder) record(s *doupopenrpc.Schema, obj map[string]any, name []strin
 	return b.use(n, into)
 }
 
+// taggedUnion maps a `oneOf` or `anyOf` whose members, other than null, are objects with properties that share a
+// required tag, eg: `provider`, whose single string value differs between them. It is nil when the members are no
+// tagged union.
+func (b *builder) taggedUnion(
+	s *doupopenrpc.Schema, members []*doupopenrpc.Schema, nullable bool, name []string, into *Named,
+) *Type {
+	if len(members) < 2 {
+		return nil
+	}
+	objects := make([]*doupopenrpc.Schema, len(members))
+	for i, m := range members {
+		if objects[i] = deref(m); objects[i] == nil || !isPropertiesObject(objects[i]) {
+			return nil
+		}
+	}
+	tag, values := findTag(objects)
+	if tag == "" {
+		return nil
+	}
+
+	n := into
+	if n == nil {
+		n = b.newInline(s, name)
+	}
+	n.Def = &Type{Kind: KindUnion}
+	n.Union = &Union{Tag: tag}
+	b.unions = append(b.unions, n)
+	for i, m := range members {
+		n.Union.Variants = append(n.Union.Variants, &Variant{
+			Value: values[i],
+			Type:  b.schema(m, join(n.Words, words(values[i]))),
+		})
+	}
+	t := b.use(n, into)
+	t.Nullable = nullable
+	return t
+}
+
+// deref follows a schema's `$ref`s to the schema they end at, nil when they don't end in the document.
+func deref(s *doupopenrpc.Schema) *doupopenrpc.Schema {
+	seen := map[string]bool{}
+	for s != nil {
+		if _, ok := s.Ref(); !ok {
+			return s
+		}
+		if seen[s.Pointer()] {
+			return nil
+		}
+		seen[s.Pointer()] = true
+		s = s.Resolve()
+	}
+	return nil
+}
+
+// isPropertiesObject is whether a schema is an object with properties, so it could be a tagged union's variant.
+func isPropertiesObject(s *doupopenrpc.Schema) bool {
+	obj, ok := s.Value().(map[string]any)
+	if !ok {
+		return false
+	}
+	if typ, has := obj["type"]; has && typ != "object" {
+		return false
+	}
+	_, ok = obj["properties"].(map[string]any)
+	return ok
+}
+
+// findTag finds the tag of a union's member objects: the first property, in the first member's order, that every member
+// requires with a single string value that differs between them. It returns the tag & each member's value, or "" when
+// there is none.
+func findTag(objects []*doupopenrpc.Schema) (string, []string) {
+	for _, key := range objects[0].Child("properties").Keys() {
+		values := make([]string, 0, len(objects))
+		for _, o := range objects {
+			v, ok := tagValue(o, key)
+			if !ok || slices.Contains(values, v) {
+				break
+			}
+			values = append(values, v)
+		}
+		if len(values) == len(objects) {
+			return key, values
+		}
+	}
+	return "", nil
+}
+
+// tagValue is the single string value an object requires its property key to have, if it does.
+func tagValue(o *doupopenrpc.Schema, key string) (string, bool) {
+	obj, _ := o.Value().(map[string]any)
+	required, _ := obj["required"].([]any)
+	if !slices.Contains(required, any(key)) {
+		return "", false
+	}
+	p := deref(o.Child("properties", key))
+	if p == nil {
+		return "", false
+	}
+	prop, _ := p.Value().(map[string]any)
+	values, ok := enumValues(prop)
+	if !ok || len(values) != 1 {
+		return "", false
+	}
+	v, ok := values[0].(string)
+	return v, ok
+}
+
 // newInline registers an inline named type, before it is defined, so a schema referring back to it uses its name.
 func (b *builder) newInline(s *doupopenrpc.Schema, name []string) *Named {
 	n := &Named{Words: slices.Clone(name), Pointer: s.Pointer(), Doc: docOf(s)}
@@ -564,6 +716,19 @@ func docOf(s *doupopenrpc.Schema) Doc {
 	return Doc{Summary: title, Description: description, Deprecated: deprecated}
 }
 
+// IsNull is whether a type only allows null, itself or through named types that only stand for it.
+func IsNull(t *Type) bool {
+	seen := map[*Named]bool{}
+	for t != nil && t.Kind == KindNamed && !t.Nullable && !seen[t.Named] {
+		seen[t.Named] = true
+		if t.Named.Nullable {
+			return false
+		}
+		t = t.Named.Def
+	}
+	return t != nil && t.Kind == KindNull && !t.Nullable
+}
+
 // breakAliasCycles turns named types that only stand for each other, eg: components that are `$ref`s to each other,
 // into raw JSON, as they describe no value.
 func (b *builder) breakAliasCycles() {
@@ -581,6 +746,97 @@ func (b *builder) breakAliasCycles() {
 			seen[t.Named] = true
 		}
 	}
+}
+
+// finishUnions checks each tagged union's variants are records, & moves its tag from each record's fields to its
+// ImpliedTag. A union whose variant isn't a record, or is already another union's variant with another tag, is raw
+// JSON.
+func (b *builder) finishUnions() {
+	for _, n := range b.unions {
+		records, reason := make([]*Named, len(n.Union.Variants)), ""
+		for i, v := range n.Union.Variants {
+			records[i] = recordOf(v.Type)
+			implied := ImpliedTag{Name: n.Union.Tag, Value: v.Value}
+			switch {
+			case records[i] == nil:
+				reason = "has no record type"
+			case records[i].ImpliedTag != nil && *records[i].ImpliedTag != implied:
+				reason = "is also a variant of another union, with another tag"
+			}
+			if reason != "" {
+				reason = fmt.Sprintf("the tagged union's variant whose %q is %q %s", implied.Name, implied.Value, reason)
+				break
+			}
+		}
+		if reason != "" {
+			b.model.Warnings = append(b.model.Warnings, Warning{
+				Pointer: n.Pointer, Message: reason + ", so its type is raw JSON",
+			})
+			n.Def, n.Union = &Type{Kind: KindRaw}, nil
+			continue
+		}
+		for i, r := range records {
+			r.ImpliedTag = &ImpliedTag{Name: n.Union.Tag, Value: n.Union.Variants[i].Value}
+			r.Fields = slices.DeleteFunc(r.Fields, func(f *Field) bool { return f.Name == n.Union.Tag })
+		}
+	}
+}
+
+// recordOf is the record a type is, through any named types that only stand for it, or nil when it isn't one.
+func recordOf(t *Type) *Named {
+	if t.Kind != KindNamed || t.Nullable {
+		return nil
+	}
+	n, seen := t.Named, map[*Named]bool{}
+	for n.Def != nil && n.Def.Kind == KindNamed && !n.Nullable && !n.Def.Nullable && !seen[n] {
+		seen[n] = true
+		n = n.Def.Named
+	}
+	if n.Def == nil || n.Def.Kind != KindRecord || n.Nullable {
+		return nil
+	}
+	return n
+}
+
+// pruneUnused drops the inline named types nothing uses any more, eg: the string enum of a tag moved to ImpliedTag.
+func (b *builder) pruneUnused() {
+	used := map[*Named]bool{}
+	var useType func(t *Type)
+	var useNamed func(n *Named)
+	useType = func(t *Type) {
+		for ; t != nil; t = t.Elem {
+			if t.Named != nil {
+				useNamed(t.Named)
+			}
+		}
+	}
+	useNamed = func(n *Named) {
+		if used[n] {
+			return
+		}
+		used[n] = true
+		useType(n.Def)
+		for _, f := range n.Fields {
+			useType(f.Type)
+		}
+		if n.Union != nil {
+			for _, v := range n.Union.Variants {
+				useType(v.Type)
+			}
+		}
+	}
+	for _, n := range b.model.Named {
+		if n.Component != "" || n.Params != nil {
+			useNamed(n)
+		}
+	}
+	for _, m := range slices.Concat(b.model.Exports, b.model.Imports) {
+		for _, p := range m.Params {
+			useType(p.Type)
+		}
+		useType(m.Result)
+	}
+	b.model.Named = slices.DeleteFunc(b.model.Named, func(n *Named) bool { return !used[n] })
 }
 
 // markIndirectFields marks the required, non-nullable fields that lead back to their own record through other such

@@ -24,6 +24,16 @@ type EverythingParams struct {
 	Condition json.RawMessage `json:"condition,omitempty"`
 }
 
+// ClearParams are the params of clear.
+type ClearParams struct {
+	Fail *bool `json:"fail,omitempty"`
+}
+
+// SecretParams are the params of secret.
+type SecretParams struct {
+	Secret Secret `json:"secret"`
+}
+
 // ImportPingParams are the params of ping.
 type ImportPingParams struct {
 	Message *string `json:"message,omitempty"`
@@ -34,12 +44,15 @@ type ImportPingParams struct {
 type Exports interface {
 	Ping(ctx context.Context, params ExportPingParams) (ExportPingResult, error)
 	Everything(ctx context.Context, params EverythingParams) (Everything, error)
+	Clear(ctx context.Context, params ClearParams) error
+	Secret(ctx context.Context, params SecretParams) (Secret, error)
 }
 
 // Imports are the methods the peer provides & the component calls. The peer implements them, & passes them to
 // NewPeer. The component calls them through the Imports NewComponent gives it.
 type Imports interface {
 	Ping(ctx context.Context, params ImportPingParams) (ImportPingResult, error)
+	Flush(ctx context.Context) error
 }
 
 // exportsTable is the table of the exports, handled by impl.
@@ -76,6 +89,33 @@ func exportsTable(impl Exports) *doupjsonrpc.Table {
 					return impl.Everything(ctx, params)
 				},
 			},
+			{
+				Name:           "clear",
+				Kind:           doupjsonrpc.Request,
+				ParamStructure: doupjsonrpc.ByName,
+				Params:         []string{"fail"},
+				Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+					var params ClearParams
+					if err := doupjsonrpc.DecodeParams(raw, &params); err != nil {
+						return nil, err
+					}
+					return nil, impl.Clear(ctx, params)
+				},
+			},
+			{
+				Name:           "secret",
+				Kind:           doupjsonrpc.Request,
+				ParamStructure: doupjsonrpc.ByName,
+				Params:         []string{"secret"},
+				Required:       []string{"secret"},
+				Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+					var params SecretParams
+					if err := doupjsonrpc.DecodeParams(raw, &params); err != nil {
+						return nil, err
+					}
+					return impl.Secret(ctx, params)
+				},
+			},
 		},
 	}
 }
@@ -96,6 +136,14 @@ func importsTable(impl Imports) *doupjsonrpc.Table {
 						return nil, err
 					}
 					return impl.Ping(ctx, params)
+				},
+			},
+			{
+				Name:           "flush",
+				Kind:           doupjsonrpc.Request,
+				ParamStructure: doupjsonrpc.ByName,
+				Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+					return nil, impl.Flush(ctx)
 				},
 			},
 		},

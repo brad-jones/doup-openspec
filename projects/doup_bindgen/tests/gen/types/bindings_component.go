@@ -30,3 +30,7 @@ func (c *importsClient) Ping(ctx context.Context, params ImportPingParams) (Impo
 	err := c.conn.Call(ctx, "ping", params, &result)
 	return result, err
 }
+
+func (c *importsClient) Flush(ctx context.Context) error {
+	return c.conn.Call(ctx, "flush", nil, nil)
+}

@@ -56,15 +56,26 @@ type goView struct {
 	Errors          []*goError
 	Discover        bool
 	Document        string
+	// Null is whether to declare the Null type.
+	Null bool
 }
 
 type goType struct {
 	Name       string
 	Doc        []string
-	Kind       string // struct, enum, alias or defined
+	Kind       string // struct, union, enum, alias or defined
 	Underlying string
 	Fields     []*goField
 	Consts     []*goConst
+	// Tag is the quoted name of a union's tag, or of a variant's implied tag, & TagField its struct tag.
+	Tag, TagField string
+	// TagValue is the quoted value of a variant's implied tag, empty for a record that is no variant.
+	TagValue string
+	Variants []*goVariant
+}
+
+type goVariant struct {
+	Name, Type, Value string
 }
 
 type goField struct {
@@ -81,6 +92,8 @@ type goMethod struct {
 	Kind, ParamStructure, ParamNames, Required            string
 	Doc                                                   []string
 	Notification, HasParams                               bool
+	// NullResult is set on a request whose result is always null, so its methods return only an error.
+	NullResult bool
 }
 
 type goError struct {
@@ -100,6 +113,10 @@ func (goTarget) emit(m *Model, opts emitOptions) ([]file, error) {
 	pkg := scope{}
 	for _, name := range reservedGoNames {
 		_ = pkg.add(name, "a declaration of the bindings themselves")
+	}
+	null := usesNull(m)
+	if null {
+		_ = pkg.add(nullGoName, "the bindings' own type of a schema that only allows null")
 	}
 
 	// Name every type & error, checking no two get the same identifier.
@@ -143,6 +160,9 @@ func (goTarget) emit(m *Model, opts emitOptions) ([]file, error) {
 	// bindings_types.go: the schema types.
 	g.imports = map[string]bool{}
 	v := base
+	if v.Null = null; null {
+		g.imports[`"fmt"`] = true
+	}
 	for _, n := range m.Named {
 		if n.Params == nil {
 			t, err := g.namedType(n)
@@ -241,6 +261,38 @@ func (goTarget) emit(m *Model, opts emitOptions) ([]file, error) {
 	return append(files, f), nil
 }
 
+// nullGoName is the type the bindings declare for a schema that only allows null.
+const nullGoName = "Null"
+
+// usesNull is whether any type the bindings declare only allows null. A request's result that only allows null isn't
+// one, as its methods return only an error.
+func usesNull(m *Model) bool {
+	has := func(t *Type) bool {
+		for ; t != nil; t = t.Elem {
+			if t.Kind == KindNull {
+				return true
+			}
+		}
+		return false
+	}
+	for _, n := range m.Named {
+		if has(n.Def) {
+			return true
+		}
+		for _, f := range n.Fields {
+			if has(f.Type) {
+				return true
+			}
+		}
+	}
+	for _, method := range slices.Concat(m.Exports, m.Imports) {
+		if method.Result != nil && !IsNull(method.Result) && has(method.Result) {
+			return true
+		}
+	}
+	return false
+}
+
 func namedSource(n *Named) string {
 	switch {
 	case n.Component != "":
@@ -292,6 +344,8 @@ func (g *goGen) typeExpr(t *Type) string {
 		return "json.RawMessage"
 	case KindNamed:
 		s = g.names[t.Named]
+	case KindNull:
+		s = nullGoName
 	}
 	if t.Nullable && !nilable(t) {
 		return "*" + s
@@ -319,6 +373,13 @@ func (g *goGen) namedType(n *Named) (*goType, error) {
 	case KindRecord:
 		t.Kind = "struct"
 		fields := scope{}
+		if tag := n.ImpliedTag; tag != nil {
+			g.imports[`"encoding/json"`], g.imports[`"fmt"`] = true, true
+			t.Tag, t.TagValue = strconv.Quote(tag.Name), strconv.Quote(tag.Value)
+			t.TagField = "`json:" + strconv.Quote(tag.Name) + "`"
+			_ = fields.add("MarshalJSON", "the variant's encoding method")
+			_ = fields.add("UnmarshalJSON", "the variant's decoding method")
+		}
 		for _, f := range n.Fields {
 			name := goName(f.Words)
 			if err := fields.add(name, fmt.Sprintf("the member %q at %s", f.Name, f.Pointer)); err != nil {
@@ -326,12 +387,29 @@ func (g *goGen) namedType(n *Named) (*goType, error) {
 			}
 			t.Fields = append(t.Fields, g.field(name, f))
 		}
+	case KindUnion:
+		t.Kind = "union"
+		g.imports[`"encoding/json"`], g.imports[`"fmt"`] = true, true
+		t.Tag, t.TagField = strconv.Quote(n.Union.Tag), "`json:"+strconv.Quote(n.Union.Tag)+"`"
+		fields := scope{}
+		_ = fields.add("MarshalJSON", "the union's encoding method")
+		_ = fields.add("UnmarshalJSON", "the union's decoding method")
+		for _, v := range n.Union.Variants {
+			name := goName(words(v.Value))
+			source := fmt.Sprintf("the variant whose %q is %q at %s", n.Union.Tag, v.Value, n.Pointer)
+			if err := fields.add(name, source); err != nil {
+				return nil, err
+			}
+			t.Variants = append(t.Variants, &goVariant{
+				Name: name, Type: "*" + strings.TrimPrefix(g.typeExpr(v.Type), "*"), Value: strconv.Quote(v.Value),
+			})
+		}
 	case KindEnum:
 		t.Kind = "enum"
 		for _, v := range n.Values {
 			t.Consts = append(t.Consts, &goConst{Name: goName(n.Words, words(v)), Value: strconv.Quote(v)})
 		}
-	case KindAny, KindRaw, KindNamed:
+	case KindAny, KindRaw, KindNamed, KindNull:
 		// An alias, so the type keeps the methods of what it stands for, eg: json.RawMessage's.
 		t.Kind, t.Underlying = "alias", g.typeExpr(n.Def)
 	default:
@@ -411,7 +489,8 @@ func (g *goGen) methods(methods []*Method, list string, discover bool) ([]*goMet
 				gm.CallParams = "doupjsonrpc.Positional{" + strings.Join(positional, ", ") + "}"
 			}
 		}
-		if m.Notification {
+		gm.NullResult = !m.Notification && IsNull(m.Result)
+		if m.Notification || gm.NullResult {
 			gm.Signature = fmt.Sprintf("%s(%s) error", gm.Name, params)
 		} else {
 			gm.Result = g.typeExpr(m.Result)

@@ -52,6 +52,10 @@ func describe(t *Type) string {
 		s = "record"
 	case KindEnum:
 		s = "enum"
+	case KindUnion:
+		s = "union"
+	case KindNull:
+		s = "null"
 	}
 	if t.Nullable {
 		s += "?"
@@ -144,6 +148,7 @@ exports:
 	assert.Equal(t, "list<ExportPingResultItem>", describe(m.Exports[0].Result))
 }
 
+// Scenario: Nullable through anyOf
 func TestTypeMapping(t *testing.T) {
 	for schema, want := range map[string]string{
 		`{type: string}`:                             "string",
@@ -173,10 +178,40 @@ func TestTypeMapping(t *testing.T) {
 		`{const: a}`:     "ThingValue",
 		`{type: [string, "null"], enum: [a, b, null]}`: "ThingValue?",
 		`{$ref: "#/components/schemas/Thing"}`:         "Thing",
+		`{type: "null"}`:                               "null",
+		`{const: null}`:                                "null",
+		`{enum: [null]}`:                               "null",
+		`{type: [string, "null"], enum: [null]}`:       "null",
+		`{anyOf: [{const: null}, {type: "null"}]}`:     "null",
+		`{type: array, items: {type: "null"}}`:         "list<null>",
 	} {
 		got, _ := propertyType(t, schema)
 		assert.Equal(t, want, got, schema)
 	}
+}
+
+// Scenario: Only null
+func TestNullOnlySchemas(t *testing.T) {
+	m := modelOf(t, header+`exports:
+  - name: close
+    params: []
+    result: {name: done, schema: {type: "null"}}
+  - name: clear
+    params: []
+    result: {name: done, schema: {$ref: "#/components/schemas/Nothing"}}
+  - name: clearMaybe
+    params: []
+    result: {name: done, schema: {$ref: "#/components/schemas/MaybeNothing"}}
+components:
+  schemas:
+    Nothing: {const: null}
+    MaybeNothing: {oneOf: [{$ref: "#/components/schemas/Nothing"}, {type: "null"}]}
+`)
+	assert.Empty(t, m.Warnings)
+	assert.True(t, IsNull(m.Exports[0].Result))
+	assert.True(t, IsNull(m.Exports[1].Result), "a component that only allows null")
+	assert.False(t, IsNull(m.Exports[2].Result), "a nullable reference is a pointer to its type, not null itself")
+	assert.Equal(t, "null", describe(named(t, m, "Nothing").Def))
 }
 
 func TestStringEnums(t *testing.T) {
@@ -193,6 +228,7 @@ imports:
 	assert.True(t, m.Imports[0].Notification)
 }
 
+// Scenario: Conditional schema
 func TestRawJSONFallback(t *testing.T) {
 	for schema, reason := range map[string]string{
 		`{oneOf: [{type: string}, {type: integer}]}`:                    "`oneOf`",
@@ -204,13 +240,13 @@ func TestRawJSONFallback(t *testing.T) {
 		`{type: object, dependentSchemas: {a: {}}}`:                     "`dependentSchemas`",
 		`{type: array, prefixItems: [{type: string}]}`:                  "`prefixItems`",
 		`{type: [string, integer]}`:                                     "`type` list",
-		`{type: "null"}`:                                                "only allows null",
+		`{type: "null", enum: [a, null]}`:                               "allows no value",
 		`{type: object, properties: {a: {}}, additionalProperties: {}}`: "`additionalProperties`",
-		`{enum: [a, 1]}`:                                                "`enum` mixing",
-		`false`:                                                         "`false`",
-		`{$ref: "#/components/schemas/Thing", type: object}`:            "`$ref` beside",
-		`{$ref: "https://json-schema.org/draft/2020-12/schema"}`:        "doesn't refer to a schema in the document",
-		`{type: object, properties: {"a\"b": {type: string}}}`:          "can't be used as a field's name",
+		`{enum: [a, 1]}`: "`enum` mixing",
+		`false`:          "`false`",
+		`{$ref: "#/components/schemas/Thing", type: object}`:     "`$ref` beside",
+		`{$ref: "https://json-schema.org/draft/2020-12/schema"}`: "doesn't refer to a schema in the document",
+		`{type: object, properties: {"a\"b": {type: string}}}`:   "can't be used as a field's name",
 	} {
 		got, m := propertyType(t, schema)
 		assert.Equal(t, "raw", got, schema)
@@ -218,6 +254,221 @@ func TestRawJSONFallback(t *testing.T) {
 		assert.Equal(t, "/components/schemas/Thing/properties/value", m.Warnings[0].Pointer, schema)
 		assert.Contains(t, m.Warnings[0].Message, reason, schema)
 	}
+}
+
+// variants describes a union's variants, eg: `azure=OIDCCredentialAzure`.
+func variants(n *Named) []string {
+	var out []string
+	for _, v := range n.Union.Variants {
+		out = append(out, v.Value+"="+describe(v.Type))
+	}
+	return out
+}
+
+const unionsFixture = header + `exports:
+  - name: open
+    params:
+      - {name: secret, required: true, schema: {$ref: "#/components/schemas/Secret"}}
+    result: {name: secrets, schema: {type: array, items: {$ref: "#/components/schemas/Secret"}}}
+components:
+  schemas:
+    Secret:
+      oneOf:
+        - $ref: "#/components/schemas/ValueSecret"
+        - $ref: "#/components/schemas/OIDCSecret"
+    ValueSecret:
+      type: object
+      required: [kind, value]
+      properties:
+        kind: {const: value}
+        value: {type: string}
+    OIDCSecret:
+      type: object
+      required: [kind, credential]
+      properties:
+        kind: {type: string, const: oidc}
+        credential: {$ref: "#/components/schemas/OIDCCredential"}
+    OIDCCredential:
+      anyOf:
+        - type: object
+          required: [provider, tenantId]
+          properties:
+            provider: {const: azure}
+            tenantId: {type: string}
+        - type: object
+          required: [audience, provider]
+          properties:
+            audience: {type: string}
+            provider: {enum: [gcp]}
+        - $ref: "#/components/schemas/AwsCredential"
+    AwsCredential:
+      type: object
+      required: [provider]
+      properties:
+        provider: {$ref: "#/components/schemas/Aws"}
+    Aws: {const: aws}
+    Holder:
+      type: object
+      required: [source]
+      properties:
+        source:
+          oneOf:
+            - {type: object, required: [from], properties: {from: {const: env}, name: {type: string}}}
+            - {type: object, required: [from], properties: {from: {const: file}, path: {type: string}}}
+            - {type: "null"}
+    NullableSecret:
+      oneOf:
+        - {type: "null"}
+        - $ref: "#/components/schemas/ValueSecret"
+        - $ref: "#/components/schemas/OIDCSecret"
+`
+
+// Scenario: Inline variant
+func TestTaggedUnions(t *testing.T) {
+	m := modelOf(t, unionsFixture)
+	assert.Empty(t, m.Warnings)
+
+	secret := named(t, m, "Secret")
+	assert.Equal(t, KindUnion, secret.Def.Kind)
+	assert.Equal(t, "kind", secret.Union.Tag)
+	assert.Equal(t, []string{"value=ValueSecret", "oidc=OIDCSecret"}, variants(secret), "variants by reference")
+	assert.Equal(t, "Secret", describe(m.Exports[0].Params[0].Type), "a union referenced from a param")
+	assert.Equal(t, "list<Secret>", describe(m.Exports[0].Result))
+
+	credential := named(t, m, "OIDCCredential")
+	assert.Equal(t, "provider", credential.Union.Tag, "anyOf works as oneOf does")
+	assert.Equal(t, []string{
+		"azure=OIDCCredentialAzure", "gcp=OIDCCredentialGcp", "aws=AwsCredential",
+	}, variants(credential), "inline variants are named after the union & their tag value")
+	assert.Equal(t, "OIDCCredential", fields(named(t, m, "OIDCSecret"))["credential"], "a union inside a record")
+
+	// The tag is implied by each variant's record, rather than one of its fields.
+	for name, tag := range map[string]ImpliedTag{
+		"ValueSecret":         {"kind", "value"},
+		"OIDCSecret":          {"kind", "oidc"},
+		"OIDCCredentialAzure": {"provider", "azure"},
+		"OIDCCredentialGcp":   {"provider", "gcp"},
+		"AwsCredential":       {"provider", "aws"},
+	} {
+		n := named(t, m, name)
+		require.NotNil(t, n.ImpliedTag, name)
+		assert.Equal(t, tag, *n.ImpliedTag, name)
+		assert.NotContains(t, fields(n), tag.Name, name)
+	}
+	assert.Equal(t, map[string]string{"tenantId": "string"}, fields(named(t, m, "OIDCCredentialAzure")))
+	for _, n := range m.Named {
+		assert.NotContains(t, []string{"ValueSecretKind", "OIDCCredentialAzureProvider"}, goName(n.Words),
+			"the tags' inline enums are dropped with their fields")
+	}
+	assert.Equal(t, KindEnum, named(t, m, "Aws").Def.Kind, "a component stays, even when only a tag used it")
+}
+
+// Scenario: Inline union property
+func TestTaggedUnionsAreNamedLikeInlineObjects(t *testing.T) {
+	m := modelOf(t, unionsFixture)
+	source := named(t, m, "Holder").Fields[0]
+	assert.Equal(t, "HolderSource?", describe(source.Type), "an inline union is named after where it is used")
+	assert.Equal(t, []string{"env=HolderSourceEnv", "file=HolderSourceFile"}, variants(source.Type.Named))
+}
+
+func TestNullableTaggedUnions(t *testing.T) {
+	m := modelOf(t, unionsFixture)
+	n := named(t, m, "NullableSecret")
+	assert.Equal(t, KindUnion, n.Def.Kind)
+	assert.True(t, n.Nullable, "a nullable component makes every use of it nullable")
+	assert.Equal(t, []string{"value=ValueSecret", "oidc=OIDCSecret"}, variants(n))
+
+	got, _ := propertyType(t, `{oneOf: [{$ref: "#/components/schemas/Secret"}, {type: "null"}]}
+    Secret:
+      oneOf:
+        - {type: object, required: [k], properties: {k: {const: a}}}
+        - {type: object, required: [k], properties: {k: {const: b}}}`)
+	assert.Equal(t, "Secret?", got, "a union made nullable is nullable like any other type")
+}
+
+func TestTheFirstQualifyingPropertyIsTheTag(t *testing.T) {
+	_, m := propertyType(t, `{oneOf: [
+          {type: object, required: [name, type, kind], properties: {
+            name: {const: same}, type: {const: a}, kind: {const: x}}},
+          {type: object, required: [kind, type, name], properties: {
+            kind: {const: y}, type: {const: b}, name: {const: same}}}]}`)
+	n := named(t, m, "ThingValue")
+	assert.Equal(t, "type", n.Union.Tag, "`name` isn't distinct, & `type` is before `kind` in the first member")
+	assert.Equal(t, []string{"a=ThingValueA", "b=ThingValueB"}, variants(n))
+}
+
+// Scenario: Union without a tag
+func TestUntaggedUnionsAreRawJSON(t *testing.T) {
+	const a = `{type: object, required: [k], properties: {k: {const: a}}}`
+	for name, schema := range map[string]string{
+		"no shared tag": `{oneOf: [{type: object, properties: {a: {type: string}}}, ` +
+			`{type: object, properties: {b: {type: string}}}]}`,
+		"duplicate tag values":          `{oneOf: [` + a + `, ` + a + `]}`,
+		"a member that isn't an object": `{oneOf: [` + a + `, {type: string}]}`,
+		"a tag that isn't required":     `{oneOf: [` + a + `, {type: object, properties: {k: {const: b}}}]}`,
+		"a tag of several values":       `{oneOf: [` + a + `, {type: object, required: [k], properties: {k: {enum: [b, c]}}}]}`,
+		"a tag that isn't a string":     `{oneOf: [` + a + `, {type: object, required: [k], properties: {k: {const: 1}}}]}`,
+		"one member":                    `{oneOf: [` + a + `]}`,
+		"keywords beside it":            `{type: object, oneOf: [` + a + `, ` + strings.Replace(a, "const: a", "const: b", 1) + `]}`,
+	} {
+		got, m := propertyType(t, schema)
+		assert.Equal(t, "raw", got, name)
+		require.Len(t, m.Warnings, 1, name)
+		assert.Equal(t, "/components/schemas/Thing/properties/value", m.Warnings[0].Pointer, name)
+		assert.Contains(t, m.Warnings[0].Message, "`oneOf` is outside the supported subset", name)
+		for _, n := range m.Named {
+			assert.NotEqual(t, "ThingValue", goName(n.Words), name)
+		}
+	}
+}
+
+func TestAVariantOfUnionsWithDifferentTags(t *testing.T) {
+	m := modelOf(t, header+`exports: []
+components:
+  schemas:
+    ByKind:
+      oneOf:
+        - $ref: "#/components/schemas/A"
+        - {type: object, required: [kind], properties: {kind: {const: b}}}
+    ByType:
+      oneOf:
+        - $ref: "#/components/schemas/A"
+        - {type: object, required: [type], properties: {type: {const: c}}}
+    A:
+      type: object
+      required: [kind, type]
+      properties:
+        kind: {const: a}
+        type: {const: a}
+`)
+	assert.Equal(t, KindUnion, named(t, m, "ByKind").Def.Kind)
+	assert.Equal(t, KindRaw, named(t, m, "ByType").Def.Kind)
+	require.Len(t, m.Warnings, 1)
+	assert.Equal(t, "/components/schemas/ByType", m.Warnings[0].Pointer)
+	assert.Contains(t, m.Warnings[0].Message, `variant whose "type" is "a" is also a variant of another union`)
+	assert.Equal(t, map[string]string{"type": "AType"}, fields(named(t, m, "A")))
+}
+
+func TestAVariantWithoutARecordType(t *testing.T) {
+	m := modelOf(t, header+`exports: []
+components:
+  schemas:
+    U:
+      oneOf:
+        - $ref: "#/components/schemas/A"
+        - {type: object, required: [kind], properties: {kind: {const: b}}}
+    A:
+      type: object
+      required: [kind]
+      properties:
+        kind: {const: a}
+        "a\"b": {type: string}
+`)
+	assert.Equal(t, KindRaw, named(t, m, "U").Def.Kind)
+	require.Len(t, m.Warnings, 2)
+	assert.Equal(t, "/components/schemas/A", m.Warnings[0].Pointer)
+	assert.Equal(t, "/components/schemas/U", m.Warnings[1].Pointer)
+	assert.Contains(t, m.Warnings[1].Message, `variant whose "kind" is "a" has no record type`)
 }
 
 func TestRecursiveSchemas(t *testing.T) {

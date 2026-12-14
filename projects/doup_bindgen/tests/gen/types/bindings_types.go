@@ -4,6 +4,7 @@ package types
 
 import (
 	"encoding/json"
+	"fmt"
 )
 
 // Everything
@@ -38,7 +39,17 @@ type Everything struct {
 	Node        Node                        `json:"node"`
 	Union       json.RawMessage             `json:"union,omitempty"`
 	// Deprecated: the document marks this as deprecated.
-	Legacy *string `json:"legacy,omitempty"`
+	Legacy  *string  `json:"legacy,omitempty"`
+	Secret  *Secret  `json:"secret,omitempty"`
+	Secrets []Secret `json:"secrets,omitempty"`
+	// A variant of a tagged union, used on its own.
+	ValueSecret *ValueSecret `json:"valueSecret,omitempty"`
+	// A nullable tagged union, inline.
+	Credential   *EverythingCredential `json:"credential,omitempty"`
+	Nothing      Null                  `json:"nothing"`
+	MaybeNothing *Null                 `json:"maybeNothing,omitempty"`
+	// A union of objects without a tag, outside the supported subset.
+	Untagged json.RawMessage `json:"untagged,omitempty"`
 }
 
 type Occurrence struct {
@@ -77,6 +88,343 @@ type Node struct {
 	Children []Node `json:"children"`
 }
 
+// A tagged union, by reference.
+type Secret struct {
+	// Value is the variant whose "kind" is "value".
+	Value *ValueSecret
+	// Oidc is the variant whose "kind" is "oidc".
+	Oidc *OIDCSecret
+}
+
+// MarshalJSON encodes the one variant the union holds, failing unless it holds exactly one.
+func (u Secret) MarshalJSON() ([]byte, error) {
+	var held []any
+	if u.Value != nil {
+		held = append(held, u.Value)
+	}
+	if u.Oidc != nil {
+		held = append(held, u.Oidc)
+	}
+	if len(held) != 1 {
+		return nil, fmt.Errorf("Secret must hold exactly one variant, it holds %d", len(held))
+	}
+	return json.Marshal(held[0])
+}
+
+// UnmarshalJSON decodes the variant the value's "kind" names, failing when it is missing or names none.
+func (u *Secret) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	var tag struct {
+		Value *string `json:"kind"`
+	}
+	if err := json.Unmarshal(data, &tag); err != nil {
+		return err
+	}
+	if tag.Value == nil {
+		return fmt.Errorf("Secret: missing %q", "kind")
+	}
+	*u = Secret{}
+	switch *tag.Value {
+	case "value":
+		u.Value = new(ValueSecret)
+		return json.Unmarshal(data, u.Value)
+	case "oidc":
+		u.Oidc = new(OIDCSecret)
+		return json.Unmarshal(data, u.Oidc)
+	}
+	return fmt.Errorf("Secret: unknown %q: %q", "kind", *tag.Value)
+}
+
+type ValueSecret struct {
+	Value string `json:"value"`
+}
+
+// MarshalJSON encodes the value with its "kind", "value", first.
+func (v ValueSecret) MarshalJSON() ([]byte, error) {
+	type fields ValueSecret
+	return json.Marshal(struct {
+		Tag string `json:"kind"`
+		fields
+	}{"value", fields(v)})
+}
+
+// UnmarshalJSON decodes the value, failing unless its "kind" is "value".
+func (v *ValueSecret) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	type fields ValueSecret
+	var value struct {
+		Tag *string `json:"kind"`
+		*fields
+	}
+	value.fields = (*fields)(v)
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	if value.Tag == nil {
+		return fmt.Errorf("ValueSecret: missing %q", "kind")
+	}
+	if *value.Tag != "value" {
+		return fmt.Errorf("ValueSecret: %q is %q, not %q", "kind", *value.Tag, "value")
+	}
+	return nil
+}
+
+type OIDCSecret struct {
+	Credential OIDCCredential `json:"credential"`
+}
+
+// MarshalJSON encodes the value with its "kind", "oidc", first.
+func (v OIDCSecret) MarshalJSON() ([]byte, error) {
+	type fields OIDCSecret
+	return json.Marshal(struct {
+		Tag string `json:"kind"`
+		fields
+	}{"oidc", fields(v)})
+}
+
+// UnmarshalJSON decodes the value, failing unless its "kind" is "oidc".
+func (v *OIDCSecret) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	type fields OIDCSecret
+	var value struct {
+		Tag *string `json:"kind"`
+		*fields
+	}
+	value.fields = (*fields)(v)
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	if value.Tag == nil {
+		return fmt.Errorf("OIDCSecret: missing %q", "kind")
+	}
+	if *value.Tag != "oidc" {
+		return fmt.Errorf("OIDCSecret: %q is %q, not %q", "kind", *value.Tag, "oidc")
+	}
+	return nil
+}
+
+// A tagged union, with inline variants.
+type OIDCCredential struct {
+	// Azure is the variant whose "provider" is "azure".
+	Azure *OIDCCredentialAzure
+	// Aws is the variant whose "provider" is "aws".
+	Aws *OIDCCredentialAws
+	// Gcp is the variant whose "provider" is "gcp".
+	Gcp *OIDCCredentialGcp
+}
+
+// MarshalJSON encodes the one variant the union holds, failing unless it holds exactly one.
+func (u OIDCCredential) MarshalJSON() ([]byte, error) {
+	var held []any
+	if u.Azure != nil {
+		held = append(held, u.Azure)
+	}
+	if u.Aws != nil {
+		held = append(held, u.Aws)
+	}
+	if u.Gcp != nil {
+		held = append(held, u.Gcp)
+	}
+	if len(held) != 1 {
+		return nil, fmt.Errorf("OIDCCredential must hold exactly one variant, it holds %d", len(held))
+	}
+	return json.Marshal(held[0])
+}
+
+// UnmarshalJSON decodes the variant the value's "provider" names, failing when it is missing or names none.
+func (u *OIDCCredential) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	var tag struct {
+		Value *string `json:"provider"`
+	}
+	if err := json.Unmarshal(data, &tag); err != nil {
+		return err
+	}
+	if tag.Value == nil {
+		return fmt.Errorf("OIDCCredential: missing %q", "provider")
+	}
+	*u = OIDCCredential{}
+	switch *tag.Value {
+	case "azure":
+		u.Azure = new(OIDCCredentialAzure)
+		return json.Unmarshal(data, u.Azure)
+	case "aws":
+		u.Aws = new(OIDCCredentialAws)
+		return json.Unmarshal(data, u.Aws)
+	case "gcp":
+		u.Gcp = new(OIDCCredentialGcp)
+		return json.Unmarshal(data, u.Gcp)
+	}
+	return fmt.Errorf("OIDCCredential: unknown %q: %q", "provider", *tag.Value)
+}
+
+type OIDCCredentialAzure struct {
+	TenantID string `json:"tenantId"`
+	ClientID string `json:"clientId"`
+}
+
+// MarshalJSON encodes the value with its "provider", "azure", first.
+func (v OIDCCredentialAzure) MarshalJSON() ([]byte, error) {
+	type fields OIDCCredentialAzure
+	return json.Marshal(struct {
+		Tag string `json:"provider"`
+		fields
+	}{"azure", fields(v)})
+}
+
+// UnmarshalJSON decodes the value, failing unless its "provider" is "azure".
+func (v *OIDCCredentialAzure) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	type fields OIDCCredentialAzure
+	var value struct {
+		Tag *string `json:"provider"`
+		*fields
+	}
+	value.fields = (*fields)(v)
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	if value.Tag == nil {
+		return fmt.Errorf("OIDCCredentialAzure: missing %q", "provider")
+	}
+	if *value.Tag != "azure" {
+		return fmt.Errorf("OIDCCredentialAzure: %q is %q, not %q", "provider", *value.Tag, "azure")
+	}
+	return nil
+}
+
+type OIDCCredentialAws struct {
+	RoleArn string  `json:"roleArn"`
+	Region  *string `json:"region,omitempty"`
+}
+
+// MarshalJSON encodes the value with its "provider", "aws", first.
+func (v OIDCCredentialAws) MarshalJSON() ([]byte, error) {
+	type fields OIDCCredentialAws
+	return json.Marshal(struct {
+		Tag string `json:"provider"`
+		fields
+	}{"aws", fields(v)})
+}
+
+// UnmarshalJSON decodes the value, failing unless its "provider" is "aws".
+func (v *OIDCCredentialAws) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	type fields OIDCCredentialAws
+	var value struct {
+		Tag *string `json:"provider"`
+		*fields
+	}
+	value.fields = (*fields)(v)
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	if value.Tag == nil {
+		return fmt.Errorf("OIDCCredentialAws: missing %q", "provider")
+	}
+	if *value.Tag != "aws" {
+		return fmt.Errorf("OIDCCredentialAws: %q is %q, not %q", "provider", *value.Tag, "aws")
+	}
+	return nil
+}
+
+type OIDCCredentialGcp struct {
+	Audience string `json:"audience"`
+}
+
+// MarshalJSON encodes the value with its "provider", "gcp", first.
+func (v OIDCCredentialGcp) MarshalJSON() ([]byte, error) {
+	type fields OIDCCredentialGcp
+	return json.Marshal(struct {
+		Tag string `json:"provider"`
+		fields
+	}{"gcp", fields(v)})
+}
+
+// UnmarshalJSON decodes the value, failing unless its "provider" is "gcp".
+func (v *OIDCCredentialGcp) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	type fields OIDCCredentialGcp
+	var value struct {
+		Tag *string `json:"provider"`
+		*fields
+	}
+	value.fields = (*fields)(v)
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	if value.Tag == nil {
+		return fmt.Errorf("OIDCCredentialGcp: missing %q", "provider")
+	}
+	if *value.Tag != "gcp" {
+		return fmt.Errorf("OIDCCredentialGcp: %q is %q, not %q", "provider", *value.Tag, "gcp")
+	}
+	return nil
+}
+
+// A nullable tagged union, inline.
+type EverythingCredential struct {
+	// Value is the variant whose "kind" is "value".
+	Value *ValueSecret
+	// Oidc is the variant whose "kind" is "oidc".
+	Oidc *OIDCSecret
+}
+
+// MarshalJSON encodes the one variant the union holds, failing unless it holds exactly one.
+func (u EverythingCredential) MarshalJSON() ([]byte, error) {
+	var held []any
+	if u.Value != nil {
+		held = append(held, u.Value)
+	}
+	if u.Oidc != nil {
+		held = append(held, u.Oidc)
+	}
+	if len(held) != 1 {
+		return nil, fmt.Errorf("EverythingCredential must hold exactly one variant, it holds %d", len(held))
+	}
+	return json.Marshal(held[0])
+}
+
+// UnmarshalJSON decodes the variant the value's "kind" names, failing when it is missing or names none.
+func (u *EverythingCredential) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	var tag struct {
+		Value *string `json:"kind"`
+	}
+	if err := json.Unmarshal(data, &tag); err != nil {
+		return err
+	}
+	if tag.Value == nil {
+		return fmt.Errorf("EverythingCredential: missing %q", "kind")
+	}
+	*u = EverythingCredential{}
+	switch *tag.Value {
+	case "value":
+		u.Value = new(ValueSecret)
+		return json.Unmarshal(data, u.Value)
+	case "oidc":
+		u.Oidc = new(OIDCSecret)
+		return json.Unmarshal(data, u.Oidc)
+	}
+	return fmt.Errorf("EverythingCredential: unknown %q: %q", "kind", *tag.Value)
+}
+
 type Version string
 
 type ExportPingResult struct {
@@ -85,4 +433,20 @@ type ExportPingResult struct {
 
 type ImportPingResult struct {
 	Echo *string `json:"echo,omitempty"`
+}
+
+// Null is the type of a schema that only allows null. It always encodes as null, & only decodes from null.
+type Null struct{}
+
+// MarshalJSON encodes null.
+func (Null) MarshalJSON() ([]byte, error) {
+	return []byte("null"), nil
+}
+
+// UnmarshalJSON fails unless data is null.
+func (*Null) UnmarshalJSON(data []byte) error {
+	if string(data) != "null" {
+		return fmt.Errorf("Null: %s is not null", data)
+	}
+	return nil
 }

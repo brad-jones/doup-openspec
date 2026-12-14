@@ -38,6 +38,17 @@ const DocumentJSON = `{
           }
         }
       }
+    },
+    {
+      "name": "flush",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "done",
+        "schema": {
+          "type": "null"
+        }
+      }
     }
   ],
   "exports": [
@@ -95,6 +106,43 @@ const DocumentJSON = `{
           "$ref": "#/components/schemas/Everything"
         }
       }
+    },
+    {
+      "name": "clear",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "fail",
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "result": {
+        "name": "done",
+        "schema": {
+          "type": "null"
+        }
+      }
+    },
+    {
+      "name": "secret",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "secret",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Secret"
+          }
+        }
+      ],
+      "result": {
+        "name": "secret",
+        "schema": {
+          "$ref": "#/components/schemas/Secret"
+        }
+      }
     }
   ],
   "components": {
@@ -112,7 +160,8 @@ const DocumentJSON = `{
           "requiredNullable",
           "level",
           "priority",
-          "node"
+          "node",
+          "nothing"
         ],
         "properties": {
           "str": {
@@ -257,6 +306,60 @@ const DocumentJSON = `{
           "legacy": {
             "type": "string",
             "deprecated": true
+          },
+          "secret": {
+            "$ref": "#/components/schemas/Secret"
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Secret"
+            }
+          },
+          "valueSecret": {
+            "description": "A variant of a tagged union, used on its own.",
+            "$ref": "#/components/schemas/ValueSecret"
+          },
+          "credential": {
+            "description": "A nullable tagged union, inline.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValueSecret"
+              },
+              {
+                "$ref": "#/components/schemas/OIDCSecret"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nothing": {
+            "type": "null"
+          },
+          "maybeNothing": {
+            "const": null
+          },
+          "untagged": {
+            "description": "A union of objects without a tag, outside the supported subset.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "b": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
           }
         }
       },
@@ -303,6 +406,107 @@ const DocumentJSON = `{
       },
       "Version": {
         "type": "string"
+      },
+      "Secret": {
+        "description": "A tagged union, by reference.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ValueSecret"
+          },
+          {
+            "$ref": "#/components/schemas/OIDCSecret"
+          }
+        ]
+      },
+      "ValueSecret": {
+        "type": "object",
+        "required": [
+          "kind",
+          "value"
+        ],
+        "properties": {
+          "kind": {
+            "const": "value"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "OIDCSecret": {
+        "type": "object",
+        "required": [
+          "kind",
+          "credential"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "oidc"
+          },
+          "credential": {
+            "$ref": "#/components/schemas/OIDCCredential"
+          }
+        }
+      },
+      "OIDCCredential": {
+        "description": "A tagged union, with inline variants.",
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "provider",
+              "tenantId",
+              "clientId"
+            ],
+            "properties": {
+              "provider": {
+                "const": "azure"
+              },
+              "tenantId": {
+                "type": "string"
+              },
+              "clientId": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "provider",
+              "roleArn"
+            ],
+            "properties": {
+              "provider": {
+                "const": "aws"
+              },
+              "roleArn": {
+                "type": "string"
+              },
+              "region": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "audience",
+              "provider"
+            ],
+            "properties": {
+              "audience": {
+                "type": "string"
+              },
+              "provider": {
+                "enum": [
+                  "gcp"
+                ]
+              }
+            }
+          }
+        ]
       }
     }
   }

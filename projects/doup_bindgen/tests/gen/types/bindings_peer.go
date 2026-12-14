@@ -36,3 +36,13 @@ func (c *ExportsClient) Everything(ctx context.Context, params EverythingParams)
 	err := c.conn.Call(ctx, "everything", params, &result)
 	return result, err
 }
+
+func (c *ExportsClient) Clear(ctx context.Context, params ClearParams) error {
+	return c.conn.Call(ctx, "clear", params, nil)
+}
+
+func (c *ExportsClient) Secret(ctx context.Context, params SecretParams) (Secret, error) {
+	var result Secret
+	err := c.conn.Call(ctx, "secret", params, &result)
+	return result, err
+}

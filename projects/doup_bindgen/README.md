@@ -74,8 +74,10 @@ Generated code imports the [`doup_jsonrpc`](../doup_jsonrpc/) runtime, which own
 `GeneratedCodeVersion1`, so bindings & a runtime that don't match fail to build.
 
 `Exports` & `Imports` are both the handlers one side implements & the clients the other side calls. Each method takes a
-`ctx`, plus a `<Method>Params` when it has params, & returns `(Result, error)`, or just `error` for a notification.
-`rpc.discover` isn't in `Exports`, as the runtime answers it. A side that doesn't implement every method doesn't build.
+`ctx`, plus a `<Method>Params` when it has params, & returns `(Result, error)`, or just `error` for a notification or a
+request whose result only allows `null`. Such a request's handler is answered with a `null` result, & its call ignores
+the result of a successful response. `rpc.discover` isn't in `Exports`, as the runtime answers it. A side that doesn't
+implement every method doesn't build.
 
 A plugin, ie: the component:
 
@@ -114,7 +116,7 @@ Identifiers are derived from the document's names: split on every character othe
 case letter meets an upper case one, then each word capitalised & joined, with Go's initialisms in upper case. eg:
 `host.log` is `HostLog`, `Dependency.v1_2-beta` is `DependencyV12Beta` & `repoUrl` is `RepoURL`. Two names giving the
 same identifier in the same scope, or a name giving one of the bindings' own (`Exports`, `Imports`, `NewComponent`,
-`NewPeer`, `ExportsClient` & `DocumentJSON`), fail generation, naming both.
+`NewPeer`, `ExportsClient`, `DocumentJSON` & `Null`, when declared), fail generation, naming both.
 
 ### Types
 
@@ -129,6 +131,8 @@ spec defines:
 | `array` of `T`                                     | `[]T` (`[]any` without `items`)                         |
 | object with `properties`                           | `struct`: required → `T`, optional → `*T` + `omitempty` |
 | object without `properties`                        | `map[string]T` (`map[string]any` by default)            |
+| tagged union, see below                            | `struct` of one pointer per variant, with JSON methods  |
+| `type: "null"`, `const: null` or `enum: [null]`    | `Null`, see below                                       |
 | all-string `enum` / `const`                        | `type X string` + one `const` per value                 |
 | any other `enum` / `const` with a single JSON type | that scalar type                                        |
 | `$ref` to a schema component                       | the component's named type                              |
@@ -136,22 +140,55 @@ spec defines:
 | `true` / `{}`                                      | `any`                                                   |
 | anything else, see below                           | `json.RawMessage`, with a warning                       |
 
-- Every schema component is a named type, named after its key. Inline records & string enums are named after where they
-  are used: `<Method>Params`, `<Method><Param>`, `<Method>Result`, `<Parent><Property>`, `<Parent>Item` (an array's
-  items) & `<Parent>Value` (a map's values). When a method name is both imported & exported, its types are prefixed
-  `Import` & `Export`.
+- Every schema component is a named type, named after its key. Inline records, string enums & tagged unions are named
+  after where they are used: `<Method>Params`, `<Method><Param>`, `<Method>Result`, `<Parent><Property>`, `<Parent>Item`
+  (an array's items) & `<Parent>Value` (a map's values). When a method name is both imported & exported, its types are
+  prefixed `Import` & `Export`. An inline variant of a tagged union is named `<Union><Tag value>`.
 - An optional slice or map has no pointer, so "no value" is `nil`. An optional, nullable member reads both a missing
   member & `null` as `nil`, & leaves the member out when `nil`. A required, nullable one encodes `nil` as `null`.
 - Recursive schemas work. A required field leading back to its own struct through required fields is a pointer, so the
   type is finite.
+- A schema that only allows `null` is `Null`, an empty struct the bindings declare when a type uses it, which always
+  encodes as `null` & only decodes from `null`. An optional member of it, like any optional, nullable member, is
+  `*Null`, reading both a missing member & `null` as `nil`. A request's result that only allows `null` isn't a type, see
+  above.
 - Validation keywords, eg: `pattern` or `minimum`, don't change types, & values aren't checked against them.
 - Summaries, titles & descriptions become doc comments, & `deprecated: true` adds a `Deprecated:` paragraph.
 
+A tagged union is a `oneOf` or `anyOf` of two or more objects with `properties`, by `$ref` or inline, that all require
+one property, the tag, as a single string `const` (or one-value `enum`) that differs between them. When several
+properties qualify, the tag is the first in the first member's order. A `{ type: null }` member makes it nullable. eg:
+`OIDCCredential`, a `oneOf` of an inline object whose `provider` is `const: azure` & a `$ref` to `AwsCredential`, whose
+`provider` is `const: aws`:
+
+```go
+type OIDCCredential struct {
+	// Azure is the variant whose "provider" is "azure".
+	Azure *OIDCCredentialAzure
+	// Aws is the variant whose "provider" is "aws".
+	Aws *AwsCredential
+}
+
+type OIDCCredentialAzure struct {
+	TenantID string `json:"tenantId"`
+}
+
+out, err := json.Marshal(OIDCCredential{Azure: &OIDCCredentialAzure{TenantID: "t"}})
+// {"provider":"azure","tenantId":"t"}
+```
+
+- Each variant is a field named after its tag value, of the variant's type: its component's, or `<Union><Tag value>`
+  when inline. A union holds exactly one variant: encoding one holding none, or several, fails.
+- Decoding reads the tag & decodes that variant. A missing tag, or one no variant has, fails, naming the tag & value.
+- A variant's struct has no field for its tag, which is implied by its type. It always encodes the tag, first, even when
+  used on its own, & decoding it fails unless the tag is its own.
+
 These schemas are outside the subset, so become `json.RawMessage`, & the generator warns, naming the schema's JSON
-pointer: a `oneOf` or `anyOf` that does more than make a schema nullable, an `allOf` of several schemas,
-`if`/`then`/`else`, `not`, `patternProperties`, `dependentSchemas`, `prefixItems`, a `type` list other than one type &
-`null`, `properties` together with an `additionalProperties` schema, an `enum` mixing JSON types, a `$ref` beside
-keywords that shape the type, & a `$ref` outside the document's schemas, eg: to the meta-schema.
+pointer: a `oneOf` or `anyOf` that neither only makes a schema nullable nor is a tagged union (eg: of objects without a
+tag), an `allOf` of several schemas, `if`/`then`/`else`, `not`, `patternProperties`, `dependentSchemas`, `prefixItems`,
+a `type` list other than one type & `null`, `properties` together with an `additionalProperties` schema, an `enum`
+mixing JSON types, a `$ref` beside keywords that shape the type, & a `$ref` outside the document's schemas, eg: to the
+meta-schema.
 
 ## The library
 

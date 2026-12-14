@@ -2,3 +2,21 @@
 {{- range .Types}}
 {{template "type" .}}
 {{- end}}
+{{- if .Null}}
+
+// Null is the type of a schema that only allows null. It always encodes as null, & only decodes from null.
+type Null struct{}
+
+// MarshalJSON encodes null.
+func (Null) MarshalJSON() ([]byte, error) {
+	return []byte("null"), nil
+}
+
+// UnmarshalJSON fails unless data is null.
+func (*Null) UnmarshalJSON(data []byte) error {
+	if string(data) != "null" {
+		return fmt.Errorf("Null: %s is not null", data)
+	}
+	return nil
+}
+{{- end}}

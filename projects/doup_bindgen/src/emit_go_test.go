@@ -2,6 +2,7 @@ package src
 
 import (
 	"errors"
+	"go/format"
 	"maps"
 	"regexp"
 	"slices"
@@ -133,6 +134,117 @@ func TestGeneratedGo(t *testing.T) {
 	assert.Contains(t, files[goDocumentFile], "const DocumentJSON = `{\n")
 }
 
+func TestGeneratedTaggedUnions(t *testing.T) {
+	files, err := emitGo(t, unionsFixture)
+	require.NoError(t, err)
+	for name, src := range files {
+		formatted, err := format.Source([]byte(src))
+		require.NoError(t, err, name)
+		assert.Equal(t, string(formatted), src, "%s is gofmt clean", name)
+	}
+	squash := regexp.MustCompile(`[ \t]+`)
+	types := squash.ReplaceAllString(files[goTypesFile], " ")
+	methods := squash.ReplaceAllString(files[goMethodsFile], " ")
+	assert.Contains(t, types, " \"fmt\"\n")
+
+	// A union is a struct of one pointer per variant, named after its tag value, & nothing else.
+	assert.Contains(t, types, "type Secret struct {\n"+
+		" // Value is the variant whose \"kind\" is \"value\".\n Value *ValueSecret\n"+
+		" // Oidc is the variant whose \"kind\" is \"oidc\".\n Oidc *OIDCSecret\n}")
+	assert.Contains(t, types, "type OIDCCredential struct {\n"+
+		" // Azure is the variant whose \"provider\" is \"azure\".\n Azure *OIDCCredentialAzure\n")
+
+	// It encodes exactly one variant, & decodes the one its tag names.
+	assert.Contains(t, types, "func (u Secret) MarshalJSON() ([]byte, error) {")
+	assert.Contains(t, types, "if u.Oidc != nil {\n held = append(held, u.Oidc)\n }")
+	assert.Contains(t, types, `if len(held) != 1 {
+ return nil, fmt.Errorf("Secret must hold exactly one variant, it holds %d", len(held))`)
+	assert.Contains(t, types, "func (u *Secret) UnmarshalJSON(data []byte) error {")
+	assert.Contains(t, types, "Value *string `json:\"kind\"`")
+	assert.Contains(t, types, `return fmt.Errorf("Secret: missing %q", "kind")`)
+	assert.Contains(t, types, "case \"oidc\":\n u.Oidc = new(OIDCSecret)\n return json.Unmarshal(data, u.Oidc)")
+	assert.Contains(t, types, `return fmt.Errorf("Secret: unknown %q: %q", "kind", *tag.Value)`)
+
+	// A variant has no tag field, yet encodes its tag first, & checks it when decoding.
+	assert.Contains(t, types, "type ValueSecret struct {\n Value string `json:\"value\"`\n}")
+	assert.Contains(t, types, `func (v ValueSecret) MarshalJSON() ([]byte, error) {
+ type fields ValueSecret
+ return json.Marshal(struct {
+ Tag string `+"`json:\"kind\"`"+`
+ fields
+ }{"value", fields(v)})`)
+	assert.Contains(t, types, "func (v *ValueSecret) UnmarshalJSON(data []byte) error {")
+	assert.Contains(t, types, `return fmt.Errorf("ValueSecret: %q is %q, not %q", "kind", *value.Tag, "value")`)
+	assert.Contains(t, types, "type AwsCredential struct {\n}", "a variant of only its tag is an empty struct")
+
+	// Unions are used like records, & a nullable one is a pointer.
+	assert.Contains(t, types, "Credential OIDCCredential `json:\"credential\"`")
+	assert.Contains(t, types, "Source *HolderSource `json:\"source\"`")
+	assert.Contains(t, types, "type NullableSecret struct {")
+	assert.Contains(t, methods, "Secret Secret `json:\"secret\"`")
+	assert.Contains(t, methods, "Open(ctx context.Context, params OpenParams) ([]Secret, error)")
+}
+
+func TestGeneratedNull(t *testing.T) {
+	files, err := emitGo(t, header+`imports:
+  - name: host.flush
+    params: [{name: reason, required: true, schema: {type: string}}]
+    result: {name: done, schema: {type: "null"}}
+exports:
+  - name: close
+    params: []
+    result: {name: done, schema: {$ref: "#/components/schemas/Nothing"}}
+  - name: reset
+    paramStructure: by-position
+    params: [{name: to, required: true, schema: {type: "null"}}]
+    result: {name: done, schema: {type: array, items: {type: "null"}}}
+components:
+  schemas:
+    Nothing: {const: null}
+    Thing:
+      type: object
+      required: [gone]
+      properties:
+        gone: {type: "null"}
+        maybeGone: {type: "null"}
+`)
+	require.NoError(t, err)
+	squash := regexp.MustCompile(`[ \t]+`)
+	for name, src := range files {
+		files[name] = squash.ReplaceAllString(src, " ")
+	}
+	types, methods := files[goTypesFile], files[goMethodsFile]
+
+	// A request whose result only allows null returns only an error, & is answered with null.
+	assert.Contains(t, methods, "Close(ctx context.Context) error\n")
+	assert.Contains(t, methods, "HostFlush(ctx context.Context, params HostFlushParams) error\n")
+	assert.Contains(t, methods, "return nil, impl.Close(ctx)")
+	assert.Contains(t, methods, "return nil, impl.HostFlush(ctx, params)")
+	assert.Contains(t, files[goPeerFile], "func (c *ExportsClient) Close(ctx context.Context) error {\n"+
+		" return c.conn.Call(ctx, \"close\", nil, nil)\n}")
+	assert.Contains(t, files[goComponentFile], "func (c *importsClient) HostFlush(ctx context.Context, "+
+		"params HostFlushParams) error {\n return c.conn.Call(ctx, \"host.flush\", params, nil)\n}")
+
+	// Anywhere else it is the Null type.
+	assert.Contains(t, methods, "Reset(ctx context.Context, params ResetParams) ([]Null, error)")
+	assert.Contains(t, methods, "To Null `json:\"to\"`")
+	assert.Contains(t, types, "type Nothing = Null\n")
+	assert.Contains(t, types, "Gone Null `json:\"gone\"`")
+	assert.Contains(t, types, "MaybeGone *Null `json:\"maybeGone,omitempty\"`")
+	assert.Contains(t, types, "type Null struct{}\n")
+	assert.Contains(t, types, "func (Null) MarshalJSON() ([]byte, error) {\n return []byte(\"null\"), nil\n}")
+	assert.Contains(t, types, "func (*Null) UnmarshalJSON(data []byte) error {")
+	assert.Contains(t, types, " \"fmt\"\n")
+
+	// It is only declared when a type uses it.
+	files, err = emitGo(t, header+`exports:
+  - {name: close, params: [], result: {name: done, schema: {type: "null"}}}
+`)
+	require.NoError(t, err)
+	assert.Contains(t, files[goMethodsFile], "Close(ctx context.Context) error")
+	assert.NotContains(t, files[goTypesFile], "Null")
+}
+
 func TestIdentifierCollisions(t *testing.T) {
 	for name, tc := range map[string]struct{ yaml, first, second string }{
 		"methods": {header + `exports:
@@ -159,6 +271,21 @@ components:
         repo_url: {type: string}
         repoUrl: {type: string}
 `, `the member "repo_url"`, `the member "repoUrl"`},
+		"variants": {header + `exports: []
+components:
+  schemas:
+    U:
+      oneOf:
+        - $ref: "#/components/schemas/A"
+        - $ref: "#/components/schemas/B"
+    A: {type: object, required: [k], properties: {k: {const: a-b}}}
+    B: {type: object, required: [k], properties: {k: {const: aB}}}
+`, `the variant whose "k" is "a-b"`, `the variant whose "k" is "aB"`},
+		"null": {header + `exports: []
+components:
+  schemas:
+    "Null": {type: "null"}
+`, "the bindings' own type of a schema that only allows null", `"Null"`},
 		"params type & component": {header + `exports:
   - {name: read, params: [{name: p, schema: {}}], result: {name: r, schema: {}}}
 components:

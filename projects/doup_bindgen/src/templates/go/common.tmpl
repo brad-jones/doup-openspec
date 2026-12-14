@@ -25,6 +25,86 @@ type {{.Name}} struct {
 	{{.Name}} {{.Type}} `{{.Tag}}`
 {{- end}}
 }
+{{- if .TagValue}}
+
+// MarshalJSON encodes the value with its {{.Tag}}, {{.TagValue}}, first.
+func (v {{.Name}}) MarshalJSON() ([]byte, error) {
+	type fields {{.Name}}
+	return json.Marshal(struct {
+		Tag string {{.TagField}}
+		fields
+	}{ {{- .TagValue}}, fields(v)})
+}
+
+// UnmarshalJSON decodes the value, failing unless its {{.Tag}} is {{.TagValue}}.
+func (v *{{.Name}}) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	type fields {{.Name}}
+	var value struct {
+		Tag *string {{.TagField}}
+		*fields
+	}
+	value.fields = (*fields)(v)
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	if value.Tag == nil {
+		return fmt.Errorf("{{.Name}}: missing %q", {{.Tag}})
+	}
+	if *value.Tag != {{.TagValue}} {
+		return fmt.Errorf("{{.Name}}: %q is %q, not %q", {{.Tag}}, *value.Tag, {{.TagValue}})
+	}
+	return nil
+}
+{{- end}}
+{{- else if eq .Kind "union" -}}
+type {{.Name}} struct {
+{{- range .Variants}}
+	// {{.Name}} is the variant whose {{$.Tag}} is {{.Value}}.
+	{{.Name}} {{.Type}}
+{{- end}}
+}
+
+// MarshalJSON encodes the one variant the union holds, failing unless it holds exactly one.
+func (u {{.Name}}) MarshalJSON() ([]byte, error) {
+	var held []any
+{{- range .Variants}}
+	if u.{{.Name}} != nil {
+		held = append(held, u.{{.Name}})
+	}
+{{- end}}
+	if len(held) != 1 {
+		return nil, fmt.Errorf("{{.Name}} must hold exactly one variant, it holds %d", len(held))
+	}
+	return json.Marshal(held[0])
+}
+
+// UnmarshalJSON decodes the variant the value's {{.Tag}} names, failing when it is missing or names none.
+func (u *{{.Name}}) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	var tag struct {
+		Value *string {{.TagField}}
+	}
+	if err := json.Unmarshal(data, &tag); err != nil {
+		return err
+	}
+	if tag.Value == nil {
+		return fmt.Errorf("{{.Name}}: missing %q", {{.Tag}})
+	}
+	*u = {{.Name}}{}
+	switch *tag.Value {
+{{- range .Variants}}
+	case {{.Value}}:
+		u.{{.Name}} = new({{slice .Type 1}})
+		return json.Unmarshal(data, u.{{.Name}})
+{{- end}}
+	}
+	return fmt.Errorf("{{.Name}}: unknown %q: %q", {{.Tag}}, *tag.Value)
+}
 {{- else if eq .Kind "enum" -}}
 type {{.Name}} string
 
@@ -59,7 +139,7 @@ type {{.Name}} {{.Underlying}}
 						return nil, err
 					}
 {{- end}}
-{{- if .Notification}}
+{{- if or .Notification .NullResult}}
 					return nil, impl.{{.Name}}(ctx{{if .HasParams}}, params{{end}})
 {{- else}}
 					return impl.{{.Name}}(ctx{{if .HasParams}}, params{{end}})
@@ -71,6 +151,8 @@ type {{.Name}} {{.Underlying}}
 {{- define "call"}}
 {{- if .Notification}}
 	return c.conn.Notify(ctx, {{.Wire}}, {{.CallParams}})
+{{- else if .NullResult}}
+	return c.conn.Call(ctx, {{.Wire}}, {{.CallParams}}, nil)
 {{- else}}
 	var result {{.Result}}
 	err := c.conn.Call(ctx, {{.Wire}}, {{.CallParams}}, &result)

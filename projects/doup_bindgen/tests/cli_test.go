@@ -103,6 +103,8 @@ func TestCLIWarnings(t *testing.T) {
 		"testdata/types.openrpc.yaml")
 	assert.Equal(t, 0, status)
 	assert.Contains(t, stderr, "warning: /components/schemas/Everything/properties/union: ")
+	assert.Contains(t, stderr, "warning: /components/schemas/Everything/properties/untagged: `oneOf` is outside the "+
+		"supported subset, unless it only makes a schema nullable or is a tagged union")
 	assert.Contains(t, stderr, "warning: /exports/1/params/1/schema: ")
 }
 
