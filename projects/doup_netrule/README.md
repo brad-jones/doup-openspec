@@ -4,8 +4,7 @@ The grammar of a doup network rule: how a destination is written in a bot or plu
 a secret's `hosts`. Config (`doup_config`) & later the proxy both import it, so they agree on what a rule is without
 importing each other ([ADR-0018](../../docs/decisions/0018-keep-config-and-proxy-uncoupled.md)).
 
-It only parses rules, for now. Matching a request against a rule is added with the proxy. It uses the standard library
-only & imports no other doup module.
+It parses rules & matches destinations against them. It uses the standard library only & imports no other doup module.
 
 ```go
 import doupnetrule "github.com/brad-jones/doup-openspec/projects/doup_netrule"
@@ -16,6 +15,9 @@ if err != nil {
 	return err
 }
 fmt.Println(rule, rule.IsWildcard(), rule.Host(), rule.Port()) // *.example.com:8443 true example.com 8443
+
+dest := doupnetrule.Destination{Host: "api.Example.com", Port: 8443, IP: netip.MustParseAddr("93.184.216.34")}
+fmt.Println(rule.Matches(dest)) // true
 ```
 
 ## Grammar
@@ -35,15 +37,30 @@ fmt.Println(rule, rule.IsWildcard(), rule.Host(), rule.Port()) // *.example.com:
   `Rule` values.
 - Anything else fails with a `RuleError` that names the rule & says why. Rules are never secret, so naming them is safe.
 
+## Matching
+
+`Rule.Matches(Destination)` reports whether a rule matches where a request is going: the host it is addressed to, its
+port & the IP address it is sent to (the zero `netip.Addr` until resolved).
+
+- A host rule matches the host, ignoring case & a trailing dot. It never looks at the IP address.
+- A wildcard rule matches any subdomain of its host, at any depth, but not the host itself.
+- An IP or CIDR rule matches the IP address, or the host when the host is an IP address (with or without brackets).
+- A rule with a port only matches that port. The caller gives the request's port, eg: 443 when `https` has none.
+- IPv4-mapped IPv6 addresses (`::ffff:10.0.0.1`) match as the IPv4 address they map, both as a destination & in a rule.
+
+Which destinations are allowed, eg: refusing non-public addresses, is the proxy's policy, not part of the grammar.
+
 ## Public API
 
 | Name                              | Description                                                                               |
 | --------------------------------- | ----------------------------------------------------------------------------------------- |
 | `ParseRule(string) (Rule, error)` | Parses & normalizes one rule.                                                             |
 | `Rule`                            | Comparable. `IsHost`, `IsWildcard`, `IsCIDR`, `IsIP`, `Host`, `Prefix`, `Port`, `String`. |
+| `Rule.Matches(Destination) bool`  | Whether the rule matches a destination, see [Matching](#matching).                        |
+| `Destination{Host, Port, IP}`     | Where a request is going: host, port & the `netip.Addr` it is sent to.                    |
 | `RuleError{Rule, Reason}`         | Why a rule is invalid.                                                                    |
 
 ## Testing
 
-`task test:unit` runs the table tests in `src/rule_test.go`. There are no integration tests as nothing touches the
-outside world.
+`task test:unit` runs the table tests in `src/rule_test.go` & `src/match_test.go`. There are no integration tests as
+nothing touches the outside world.

@@ -10,5 +10,8 @@ type Rule = src.Rule
 // RuleError is why a rule could not be parsed. It names the rule & the reason.
 type RuleError = src.RuleError
 
+// Destination is where a request is going: its host, port & the IP address it is sent to, once resolved.
+type Destination = src.Destination
+
 // ParseRule parses a network rule, normalizing its case & any trailing dot.
 func ParseRule(entry string) (Rule, error) { return src.ParseRule(entry) }
