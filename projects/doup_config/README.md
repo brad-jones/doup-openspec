@@ -326,9 +326,12 @@ is the plugin's `id` when it has one (`[a-z][a-z0-9-]*`), otherwise:
 - a script plugin: its file name without the extension, eg: `apm`;
 - any other image: its repository without the registry, with `/` turned into `-`, eg: `acme-doup-npm`.
 
-The same plugin may be used more than once, eg: a generic one configured differently by each `with`. Give each an `id`
-for readable names, or leave them out & they share a derived name. No two plugins may have the same `id` & an `id` may
-not be the name of another plugin, otherwise loading fails with a `DuplicatePluginIDError` naming both.
+Names are unique: no two plugins in a repo config may have the same name, whether it comes from an `id` or is derived
+from `use`. Otherwise loading fails with a `DuplicatePluginNameError` naming both plugins by their JSON pointers.
+
+The same plugin may be used more than once, eg: a generic one configured differently by each `with`. As repeated plugins
+would derive the same name, give each a distinct `id` (one of them may keep its derived name), & the error says so when
+an `id` is missing.
 
 ### Secret references
 
@@ -470,7 +473,7 @@ may be a (resolved) secret. It says where the problem is instead: a file, a JSON
 | `*InvalidNetworkRuleError`                                                   | A network rule that doesn't parse, wraps doup_netrule's `RuleError`.             |
 | `*InvalidPluginRefError`                                                     | A plugin `use` that isn't valid.                                                 |
 | `*ScriptNotFoundError`, `*ScriptOutsideRepoError`, `*UnsupportedScriptError` | A script plugin that is missing, outside the repo or in an unsupported language. |
-| `*DuplicatePluginIDError`                                                    | Two plugins with the same `id`, or an `id` that is another plugin's name.        |
+| `*DuplicatePluginNameError`                                                  | Two plugins with the same name, from an `id` or derived from `use`.              |
 | `*UnknownSecretError`, `*SecretsNeedNetworkError`                            | `WithBotConfig` failures.                                                        |
 | `*UnsupportedLockVersionError`                                               | A lock file from a newer doup.                                                   |
 

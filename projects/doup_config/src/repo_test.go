@@ -337,31 +337,52 @@ func TestPluginIDs(t *testing.T) {
 		assert.Equal(t, []string{"github", "plugin1", "plugin2"}, pluginNames(config))
 	})
 
-	t.Run("the same plugin without ids", func(t *testing.T) {
-		config, err := load("[{ use: regex-replace, with: { a: 1 } }, { use: regex-replace, with: { a: 2 } }]")
+	t.Run("only one repeated plugin has an id", func(t *testing.T) {
+		config, err := load(
+			"[{ id: regex-docs, use: regex-replace, with: { a: 1 } }, { use: regex-replace, with: { a: 2 } }]",
+		)
 		require.NoError(t, err)
-		assert.Equal(t, []string{"github", "regex-replace", "regex-replace"}, pluginNames(config))
+		assert.Equal(t, []string{"github", "regex-docs", "regex-replace"}, pluginNames(config))
 	})
 
 	t.Run("an id that is a plugin's own name", func(t *testing.T) {
-		_, err := load("[{ id: bun, use: bun }]")
-		assert.NoError(t, err)
+		config, err := load("[{ id: bun, use: bun }]")
+		require.NoError(t, err)
+		assert.Equal(t, []string{"github", "bun"}, pluginNames(config))
 	})
 
-	for name, tc := range map[string]struct{ ecosystems, first, second string }{
-		"duplicate id":        {"[{ id: npm, use: a/b }, { id: npm, use: c/d }]", "/ecosystems/0", "/ecosystems/1"},
-		"clash with a name":   {"[{ use: bun }, { id: bun, use: npm }]", "/ecosystems/1", "/ecosystems/0"},
-		"clash with platform": {"[{ id: github, use: bun }]", "/ecosystems/0", "/platform"},
-		"clash with an image": {"[{ id: acme-doup-npm, use: bun }, { use: ghcr.io/acme/doup-npm }]", "/ecosystems/0", "/ecosystems/1"},
+	for name, tc := range map[string]struct {
+		ecosystems, first, second string
+		needsIDs                  bool
+	}{
+		"repeated use without ids": {
+			"[{ use: regex-replace, with: { a: 1 } }, { use: regex-replace, with: { a: 2 } }]",
+			"/ecosystems/0", "/ecosystems/1", true,
+		},
+		"different uses with the same derived name": {
+			"[{ use: bun@^1 }, { use: ghcr.io/brad-jones/doup-openspec/ecosystem-bun:1.2.3 }]",
+			"/ecosystems/0", "/ecosystems/1", true,
+		},
+		"duplicate id":        {"[{ id: npm, use: a/b }, { id: npm, use: c/d }]", "/ecosystems/0", "/ecosystems/1", false},
+		"clash with a name":   {"[{ use: bun }, { id: bun, use: npm }]", "/ecosystems/0", "/ecosystems/1", true},
+		"clash with platform": {"[{ id: github, use: bun }]", "/platform", "/ecosystems/0", true},
+		"clash with an image": {
+			"[{ id: acme-doup-npm, use: bun }, { use: ghcr.io/acme/doup-npm }]", "/ecosystems/0", "/ecosystems/1", true,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := load(tc.ecosystems)
-			var clash *DuplicatePluginIDError
+			var clash *DuplicatePluginNameError
 			require.ErrorAs(t, err, &clash)
 			assert.Equal(t, tc.first, clash.First)
 			assert.Equal(t, tc.second, clash.Second)
 			assert.Contains(t, err.Error(), tc.first)
 			assert.Contains(t, err.Error(), tc.second)
+			if tc.needsIDs {
+				assert.Contains(t, err.Error(), "give each repeated plugin a distinct `id`")
+			} else {
+				assert.NotContains(t, err.Error(), "`id`")
+			}
 		})
 	}
 }

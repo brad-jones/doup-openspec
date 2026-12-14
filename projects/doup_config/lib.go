@@ -95,7 +95,7 @@ type (
 	ScriptNotFoundError         = src.ScriptNotFoundError
 	ScriptOutsideRepoError      = src.ScriptOutsideRepoError
 	UnsupportedScriptError      = src.UnsupportedScriptError
-	DuplicatePluginIDError      = src.DuplicatePluginIDError
+	DuplicatePluginNameError    = src.DuplicatePluginNameError
 	UnsupportedLockVersionError = src.UnsupportedLockVersionError
 	UnknownSecretError          = src.UnknownSecretError
 	SecretsNeedNetworkError     = src.SecretsNeedNetworkError

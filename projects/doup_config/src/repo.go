@@ -127,20 +127,19 @@ func (c *DoupRepoConfigFile) hydrate(baseDir string, view View) error {
 			}
 		}
 	}
-	return c.checkPluginIDs()
+	return c.checkPluginNames()
 }
 
-// checkPluginIDs checks no two plugins have the same `id` & no `id` is the name of another plugin. Plugins without an
-// `id` may share a name.
-func (c *DoupRepoConfigFile) checkPluginIDs() error {
+// checkPluginNames checks no two plugins have the same name, whether it comes from an `id` or is derived from `use`.
+func (c *DoupRepoConfigFile) checkPluginNames() error {
 	plugins, pointers := c.Plugins(), c.pointers()
 	for i, plugin := range plugins {
-		if plugin.ID == "" {
-			continue
-		}
-		for j, other := range plugins {
-			if i != j && other.Name() == plugin.ID {
-				return &DuplicatePluginIDError{ID: plugin.ID, First: pointers[i], Second: pointers[j]}
+		for j := i + 1; j < len(plugins); j++ {
+			if other := plugins[j]; other.Name() == plugin.Name() {
+				return &DuplicatePluginNameError{
+					Name: plugin.Name(), First: pointers[i], Second: pointers[j],
+					withoutID: plugin.ID == "" || other.ID == "",
+				}
 			}
 		}
 	}

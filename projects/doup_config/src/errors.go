@@ -179,17 +179,23 @@ func (e *UnsupportedScriptError) Error() string {
 		e.Use, e.Ext, strings.Join(supportedScriptExtensions(), ", "))
 }
 
-// DuplicatePluginIDError is returned when two plugins of a repo config have the same `id`, or an `id` equal to the
-// name of another plugin. It names both, by their JSON pointers.
-type DuplicatePluginIDError struct {
-	ID string
-	// First is the plugin with the id & Second the one it clashes with, eg: `/ecosystems/0` & `/ecosystems/1`.
+// DuplicatePluginNameError is returned when two plugins of a repo config have the same name, whether it comes from an
+// `id` or is derived from `use`. It names both, by their JSON pointers.
+type DuplicatePluginNameError struct {
+	Name string
+	// First & Second are the clashing plugins, in config order, eg: `/ecosystems/0` & `/ecosystems/1`.
 	First, Second string
+	// withoutID is set when either plugin has no `id`, so its name was derived from `use`.
+	withoutID bool
 }
 
-func (e *DuplicatePluginIDError) Error() string {
-	return fmt.Sprintf("plugin id %q of the plugin at %q clashes with the id or name of the plugin at %q, "+
-		"ids must be unique & differ from every plugin's name", e.ID, e.First, e.Second)
+func (e *DuplicatePluginNameError) Error() string {
+	msg := fmt.Sprintf("the plugins at %q & %q are both named %q, every plugin's name must be unique",
+		e.First, e.Second, e.Name)
+	if e.withoutID {
+		msg += ", give each repeated plugin a distinct `id`"
+	}
+	return msg
 }
 
 // UnsupportedLockVersionError is returned for a lock file written in a format this doup doesn't know.
