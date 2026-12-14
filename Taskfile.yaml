@@ -266,6 +266,9 @@ tasks:
     desc: Run integration tests for the project (impure, often slower & require external dependencies).
     silent: true
     cmds:
+      # doup_sandbox's end to end test runs the proxy's image, which needs a docker daemon to build & run.
+      - task: build:doup_proxy:image
+        if: docker info >/dev/null 2>&1
       - |
         go work edit -json |
         jaq -r '.Use[].DiskPath | select(endswith("/tests"))' |
