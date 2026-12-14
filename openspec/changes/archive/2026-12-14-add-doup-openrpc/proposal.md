@@ -40,21 +40,30 @@ Nothing that describes or generates an interface can start until it is, so it co
     - `methods` is kept as an alias of `exports`. A document uses one or the other;
     - `imports` is optional, so a document shaped like an OpenRPC 1.x one only needs `methods`;
     - a method with no `result` is a notification, as in OpenRPC.
-  - **Protocol**: a required top-level `protocol` object declares `transport: stdio`, `framing: content-length` &
-    `serialization: json`. The standard defines what each value means on the wire. `servers` is kept, with its OpenRPC
-    meaning, for transports that reach a server by URL, eg: JSON-RPC over HTTP. With `transport: stdio` it is ignored.
+  - **Protocol**: an optional top-level `protocol` object declares the `transport` (`stdio` or `http`), the `framing`
+    (`content-length`) & the `serialization` (`json`). The standard defines what each value means on the wire. Without
+    `protocol`, a document is as in OpenRPC 1.4.1: its protocol is unspecified.
+    - With `transport: stdio`, `framing` is required. `servers` keeps its OpenRPC meaning, but is ignored.
+    - With `transport: http`, `framing` is absent, as HTTP delimits each message. The root `servers` must have at least
+      one entry, which locates the server. `imports` must be absent or empty, as plain HTTP only lets the peer call the
+      component.
+    - A document may have `servers` without `protocol`.
   - **`_meta`**: reserved in every method's params, for protocol metadata, eg: W3C trace context. Only calls that pass
     params by name can carry it. `paramStructure` keeps all three of OpenRPC's values.
   - **JSON Schema 2020-12**: Schema Objects & the meta-schema use draft 2020-12 instead of draft-07.
   - Small fixes found while forking, eg: the component key pattern.
-- ADR-0007 is rewritten in place to record the additive principle, `methods` as an alias, the kept `servers` & the
-  `2.0.0-rc1` version marker. ADR-0015 is corrected to say only calls that pass params by name carry `_meta`.
+- ADR-0007 is rewritten in place to record the additive principle, `methods` as an alias, the kept `servers`, an
+  optional `protocol` & the `2.0.0-rc1` version marker. ADR-0014 is rewritten in place to make `protocol` optional, add
+  the `http` transport & require `framing` only with `stdio`. ADR-0009 is touched up to say its framing applies to
+  `stdio`. ADR-0015 is corrected to say only calls that pass params by name carry `_meta`.
 - **Out of scope**:
   - The bindings generator (`doup_bindgen`). It is a fast follow.
   - The Go library that parses & validates documents (ADR-0008). It comes with `doup_bindgen`, so its typed model is
     shaped by its first consumer.
   - The real proxy, ecosystem & platform interface documents. They are written with the proxy & plugin changes.
-  - Other transports, framings & serializations. ADR-0014 adds them only when something needs them.
+  - Transports other than `stdio` & `http`, & other framings & serializations. ADR-0014 adds them only when something
+    needs them.
+  - Imports over HTTP, eg: callbacks to the peer. They are added when something needs them.
   - Publishing the standard elsewhere, or renaming it.
 
 ## Capabilities
@@ -66,7 +75,7 @@ Nothing that describes or generates an interface can start until it is, so it co
   validation against the published meta-schema.
 - `interface-description/methods`: how a document describes methods in both directions. Covers imports, exports & the
   `methods` alias, notifications, method naming, param structure, the reserved `_meta` param, errors & examples.
-- `interface-description/protocol`: the `protocol` object, the meaning of each allowed transport, framing &
+- `interface-description/protocol`: the optional `protocol` object, the meaning of each allowed transport, framing &
   serialization on the wire, & how it relates to `servers`.
 
 ### Modified Capabilities
@@ -81,5 +90,5 @@ None.
 - **New dev dependencies** (`package.json`): a JSON Schema 2020-12 validator & a YAML 1.2 parser, for the check script.
 - **Licensing**: SPEC.md derives from Apache-2.0 text, so `projects/doup_openrpc` carries the Apache-2.0 license for it.
   The rest of the repo stays MIT.
-- **ADRs**: ADR-0007 is rewritten in place & ADR-0015 corrected (see above). The rest of the change applies ADR-0007,
-  ADR-0009, ADR-0014 & ADR-0015. No new ADR.
+- **ADRs**: ADR-0007 & ADR-0014 are rewritten in place, ADR-0009 touched up & ADR-0015 corrected (see above). The rest
+  of the change applies them. No new ADR.

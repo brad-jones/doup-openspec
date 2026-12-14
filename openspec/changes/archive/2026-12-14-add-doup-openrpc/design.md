@@ -6,10 +6,11 @@ See proposal.md (Why). The standard's main shape is already decided:
 
 - [ADR-0007](../../../docs/decisions/0007-describe-the-plugin-interface-with-extended-openrpc.md) (rewritten in place by
   this change): an **additive** extended OpenRPC. It has YAML, `imports` & `exports` with `methods` kept as an alias of
-  `exports`, `servers` kept, JSON Schema 2020-12 & the `openrpc: "2.0.0-rc1"` version marker.
-- [ADR-0009](../../../docs/decisions/0009-use-content-length-framing.md): Content-Length framing.
-- [ADR-0014](../../../docs/decisions/0014-describe-the-protocol-in-a-top-level-object.md): a top-level `protocol`
-  object, with one allowed value per field.
+  `exports`, `servers` kept, an optional `protocol`, JSON Schema 2020-12 & the `openrpc: "2.0.0-rc1"` version marker.
+- [ADR-0009](../../../docs/decisions/0009-use-content-length-framing.md) (touched up in place by this change):
+  Content-Length framing, for `stdio`.
+- [ADR-0014](../../../docs/decisions/0014-describe-the-protocol-in-a-top-level-object.md) (rewritten in place by this
+  change): an optional top-level `protocol` object, with `stdio` & `http` transports, & `framing` only for `stdio`.
 - [ADR-0015](../../../docs/decisions/0015-carry-trace-context-in-a-reserved-meta-parameter.md) (corrected in place by
   this change): a reserved `_meta` param, carried only by calls that pass params by name.
 - [ADR-0008](../../../docs/decisions/0008-generate-plugin-bindings-with-our-own-generator.md): `doup_openrpc` also gets
@@ -83,8 +84,9 @@ section order & anchors where it can, so it can be diffed against upstream by ey
   Schema & Schema Object sections;
 - adds an **Imports & Exports** section that defines a document's component & its peer, the direction of each list, &
   `methods` as an alias of `exports`;
-- adds a **Protocol Object** section, which defines `stdio`, `content-length` & `json` on the wire (see D5), & says
-  `servers` applies only to transports that reach a server by URL;
+- adds a **Protocol Object** section, which says what a document without `protocol` means, defines `stdio`, `http`,
+  `content-length` & `json` on the wire (see D5), & says `servers` applies only to transports that reach a server by
+  URL, & is required with `http`;
 - adds a **Reserved `_meta` Param** section, & a reusable `$defs/meta` in the meta-schema that bindings can use for its
   shape;
 - keeps every other section, including Server Objects, Server Variables & Runtime Expressions, removing nothing (see
@@ -106,8 +108,8 @@ Alternatives:
   `https://raw.githubusercontent.com/brad-jones/doup-openspec/refs/heads/master/projects/doup_openrpc/spec.schema.json`.
 - `definitions` becomes `$defs`. Every object keeps upstream's fields, required fields & `x-` pattern properties,
   including `serverObject` & every `servers` field, with the following changes.
-- **Root**: requires `openrpc`, `info`, `protocol` & exactly one of `exports` or `methods` (`oneOf` on `required`).
-  `imports` is optional.
+- **Root**: requires `openrpc`, `info` & exactly one of `exports` or `methods` (`oneOf` on `required`). `protocol` &
+  `imports` are optional.
 - **Schema Objects** are `{ $ref: "https://json-schema.org/draft/2020-12/schema" }`, plus a rule that any `$schema` in
   them is the 2020-12 URI. Both validators ship that meta-schema, so no network access is needed.
 - **Methods**: `$defs/importMethod` & `$defs/exportMethod` wrap `$defs/methodObject` with their name rules. `exports` &
@@ -118,8 +120,11 @@ Alternatives:
 - **Params**: `paramStructure` keeps upstream's `by-name`, `by-position` & `either`, defaulting to `either`.
 - **`_meta`**: a content descriptor's `name` must not be `_meta`. This covers params & components alike.
 - **Component keys**: `^[A-Za-z0-9._-]+$`. Upstream's pattern, `[0-z]+`, is unanchored, so it matched nearly any key.
-- **`protocol`**: `transport`, `framing` & `serialization` are required, each a single value `enum` so more values can
-  be added later. `x-` fields are allowed.
+- **`protocol`**: `transport` (`enum: [stdio, http]`) & `serialization` (`enum: [json]`) are required. `framing` (`enum:
+  [content-length]`) is required with `stdio` & forbidden with `http`, using `if`/`then` on `transport`. Each is an
+  `enum` so more values can be added later. `x-` fields are allowed.
+- **`http`**: an `if`/`then` on the root says that when `protocol.transport` is `http`, `servers` is required with
+  `minItems: 1`, & `imports` has `maxItems: 0`. A document with `servers` & no `protocol` passes.
 - **Portable**:
   - Patterns use only syntax that both ECMA-262 & RE2 accept, so no lookarounds. Exclusions use `not`.
   - `format` stays an annotation & is never relied on to reject a document, as 2020-12 validators don't assert it by
@@ -138,12 +143,30 @@ walking the parsed YAML tree & rejecting any mapping key that isn't a string sca
 document `openrpc.yaml`, or `<name>.openrpc.yaml` when a directory holds several. Upstream's `openrpc.json` stays
 allowed.
 
-### D5. The wire format follows LSP's base protocol, pinned to what every binding can read
+### D5. The wire formats follow LSP's base protocol & plain JSON-RPC over HTTP, pinned to what every binding can read
 
-The `content-length` framing is LSP's base protocol: ASCII header fields ending in `\r\n`, then an empty line, then the
-content. Senders write exactly `Content-Length: <n>`, because sourcegraph/jsonrpc2's reader only recognises that exact
-form (it ignores every other field). Receivers ignore other fields, eg: `Content-Type`. JSON-RPC batches are forbidden.
-Concurrent requests on one connection do what batches do, & no binding then has to implement them.
+A document without `protocol` says nothing about the wire, as in OpenRPC 1.4.1, so the standard keeps upstream's
+meaning: tools rely on `servers`, if any, & their own conventions. doup's own documents always declare a `protocol`.
+
+The `content-length` framing, used with `stdio`, is LSP's base protocol: ASCII header fields ending in `\r\n`, then an
+empty line, then the content. Senders write exactly `Content-Length: <n>`, because sourcegraph/jsonrpc2's reader only
+recognises that exact form (it ignores every other field). Receivers ignore other fields, eg: `Content-Type`.
+
+With `http`, HTTP delimits each message, so there is no `framing`. The peer POSTs each request or notification, as the
+body, with `Content-Type: application/json`, to the URL of one of the method's `servers`, or the root's if it has none.
+The component answers a request with status 200 & the response as the body, & a notification with 204 & an empty body.
+Plain HTTP only lets the peer call the component, so an `http` document imports nothing.
+
+With either transport, JSON-RPC batches are forbidden. Concurrent requests do what batches do, & no binding then has to
+implement them.
+
+Alternatives:
+
+- **A missing `protocol` defaults to `stdio`.** Rejected: an OpenRPC 1.4.1 document with `servers` would then claim to
+  be spoken over stdio, against its upstream meaning.
+- **`framing: none`, or reusing `content-length`, with `http`.** Rejected: HTTP already frames each message, so a value
+  would only restate it. `content-length` would also blur the HTTP header with the stdio framing.
+- **Imports over HTTP**, eg: the peer also serving a URL, or server-sent events. Deferred until something needs it.
 
 ### D6. A Bun check script, run by `task test`
 
@@ -153,7 +176,8 @@ Concurrent requests on one connection do what batches do, & no binding then has 
 1. compiles `spec.schema.json`, so any error in the schema itself fails the check;
 2. validates every file in `examples/` & `testdata/valid/`, which must all pass;
 3. validates every file in `testdata/invalid/`. Each must fail, & at the location its first line declares (`# expect:
-   <JSON pointer>`), so a fixture can't pass by failing for the wrong reason;
+   <JSON pointer>`), so a fixture can't pass by failing for the wrong reason. A second line, `# keyword: <keyword>`, can
+   also pin the failing JSON Schema keyword. It is required with an empty pointer, which matches every problem;
 4. validates every file in `testdata/unchecked/`, which must pass. That records where the meta-schema stops;
 5. validates every complete document embedded in SPEC.md & README.md. That is every fenced `yaml` or `json` block whose
    first key is `openrpc`, so the documentation can't drift from the schema.
@@ -181,10 +205,11 @@ MIT. Upstream has no NOTICE file, so there is none to carry over.
 
 ### D8. Additive: add & narrow, never remove
 
-Per ADR-0007, every change to OpenRPC 1.4.1 either adds something (`imports`, `exports`, `protocol`, YAML) or narrows an
-existing rule (the version marker, Schema Objects as 2020-12, `rpc.`, `_meta`, errors on notifications, component keys).
-Nothing is removed. `methods` & `servers` keep their upstream meaning. `methods` is the same list as `exports`, &
-`servers` locates URL-based transports, so it is ignored with `stdio`. That way the fork can be diffed against, &
+Per ADR-0007, every change to OpenRPC 1.4.1 either adds something (`imports`, `exports`, an optional `protocol`, YAML)
+or narrows an existing rule (the version marker, Schema Objects as 2020-12, `rpc.`, `_meta`, errors on notifications,
+component keys). Nothing is removed. `methods` & `servers` keep their upstream meaning. `methods` is the same list as
+`exports`, & `servers` locates URL-based transports, so it is required with `http` & ignored with `stdio`. As `protocol`
+is optional, an OpenRPC 1.4.1 document only needs its `openrpc` changed. That way the fork can be diffed against, &
 proposed back to, upstream.
 
 The two alternatives were rejected:
@@ -209,13 +234,18 @@ The two alternatives were rejected:
 - [Bindings must handle `methods` & `exports`, & all three param structures] → The Go library normalises `methods` to
   `exports` once, so generators see one list. Positional & `either` methods get no `_meta`, which ADR-0015 accepts.
   doup's own interfaces always use `by-name`.
+- [A document without `protocol` doesn't say how to reach the component] → That is what OpenRPC 1.4.1 says too. doup's
+  own documents always declare one, & the bindings generator can require it.
+- [`http` can't carry imports] → The meta-schema forbids imports with `http`, so no document promises callbacks that
+  can't happen. Bidirectional HTTP can be added when something needs it.
 - [Narrowing rules make some valid OpenRPC 1.4.1 documents invalid, eg: a notification with errors or a key with a
   space] → They narrow only what upstream left meaningless or buggy, & each is listed in SPEC.md's Changes section.
 
 ## Migration Plan
 
 Nothing to migrate. To roll back, delete `projects/doup_openrpc`, the `test:doup_openrpc` task & its call in
-`test:unit`, & the new `package.json` dev dependencies, & revert this change's edits to ADR-0007 & ADR-0015.
+`test:unit`, & the new `package.json` dev dependencies, & revert this change's edits to ADR-0007, ADR-0009, ADR-0014 &
+ADR-0015.
 
 ## Open Questions
 

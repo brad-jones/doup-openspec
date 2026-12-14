@@ -48,13 +48,13 @@ document invalid.
 
 ### Requirement: Root object
 
-The root object SHALL require `openrpc`, `info`, `protocol` & exactly one of `exports` or `methods`. It SHALL allow
+The root object SHALL require `openrpc`, `info` & exactly one of `exports` or `methods`. It SHALL allow `protocol`,
 `imports`, `servers`, `externalDocs`, `components`, `$schema` & specification extensions. Any other field SHALL make the
 document invalid.
 
 #### Scenario: Minimal document
 
-- **WHEN** a document has only `openrpc`, `info` (with `title` & `version`), `protocol` & an empty `exports`
+- **WHEN** a document has only `openrpc`, `info` (with `title` & `version`) & an empty `exports`
 - **THEN** the document is valid
 
 #### Scenario: Unknown root field
@@ -76,7 +76,7 @@ of this standard changes it. A change SHALL only ever add to or narrow down Open
 
 - **GIVEN** a valid OpenRPC 1.4.1 document with `methods` & `servers`, that breaks none of the rules this standard
   narrows & uses only JSON Schema features draft 2020-12 shares with draft-07
-- **WHEN** its `openrpc` is changed to `2.0.0-rc1` & a `protocol` is added
+- **WHEN** only its `openrpc` is changed, to `2.0.0-rc1`
 - **THEN** the document is valid
 
 #### Scenario: Servers & links
@@ -174,7 +174,7 @@ list every rule it does not check.
 
 #### Scenario: Schema-checkable rule
 
-- **WHEN** a document that breaks a rule the meta-schema checks, eg: a missing `protocol`, is validated against the
+- **WHEN** a document that breaks a rule the meta-schema checks, eg: an unsupported `framing`, is validated against the
   meta-schema
 - **THEN** validation fails & points at the offending location
 
