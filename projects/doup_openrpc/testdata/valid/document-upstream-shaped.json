@@ -1,0 +1,188 @@
+{
+  "openrpc": "2.0.0-rc1",
+  "info": {
+    "title": "Upstream-shaped document",
+    "description": "An OpenRPC 1.4.1 document, with only its `openrpc` changed.",
+    "termsOfService": "https://example.com/terms",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Example",
+      "email": "api@example.com",
+      "url": "https://example.com"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/license/mit"
+    },
+    "x-audience": "internal"
+  },
+  "externalDocs": {
+    "description": "More docs",
+    "url": "https://example.com/docs"
+  },
+  "servers": [
+    {
+      "name": "production",
+      "url": "https://api.example.com/{version}",
+      "summary": "The production server.",
+      "description": "Where the service runs.",
+      "variables": {
+        "version": {
+          "default": "v1",
+          "description": "The API version.",
+          "enum": [
+            "v1"
+          ]
+        }
+      }
+    }
+  ],
+  "methods": [
+    {
+      "name": "add",
+      "summary": "Adds two numbers.",
+      "description": "Returns the sum of `a` & `b`.",
+      "tags": [
+        {
+          "$ref": "#/components/tags/math"
+        },
+        {
+          "name": "simple"
+        }
+      ],
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "$ref": "#/components/contentDescriptors/a"
+        },
+        {
+          "name": "b",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "result": {
+        "name": "sum",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/Overflow"
+        },
+        {
+          "code": 2,
+          "message": "Not a number",
+          "data": null
+        }
+      ],
+      "examples": [
+        {
+          "$ref": "#/components/examplePairings/onePlusOne"
+        },
+        {
+          "name": "twoPlusTwo",
+          "params": [
+            {
+              "name": "a",
+              "value": 2
+            },
+            {
+              "name": "b",
+              "value": 2
+            }
+          ],
+          "result": {
+            "name": "sum",
+            "value": 4
+          }
+        }
+      ],
+      "deprecated": false,
+      "externalDocs": {
+        "url": "https://example.com/docs/add"
+      },
+      "x-cost": 1
+    },
+    {
+      "name": "reset",
+      "summary": "Resets the calculator, as a notification.",
+      "params": [],
+      "examples": [
+        {
+          "name": "reset",
+          "params": []
+        }
+      ]
+    }
+  ],
+  "components": {
+    "schemas": {
+      "Integer": {
+        "type": "integer"
+      }
+    },
+    "links": {
+      "self": {
+        "name": "self",
+        "method": "add",
+        "params": {
+          "a": "${result}",
+          "b": 0
+        }
+      }
+    },
+    "errors": {
+      "Overflow": {
+        "code": 1,
+        "message": "Overflow"
+      }
+    },
+    "examples": {
+      "one": {
+        "name": "one",
+        "value": 1
+      }
+    },
+    "examplePairings": {
+      "onePlusOne": {
+        "name": "onePlusOne",
+        "params": [
+          {
+            "$ref": "#/components/examples/one"
+          },
+          {
+            "name": "b",
+            "value": 1
+          }
+        ],
+        "result": {
+          "name": "sum",
+          "value": 2
+        }
+      }
+    },
+    "contentDescriptors": {
+      "a": {
+        "name": "a",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/Integer"
+        }
+      }
+    },
+    "tags": {
+      "math": {
+        "name": "math",
+        "description": "Arithmetic.",
+        "externalDocs": {
+          "url": "https://example.com/math"
+        }
+      }
+    }
+  },
+  "x-generator": "hand-written"
+}

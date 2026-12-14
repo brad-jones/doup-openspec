@@ -1,0 +1,21 @@
+openrpc: "2.0.0-rc1"
+info:
+  title: Fixture
+  version: 1.0.0
+protocol:
+  transport: stdio
+  framing: content-length
+  serialization: json
+methods:
+  - name: discoverDeps
+    params: []
+    result:
+      name: dependencies
+      schema:
+        type: array
+  - name: discoverDeps
+    params: []
+    result:
+      name: dependencies
+      schema:
+        type: array

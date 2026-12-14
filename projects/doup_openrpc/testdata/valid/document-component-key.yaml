@@ -1,0 +1,13 @@
+openrpc: "2.0.0-rc1"
+info:
+  title: Fixture
+  version: 1.0.0
+protocol:
+  transport: stdio
+  framing: content-length
+  serialization: json
+exports: []
+components:
+  schemas:
+    Dependency.v1_2-beta:
+      type: object

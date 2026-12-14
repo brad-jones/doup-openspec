@@ -1,0 +1,10 @@
+# expect: /servers
+openrpc: "2.0.0-rc1"
+info:
+  title: Fixture
+  version: 1.0.0
+protocol:
+  transport: http
+  serialization: json
+servers: []
+exports: []

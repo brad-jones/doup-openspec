@@ -1,0 +1,9 @@
+# expect: /info/title
+openrpc: "2.0.0-rc1"
+info:
+  version: 1.0.0
+protocol:
+  transport: stdio
+  framing: content-length
+  serialization: json
+exports: []

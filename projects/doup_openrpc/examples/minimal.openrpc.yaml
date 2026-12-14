@@ -1,0 +1,6 @@
+# The smallest valid document: a component that exports nothing & imports nothing, over an unspecified protocol.
+openrpc: "2.0.0-rc1"
+info:
+  title: Minimal
+  version: 1.0.0
+exports: []

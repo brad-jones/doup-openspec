@@ -142,6 +142,14 @@ tasks:
         go work edit -json |
         jaq -r '.Use[].DiskPath | select(endswith("/tests") | not)' |
         xargs -I{} sh -c 'echo "Unit testing $1"; gotestsum -f testname -- -race "$1/..."; rc=$?; echo; exit $rc' _ {}
+      - task: test:doup_openrpc
+
+  test:doup_openrpc:
+    desc: Check the extended OpenRPC meta-schema against its examples, fixtures & embedded documents.
+    sources:
+      - projects/doup_openrpc/**/*
+    cmds:
+      - bun projects/doup_openrpc/scripts/check.ts
 
   test:integration:
     desc: Run integration tests for the project (impure, often slower & require external dependencies).

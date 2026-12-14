@@ -1,0 +1,17 @@
+# expect: /imports/0/name
+openrpc: "2.0.0-rc1"
+info:
+  title: Fixture
+  version: 1.0.0
+protocol:
+  transport: stdio
+  framing: content-length
+  serialization: json
+imports:
+  - name: rpc.discover
+    params: []
+    result:
+      name: document
+      schema:
+        $ref: https://raw.githubusercontent.com/brad-jones/doup-openspec/refs/heads/master/projects/doup_openrpc/spec.schema.json
+exports: []

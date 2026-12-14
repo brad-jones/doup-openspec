@@ -1,0 +1,97 @@
+{
+  "$schema": "https://raw.githubusercontent.com/brad-jones/doup-openspec/refs/heads/master/projects/doup_openrpc/spec.schema.json",
+  "openrpc": "2.0.0-rc1",
+  "info": {
+    "title": "Petstore",
+    "version": "1.0.0",
+    "description": "A classic petstore. Its client calls it to list, get & create pets, & it tells its client when a pet is adopted.",
+    "license": { "name": "MIT", "url": "https://opensource.org/license/mit" }
+  },
+  "protocol": { "transport": "stdio", "framing": "content-length", "serialization": "json" },
+  "imports": [
+    {
+      "name": "client.petAdopted",
+      "summary": "Tells the client a pet was adopted. A notification, so the client never answers it.",
+      "paramStructure": "by-name",
+      "params": [{ "name": "pet", "required": true, "schema": { "$ref": "#/components/schemas/Pet" } }],
+      "examples": [
+        {
+          "name": "fidoAdopted",
+          "params": [{ "name": "pet", "value": { "id": 1, "name": "Fido", "tag": "dog" } }]
+        }
+      ]
+    }
+  ],
+  "exports": [
+    {
+      "name": "listPets",
+      "summary": "Lists the pets in the store.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "limit",
+          "description": "How many pets to return at most.",
+          "required": false,
+          "schema": { "type": "integer", "minimum": 1, "maximum": 100 }
+        }
+      ],
+      "result": { "name": "pets", "schema": { "$ref": "#/components/schemas/Pets" } },
+      "examples": [
+        {
+          "name": "listOnePet",
+          "params": [{ "name": "limit", "value": 1 }],
+          "result": { "name": "pets", "value": [{ "id": 1, "name": "Fido", "tag": "dog" }] }
+        }
+      ]
+    },
+    {
+      "name": "getPet",
+      "summary": "Gets a pet by its id.",
+      "paramStructure": "by-name",
+      "params": [{ "name": "id", "required": true, "schema": { "type": "integer" } }],
+      "result": { "name": "pet", "schema": { "$ref": "#/components/schemas/Pet" } },
+      "errors": [{ "$ref": "#/components/errors/PetNotFound" }],
+      "examples": [
+        {
+          "name": "getFido",
+          "params": [{ "name": "id", "value": 1 }],
+          "result": { "name": "pet", "value": { "id": 1, "name": "Fido", "tag": "dog" } }
+        }
+      ]
+    },
+    {
+      "name": "createPet",
+      "summary": "Adds a pet to the store.",
+      "paramStructure": "by-name",
+      "params": [
+        { "name": "name", "required": true, "schema": { "type": "string" } },
+        { "name": "tag", "required": false, "schema": { "type": "string" } }
+      ],
+      "result": { "name": "pet", "schema": { "$ref": "#/components/schemas/Pet" } },
+      "examples": [
+        {
+          "name": "createRex",
+          "params": [{ "name": "name", "value": "Rex" }, { "name": "tag", "value": "dog" }],
+          "result": { "name": "pet", "value": { "id": 2, "name": "Rex", "tag": "dog" } }
+        }
+      ]
+    }
+  ],
+  "components": {
+    "schemas": {
+      "Pet": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "tag": { "type": "string" }
+        }
+      },
+      "Pets": { "type": "array", "items": { "$ref": "#/components/schemas/Pet" } }
+    },
+    "errors": {
+      "PetNotFound": { "code": 404, "message": "No pet has that id.", "data": { "id": 3 } }
+    }
+  }
+}

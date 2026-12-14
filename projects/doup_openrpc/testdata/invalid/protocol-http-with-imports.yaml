@@ -1,0 +1,14 @@
+# expect: /imports
+openrpc: "2.0.0-rc1"
+info:
+  title: Fixture
+  version: 1.0.0
+protocol:
+  transport: http
+  serialization: json
+servers:
+  - url: https://api.example.com/rpc
+imports:
+  - name: client.notify
+    params: []
+exports: []

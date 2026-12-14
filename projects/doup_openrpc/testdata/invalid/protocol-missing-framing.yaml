@@ -1,0 +1,9 @@
+# expect: /protocol/framing
+openrpc: "2.0.0-rc1"
+info:
+  title: Fixture
+  version: 1.0.0
+protocol:
+  transport: stdio
+  serialization: json
+exports: []

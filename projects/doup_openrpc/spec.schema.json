@@ -1,0 +1,1047 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/brad-jones/doup-openspec/refs/heads/master/projects/doup_openrpc/spec.schema.json",
+  "title": "openrpcDocument",
+  "description": "An interface description document: the JSON-RPC methods a component exports to its peer & imports from it. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#openrpc-object)",
+  "type": "object",
+  "required": [
+    "openrpc",
+    "info"
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "exports"
+      ],
+      "properties": {
+        "exports": true
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "methods"
+      ],
+      "properties": {
+        "methods": true
+      }
+    }
+  ],
+  "if": {
+    "type": "object",
+    "required": [
+      "protocol"
+    ],
+    "properties": {
+      "protocol": {
+        "type": "object",
+        "required": [
+          "transport"
+        ],
+        "properties": {
+          "transport": {
+            "const": "http"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "type": "object",
+    "required": [
+      "servers"
+    ],
+    "properties": {
+      "servers": {
+        "type": "array",
+        "minItems": 1
+      },
+      "imports": {
+        "type": "array",
+        "maxItems": 0
+      }
+    }
+  },
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {
+      "$ref": "#/$defs/specificationExtension"
+    }
+  },
+  "properties": {
+    "openrpc": {
+      "title": "openrpc",
+      "description": "The version of the standard the document uses. MUST be `2.0.0-rc1`. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#openrpc-document-openrpc)",
+      "type": "string",
+      "const": "2.0.0-rc1"
+    },
+    "info": {
+      "$ref": "#/$defs/infoObject"
+    },
+    "protocol": {
+      "$ref": "#/$defs/protocolObject"
+    },
+    "imports": {
+      "title": "imports",
+      "description": "The methods the component's peer provides & the component calls. Absent means none. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#openrpc-document-imports)",
+      "type": "array",
+      "items": {
+        "title": "methodOrReference",
+        "oneOf": [
+          {
+            "$ref": "#/$defs/importMethod"
+          },
+          {
+            "$ref": "#/$defs/referenceObject"
+          }
+        ]
+      }
+    },
+    "exports": {
+      "title": "exports",
+      "description": "The methods the component provides & its peer calls. A document has `exports` or `methods`, never both. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#openrpc-document-exports)",
+      "type": "array",
+      "items": {
+        "title": "methodOrReference",
+        "oneOf": [
+          {
+            "$ref": "#/$defs/exportMethod"
+          },
+          {
+            "$ref": "#/$defs/referenceObject"
+          }
+        ]
+      }
+    },
+    "methods": {
+      "title": "methods",
+      "description": "An alias of `exports`, as in OpenRPC 1.4.1. A document has `exports` or `methods`, never both. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#openrpc-document-methods)",
+      "type": "array",
+      "items": {
+        "title": "methodOrReference",
+        "oneOf": [
+          {
+            "$ref": "#/$defs/exportMethod"
+          },
+          {
+            "$ref": "#/$defs/referenceObject"
+          }
+        ]
+      }
+    },
+    "externalDocs": {
+      "$ref": "#/$defs/externalDocumentationObject"
+    },
+    "servers": {
+      "title": "servers",
+      "description": "Server Objects that locate the server for transports that reach it by URL. At least one is required with `transport: http`, & they are ignored with `stdio`. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#openrpc-document-servers)",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/serverObject"
+      }
+    },
+    "components": {
+      "title": "components",
+      "description": "Reusable objects. They have no effect unless referenced from outside `components`. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#openrpc-document-components)",
+      "type": "object",
+      "properties": {
+        "schemas": {
+          "title": "schemaComponents",
+          "description": "Reusable Schema Objects. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#components-schemas)",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9._-]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/JSONSchema"
+          }
+        },
+        "links": {
+          "title": "linkComponents",
+          "description": "Reusable Link Objects. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#components-links)",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9._-]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/linkObject"
+          }
+        },
+        "errors": {
+          "title": "errorComponents",
+          "description": "Reusable Error Objects. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#components-errors)",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9._-]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/errorObject"
+          }
+        },
+        "examples": {
+          "title": "exampleComponents",
+          "description": "Reusable Example Objects. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#components-examples)",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9._-]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/exampleObject"
+          }
+        },
+        "examplePairings": {
+          "title": "examplePairingComponents",
+          "description": "Reusable Example Pairing Objects. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#components-example-pairings)",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9._-]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/examplePairingObject"
+          }
+        },
+        "contentDescriptors": {
+          "title": "contentDescriptorComponents",
+          "description": "Reusable Content Descriptor Objects. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#components-content-descriptors)",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9._-]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/contentDescriptorObject"
+          }
+        },
+        "tags": {
+          "title": "tagComponents",
+          "description": "Reusable Tag Objects. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#components-tags)",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9._-]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/tagObject"
+          }
+        }
+      }
+    },
+    "$schema": {
+      "title": "metaSchema",
+      "description": "The URI of this meta-schema, for editors. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#openrpc-document-$schema)",
+      "type": "string",
+      "default": "https://raw.githubusercontent.com/brad-jones/doup-openspec/refs/heads/master/projects/doup_openrpc/spec.schema.json"
+    }
+  },
+  "$defs": {
+    "specificationExtension": {
+      "title": "specificationExtension",
+      "description": "A specification extension, with any value. Ignored by tools that don't know it. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#specification-extensions)"
+    },
+    "JSONSchema": {
+      "title": "JSONSchema",
+      "description": "A JSON Schema draft 2020-12 schema. Any `$schema` it declares MUST be the draft 2020-12 URI. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#schema-object)",
+      "$ref": "https://json-schema.org/draft/2020-12/schema",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$schema": {
+              "const": "https://json-schema.org/draft/2020-12/schema"
+            }
+          }
+        }
+      ]
+    },
+    "referenceObject": {
+      "title": "referenceObject",
+      "description": "A reference to another object, resolved against the document. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#reference-object)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "$ref"
+      ],
+      "properties": {
+        "$ref": {
+          "description": "The reference string. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#reference-$ref)",
+          "type": "string",
+          "format": "uri-reference"
+        }
+      }
+    },
+    "errorObject": {
+      "title": "errorObject",
+      "description": "An application level error. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#error-object)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "title": "errorObjectCode",
+          "description": "An integer that identifies the error. Codes from -32768 to -32000 are reserved for pre-defined errors. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#error-code)",
+          "type": "integer"
+        },
+        "message": {
+          "title": "errorObjectMessage",
+          "description": "A short description of the error, ideally a single sentence. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#error-message)",
+          "type": "string"
+        },
+        "data": {
+          "title": "errorObjectData",
+          "description": "A primitive or structured value with more information about the error. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#error-data)"
+        }
+      }
+    },
+    "licenseObject": {
+      "title": "licenseObject",
+      "description": "License information for the interface. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#license-object)",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "licenseObjectName",
+          "description": "The license's name. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#license-name)",
+          "type": "string"
+        },
+        "url": {
+          "title": "licenseObjectUrl",
+          "description": "A URL to the license. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#license-url)",
+          "type": "string"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "$ref": "#/$defs/specificationExtension"
+        }
+      }
+    },
+    "contactObject": {
+      "title": "contactObject",
+      "description": "Contact information for the interface. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#contact-object)",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "contactObjectName",
+          "description": "The name of the contact person or organization. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#contact-name)",
+          "type": "string"
+        },
+        "email": {
+          "title": "contactObjectEmail",
+          "description": "The contact's email address. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#contact-email)",
+          "type": "string"
+        },
+        "url": {
+          "title": "contactObjectUrl",
+          "description": "A URL to the contact information. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#contact-url)",
+          "type": "string"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "$ref": "#/$defs/specificationExtension"
+        }
+      }
+    },
+    "infoObject": {
+      "title": "infoObject",
+      "description": "Metadata about the interface. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#info-object)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "version"
+      ],
+      "properties": {
+        "title": {
+          "title": "infoObjectTitle",
+          "description": "The title of the interface. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#info-title)",
+          "type": "string"
+        },
+        "description": {
+          "title": "infoObjectDescription",
+          "description": "A verbose description of the interface. [GitHub Flavored Markdown](https://github.github.com/gfm/) MAY be used for rich text. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#info-description)",
+          "type": "string"
+        },
+        "termsOfService": {
+          "title": "infoObjectTermsOfService",
+          "description": "A URL to the interface's terms of service. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#info-terms-of-service)",
+          "type": "string",
+          "format": "uri"
+        },
+        "version": {
+          "title": "infoObjectVersion",
+          "description": "The version of the document, distinct from the `openrpc` version & the implementation's version. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#info-version)",
+          "type": "string"
+        },
+        "contact": {
+          "$ref": "#/$defs/contactObject"
+        },
+        "license": {
+          "$ref": "#/$defs/licenseObject"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "$ref": "#/$defs/specificationExtension"
+        }
+      }
+    },
+    "serverObject": {
+      "title": "serverObject",
+      "description": "A server, for transports that reach one by URL. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#server-object)",
+      "type": "object",
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "title": "serverObjectUrl",
+          "description": "A URL to the server, which may use Server Variables & be relative to the document. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#server-url)",
+          "type": "string",
+          "format": "uri"
+        },
+        "name": {
+          "title": "serverObjectName",
+          "description": "The server's name. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#server-name)",
+          "type": "string"
+        },
+        "description": {
+          "title": "serverObjectDescription",
+          "description": "A description of the server. [GitHub Flavored Markdown](https://github.github.com/gfm/) MAY be used for rich text. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#server-description)",
+          "type": "string"
+        },
+        "summary": {
+          "title": "serverObjectSummary",
+          "description": "A short summary of the server. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#server-summary)",
+          "type": "string"
+        },
+        "variables": {
+          "title": "serverObjectVariables",
+          "description": "Variables substituted into the server's URL. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#server-variables)",
+          "type": "object",
+          "patternProperties": {
+            "[0-z]+": {
+              "title": "serverObjectVariable",
+              "description": "A variable substituted into a server's URL. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#server-object-variable)",
+              "type": "object",
+              "required": [
+                "default"
+              ],
+              "properties": {
+                "default": {
+                  "title": "serverObjectVariableDefault",
+                  "description": "The value used when no other value is supplied. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#server-object-variable-default)",
+                  "type": "string"
+                },
+                "description": {
+                  "title": "serverObjectVariableDescription",
+                  "description": "A description of the variable. [GitHub Flavored Markdown](https://github.github.com/gfm/) MAY be used for rich text. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#server-object-variable-description)",
+                  "type": "string"
+                },
+                "enum": {
+                  "title": "serverObjectVariableEnum",
+                  "description": "The values allowed, if they come from a limited set. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#server-object-variable-enum)",
+                  "type": "array",
+                  "items": {
+                    "title": "serverObjectVariableEnumItem",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "$ref": "#/$defs/specificationExtension"
+        }
+      }
+    },
+    "linkObject": {
+      "title": "linkObject",
+      "description": "A link from a method's result to another method. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#link-object)",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "linkObjectName",
+          "description": "The link's canonical name. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#link-name)",
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "title": "linkObjectSummary",
+          "description": "A short description of the link. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#link-summary)",
+          "type": "string"
+        },
+        "method": {
+          "title": "linkObjectMethod",
+          "description": "The name of the method the link points to. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#link-method)",
+          "type": "string"
+        },
+        "description": {
+          "title": "linkObjectDescription",
+          "description": "A description of the link. [GitHub Flavored Markdown](https://github.github.com/gfm/) MAY be used for rich text. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#link-description)",
+          "type": "string"
+        },
+        "params": {
+          "title": "linkObjectParams",
+          "description": "The params to pass to the linked method, as constants or Runtime Expressions. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#link-params)"
+        },
+        "server": {
+          "title": "linkObjectServer",
+          "description": "The server the linked method is called on. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#link-server)",
+          "$ref": "#/$defs/serverObject"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "$ref": "#/$defs/specificationExtension"
+        }
+      }
+    },
+    "externalDocumentationObject": {
+      "title": "externalDocumentationObject",
+      "description": "Additional external documentation. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#external-documentation-object)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url"
+      ],
+      "properties": {
+        "description": {
+          "title": "externalDocumentationObjectDescription",
+          "description": "A description of the documentation. [GitHub Flavored Markdown](https://github.github.com/gfm/) MAY be used for rich text. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#external-documentation-description)",
+          "type": "string"
+        },
+        "url": {
+          "title": "externalDocumentationObjectUrl",
+          "description": "A URL to the documentation. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#external-documentation-url)",
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "$ref": "#/$defs/specificationExtension"
+        }
+      }
+    },
+    "methodObject": {
+      "title": "methodObject",
+      "description": "A JSON-RPC method. A method with no `result` is a notification, & lists no `errors`. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#method-object)",
+      "type": "object",
+      "required": [
+        "name",
+        "params"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "methodObjectName",
+          "description": "The method's name, as sent in the `method` field of a JSON-RPC message. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#method-name)",
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "title": "methodObjectDescription",
+          "description": "A description of the method's behavior. [GitHub Flavored Markdown](https://github.github.com/gfm/) MAY be used for rich text. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#method-description)",
+          "type": "string"
+        },
+        "summary": {
+          "title": "methodObjectSummary",
+          "description": "A short summary of the method. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#method-summary)",
+          "type": "string"
+        },
+        "servers": {
+          "title": "servers",
+          "description": "Server Objects that locate the server for transports that reach it by URL. Ignored with `transport: stdio`. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#method-servers)",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/serverObject"
+          }
+        },
+        "tags": {
+          "title": "methodObjectTags",
+          "description": "Tags that group methods, for documentation. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#method-tags)",
+          "type": "array",
+          "items": {
+            "title": "tagOrReference",
+            "oneOf": [
+              {
+                "$ref": "#/$defs/tagObject"
+              },
+              {
+                "$ref": "#/$defs/referenceObject"
+              }
+            ]
+          }
+        },
+        "paramStructure": {
+          "title": "methodObjectParamStructure",
+          "description": "How params are passed: `by-name` (an object), `by-position` (an array) or `either`. Defaults to `either`. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#method-param-structure)",
+          "type": "string",
+          "enum": [
+            "by-position",
+            "by-name",
+            "either"
+          ],
+          "default": "either"
+        },
+        "params": {
+          "title": "methodObjectParams",
+          "description": "The method's params, with unique names. Optional params come after required ones. `_meta` is reserved. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#method-params)",
+          "type": "array",
+          "items": {
+            "title": "contentDescriptorOrReference",
+            "oneOf": [
+              {
+                "$ref": "#/$defs/contentDescriptorObject"
+              },
+              {
+                "$ref": "#/$defs/referenceObject"
+              }
+            ]
+          }
+        },
+        "result": {
+          "title": "methodObjectResult",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/contentDescriptorObject"
+            },
+            {
+              "$ref": "#/$defs/referenceObject"
+            }
+          ],
+          "description": "The method's result. Without one, the method is a notification. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#method-result)"
+        },
+        "errors": {
+          "title": "methodObjectErrors",
+          "description": "Application errors the method may return, with unique codes. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#method-errors)",
+          "type": "array",
+          "items": {
+            "title": "errorOrReference",
+            "oneOf": [
+              {
+                "$ref": "#/$defs/errorObject"
+              },
+              {
+                "$ref": "#/$defs/referenceObject"
+              }
+            ]
+          }
+        },
+        "links": {
+          "title": "methodObjectLinks",
+          "description": "Links from the method's result to other methods. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#method-links)",
+          "type": "array",
+          "items": {
+            "title": "linkOrReference",
+            "oneOf": [
+              {
+                "$ref": "#/$defs/linkObject"
+              },
+              {
+                "$ref": "#/$defs/referenceObject"
+              }
+            ]
+          }
+        },
+        "examples": {
+          "title": "methodObjectExamples",
+          "description": "Example pairings of params & result. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#method-examples)",
+          "type": "array",
+          "items": {
+            "title": "examplePairingOrReference",
+            "oneOf": [
+              {
+                "$ref": "#/$defs/examplePairingObject"
+              },
+              {
+                "$ref": "#/$defs/referenceObject"
+              }
+            ]
+          }
+        },
+        "deprecated": {
+          "title": "methodObjectDeprecated",
+          "description": "Whether the method is deprecated. Defaults to `false`. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#method-deprecated)",
+          "type": "boolean",
+          "default": false
+        },
+        "externalDocs": {
+          "$ref": "#/$defs/externalDocumentationObject"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "$ref": "#/$defs/specificationExtension"
+        }
+      },
+      "if": {
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": true
+        }
+      },
+      "else": {
+        "type": "object",
+        "properties": {
+          "errors": {
+            "type": "array",
+            "maxItems": 0
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "result": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "importMethod": {
+      "title": "importMethod",
+      "description": "A method the peer provides & the component calls. Its name may not start with `rpc.`. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#imports--exports)",
+      "type": "object",
+      "$ref": "#/$defs/methodObject",
+      "properties": {
+        "name": {
+          "not": {
+            "type": "string",
+            "pattern": "^rpc\\."
+          }
+        }
+      }
+    },
+    "exportMethod": {
+      "title": "exportMethod",
+      "description": "A method the component provides & its peer calls. Its name may not start with `rpc.`, except `rpc.discover`. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#imports--exports)",
+      "type": "object",
+      "$ref": "#/$defs/methodObject",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "not": {
+                "type": "string",
+                "pattern": "^rpc\\."
+              }
+            },
+            {
+              "const": "rpc.discover"
+            }
+          ]
+        }
+      },
+      "if": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "const": "rpc.discover"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "then": {
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "params": {
+            "type": "array",
+            "maxItems": 0
+          },
+          "result": true
+        }
+      }
+    },
+    "tagObject": {
+      "title": "tagObject",
+      "description": "Metadata about a tag used by Method Objects. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#tag-object)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "title": "tagObjectName",
+          "description": "The tag's name. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#tag-name)",
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "title": "tagObjectDescription",
+          "description": "A description of the tag. [GitHub Flavored Markdown](https://github.github.com/gfm/) MAY be used for rich text. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#tag-description)",
+          "type": "string"
+        },
+        "externalDocs": {
+          "$ref": "#/$defs/externalDocumentationObject"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "$ref": "#/$defs/specificationExtension"
+        }
+      }
+    },
+    "exampleObject": {
+      "title": "exampleObject",
+      "description": "An example value that matches a Content Descriptor's schema. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#example-object)",
+      "type": "object",
+      "required": [
+        "name",
+        "value"
+      ],
+      "properties": {
+        "summary": {
+          "title": "exampleObjectSummary",
+          "description": "A short description of the example. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#example-summary)",
+          "type": "string"
+        },
+        "value": {
+          "title": "exampleObjectValue",
+          "description": "The example value. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#example-value)"
+        },
+        "description": {
+          "title": "exampleObjectDescription",
+          "description": "A description of the example. [GitHub Flavored Markdown](https://github.github.com/gfm/) MAY be used for rich text. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#example-description)",
+          "type": "string"
+        },
+        "name": {
+          "title": "exampleObjectName",
+          "description": "The example's canonical name. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#example-name)",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "$ref": "#/$defs/specificationExtension"
+        }
+      }
+    },
+    "examplePairingObject": {
+      "title": "examplePairingObject",
+      "description": "Example params & the result they give. A notification's example pairings have no `result`. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#example-pairing-object)",
+      "type": "object",
+      "required": [
+        "name",
+        "params"
+      ],
+      "properties": {
+        "name": {
+          "title": "examplePairingObjectName",
+          "description": "The example pairing's name. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#example-pairing-name)",
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "title": "examplePairingObjectDescription",
+          "description": "A description of the example pairing. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#example-pairing-description)",
+          "type": "string"
+        },
+        "params": {
+          "title": "examplePairingObjectParams",
+          "description": "Example params, each named after one of the method's params. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#example-pairing-params)",
+          "type": "array",
+          "items": {
+            "title": "exampleOrReference",
+            "oneOf": [
+              {
+                "$ref": "#/$defs/exampleObject"
+              },
+              {
+                "$ref": "#/$defs/referenceObject"
+              }
+            ]
+          }
+        },
+        "result": {
+          "title": "examplePairingObjectResult",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/exampleObject"
+            },
+            {
+              "$ref": "#/$defs/referenceObject"
+            }
+          ],
+          "description": "The example result. Absent for a notification. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#example-pairing-result)"
+        }
+      }
+    },
+    "contentDescriptorObject": {
+      "title": "contentDescriptorObject",
+      "description": "Describes a param or a result. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#content-descriptor-object)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "schema"
+      ],
+      "properties": {
+        "name": {
+          "title": "contentDescriptorObjectName",
+          "description": "The content's name, & a param's key when params are passed by name. `_meta` is reserved. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#content-descriptor-name)",
+          "type": "string",
+          "minLength": 1,
+          "not": {
+            "const": "_meta"
+          }
+        },
+        "description": {
+          "title": "contentDescriptorObjectDescription",
+          "description": "A description of the content. [GitHub Flavored Markdown](https://github.github.com/gfm/) MAY be used for rich text. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#content-descriptor-description)",
+          "type": "string"
+        },
+        "summary": {
+          "title": "contentDescriptorObjectSummary",
+          "description": "A short summary of the content. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#content-descriptor-summary)",
+          "type": "string"
+        },
+        "schema": {
+          "title": "contentDescriptorObjectSchema",
+          "description": "The schema of the content. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#content-descriptor-schema)",
+          "$ref": "#/$defs/JSONSchema"
+        },
+        "required": {
+          "title": "contentDescriptorObjectRequired",
+          "description": "Whether the content is required. Defaults to `false`. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#content-descriptor-required)",
+          "type": "boolean",
+          "default": false
+        },
+        "deprecated": {
+          "title": "contentDescriptorObjectDeprecated",
+          "description": "Whether the content is deprecated. Defaults to `false`. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#content-descriptor-deprecated)",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "$ref": "#/$defs/specificationExtension"
+        }
+      }
+    },
+    "meta": {
+      "title": "meta",
+      "description": "The reserved `_meta` param: protocol metadata a call passing params by name may carry. Unknown members are ignored. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#reserved-_meta-param)",
+      "type": "object",
+      "properties": {
+        "traceparent": {
+          "description": "The W3C Trace Context `traceparent` of the call. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#reserved-_meta-param)",
+          "type": "string"
+        },
+        "tracestate": {
+          "description": "The W3C Trace Context `tracestate` of the call. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#reserved-_meta-param)",
+          "type": "string"
+        }
+      }
+    },
+    "protocolObject": {
+      "title": "protocolObject",
+      "description": "How the component's messages travel, are framed & are serialized. Optional: without it, the protocol is unspecified. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#protocol-object)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "transport",
+        "serialization"
+      ],
+      "properties": {
+        "transport": {
+          "title": "protocolObjectTransport",
+          "description": "How messages travel. `stdio`: over the component's stdin & stdout. `http`: as HTTP POSTs to a server's URL. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#protocol-transport)",
+          "type": "string",
+          "enum": [
+            "stdio",
+            "http"
+          ]
+        },
+        "framing": {
+          "title": "protocolObjectFraming",
+          "description": "How messages are delimited. `content-length`: a `Content-Length` header before each message. Required with `stdio`, absent with `http`. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#protocol-framing)",
+          "type": "string",
+          "enum": [
+            "content-length"
+          ]
+        },
+        "serialization": {
+          "title": "protocolObjectSerialization",
+          "description": "How messages are encoded. `json`: one UTF-8 JSON-RPC 2.0 object per message. [Spec](https://github.com/brad-jones/doup-openspec/blob/master/projects/doup_openrpc/SPEC.md#protocol-serialization)",
+          "type": "string",
+          "enum": [
+            "json"
+          ]
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "$ref": "#/$defs/specificationExtension"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "required": [
+              "transport"
+            ],
+            "properties": {
+              "transport": {
+                "const": "stdio"
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "required": [
+              "framing"
+            ],
+            "properties": {
+              "framing": true
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": [
+              "transport"
+            ],
+            "properties": {
+              "transport": {
+                "const": "http"
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "framing": false
+            }
+          }
+        }
+      ]
+    }
+  }
+}

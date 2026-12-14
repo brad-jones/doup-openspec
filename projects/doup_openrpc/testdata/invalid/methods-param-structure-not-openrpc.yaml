@@ -1,0 +1,17 @@
+# expect: /exports/0/paramStructure
+openrpc: "2.0.0-rc1"
+info:
+  title: Fixture
+  version: 1.0.0
+protocol:
+  transport: stdio
+  framing: content-length
+  serialization: json
+exports:
+  - name: greet
+    paramStructure: by-index
+    params: []
+    result:
+      name: greeting
+      schema:
+        type: string

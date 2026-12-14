@@ -1,0 +1,10 @@
+# expect: /protocol/transport
+openrpc: "2.0.0-rc1"
+info:
+  title: Fixture
+  version: 1.0.0
+protocol:
+  transport: websocket
+  framing: content-length
+  serialization: json
+exports: []
