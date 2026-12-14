@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-14
 decision-makers: Brad Jones
 tags:
@@ -80,7 +80,8 @@ the clone.
 
 ## More Information
 
-Recorded while planning the `add-doup-git` OpenSpec change. It ports doup-go's `doup_git` design. It stays `proposed`
-until the change is implemented & reviewed. It applies the same principle to git credentials that
+Recorded while planning the `add-doup-git` OpenSpec change. It ports doup-go's `doup_git` design. Accepted once the
+change was implemented & verified: its unit tests show no credential reaches git's arguments, logs, spans or errors, &
+its integration tests show none is left in a clone. It applies the same principle to git credentials that
 [ADR-0005](0005-plugins-access-secrets-only-through-a-proxy.md) applies to plugin secrets: they are held by doup, never
 handed out in a form that can leak.

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-14
 decision-makers: Brad Jones
 tags:
@@ -85,9 +85,10 @@ Checked against its `main` & `v6.0.0-beta.2` (Dec 2026).
 ## More Information
 
 Recorded while planning the `add-doup-git` OpenSpec change. The rationale & go-git findings come from doup-go's
-[`doup_git` README](https://github.com/brad-jones/doup-go/tree/master/projects/doup_git). It stays `proposed` until the
-change is implemented & reviewed. Revisit it if go-git gains client side shallow-exclude, partial clone checkout &
-stable worktrees.
+[`doup_git` README](https://github.com/brad-jones/doup-go/tree/master/projects/doup_git). Accepted once the change was
+implemented & verified: `projects/doup_git` runs the `git` executable for every operation, its integration tests pass
+against real git over `file://` & local smart HTTP remotes, & it builds with `CGO_ENABLED=0` for every target platform.
+Revisit it if go-git gains client side shallow-exclude, partial clone checkout & stable worktrees.
 
 Unlike containers ([ADR-0004](0004-container-runtime-behind-a-strategy.md)), git gets no strategy: no second backend can
 do the job.
