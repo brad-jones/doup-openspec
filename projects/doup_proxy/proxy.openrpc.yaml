@@ -1,0 +1,624 @@
+# yaml-language-server: $schema=../doup_openrpc/spec.schema.json
+openrpc: "2.0.0-rc1"
+info:
+  title: doup proxy
+  version: 0.1.0
+  description: |
+    The management interface of the doup proxy: the HTTP(S) forward proxy that
+    every plugin of a doup invocation reaches the network through. It holds
+    each plugin's network rules & secrets in a session, swaps placeholders for
+    secrets & secrets back for placeholders, & keeps a shared response cache.
+
+    The proxy runs in its own container & is controlled by the doup host over
+    the container's stdin & stdout. The host calls the proxy's exports & the
+    proxy calls the host's imports. The proxy stops when the host's end closes.
+
+    Every error the proxy declares carries `data: { problems: [string] }`, each
+    problem saying what is wrong. They never hold a secret's value.
+  license:
+    name: MIT
+    url: https://opensource.org/license/mit
+
+protocol:
+  transport: stdio
+  framing: content-length
+  serialization: json
+
+# Implemented by the proxy, called by the host.
+exports:
+  - name: initialize
+    summary: Starts the proxy.
+    description: |
+      Creates the proxy's certificate authority, opens the response cache &
+      starts accepting connections on the proxy's port, on every address. Must
+      be called once, before any method other than `rpc.discover`. Only the
+      CA's certificate is returned, its private key never leaves the proxy. A
+      bot-wide rule that isn't valid fails the call with -32602 (Invalid
+      params), naming the rule, & leaves the proxy uninitialized.
+    tags:
+      - $ref: "#/components/tags/Proxy"
+    paramStructure: by-name
+    params:
+      - name: cache
+        description: How large the response cache may grow, or null to turn it off.
+        required: true
+        schema:
+          oneOf:
+            - $ref: "#/components/schemas/CacheLimits"
+            - type: "null"
+      - name: network
+        description: The bot-wide network rules, applied to every session.
+        required: true
+        schema:
+          $ref: "#/components/schemas/BotNetwork"
+    result:
+      name: initialized
+      description: The proxy's version & CA certificate.
+      schema:
+        $ref: "#/components/schemas/InitializeResult"
+    errors:
+      - $ref: "#/components/errors/AlreadyInitialized"
+    examples:
+      - name: initializeExample
+        description: Starts the proxy with a 1 GiB cache & no bot-wide rules.
+        params:
+          - name: cache
+            value:
+              maxSize: 1073741824
+              maxEntrySize: 104857600
+          - name: network
+            value:
+              allow: []
+              deny: []
+        result:
+          name: initialized
+          value:
+            version: 0.1.0
+            caCertPem: |
+              -----BEGIN CERTIFICATE-----
+              ...
+              -----END CERTIFICATE-----
+
+  - name: sessions.open
+    summary: Admits a plugin.
+    description: |
+      Opens a session for a plugin on the network the proxy reaches it on, &
+      returns the placeholder the proxy minted for each of its secrets. A
+      connection belongs to the session only when it arrives on the session's
+      address from a peer on its network. Must be called before the plugin is
+      started.
+    tags:
+      - $ref: "#/components/tags/Proxy"
+    paramStructure: by-name
+    params:
+      - name: session
+        required: true
+        schema:
+          $ref: "#/components/schemas/Session"
+    result:
+      name: opened
+      description: The placeholders of the session's secrets.
+      schema:
+        $ref: "#/components/schemas/OpenedSession"
+    errors:
+      - $ref: "#/components/errors/NotInitialized"
+      - $ref: "#/components/errors/InvalidSession"
+      - $ref: "#/components/errors/SessionConflict"
+    examples:
+      - name: openSessionExample
+        description: Admits a plugin that may reach npm & GitHub, with an npm token.
+        params:
+          - name: session
+            value:
+              id: plugin-1
+              network: 172.18.0.2/16
+              allow: [registry.npmjs.org, "*.github.com"]
+              deny: []
+              cache: true
+              secrets:
+                - kind: value
+                  name: npm_token
+                  hosts: [registry.npmjs.org]
+                  value: npm_0123456789abcdef0123456789abcdef0123
+                - kind: oidc
+                  name: codeartifact
+                  hosts: [my-domain-123456789012.d.codeartifact.us-east-1.amazonaws.com]
+                  credential:
+                    provider: aws
+                    region: us-east-1
+                    accountId: "123456789012"
+                    roleName: doup
+                    domain: my-domain
+                    domainOwner: "123456789012"
+        result:
+          name: opened
+          value:
+            placeholders:
+              npm_token: doup_Xq3vT8bLm2RkW9cYpZ4nH7sJ1aDfGu6eNo0i
+              codeartifact: doup_7GhK2mPq9sVx4ZbN1cLw8RtY3eJf6UaD0oIk
+
+  - name: sessions.close
+    summary: Removes a plugin.
+    description: |
+      Closes the session & every connection that belongs to it, & forgets its
+      secrets & rules. Closing a session that isn't open succeeds & does
+      nothing.
+    tags:
+      - $ref: "#/components/tags/Proxy"
+    paramStructure: by-name
+    params:
+      - name: id
+        required: true
+        schema:
+          $ref: "#/components/schemas/SessionId"
+    result:
+      name: closed
+      description: Always null.
+      schema:
+        type: "null"
+    errors:
+      - $ref: "#/components/errors/NotInitialized"
+    examples:
+      - name: closeSessionExample
+        description: Removes a plugin.
+        params:
+          - name: id
+            value: plugin-1
+        result:
+          name: closed
+          value: null
+
+  - name: cache.stats
+    summary: Describes the response cache.
+    description: Returns whether the cache is on, how many responses it holds & their total size.
+    tags:
+      - $ref: "#/components/tags/Proxy"
+    paramStructure: by-name
+    params: []
+    result:
+      name: stats
+      schema:
+        $ref: "#/components/schemas/CacheStats"
+    errors:
+      - $ref: "#/components/errors/NotInitialized"
+    examples:
+      - name: cacheStatsExample
+        description: A cache holding two responses.
+        params: []
+        result:
+          name: stats
+          value:
+            enabled: true
+            entries: 2
+            size: 4096
+
+  - name: cache.clear
+    summary: Empties the response cache.
+    description: Removes every response from the cache. Succeeds with the cache off.
+    tags:
+      - $ref: "#/components/tags/Proxy"
+    paramStructure: by-name
+    params: []
+    result:
+      name: cleared
+      description: Always null.
+      schema:
+        type: "null"
+    errors:
+      - $ref: "#/components/errors/NotInitialized"
+    examples:
+      - name: cacheClearExample
+        description: Empties the cache.
+        params: []
+        result:
+          name: cleared
+          value: null
+
+  - name: rpc.discover
+    summary: Returns this document.
+    paramStructure: by-name
+    params: []
+    result:
+      name: document
+      schema:
+        $ref: https://raw.githubusercontent.com/brad-jones/doup-openspec/refs/heads/master/projects/doup_openrpc/spec.schema.json
+    examples:
+      - name: discover
+        description: Returns this document, abbreviated here.
+        params: []
+        result:
+          name: document
+          value:
+            openrpc: "2.0.0-rc1"
+            info:
+              title: doup proxy
+              version: 0.1.0
+            protocol:
+              transport: stdio
+              framing: content-length
+              serialization: json
+            exports: []
+
+# Implemented by the host, called by the proxy.
+imports:
+  - name: host.log
+    summary: Logs one of the proxy's own diagnostics through the host.
+    description: |
+      A notification. The proxy also writes each record to its standard error.
+      A record never holds a secret's value.
+    tags:
+      - $ref: "#/components/tags/Host"
+    paramStructure: by-name
+    params:
+      - name: level
+        required: true
+        schema:
+          enum: [debug, info, warn, error]
+      - name: message
+        required: true
+        schema:
+          type: string
+      - name: attributes
+        description: Structured attributes of the log record.
+        schema:
+          type: object
+    examples:
+      - name: logCacheWriteFailure
+        description: The proxy could not store a response in the cache.
+        params:
+          - name: level
+            value: warn
+          - name: message
+            value: could not store a response in the cache
+          - name: attributes
+            value:
+              error: "write /cache/bodies/0f3a: no space left on device"
+
+  - name: host.request
+    summary: Reports a plugin's request.
+    description: |
+      A notification sent for every request a plugin made, once it is done. It
+      never holds a secret's value.
+    tags:
+      - $ref: "#/components/tags/Host"
+    paramStructure: by-name
+    params:
+      - name: report
+        required: true
+        schema:
+          $ref: "#/components/schemas/RequestReport"
+    examples:
+      - name: requestExample
+        description: A request that had a secret injected.
+        params:
+          - name: report
+            value:
+              sessionId: plugin-1
+              requestId: 3f0c9a528a434c8e
+              time: "2026-01-01T00:00:00.000Z"
+              method: GET
+              url: https://registry.npmjs.org/left-pad
+              status: 200
+              decision: allowed
+              reason: null
+              cache: miss
+              durationMs: 120.5
+              secretsUsed: [npm_token]
+
+  - name: host.idToken
+    summary: Fetches an OIDC ID token.
+    description: |
+      Called by the proxy when one of a session's OIDC secrets must be minted by
+      a token exchange. Returns an ID token issued for `audience`, eg: by GitHub
+      Actions.
+    tags:
+      - $ref: "#/components/tags/Host"
+    paramStructure: by-name
+    params:
+      - name: sessionId
+        required: true
+        schema:
+          $ref: "#/components/schemas/SessionId"
+      - name: audience
+        description: The audience the ID token must be issued for.
+        required: true
+        schema:
+          type: string
+    result:
+      name: idToken
+      description: The ID token, a JWT.
+      schema:
+        type: string
+        minLength: 1
+    examples:
+      - name: idTokenExample
+        description: Asks for an ID token to exchange with AWS.
+        params:
+          - name: sessionId
+            value: plugin-1
+          - name: audience
+            value: sts.amazonaws.com
+        result:
+          name: idToken
+          value: eyJhbGciOiJSUzI1NiJ9.e30.c2ln
+
+components:
+  schemas:
+    CacheLimits:
+      description: How large the response cache may grow.
+      type: object
+      required: [maxSize, maxEntrySize]
+      properties:
+        maxSize:
+          description: The most bytes the cache holds, the least recently used responses are evicted beyond it.
+          type: integer
+          exclusiveMinimum: 0
+        maxEntrySize:
+          description: The largest response body, in bytes, that is stored.
+          type: integer
+          exclusiveMinimum: 0
+    BotNetwork:
+      description: |
+        The bot-wide network rules. A destination must match `allow`, when it
+        isn't empty, whatever a session allows, & is denied when it matches
+        `deny`.
+      type: object
+      required: [allow, deny]
+      properties:
+        allow:
+          $ref: "#/components/schemas/Rules"
+        deny:
+          $ref: "#/components/schemas/Rules"
+    Rules:
+      description: |
+        Network rules: hosts (`example.com`), subdomains (`*.example.com`), IP
+        addresses & CIDR ranges, hosts & IP addresses optionally with a port.
+      type: array
+      items:
+        type: string
+    InitializeResult:
+      type: object
+      required: [version, caCertPem]
+      properties:
+        version:
+          description: The proxy's version.
+          type: string
+        caCertPem:
+          description: The PEM encoded certificate of the proxy's CA, which plugins must trust.
+          type: string
+    SessionId:
+      description: Identifies a session, chosen by the host.
+      type: string
+      minLength: 1
+    Session:
+      description: |
+        A plugin as admitted to the proxy. An empty `allow` allows every public
+        address, & `deny` always wins. Addresses that aren't public are only
+        reachable when allowed by an IP or CIDR rule, or a host rule without a
+        wildcard, including a secret's hosts.
+      type: object
+      required: [id, network, allow, deny, cache, secrets]
+      properties:
+        id:
+          $ref: "#/components/schemas/SessionId"
+        network:
+          description: |
+            The proxy's own address on the plugin's network & the network's
+            prefix length, eg: `172.18.0.2/16`.
+          type: string
+        allow:
+          $ref: "#/components/schemas/Rules"
+        deny:
+          $ref: "#/components/schemas/Rules"
+        cache:
+          description: Whether the session's responses may be answered from & stored in the cache.
+          type: boolean
+        secrets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Secret"
+    Secret:
+      description: A secret the plugin may use through its placeholder.
+      oneOf:
+        - $ref: "#/components/schemas/ValueSecret"
+        - $ref: "#/components/schemas/OIDCSecret"
+    ValueSecret:
+      description: A secret whose value the host knows.
+      type: object
+      required: [kind, name, hosts, value]
+      properties:
+        kind:
+          const: value
+        name:
+          description: The secret's name, unique within the session.
+          type: string
+          minLength: 1
+        hosts:
+          description: The only destinations the secret is ever sent to.
+          type: array
+          minItems: 1
+          items:
+            type: string
+        value:
+          type: string
+          minLength: 1
+    OIDCSecret:
+      description: A secret minted by the proxy with an OIDC token exchange, the first time it is used.
+      type: object
+      required: [kind, name, hosts, credential]
+      properties:
+        kind:
+          const: oidc
+        name:
+          description: The secret's name, unique within the session.
+          type: string
+          minLength: 1
+        hosts:
+          description: The only destinations the secret is ever sent to.
+          type: array
+          minItems: 1
+          items:
+            type: string
+        credential:
+          $ref: "#/components/schemas/OIDCCredential"
+    OIDCCredential:
+      description: How to mint the secret, by provider.
+      oneOf:
+        - description: Azure DevOps, through Microsoft Entra ID.
+          type: object
+          required: [provider, tenantId, clientId]
+          properties:
+            provider:
+              const: azure
+            tenantId:
+              type: string
+            clientId:
+              type: string
+        - description: JFrog Artifactory.
+          type: object
+          required: [provider, url, providerName]
+          properties:
+            provider:
+              const: jfrog
+            url:
+              description: The JFrog Platform, eg `https://acme.jfrog.io`.
+              type: string
+            providerName:
+              type: string
+            audience:
+              type: string
+            identityMappingName:
+              type: string
+        - description: AWS CodeArtifact, through STS.
+          type: object
+          required: [provider, region, accountId, roleName, domain, domainOwner]
+          properties:
+            provider:
+              const: aws
+            region:
+              type: string
+            accountId:
+              type: string
+            roleName:
+              type: string
+            domain:
+              type: string
+            domainOwner:
+              type: string
+            audience:
+              description: Defaults to `sts.amazonaws.com`.
+              type: string
+        - description: Cloudsmith.
+          type: object
+          required: [provider, namespace, serviceSlug, audience]
+          properties:
+            provider:
+              const: cloudsmith
+            namespace:
+              type: string
+            serviceSlug:
+              type: string
+            audience:
+              type: string
+            apiHost:
+              description: Defaults to `api.cloudsmith.io`.
+              type: string
+        - description: Google Cloud workload identity federation, optionally impersonating a service account.
+          type: object
+          required: [provider, workloadIdentityProvider]
+          properties:
+            provider:
+              const: gcp
+            workloadIdentityProvider:
+              description: eg `projects/123/locations/global/workloadIdentityPools/my-pool/providers/my-provider`.
+              type: string
+            serviceAccount:
+              description: The service account to impersonate, none to use the federated token as is.
+              type: string
+            audience:
+              description: Defaults to `//iam.googleapis.com/<workloadIdentityProvider>`.
+              type: string
+    OpenedSession:
+      type: object
+      required: [placeholders]
+      properties:
+        placeholders:
+          description: The placeholder of each secret, by the secret's name.
+          type: object
+          additionalProperties:
+            type: string
+    CacheStats:
+      type: object
+      required: [enabled, entries, size]
+      properties:
+        enabled:
+          description: Whether the cache is on.
+          type: boolean
+        entries:
+          description: How many responses the cache holds.
+          type: integer
+          minimum: 0
+        size:
+          description: The total size of the responses' bodies, in bytes.
+          type: integer
+          minimum: 0
+    RequestReport:
+      description: What happened to one of a plugin's requests. It never holds a secret's value.
+      type: object
+      required: [sessionId, requestId, time, method, url, status, decision, reason, cache, durationMs, secretsUsed]
+      properties:
+        sessionId:
+          $ref: "#/components/schemas/SessionId"
+        requestId:
+          description: Identifies the request in the proxy's logs.
+          type: string
+        time:
+          description: When the request started, RFC 3339 in UTC.
+          type: string
+        method:
+          type: string
+        url:
+          description: The URL as the plugin sent it, holding placeholders, never secrets.
+          type: string
+        status:
+          description: The status the plugin got, null when it got none.
+          type: [integer, "null"]
+        decision:
+          description: Whether the request was allowed, denied by the session's rules, or failed.
+          enum: [allowed, denied, error]
+        reason:
+          description: Why the request was denied or failed.
+          type: [string, "null"]
+        cache:
+          description: How the cache answered the request.
+          enum: [hit, revalidated, miss, bypass]
+        durationMs:
+          description: How long the request took, in milliseconds.
+          type: number
+        secretsUsed:
+          description: The names of the secrets the request used.
+          type: array
+          items:
+            type: string
+
+  errors:
+    NotInitialized:
+      code: -32010
+      message: The proxy has not been initialized.
+    AlreadyInitialized:
+      code: -32011
+      message: The proxy has already been initialized.
+    InvalidSession:
+      code: -32012
+      message: The session is invalid.
+    SessionConflict:
+      code: -32013
+      message: The session conflicts with an open session.
+
+  tags:
+    Proxy:
+      name: proxy
+      description: Methods the proxy implements & the host calls.
+    Host:
+      name: host
+      description: Methods & notifications the host implements & the proxy calls.

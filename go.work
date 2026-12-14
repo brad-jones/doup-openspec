@@ -10,4 +10,6 @@ use (
 	./projects/doup_jsonrpc
 	./projects/doup_netrule
 	./projects/doup_openrpc
+	./projects/doup_proxy
+	./projects/doup_proxy/tests
 )

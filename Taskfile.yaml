@@ -89,6 +89,43 @@ tasks:
       (as a `- task: build:<project_name>` cmd) so that `task build` builds them all.
     cmds:
       - task: build:doup_bindgen
+      - task: build:doup_proxy
+
+  build:doup_proxy:
+    desc: Cross compile the doup_proxy executable for linux on amd64 & arm64, the image's platforms, into projects/doup_proxy/bin/.
+    deps: [generate:doup_proxy]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    sources:
+      - projects/doup_proxy/**/*.go
+      - projects/doup_proxy/go.mod
+      - projects/doup_proxy/go.sum
+      - projects/doup_jsonrpc/**/*.go
+      - projects/doup_netrule/**/*.go
+    generates:
+      - projects/doup_proxy/bin/*
+    cmds:
+      # Only ever run in its linux image, see projects/doup_proxy/README.md.
+      - for: [linux-amd64, linux-arm64]
+        cmd: >-
+          GOOS={{index (splitList "-" .ITEM) 0}} GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
+          go build -trimpath
+          -ldflags "-X github.com/brad-jones/doup-openspec/projects/doup_proxy/src.Version={{.VERSION}}"
+          -o projects/doup_proxy/bin/doup_proxy-{{.ITEM}}
+          ./projects/doup_proxy/cmd
+
+  build:doup_proxy:image:
+    desc: Package the linux doup_proxy binary of the host's architecture into a local FROM scratch OCI image.
+    deps: [build:doup_proxy]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    cmds:
+      - >-
+        docker build
+        --file projects/doup_proxy/Dockerfile
+        --build-arg TARGETARCH={{ARCH}}
+        --tag ghcr.io/brad-jones/doup-openspec/proxy:{{.VERSION}}
+        projects/doup_proxy/bin
 
   build:doup_bindgen:
     desc: Cross compile the doup_bindgen executable for every supported platform, into projects/doup_bindgen/bin/.
@@ -147,6 +184,22 @@ tasks:
           go run ./projects/doup_bindgen/cmd --target go
           --out projects/doup_bindgen/tests/gen/{{index (splitList "=" .ITEM) 0}}
           {{index (splitList "=" .ITEM) 1}}
+
+  generate:doup_proxy:
+    desc: Regenerate doup_proxy's Go bindings, from its management interface document, into projects/doup_proxy/gen/management/.
+    deps: [generate:doup_openrpc]
+    sources:
+      - projects/doup_proxy/proxy.openrpc.yaml
+      - projects/doup_bindgen/lib.go
+      - projects/doup_bindgen/cmd/**/*
+      - projects/doup_bindgen/src/**/*
+      - projects/doup_openrpc/lib.go
+      - projects/doup_openrpc/src/**/*.go
+      - projects/doup_openrpc/gen/**/*
+    generates:
+      - projects/doup_proxy/gen/**/*
+    cmds:
+      - go run ./projects/doup_bindgen/cmd --target go --out projects/doup_proxy/gen/management projects/doup_proxy/proxy.openrpc.yaml
 
   fmt:
     desc: Format the code to ensure everything looks consistently the same and easy to read.
