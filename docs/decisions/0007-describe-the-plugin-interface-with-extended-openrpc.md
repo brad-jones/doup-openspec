@@ -47,8 +47,9 @@ upstream. The changes are:
   alias of `exports`. A document uses one or the other, & `imports` is optional, so a document shaped like an OpenRPC
   1.x one only needs `methods`.
 - `servers` is kept, with its OpenRPC meaning, for transports that reach a server by URL (eg: JSON-RPC over HTTP). How
-  messages travel is described by a `protocol` object, see
-  [ADR-0014](0014-describe-the-protocol-in-a-top-level-object.md).
+  messages travel may be described by an optional `protocol` object, see
+  [ADR-0014](0014-describe-the-protocol-in-a-top-level-object.md). Without one, a document's protocol is unspecified, as
+  in OpenRPC 1.x.
 - Schema Objects are JSON Schema `draft-2020-12`, rather than OpenRPC 1.x's draft-07.
 - Documents declare `openrpc: "2.0.0-rc1"`, see [the version marker](#the-version-marker).
 

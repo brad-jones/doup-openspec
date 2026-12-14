@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-13
+date: 2026-12-14
 decision-makers: Brad Jones
 tags:
   - plugins
@@ -32,8 +32,9 @@ should we use?
 Chosen option: "Content-Length headers", because both chosen libraries support it natively & it is the framing LSP has
 proven. The Python library must support it too, or leave framing to the generated bindings.
 
-It is declared as `framing: content-length` in each document's `protocol` object
-([ADR-0014](0014-describe-the-protocol-in-a-top-level-object.md)).
+It is declared as `framing: content-length` in a document's `protocol` object, with `transport: stdio`
+([ADR-0014](0014-describe-the-protocol-in-a-top-level-object.md)). With `transport: http`, HTTP delimits each message
+itself, so there is no framing.
 
 ### Consequences
 
