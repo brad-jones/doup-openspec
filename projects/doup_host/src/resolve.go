@@ -1,6 +1,8 @@
 package src
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
@@ -11,8 +13,11 @@ import (
 type PluginSpec struct {
 	// Name is the plugin's short name, used in logs, errors & its proxy session's ID.
 	Name string
-	// Image is what its containers run, eg: `ghcr.io/acme/doup-npm@sha256:...`.
+	// Image is what its containers run, eg: `ghcr.io/acme/doup-npm@sha256:...`, or a local image ID (`sha256:...`)
+	// for an unlocked local image, see Host.ResolveUnlocked.
 	Image string
+	// Digest is the digest Image is pinned to, eg: `sha256:...`, which identifies exactly what the plugin runs.
+	Digest string
 	// With is its config: snake_case keys & scalar values, the shared config merged in, with `${secret:NAME}`
 	// references unresolved. It is never logged.
 	With map[string]any
@@ -23,7 +28,7 @@ type PluginSpec struct {
 // LogValue leaves With out, as a plugin's config is never logged.
 func (s PluginSpec) LogValue() slog.Value {
 	return slog.GroupValue(slog.String("name", s.Name), slog.String("image", s.Image),
-		slog.String("with", "<redacted>"))
+		slog.String("digest", s.Digest), slog.String("with", "<redacted>"))
 }
 
 // Resolve turns a repo config's plugin into the image its containers run, pinned by digest. A plugin pinned to a digest
@@ -54,6 +59,43 @@ func Resolve(plugin *doupconfig.DoupRepoPlugin, lock *doupconfig.DoupLockFile) (
 	}
 	// The tag is dropped, as the digest pins the image & the daemon would otherwise check both.
 	return PluginSpec{
-		Name: name, Image: ref.Image.Repository + "@" + digest, With: plugin.With, Network: plugin.Network,
+		Name: name, Image: ref.Image.Repository + "@" + digest, Digest: digest, With: plugin.With,
+		Network: plugin.Network,
+	}, nil
+}
+
+// ResolveUnlocked is Resolve, except that a plugin with an exact tag & no lock entry runs the image the runtime
+// already has under that tag, pinned to its local image ID, eg: a plugin built locally to try it out. It is never
+// pulled. A range, or a tag the runtime doesn't have, still fails with Resolve's *NotLockedError.
+func (h *Host) ResolveUnlocked(
+	ctx context.Context, plugin *doupconfig.DoupRepoPlugin, lock *doupconfig.DoupLockFile,
+) (PluginSpec, error) {
+	return resolveUnlocked(ctx, plugin, lock, h.opts.Runtime.LocalImage)
+}
+
+// localImageFunc gives the local image ID the runtime has for ref, false without one.
+type localImageFunc func(ctx context.Context, ref string) (string, bool, error)
+
+func resolveUnlocked(
+	ctx context.Context, plugin *doupconfig.DoupRepoPlugin, lock *doupconfig.DoupLockFile, localImage localImageFunc,
+) (PluginSpec, error) {
+	spec, err := Resolve(plugin, lock)
+	var notLocked *NotLockedError
+	if !errors.As(err, &notLocked) {
+		return spec, err
+	}
+	ref := plugin.Reference()
+	if ref.Image.Range != nil || ref.Image.Tag == "" {
+		return PluginSpec{}, err
+	}
+	id, ok, lookupErr := localImage(ctx, ref.Image.Repository+":"+ref.Image.Tag)
+	if lookupErr != nil {
+		return PluginSpec{}, errors.Join(err, lookupErr)
+	}
+	if !ok {
+		return PluginSpec{}, err
+	}
+	return PluginSpec{
+		Name: plugin.Name(), Image: id, Digest: id, With: plugin.With, Network: plugin.Network,
 	}, nil
 }

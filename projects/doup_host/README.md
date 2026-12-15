@@ -22,22 +22,22 @@ It is a library. The update flow & the CLI use it, & deal in typed calls only.
 
 ## Layout
 
-| Path               | What it holds                                                                                      |
-| ------------------ | -------------------------------------------------------------------------------------------------- |
-| `lib.go`           | The public API, re-exported from `src`.                                                            |
-| `src/host.go`      | `Host`, `Options`, `New` & `Close`, & the host's private dir.                                      |
-| `src/resolve.go`   | `PluginSpec` & `Resolve`: a repo config's plugin & the lock file become an image pinned by digest. |
-| `src/proxy.go`     | Starting the proxy on demand as the gateway, driving it, & the imports it calls.                   |
-| `src/idtoken.go`   | GitHub Actions' OIDC ID tokens, the default `Options.IDToken`.                                     |
-| `src/network.go`   | A plugin's sandbox kind, proxy session, secrets & placeholders, config env vars, proxy env & CA.   |
-| `src/plugin.go`    | `Ecosystem` & `Platform`, loaded plugins, & `Workspace`.                                           |
-| `src/container.go` | Starting a plugin's container, its stderr, its end & closing it, & the host's imports it calls.    |
-| `src/calls.go`     | The typed methods of `EcosystemContainer` & `PlatformContainer`, answers checked & errors mapped.  |
-| `src/run.go`       | `host.run`: the update slot, request checks & running a tool.                                      |
-| `src/telemetry.go` | Spans, trace context in `_meta`, plugins' logs & stderr, & masking secrets.                        |
-| `src/errors.go`    | The errors.                                                                                        |
-| `tests/`           | Integration tests against a real Docker daemon & the real proxy image.                             |
-| `tests/fixture/`   | The plugin the integration tests run, built into one image per role.                               |
+| Path               | What it holds                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
+| `lib.go`           | The public API, re-exported from `src`.                                                                 |
+| `src/host.go`      | `Host`, `Options`, `New` & `Close`, & the host's private dir.                                           |
+| `src/resolve.go`   | `PluginSpec`, `Resolve` & `ResolveUnlocked`: a plugin & the lock file become an image pinned by digest. |
+| `src/proxy.go`     | Starting the proxy on demand as the gateway, driving it, & the imports it calls.                        |
+| `src/idtoken.go`   | GitHub Actions' OIDC ID tokens, the default `Options.IDToken`.                                          |
+| `src/network.go`   | A plugin's sandbox kind, proxy session, secrets & placeholders, config env vars, proxy env & CA.        |
+| `src/plugin.go`    | `Ecosystem` & `Platform`, loaded plugins, & `Workspace`.                                                |
+| `src/container.go` | Starting a plugin's container, its stderr, its end & closing it, & the host's imports it calls.         |
+| `src/calls.go`     | The typed methods of `EcosystemContainer` & `PlatformContainer`, answers checked & errors mapped.       |
+| `src/run.go`       | `host.run`: the update slot, request checks & running a tool.                                           |
+| `src/telemetry.go` | Spans, trace context in `_meta`, plugins' logs & stderr, & masking secrets.                             |
+| `src/errors.go`    | The errors.                                                                                             |
+| `tests/`           | Integration tests against a real Docker daemon & the real proxy image.                                  |
+| `tests/fixture/`   | The plugin the integration tests run, built into one image per role.                                    |
 
 ## Usage
 
@@ -94,7 +94,17 @@ parent closes its children, & anything closed fails later calls with `ErrClosed`
 - a script plugin fails with an `*UnsupportedPluginError`, as scripts aren't supported yet.
 
 A `PluginSpec` may also be built by hand, eg: with a local image in tests. Only `Resolve` enforces locking. Its
-`LogValue` leaves the config out.
+`LogValue` leaves the config out. Its `Digest` is the digest its `Image` is pinned to, which identifies exactly what the
+plugin runs, eg: for doup's pull request fingerprints.
+
+### Unlocked local images
+
+`host.ResolveUnlocked(ctx, plugin, lock)` is `Resolve` for trying out a plugin image built locally & never pushed, eg:
+`doup update --local` with unlocked images allowed. Only a plugin that `Resolve` refuses as not locked, whose `use` has
+an exact tag, is treated differently: it runs the image the runtime already has under that tag, by its local image ID
+(`sha256:...`, see `doupsandbox.Runtime.LocalImage`), which is also its `Digest`. That image is never pulled. A range,
+or a tag the runtime doesn't have, still fails with the `*NotLockedError`, & a locked plugin still runs its locked
+digest.
 
 ## The proxy
 

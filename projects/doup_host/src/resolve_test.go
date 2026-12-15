@@ -1,6 +1,7 @@
 package src
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -75,4 +76,79 @@ func TestPluginErrorIs(t *testing.T) {
 	assert.False(t, errors.Is(err, doupplugin.ErrIo))
 	assert.False(t, IsUnsupported(err))
 	assert.True(t, IsUnsupported(fmt.Errorf("x: %w", &PluginError{Kind: KindUnsupported})))
+}
+
+func TestResolveGivesTheDigest(t *testing.T) {
+	spec, err := Resolve(&doupconfig.DoupRepoPlugin{Use: "ghcr.io/acme/doup-npm@" + digest}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, digest, spec.Digest)
+}
+
+// fakeLocalImages is a localImageFunc over the images a runtime has, recording every lookup.
+type fakeLocalImages struct {
+	images  map[string]string
+	lookups []string
+}
+
+func (f *fakeLocalImages) lookup(_ context.Context, ref string) (string, bool, error) {
+	f.lookups = append(f.lookups, ref)
+	id, ok := f.images[ref]
+	return id, ok, nil
+}
+
+const localID = "sha256:abababababababababababababababababababababababababababababababab"
+
+// Scenario: Locally built image.
+func TestResolveUnlockedRunsALocalImage(t *testing.T) {
+	images := &fakeLocalImages{images: map[string]string{"ghcr.io/acme/doup-npm:dev": localID}}
+	plugin := &doupconfig.DoupRepoPlugin{Use: "ghcr.io/acme/doup-npm:dev", With: map[string]any{"a": "b"}}
+
+	spec, err := resolveUnlocked(t.Context(), plugin, nil, images.lookup)
+	require.NoError(t, err)
+	assert.Equal(t, localID, spec.Image)
+	assert.Equal(t, localID, spec.Digest)
+	assert.Equal(t, "acme-doup-npm", spec.Name)
+	assert.Equal(t, map[string]any{"a": "b"}, spec.With)
+}
+
+// Scenario: Tag not present.
+func TestResolveUnlockedWithoutTheImage(t *testing.T) {
+	images := &fakeLocalImages{}
+	_, err := resolveUnlocked(t.Context(), &doupconfig.DoupRepoPlugin{Use: "ghcr.io/acme/doup-npm:dev"}, nil,
+		images.lookup)
+	var notLocked *NotLockedError
+	require.ErrorAs(t, err, &notLocked)
+	assert.Equal(t, []string{"ghcr.io/acme/doup-npm:dev"}, images.lookups)
+}
+
+// Scenario: Range without a lock.
+func TestResolveUnlockedRefusesARange(t *testing.T) {
+	images := &fakeLocalImages{}
+	_, err := resolveUnlocked(t.Context(), &doupconfig.DoupRepoPlugin{Use: "ghcr.io/acme/doup-npm@^1"}, nil,
+		images.lookup)
+	var notLocked *NotLockedError
+	require.ErrorAs(t, err, &notLocked)
+	assert.Empty(t, images.lookups)
+}
+
+// Scenario: Locked plugin with the opt-in.
+func TestResolveUnlockedPrefersTheLock(t *testing.T) {
+	plugin := &doupconfig.DoupRepoPlugin{Use: "ghcr.io/acme/doup-npm:dev"}
+	var lock doupconfig.DoupLockFile
+	require.NoError(t, lock.Insert(plugin.Reference(), doupconfig.LockedVersion{Tag: "dev", Digest: digest}))
+	images := &fakeLocalImages{images: map[string]string{"ghcr.io/acme/doup-npm:dev": localID}}
+
+	spec, err := resolveUnlocked(t.Context(), plugin, &lock, images.lookup)
+	require.NoError(t, err)
+	assert.Equal(t, "ghcr.io/acme/doup-npm@"+digest, spec.Image)
+	assert.Empty(t, images.lookups)
+}
+
+func TestResolveUnlockedKeepsOtherErrors(t *testing.T) {
+	images := &fakeLocalImages{}
+	_, err := resolveUnlocked(t.Context(), &doupconfig.DoupRepoPlugin{Use: "./.doup/ecosystems/apm.ts"}, nil,
+		images.lookup)
+	var unsupported *UnsupportedPluginError
+	require.ErrorAs(t, err, &unsupported)
+	assert.Empty(t, images.lookups)
 }
