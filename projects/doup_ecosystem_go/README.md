@@ -1,0 +1,86 @@
+# doup_ecosystem_go
+
+The official Go ecosystem plugin serves the [ecosystem interface](../doup_plugin/ecosystem.openrpc.yaml) over
+stdin/stdout. It takes no flags, exits successfully on EOF and reports a serving failure on stderr with exit code 1.
+
+```yaml
+ecosystems:
+  - use: go
+    with:
+      github_token: ${secret:github_token}
+```
+
+All settings are optional. Omit `with` for public modules and anonymous release lookups.
+
+| Setting          | Environment      | Meaning                                                                                                                      |
+| ---------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `goproxy`        | `GOPROXY`        | Single HTTP(S) module source, default `https://proxy.golang.org`. No credentials, query, fragment, lists or direct fallback. |
+| `go_image`       | `GO_IMAGE`       | Override the Go tool image for every update.                                                                                 |
+| `github_api_url` | `GITHUB_API_URL` | GitHub API base including any Enterprise path, default `https://api.github.com`.                                             |
+| `github_token`   | `GITHUB_TOKEN`   | Non-empty token without whitespace, only for that GitHub API.                                                                |
+
+Invalid settings fail all four operations with `InvalidConfig` naming the settings, not their values. Shared settings
+the plugin doesn't recognise are ignored. The module source is independent of doup's network proxy.
+
+## Discovery
+
+Discovery reads all `go.mod` and `go.work` files offline, including standalone and nested modules. It skips `.git`,
+`vendor` and symlinks. Workspace membership follows `use`. Keep local replacements and members inside the checkout.
+Local dependencies aren't remote updates. Versioned replacements track the right-hand module on its current path.
+
+If `a/go.mod` requires `example.org/m` at `v1.2.0` and `b/go.mod` requires it indirectly at `v1.1.0`, the plugin reports
+one dependency at `v1.1.0` with both occurrences. Checksum files are not locks. Indirect-only dependencies aren't
+independent targets unless they supply an explicit tool. Existing `go` and versioned `toolchain` directives each form
+their own repository-wide dependency; `toolchain default` is left alone.
+
+## Versions and release notes
+
+`next` selects the highest eligible release on the current path. A separate `latest` offers a verified later major path.
+If only the migration is available, `next` equals the current version. Both alternatives respect all consumers' Go
+minimums, exclusions, replacements and upstream retractions. No occurrence is downgraded. Prereleases need an existing
+prerelease (not a pseudo-version). Untagged modules can advance to the proxy's `@latest` pseudo-version. Major probing
+stops at the first absent path. The plugin offers one latest stable Go upgrade across all minimums, including new minor
+releases; a dependency requiring newer Go waits for that separate change.
+
+Notes cover every published version from the current version (exclusive) through the target. Go notes come from official
+release pages and patch history. For supported GitHub origins the order is module-tagged release, module changelog then
+repository changelog. A missing publication gets a version link and `No release notes published`; service failures and
+malformed data fail the call instead.
+
+## Applying an update
+
+The host starts a fresh writable worktree. The plugin rechecks the target and the exact declarations, edits all
+occurrences together, then runs Go via `host.run`. Module updates don't raise `go` or `toolchain`. A Go update removes
+explicit versioned preferences at or below the new minimum, as Go does when they would only repeat it, but keeps higher
+ones and `toolchain default`, and never inserts missing directives. `toolchain` updates affect preferences only. The
+default image is `docker.io/library/golang:<release>` at the plugin's build Go release or the newer required release; an
+update to Go or the compiler uses the target release. An override must provide a sufficiently new `go` executable on
+PATH. Automatic toolchain downloads are disabled.
+
+Affected modules and their local dependants are tidied independently where possible. Workspace-only links must resolve
+as checked in. Workspaces are checked without `go work sync`; Go maintains sums and existing vendor trees. Tool caches
+are disposable. Allow the module proxy and checksum service, `go.dev` for Go updates, and the configured GitHub API for
+GitHub notes. The runtime also needs access to the tool image.
+
+Major migrations move owned imports (including tests and build-tagged files) and `tool` references, not API calls.
+Coexisting majors may remain as transitive dependencies. Generated references or ambiguous ownership require manual
+intervention. The plugin doesn't run generators. Review API changes and run project CI before merging.
+
+Invalid input or stale declarations fail before editing. A failed tool reports `Container`; inconsistent changes fail
+with `InvalidWorkspace`. Discard the failed worktree, even if some edits succeeded. The plugin never commits.
+
+## Development
+
+The executable ships only inside Linux containers. `pixi run -- task build:doup_ecosystem_go` cross-compiles static
+Linux amd64 and arm64 binaries into `bin/`. `pixi run -- task build:doup_ecosystem_go:image` builds the local
+`ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.0.0-dev` image for the host architecture by default.
+
+Run `pixi run -- task test` with Go and Docker available. The subprocess tests use local fixture services and a
+disposable module cache. The image test also needs the doup proxy image, Docker's bridge and the official Go tool image
+(pulled on demand). Image checks skip locally without Docker or a built plugin; CI requires them.
+
+`TestDoupWorkspace` exercises a temporary copy of this repo's workspace. Each case rolls back one of the checkout's
+current pins (the Go version, go-github's version & major, and a pseudo-versioned module) and checks that applying the
+original target restores the checkout byte for byte. It first warms the module cache with `go mod tidy -diff` in each
+module & `go mod download` in the workspace, and skips if that fails, eg offline or with an untidy module. CI requires
+it.
