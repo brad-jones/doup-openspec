@@ -28,6 +28,8 @@ type fakeStrategy struct {
 	removeErr error
 	leaveErr  error
 	prefix    netip.Prefix
+	// images are the local images it has, by reference (an ID is a reference to itself).
+	images map[string]string
 
 	mu         sync.Mutex
 	calls      []string
@@ -36,7 +38,9 @@ type fakeStrategy struct {
 }
 
 func newFakeStrategy() *fakeStrategy {
-	return &fakeStrategy{scripts: map[string]fakeScript{}, prefix: netip.MustParsePrefix("172.18.0.2/16")}
+	return &fakeStrategy{
+		scripts: map[string]fakeScript{}, images: map[string]string{}, prefix: netip.MustParsePrefix("172.18.0.2/16"),
+	}
 }
 
 func (f *fakeStrategy) record(call string) {
@@ -57,6 +61,14 @@ func (f *fakeStrategy) session() string { return "fake-session" }
 func (f *fakeStrategy) ensureImage(_ context.Context, ref string) error {
 	f.record("ensureImage " + ref)
 	return nil
+}
+
+func (f *fakeStrategy) localImage(_ context.Context, ref string) (string, bool, error) {
+	f.record("localImage " + ref)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	id, ok := f.images[ref]
+	return id, ok, nil
 }
 
 type fakeNetwork string

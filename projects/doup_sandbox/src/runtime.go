@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -118,11 +119,49 @@ func (r *Runtime) enter() (func(), error) {
 	return r.life.RUnlock, nil
 }
 
-// ensureImage pulls image unless the strategy already has it.
+// ensureImage pulls image unless the strategy already has it. A local image ID is never pulled, as no registry has
+// it: one the strategy doesn't have fails.
 func (r *Runtime) ensureImage(ctx context.Context, image string) (err error) {
 	ctx, _, end := r.startSpan(ctx, "pull", attrImage.String(image))
 	defer end(&err)
-	return r.strategy.ensureImage(ctx, image)
+	if !IsLocalImageID(image) {
+		return r.strategy.ensureImage(ctx, image)
+	}
+	_, ok, err := r.strategy.localImage(ctx, image)
+	if err != nil {
+		return &ImagePullError{Image: image, Err: err}
+	}
+	if !ok {
+		return &ImagePullError{Image: image, Err: errLocalImageMissing}
+	}
+	return nil
+}
+
+// errLocalImageMissing is why a local image ID the runtime no longer has can't be run.
+var errLocalImageMissing = errors.New("the runtime doesn't have this local image, which is never pulled")
+
+// localImageID is an image's local identity, as LocalImage gives it.
+var localImageID = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+
+// IsLocalImageID is whether image is a local image ID (`sha256:` & 64 hex chars), as LocalImage gives, rather than a
+// reference to an image in a registry.
+func IsLocalImageID(image string) bool {
+	return localImageID.MatchString(image)
+}
+
+// LocalImage is the local identity of the image the runtime has for ref, eg: `ghcr.io/acme/plugin:dev`: a content
+// digest (`sha256:` & 64 hex chars) naming exactly that image, which a Spec's Image may be given as. ok is false when
+// the runtime doesn't have it. It never pulls.
+func (r *Runtime) LocalImage(ctx context.Context, ref string) (id string, ok bool, err error) {
+	ctx, _, end := r.startSpan(ctx, "image.local", attrImage.String(ref))
+	defer end(&err)
+	if err := r.checkOpen(); err != nil {
+		return "", false, err
+	}
+	if strings.TrimSpace(ref) == "" {
+		return "", false, &InvalidSpecError{Reason: "an image must be given"}
+	}
+	return r.strategy.localImage(ctx, ref)
 }
 
 // warn logs a cleanup failure that doesn't fail the call.

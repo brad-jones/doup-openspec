@@ -83,7 +83,7 @@ A `Spec`:
 
 | Field          | Is                                                                                                     |
 | -------------- | ------------------------------------------------------------------------------------------------------ |
-| `Image`        | Required. By tag, digest or both. Pulled when missing, with the docker CLI's credentials (see below).  |
+| `Image`        | Required. By tag, digest or both, or a local image ID. Pulled when missing (see below).                |
 | `Entrypoint`   | Overrides the image's entrypoint when not empty.                                                       |
 | `Command`      | The argv given to the entrypoint, the image's default when empty.                                      |
 | `Env`          | `KEY=value`. A repeated key's last value wins, so appending to a caller's `Env` forces a value.        |
@@ -111,6 +111,13 @@ A description is checked before anything is pulled or created, failing with an `
 Images are pulled once, even when many calls want the same image at once. Credentials come from the docker config like
 the docker CLI's (`auths`, `credsStore` & `credHelpers`, ie: `docker login` & credential helpers), a registry without
 any is pulled from anonymously.
+
+**Local images.** `Runtime.LocalImage(ctx, ref)` gives the local identity of the image the runtime has for `ref`, eg:
+one built with `docker build` & never pushed: a content digest (`sha256:` & 64 hex chars, the Docker strategy's image
+ID), with `ok` false when the runtime doesn't have it. It never pulls. A `Spec`'s `Image` may be such an ID
+(`IsLocalImageID`), which runs exactly that image & is never pulled: once the runtime no longer has it, eg: it was
+removed, or lost its tag & was cleaned up, the call fails with an `*ImagePullError` naming it. An identity never comes
+to name another image when its tag is moved.
 
 ### Hardening
 

@@ -54,7 +54,8 @@ const defaultFileMode fs.FileMode = 0o644
 // Spec describes a container. Anything left empty takes the image's default.
 type Spec struct {
 	// Image to run, eg: "docker.io/library/busybox:stable", with a tag, a digest (`@sha256:...`) or both. The tag
-	// defaults to `latest`. Pulled when it's missing.
+	// defaults to `latest`. Pulled when it's missing. It may also be a local image ID that Runtime.LocalImage gave
+	// (`sha256:...`), which is never pulled.
 	Image string
 
 	// Entrypoint overrides the image's entrypoint when not empty.

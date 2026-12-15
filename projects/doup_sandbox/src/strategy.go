@@ -59,6 +59,9 @@ type strategy interface {
 	session() string
 	// ensureImage pulls ref unless it's already there.
 	ensureImage(ctx context.Context, ref string) error
+	// localImage is the local identity (a `sha256:` content digest) of the image there is for ref, false when there
+	// is none. It never pulls.
+	localImage(ctx context.Context, ref string) (string, bool, error)
 	// newNetwork creates a sandbox's network: no route anywhere, & no address of the host on it, unless direct: then
 	// it has a route of its own to the outside network. Either way it has no route to any other sandbox's network.
 	// On go-linux, a direct network would be a linux.Network with Connect rules to the outside, like the gateway's.

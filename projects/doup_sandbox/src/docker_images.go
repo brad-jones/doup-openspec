@@ -27,6 +27,18 @@ func (s *dockerStrategy) ensureImage(ctx context.Context, image string) error {
 	}
 }
 
+// localImage is the ID the daemon has for ref, the digest it can be run by, without pulling.
+func (s *dockerStrategy) localImage(ctx context.Context, ref string) (string, bool, error) {
+	inspected, err := s.client.ImageInspect(ctx, ref)
+	if err != nil {
+		if isNotFound(err) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	return inspected.ID, true, nil
+}
+
 func (s *dockerStrategy) pull(ctx context.Context, image string) error {
 	response, err := s.client.ImagePull(ctx, image, client.ImagePullOptions{RegistryAuth: s.registryAuth(ctx, image)})
 	if err != nil {

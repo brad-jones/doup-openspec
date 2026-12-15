@@ -67,3 +67,9 @@ func OpenDocker(ctx context.Context, options DockerOptions) (*Runtime, error) {
 func OwnerOf(path string) string {
 	return src.OwnerOf(path)
 }
+
+// IsLocalImageID is whether image is a local image ID (`sha256:` & 64 hex chars), as Runtime.LocalImage gives, rather
+// than a reference to an image in a registry.
+func IsLocalImageID(image string) bool {
+	return src.IsLocalImageID(image)
+}
