@@ -84,9 +84,10 @@ type Exports interface {
 	//
 	// Returns every open pull request whose head branch starts with `headBranchPrefix`.
 	ListOpenPrs(ctx context.Context, params ListOpenPrsParams) ([]PullRequest, error)
-	// Lists closed pull requests by head branch.
+	// Lists pull requests closed without being merged, by head branch.
 	//
-	// Returns every closed pull request whose head branch is exactly one of `headBranches`.
+	// Returns every pull request closed without being merged whose head branch
+	// is exactly one of `headBranches`. A merged pull request isn't returned.
 	ListClosedPrs(ctx context.Context, params ListClosedPrsParams) ([]PullRequest, error)
 	// Inspects branches by prefix. Optional.
 	//

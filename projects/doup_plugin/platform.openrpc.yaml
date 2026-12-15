@@ -225,8 +225,10 @@ exports:
               fingerprint: abc123
 
   - name: listClosedPrs
-    summary: Lists closed pull requests by head branch.
-    description: Returns every closed pull request whose head branch is exactly one of `headBranches`.
+    summary: Lists pull requests closed without being merged, by head branch.
+    description: |
+      Returns every pull request closed without being merged whose head branch
+      is exactly one of `headBranches`. A merged pull request isn't returned.
     tags:
       - $ref: "#/components/tags/Plugin"
     paramStructure: by-name

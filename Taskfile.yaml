@@ -90,6 +90,7 @@ tasks:
     cmds:
       - task: build:doup_bindgen
       - task: build:doup_proxy
+      - task: build:doup_platform_github
 
   build:doup_proxy:
     desc: Cross compile the doup_proxy executable for linux on amd64 & arm64, the image's platforms, into projects/doup_proxy/bin/.
@@ -126,6 +127,42 @@ tasks:
         --build-arg TARGETARCH={{ARCH}}
         --tag ghcr.io/brad-jones/doup-openspec/proxy:{{.VERSION}}
         projects/doup_proxy/bin
+
+  build:doup_platform_github:
+    desc: Cross compile the doup_platform_github plugin for linux on amd64 & arm64, the image's platforms, into projects/doup_platform_github/bin/.
+    deps: [generate:doup_plugin]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    sources:
+      - projects/doup_platform_github/cmd/**/*.go
+      - projects/doup_platform_github/go.mod
+      - projects/doup_platform_github/go.sum
+      - projects/doup_plugin/**/*.go
+      - projects/doup_jsonrpc/**/*.go
+    generates:
+      - projects/doup_platform_github/bin/*
+    cmds:
+      # Only ever run in its linux image, see projects/doup_platform_github/README.md.
+      - for: [linux-amd64, linux-arm64]
+        cmd: >-
+          GOOS={{index (splitList "-" .ITEM) 0}} GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
+          go build -trimpath
+          -ldflags "-X main.version={{.VERSION}}"
+          -o projects/doup_platform_github/bin/doup_platform_github-{{.ITEM}}
+          ./projects/doup_platform_github/cmd
+
+  build:doup_platform_github:image:
+    desc: Package the linux doup_platform_github binary of the host's architecture into a local FROM scratch OCI image.
+    deps: [build:doup_platform_github]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    cmds:
+      - >-
+        docker build
+        --file projects/doup_platform_github/Dockerfile
+        --build-arg TARGETARCH={{ARCH}}
+        --tag ghcr.io/brad-jones/doup-openspec/platform-github:{{.VERSION}}
+        projects/doup_platform_github/bin
 
   build:doup_bindgen:
     desc: Cross compile the doup_bindgen executable for every supported platform, into projects/doup_bindgen/bin/.
@@ -289,6 +326,9 @@ tasks:
     cmds:
       # doup_sandbox's end to end test runs the proxy's image, which needs a docker daemon to build & run.
       - task: build:doup_proxy:image
+        if: docker info >/dev/null 2>&1
+      # doup_platform_github's image test runs the plugin's image through doup_host.
+      - task: build:doup_platform_github:image
         if: docker info >/dev/null 2>&1
       - |
         go work edit -json |

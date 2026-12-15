@@ -67,9 +67,10 @@ func (c *ExportsClient) ListOpenPrs(ctx context.Context, params ListOpenPrsParam
 	return result, err
 }
 
-// Lists closed pull requests by head branch.
+// Lists pull requests closed without being merged, by head branch.
 //
-// Returns every closed pull request whose head branch is exactly one of `headBranches`.
+// Returns every pull request closed without being merged whose head branch
+// is exactly one of `headBranches`. A merged pull request isn't returned.
 func (c *ExportsClient) ListClosedPrs(ctx context.Context, params ListClosedPrsParams) ([]PullRequest, error) {
 	var result []PullRequest
 	err := c.conn.Call(ctx, "listClosedPrs", params, &result)

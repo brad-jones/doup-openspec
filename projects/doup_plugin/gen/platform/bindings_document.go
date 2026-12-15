@@ -408,8 +408,8 @@ const DocumentJSON = `{
     },
     {
       "name": "listClosedPrs",
-      "summary": "Lists closed pull requests by head branch.",
-      "description": "Returns every closed pull request whose head branch is exactly one of ` + "`" + `headBranches` + "`" + `.",
+      "summary": "Lists pull requests closed without being merged, by head branch.",
+      "description": "Returns every pull request closed without being merged whose head branch\nis exactly one of ` + "`" + `headBranches` + "`" + `. A merged pull request isn't returned.\n",
       "tags": [
         {
           "$ref": "#/components/tags/Plugin"
