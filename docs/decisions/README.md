@@ -44,6 +44,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0027](0027-discover-go-modules-natively-and-apply-with-the-go-toolchain.md)     | Discover Go modules natively and apply with the Go toolchain                                       | accepted |
 | [0028](0028-rewrite-go-imports-for-major-module-upgrades.md)                     | Rewrite Go imports for major module upgrades                                                       | accepted |
 | [0029](0029-talk-to-oci-registries-with-go-containerregistry.md)                 | Talk to OCI registries with go-containerregistry                                                   | accepted |
+| [0030](0030-report-progress-as-typed-events-apart-from-logs.md)                  | Report progress as typed events, apart from logs                                                   | accepted |
 
 ## Open Questions
 
