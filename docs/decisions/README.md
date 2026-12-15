@@ -41,6 +41,8 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0024](0024-define-the-plugin-interfaces-in-a-lightweight-doup-plugin-module.md) | Define the plugin interfaces in a lightweight `doup_plugin` module                                 | accepted |
 | [0025](0025-a-plugin-container-serves-one-workspace-configured-by-env-vars.md)   | A plugin container serves one workspace, is configured by env vars & runs tools through `host.run` | accepted |
 | [0026](0026-talk-to-github-through-its-rest-api-with-go-github.md)               | Talk to GitHub through its REST API with go-github                                                 | accepted |
+| [0027](0027-discover-go-modules-natively-and-apply-with-the-go-toolchain.md)     | Discover Go modules natively and apply with the Go toolchain                                       | accepted |
+| [0028](0028-rewrite-go-imports-for-major-module-upgrades.md)                     | Rewrite Go imports for major module upgrades                                                       | accepted |
 
 ## Open Questions
 
