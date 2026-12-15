@@ -1,0 +1,183 @@
+package src
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Reason is why an action was decided, written for a repo's maintainers. It is a CreateReason, UpdateReason,
+// SkipReason, CloseReason or DeleteReason.
+type Reason interface {
+	// String is the reason as sentences, eg: posted as a comment on a pull request being closed.
+	String() string
+	isReason()
+}
+
+// ClosedPR is a pull request closed without being merged, at a version.
+type ClosedPR struct {
+	Number  int64
+	Version string
+}
+
+// CreateReason is why an update gets a new pull request.
+type CreateReason struct {
+	// Closed are its branch's pull requests closed without merging, at other versions. Empty when there are none.
+	Closed []ClosedPR
+}
+
+func (CreateReason) isReason() {}
+
+func (r CreateReason) String() string {
+	if len(r.Closed) == 0 {
+		return "No pull request proposes this update yet."
+	}
+	last := r.Closed[len(r.Closed)-1]
+	return fmt.Sprintf("Pull request #%d, which proposed %s, was closed without being merged, but this version is "+
+		"different, so doup proposes it.", last.Number, last.Version)
+}
+
+// UpdateKindReason is why an open pull request is rebuilt.
+type UpdateKindReason int
+
+const (
+	// UpdateNewVersion is a newer version than the pull request proposes.
+	UpdateNewVersion UpdateKindReason = iota
+	// UpdateDoupChanged is a pull request built by a different doup, see Changes.
+	UpdateDoupChanged
+	// UpdateBehind is a pull request whose branch is behind the default branch.
+	UpdateBehind
+)
+
+// UpdateReason is why an open pull request is rebuilt.
+type UpdateReason struct {
+	Kind UpdateKindReason
+	// Number is the pull request's.
+	Number int64
+	// From is the version the pull request proposed, To the one it is rebuilt with.
+	From, To string
+	// Changes are what changed in doup since the pull request was built, for UpdateDoupChanged.
+	Changes []DoupChange
+}
+
+func (UpdateReason) isReason() {}
+
+func (r UpdateReason) String() string {
+	switch r.Kind {
+	case UpdateNewVersion:
+		return fmt.Sprintf("Pull request #%d proposed %s, but a newer version, %s, is available.", r.Number, r.From, r.To)
+	case UpdateDoupChanged:
+		changes := make([]string, len(r.Changes))
+		for i, change := range r.Changes {
+			changes[i] = change.String()
+		}
+		return fmt.Sprintf("Pull request #%d was built by a different doup (%s), so it is rebuilt to pick up "+
+			"doup's changes.", r.Number, strings.Join(changes, ", "))
+	default:
+		return fmt.Sprintf("Pull request #%d is behind the default branch, so it is rebuilt on the latest default "+
+			"branch to re-run its checks.", r.Number)
+	}
+}
+
+// SkipKind is why an update is left as it is.
+type SkipKind int
+
+const (
+	// SkipForeign is an update whose branch someone other than doup has pushed to, or that can't be compared.
+	SkipForeign SkipKind = iota
+	// SkipClosed is an update whose version a maintainer declined, by closing its pull request.
+	SkipClosed
+	// SkipUpToDate is an update whose open pull request needs nothing doing.
+	SkipUpToDate
+)
+
+// SkipReason is why an update is left as it is.
+type SkipReason struct {
+	Kind SkipKind
+	// Number is the pull request the reason is about, 0 for none.
+	Number int64
+	// Uncomparable is set for SkipForeign when the branch couldn't be compared with the default branch, so doup
+	// couldn't tell who pushed to it.
+	Uncomparable bool
+}
+
+func (SkipReason) isReason() {}
+
+func (r SkipReason) String() string {
+	switch r.Kind {
+	case SkipForeign:
+		who := "Someone other than doup has pushed to its branch"
+		if r.Uncomparable {
+			who = "doup can't tell who has pushed to its branch, as it can't be compared with the default branch"
+		}
+		return who + ", so doup won't overwrite their work. Delete the branch to let doup propose this update again."
+	case SkipClosed:
+		return fmt.Sprintf("Pull request #%d, which proposed this version, was closed without being merged, so doup "+
+			"won't propose it again.", r.Number)
+	default:
+		return fmt.Sprintf("Pull request #%d is up to date.", r.Number)
+	}
+}
+
+// CloseKind is why a pull request is closed.
+type CloseKind int
+
+const (
+	// CloseNoLongerUsed is a pull request for a dependency no ecosystem found any more, or of a plugin that's gone.
+	CloseNoLongerUsed CloseKind = iota
+	// CloseUpToDate is a pull request for a dependency that is now at its newest version.
+	CloseUpToDate
+	// CloseNotNeeded is a pull request for an update the dependency no longer has, eg: its latest version is now
+	// within its declared constraints, so its next update covers it.
+	CloseNotNeeded
+)
+
+// CloseReason is why a pull request is closed, posted on it as a comment.
+type CloseReason struct {
+	Kind CloseKind
+}
+
+func (CloseReason) isReason() {}
+
+func (r CloseReason) String() string {
+	switch r.Kind {
+	case CloseUpToDate:
+		return "The dependency is already up to date, so this pull request isn't needed any more."
+	case CloseNotNeeded:
+		return "The dependency no longer needs this update, eg: it's already at this version or its other update " +
+			"covers it, so this pull request isn't needed any more."
+	default:
+		return "The dependency this pull request updates is no longer used, so this pull request isn't needed any more."
+	}
+}
+
+// DeleteKind is why a branch is deleted.
+type DeleteKind int
+
+const (
+	// DeleteClosing is the branch of a pull request being closed.
+	DeleteClosing DeleteKind = iota
+	// DeleteClosed is the branch of a pull request that was closed without being merged.
+	DeleteClosed
+	// DeleteUnused is a branch no pull request or update uses, eg: its pull request was merged.
+	DeleteUnused
+)
+
+// DeleteReason is why a branch is deleted.
+type DeleteReason struct {
+	Kind DeleteKind
+	// Number is the pull request the branch belonged to, 0 for none.
+	Number int64
+}
+
+func (DeleteReason) isReason() {}
+
+func (r DeleteReason) String() string {
+	switch r.Kind {
+	case DeleteClosing:
+		return fmt.Sprintf("Its pull request, #%d, is being closed.", r.Number)
+	case DeleteClosed:
+		return fmt.Sprintf("Its pull request, #%d, was closed without being merged.", r.Number)
+	default:
+		return "No pull request or update uses it any more, eg: its pull request was merged."
+	}
+}

@@ -1,0 +1,325 @@
+# doup_core
+
+The programmatic interface of doup as a whole. It updates the dependencies of every repo the bot is configured for,
+opening, updating & closing pull requests as needed, & locks a repo config's plugins. doup's CLI (`doup_cli`) is a thin
+layer over it: flags in, a report & events out. It joins up:
+
+- [`doup_config`](../doup_config/): the bot & repo configs & the lock file;
+- [`doup_host`](../doup_host/): running plugins, in containers, behind the proxy;
+- [`doup_git`](../doup_git/): cloning, inspecting branches, worktrees, commits & leased pushes;
+- [`doup_registry`](../doup_registry/): tags & digests, for locking.
+
+It is a port of the Rust version's [`core`](https://github.com/brad-jones/doup/tree/master/projects/core) & doup-bun's
+[`@doup/core`](https://github.com/brad-jones/doup-bun/tree/master/projects/doup-core), onto these modules.
+
+## Layout
+
+| Path                   | What it holds                                                                    |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| `lib.go`               | The public API, re-exported from `src`.                                          |
+| `src/update.go`        | `Update`, `Options`, the run: the plugin host, the repo & apply limits, cleanup. |
+| `src/repo.go`          | One repo's pipeline, stage by stage: clone, config, plugins, discover & lookup.  |
+| `src/observe.go`       | Inspecting branches (with the platform or git) & listing pull requests.          |
+| `src/reconcile.go`     | `reconcile`, which decides the actions, without any I/O.                         |
+| `src/action.go`        | `Action`, `PlannedUpdate` & their kinds.                                         |
+| `src/reason.go`        | The typed reasons & their sentences.                                             |
+| `src/execute.go`       | Carrying out actions, the clone's write lock & fetching release notes once.      |
+| `src/content.go`       | Titles, commit messages, bodies & close comments.                                |
+| `src/release_notes.go` | Lenient versions & the notes worth showing.                                      |
+| `src/fingerprint.go`   | `HostRevision`, building & comparing fingerprints.                               |
+| `src/local.go`         | `UpdateLocal`.                                                                   |
+| `src/plugins.go`       | `PluginLoader` & friends, & the `doup_host` backed loader.                       |
+| `src/events.go`        | The progress events & the serialising observer.                                  |
+| `src/report.go`        | `UpdateReport`, `RepoReport` & outcomes.                                         |
+| `src/errors.go`        | `Stage`, the error types & sentinels.                                            |
+| `src/lock.go`          | `Lock`.                                                                          |
+| `src/telemetry.go`     | Spans & a small semaphore.                                                       |
+| `tests/`               | The whole pipeline against git remotes on disk, with fake plugins.               |
+
+## Usage
+
+```go
+import (
+	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
+	doupcore "github.com/brad-jones/doup-openspec/projects/doup_core"
+)
+
+loaded, err := doupconfig.Load[doupconfig.DoupBotConfigFile]() // the caller loads the bot config
+report := doupcore.Update(ctx, doupcore.Options{
+	Bot:      loaded.Merged,
+	Version:  "1.2.3",       // doup's version, for the plugin host & the default proxy image
+	DryRun:   false,         // true: work everything out, but push nothing & touch no pull request
+	Observer: render,        // optional, see Progress events
+	Logger:   logger,        // optional
+})
+for _, repo := range report.Repos {
+	for _, result := range repo.Actions {
+		fmt.Println(repo.Repo.Origin, result.Action.Describe(), result.Outcome.Kind)
+		fmt.Println("  because:", result.Action.Reason)
+	}
+}
+if !report.Success() {
+	fmt.Printf("%d repo(s) failed\n", len(report.FailedRepos()))
+}
+```
+
+[tests/example_test.go](tests/example_test.go) compiles this, local mode & locking, as the CLI would use them.
+
+| `Options`       | Default                         | What it is                                                                      |
+| --------------- | ------------------------------- | ------------------------------------------------------------------------------- |
+| `Bot`           | an empty bot config             | Repos, concurrency, repo env, secrets, network & proxy.                         |
+| `Runtime`       | the Docker daemon, closed after | Runs every container, see `doup_sandbox`.                                       |
+| `Version`       | `douphost.DefaultVersion`       | `host.version` & the default proxy image's tag.                                 |
+| `DryRun`        | `false`                         | Plan every action, carry none out.                                              |
+| `AllowUnlocked` | `false`                         | Run unlocked exact tags the runtime has locally, see [local mode](#local-mode). |
+| `Observer`      | none                            | Told of the run's progress, see [Progress events](#progress-events).            |
+| `Logger`        | discarded                       | The logs of the run, the plugin host, its plugins & the proxy.                  |
+| `CacheDir`      | `douphost`'s                    | The proxy's response cache.                                                     |
+| `TempDir`       | `os.TempDir()`                  | Where repos are cloned, & the plugin host's private dir.                        |
+| `IDToken`       | GitHub Actions'                 | OIDC ID tokens for the proxy's OIDC secrets.                                    |
+| `Plugins`       | the `doup_host` backed loader   | Loads plugins instead, eg: fakes. Nothing is opened for plugins then.           |
+
+`Update` never fails as a whole, see [Report & errors](#report--errors). A zero value of every field is a sensible
+default, & the caller owns a `Runtime` it gives.
+
+## How a repo is updated
+
+Every repo goes through the same stages, in order:
+
+1. **Clone** its default branch, with only its latest commit, into a temp dir, with its own `auth`, else the bot
+   config's shared `auth` for its transport, else the user's own git setup.
+2. **Config**: its repo config, with the `DOUP_REPO_*` & `DOUP_REPO_<index>_*` env overrides, `${env:...}` limited to
+   the bot config's `repo_env` & `${secret:...}` checked against its secrets, & the `doup.lock` beside it. A repo
+   without a config file fails with `ErrNoRepoConfig`.
+3. **Plugins**: the platform & every ecosystem, loaded concurrently. Each ecosystem starts one read-only container on
+   the clone, & the platform one container. One plugin host, so one proxy, serves every repo of the run. An unlocked
+   plugin fails the repo, saying to run `doup lock`.
+4. **Discover** every ecosystem's dependencies, concurrently. A failed discovery fails the repo, so none of its pull
+   requests are closed for want of its dependencies.
+5. **Lookup** every dependency's versions. A failed lookup is a `*DependencyError`: the repo carries on, & the
+   dependency's branches & pull requests are left alone.
+6. **Observe**, concurrently: the `doup/` branches (tip, authors & whether behind), the open pull requests from them, &
+   the pull requests closed without merging on the branches of every available update. Branches are inspected by the
+   platform when it implements the optional `inspectBranches`, otherwise with git, each fetched into a throwaway repo. A
+   platform whose inspection fails for any other reason fails the repo. The default branch is learnt here.
+7. **Reconcile**: decide the actions, see [below](#reconciliation). This stage is pure.
+8. **Execute**, unless it's a dry run: build & push every update, opening or updating its pull request, then close pull
+   requests, then delete branches.
+
+Every container, plugin, worktree & the clone are removed once the repo is done, whatever happened. Repos start in the
+order of `repos`.
+
+**Leases.** The tip a branch was observed at is the lease for rebuilding or deleting it, & a branch observed missing
+must still be missing to be created. A branch someone pushed to since is never overwritten or deleted: the action fails
+with `doup_git`'s `*StaleLeaseError`.
+
+**Building an update.** A fresh worktree of its branch, started from the default branch, & a fresh writable container of
+its ecosystem on it. Whatever changed is committed as `doup[bot]` & pushed. An update that changes nothing fails with
+`ErrNothingChanged`, & nothing is pushed.
+
+### Concurrency
+
+| Limit                        | Default | Bounds                                                                    |
+| ---------------------------- | ------- | ------------------------------------------------------------------------- |
+| `concurrency.repos`          | 4       | Repos updated at once.                                                    |
+| `concurrency.plugin_calls`   | 8       | Per repo: version lookups, release notes, pull request & branch calls.    |
+| `concurrency.apply_updates`  | 2       | Updates applied at once across **every** repo, as each runs containers.   |
+| `concurrency.git_operations` | 4       | Per repo: git reaching the remote (inspecting branches, pushes, deletes). |
+
+git isn't built for concurrent writes to one clone: worktree bookkeeping & commits take locks that fail, rather than
+wait, when contended. So adding & removing worktrees & committing hold a per-clone lock. They're local, so quick.
+Everything reaching the remote runs outside it, as none of it writes to the clone: isolated branch inspection fetches
+into throwaway repos, & leased pushes & deletes don't touch it. So several updates of one repo are applied & pushed at
+once, each in its own worktree.
+
+### Dry runs & cancellation
+
+A dry run clones, runs plugins & reconciles as usual, then reports each action as planned (or skipped), without
+applying, pushing, deleting or touching any pull request.
+
+Cancelling `ctx` stops a run: repos not started fail as cancelled, & repos in progress stop at their next stage & fail
+as cancelled (`errors.Is(err, context.Canceled)`). Plugin calls in flight are stopped, eg: an update's container.
+`Update` still returns its report, once everything is cleaned up.
+
+## Local mode
+
+`UpdateLocal(ctx, dir, opts)` updates only the repo checked out at, or above, `dir`, eg: to try out a `doup.yaml` change
+before committing it. It's what `doup update --local [DIR]` does.
+
+- The repo is found with `doup_git`'s `DiscoverLocal`. Not a working tree (`*doupgit.NotARepoError`) or no `origin`
+  (`*doupgit.NoOriginError`) fails before anything runs.
+- A bot config is optional: load it with `doupconfig.LoadBotOrDefault`. Its concurrency, secrets, network & proxy still
+  apply.
+- The repo config & lock are read from the checkout as they are, uncommitted changes included, before anything is
+  cloned, & may reference any env var. A broken config fails before anything runs.
+- Everything else runs in a fresh clone of `origin`'s default branch, so unpushed commits & stray files never end up in
+  an update, & the checkout is never changed.
+- The bot config's repo that is the same repo as `origin` (by host & path, whatever the transport) is cloned instead,
+  with its auth & its `DOUP_REPO_<index>_*` overrides, eg: an SSH checkout updated over HTTPS with a token. Without one,
+  `origin` is cloned with the shared auth for its transport, if any, & only `DOUP_REPO_*` overrides apply. The report's
+  `RepoID.Index` is the matched repo's, else -1.
+- Without a dry run, pull requests really are opened, updated & closed.
+
+**Unlocked local images.** To try out a plugin image built locally (never pushed), set `AllowUnlocked`: a plugin whose
+`use` has an exact tag & no lock entry runs the image the runtime has under that tag, pinned to its local image ID,
+which is also its fingerprint's digest. It's never pulled. A range, or a tag the runtime doesn't have, still fails as
+not locked. Alternatively push it to a registry on `localhost` & run `doup lock`.
+
+## Reconciliation
+
+`reconcile` takes what was observed & returns the actions, each with a reason. The same observations always give the
+same actions, in the same order: updates by plugin, dependency & kind, then closes by number, then deletes by branch.
+
+Each dependency with new versions gets up to two updates, each on a branch (`doup/<plugin>/<next|latest>/<dep>-<hash>`,
+see `doupgit.UpdateBranch`) & pull request of its own:
+
+- `next`: the newest version within its declared constraints, unless it's the current version;
+- `latest`: the newest version of all, likely breaking, unless it's the current or `next` version.
+
+Then, for each update, in this order:
+
+| Its branch & pull requests                              | Action                                       |
+| ------------------------------------------------------- | -------------------------------------------- |
+| Branch foreign (see below)                              | skip: never overwrite someone's work         |
+| A pull request closed without merging at this version   | skip: that's how a maintainer declines it    |
+| Open, at another version                                | update: a newer version is available         |
+| Open, at this version, fingerprint differs              | update: doup changed, saying what            |
+| Open, at this version, branch behind the default branch | update: rebuild on the latest default branch |
+| Open, at this version, up to date                       | skip                                         |
+| None open (closed at other versions only, or none)      | create                                       |
+
+A branch is **foreign** when anyone other than doup authored one of its own commits, or it can't be compared with the
+default branch. Foreign branches are never deleted: deleting one is how a maintainer lets doup propose its update again.
+
+Then cleanup:
+
+- every open pull request from a `doup/` branch no update claims is closed: its dependency is no longer used, is up to
+  date, or no longer needs that update;
+- every `doup/` branch that isn't foreign, & that no update & no remaining open pull request uses, is deleted: the
+  branch of a pull request being closed, of one closed without merging, or one merged (or otherwise unused).
+
+The branches of a dependency whose lookup failed are **protected**: nothing on them is closed or deleted.
+
+Reasons are typed: `CreateReason`, `UpdateReason`, `SkipReason`, `CloseReason` & `DeleteReason`. Each renders, with
+`String()`, as sentences for maintainers, eg: _"Pull request #7, which proposed this version, was closed without being
+merged, so doup won't propose it again."_ `Action.Describe()` is a one line summary, eg: `create PR: cargo serde 1.2.3
+-> 2.0.0 (latest)`.
+
+## Pull requests
+
+- **Title & commit message**: `chore(doup): update <name> from <current> to <version>`.
+- **Body**: a summary, a warning on a `latest` update that it may break, a note pointing at the dependency's other
+  update, why it was rebuilt (when it was), a table of the dependency (plugin, registry, versions) & one of every
+  manifest & lock file it occurs in, its release notes, & a footer on how doup manages it. Values a plugin gave are
+  shown as code that keeps tables intact, whatever they hold.
+- **Release notes**: fetched once per dependency, up to its newest update, & shared by its updates. Each pull request
+  shows only those up to its version, newest first, in collapsible sections (the newest open). Versions are read
+  leniently (`v1.3` is `1.3.0`), & notes that can't be read are kept, after the rest. Notes that can't be fetched never
+  fail a pull request: the body says so.
+- **Size**: a body is at most `MaxBodyLen` (60,000) bytes, below GitHub's 65,536 characters. Older notes become links,
+  then a count; a huge table of occurrences is cut down too.
+- **Closing**: the close reason is posted as a comment.
+
+### Fingerprints
+
+Every pull request records a fingerprint of what built it, rendered as `host=<rev>,platform=<8 hex>,platform-with=<8
+hex>,ecosystem=<8 hex>,ecosystem-with=<8 hex>`:
+
+- `host` is `HostRevision`. **Bump it whenever a change here should rebuild every open pull request**, eg: a change to
+  the body or commit message. It isn't doup's version, so a release that changes nothing here rebuilds nothing.
+- `platform` & `ecosystem` are the start of the digest of the image each plugin runs (from `doup.lock`, its pinned
+  `use`, or its local image ID).
+- `*-with` is a short hash of the plugin's `with` as written in the config file (the shared `with` merged in,
+  `${env:...}` & `${secret:...}` unresolved, env overrides ignored, keys in any order), so rotating a secret never
+  rebuilds anything.
+
+Comparing is lenient: unknown parts are ignored & a missing part counts as changed. A fingerprint with none of the known
+parts (eg: an empty one) is "unrecorded", & rebuilt.
+
+## Report & errors
+
+`UpdateReport.Repos` holds a `RepoReport` per repo, in the order of `repos`: its `RepoID` (index & redacted origin), its
+`*RepoError` if it failed, its `*DependencyError`s, & each `ActionResult` (the action & its `Outcome`: planned, skipped,
+done with the pull request's URL, failed with an `*ActionError`, or not attempted). A branch isn't deleted when closing
+its pull request failed, as that would close it without the comment saying why.
+
+| Error              | Holds                                   | Stops                            |
+| ------------------ | --------------------------------------- | -------------------------------- |
+| `*RepoError`       | `Stage`, `Plugin` (if one was to blame) | The repo. Other repos carry on.  |
+| `*DependencyError` | `Plugin`, `Dependency`, `Registry`      | One dependency's updates.        |
+| `*ActionError`     | `Action` (its description), `Op`        | One action. The others carry on. |
+
+Each says what failed followed by its cause, & `Unwrap`s to it, so `errors.As` reaches `doup_git`'s, `doup_host`'s &
+`doup_config`'s errors. `ErrNothingChanged` & `ErrNoRepoConfig` are sentinels. No error holds a secret, a credential or
+a URL's password. `RepoReport.Success()` & `UpdateReport.Success()` are false when any of them happened.
+
+## Progress events
+
+Per [ADR-0030](../../docs/decisions/0030-report-progress-as-typed-events-apart-from-logs.md), `Options.Observer` is told
+of a run's progress through typed events, so a UI never depends on log messages. It is never called concurrently, & a
+repo's events arrive in order. Every event about a repo names its `RepoID`. No event holds a secret.
+
+| Event              | When                                                                      |
+| ------------------ | ------------------------------------------------------------------------- |
+| `RunStarted`       | First, with how many repos & whether it's a dry run.                      |
+| `RepoStarted`      | A repo starts, its first event.                                           |
+| `StageEntered`     | A repo enters a stage, in pipeline order.                                 |
+| `UpdateAvailable`  | A dependency has new versions: its plugin, current, next & latest.        |
+| `BranchInspecting` | A branch starts being inspected with git.                                 |
+| `BranchInspected`  | It's done, `Done` of `Total`, with `Err` when it couldn't be compared.    |
+| `ActionPlanned`    | An action is decided, with its reason.                                    |
+| `ActionFinished`   | An action is carried out or skipped, with its outcome. Never in dry runs. |
+| `RepoFinished`     | A repo is done & cleaned up, its last event, with its report.             |
+| `RunFinished`      | Last, with the report.                                                    |
+
+Branches inspected by the platform aren't reported one by one. An observer should only update state & render elsewhere,
+as a slow one slows the run.
+
+## Telemetry
+
+Spans come from OpenTelemetry's global tracer provider, as
+[ADR-0011](../../docs/decisions/0011-log-with-slog-and-trace-with-opentelemetry.md) asks: `core.update`, `core.repo`
+(index & redacted origin), one per stage (`core.clone` … `core.execute`) & `core.action` (its description), with
+`doup_git`'s & `doup_host`'s spans beneath. `core.lock` wraps locking. Failures are recorded on their span. Logs go to
+`Options.Logger`: `info` for progress (`update available: …`, `planned …`, `done …`), `warn` for problems that fail
+nothing (eg: release notes), `error` for failures. A plugin's config is never logged.
+
+## Locking
+
+`Lock(ctx, opts)` is what `doup lock` runs. It pins every image plugin of the repo config to a tag & digest in the
+`doup.lock` beside it, through `doup_registry` (with the docker config's credentials):
+
+- The config is found from `StartDir` (the current dir) up to the repo's root, & read as written: env overrides are
+  ignored, as the lock is for the file. No config fails with a `*NoConfigError`.
+- A range is locked to the highest tag that is a version in it, & its digest. None fails with a `*NoMatchingTagError`.
+  An exact tag (or none, ie: `latest`) is locked to its digest.
+- Plugins pinned to a digest & scripts aren't locked, & no registry is asked about them.
+- **Locked plugins stay locked**, without reaching their registry, even when a newer tag is in range or the tag moved.
+  Editing a plugin's `use` makes its entry stale, so it is resolved again.
+- **Upgrading**: `Upgrade` names plugins (by their name in the config) to re-resolve as though unlocked, `UpgradeAll`
+  every one. Naming one the config doesn't have fails with an `*UnknownPluginError` before anything is resolved. The
+  repo config is never changed.
+- Entries no plugin uses are removed.
+- The file is written only when it changed (atomically, see `doup_config`), & only once every plugin is locked: any
+  failure, eg: a `*PluginLockError` from a registry, leaves it as it was. Identical references are resolved once, up to
+  4 at once.
+
+`LockReport` has the lock's `Path`, every locked plugin in config order (`Name`, `Image`, `Tag`, `Digest` & `Status`:
+kept, added or upgraded), the `Removed` entries (`<image>@<range>` or `<image>:<tag>`) & whether it was `Written`.
+
+## Plugins & testing
+
+The pipeline uses plugins only through `PluginLoader`, `Platform`, `Ecosystem`, `PlatformContainer` &
+`EcosystemContainer`, the typed calls of `doup_host`'s containers. The default loader resolves each plugin with
+`douphost.Resolve` (or `Host.ResolveUnlocked` with `AllowUnlocked`) & loads it through one `douphost.Host`.
+`Options.Plugins` swaps it out, eg: for fakes.
+
+```sh
+task test:unit        # src/: reconciliation, content, fingerprints, release notes, events, & locking against an
+                      # in-memory registry on loopback
+task test:integration # tests/: the whole pipeline, & local mode, against git remotes on disk, with fake plugins
+```
+
+`tests/` needs `git` only, no Docker. Its fake plugins resolve plugins as the host would, edit the worktree they were
+started on & keep pull requests in memory, finding branches on the bare remote. Each test checks the run left nothing in
+its temp dir. `doup_host`'s & `doup_sandbox`'s own tests cover real containers.

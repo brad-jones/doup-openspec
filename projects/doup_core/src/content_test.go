@@ -1,0 +1,170 @@
+package src
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func serdeUpdate(kind UpdateKind, to, other string) *PlannedUpdate {
+	d := serde("1.4.0", "2.0.0")
+	d.Dependency.Occurrences = []doupplugin.Occurrence{
+		{
+			ManifestPath:   "a/Cargo.toml",
+			LockPath:       ptr("a/Cargo.lock"),
+			CurrentVersion: "^1.2.3",
+			LockedVersion:  ptr("1.2.3"),
+		},
+		{ManifestPath: "b/Cargo.toml", CurrentVersion: "1"},
+	}
+	return &PlannedUpdate{Plugin: "cargo", Dependency: d.Dependency, Kind: kind, To: to, Branch: branchOf("cargo",
+		&d.Dependency, kind), Other: other}
+}
+
+func notes(versions ...string) []doupplugin.ReleaseNote {
+	out := make([]doupplugin.ReleaseNote, len(versions))
+	for i, v := range versions {
+		out[i] = doupplugin.ReleaseNote{Version: v, URL: "https://example.com/" + v, Body: "Notes of " + v}
+	}
+	return out
+}
+
+func versionsOf(notes []doupplugin.ReleaseNote) []string {
+	out := make([]string, len(notes))
+	for i, n := range notes {
+		out[i] = n.Version
+	}
+	return out
+}
+
+// Scenario: "Title".
+func TestTitle(t *testing.T) {
+	u := serdeUpdate(Next, "1.4.0", "")
+	assert.Equal(t, "chore(doup): update serde from 1.2.3 to 1.4.0", CommitMessage(u))
+}
+
+// Scenario: "Latest update".
+func TestLatestBody(t *testing.T) {
+	body := prBody(serdeUpdate(Latest, "2.0.0", "1.4.0"), nil, nil, nil)
+	assert.Contains(t, body, "[!WARNING]")
+	assert.Contains(t, body, "breaking changes")
+	assert.Contains(t, body, "doup also proposes `1.4.0`")
+	assert.Contains(t, body, "| Dependency | `serde` |")
+	assert.Contains(t, body, "| Ecosystem plugin | `cargo` |")
+	assert.Contains(t, body, "| Registry | (the ecosystem's default) |")
+	assert.Contains(t, body, "| Updated to | `2.0.0` (latest) |")
+	assert.Contains(t, body, "| `a/Cargo.toml` | `a/Cargo.lock` | `^1.2.3` | `1.2.3` |")
+	assert.Contains(t, body, "| `b/Cargo.toml` | (none) | `1` | (none) |")
+	assert.Contains(t, body, "managed by [doup]")
+}
+
+func TestNextBody(t *testing.T) {
+	body := prBody(serdeUpdate(Next, "1.4.0", "2.0.0"), nil, nil, nil)
+	assert.NotContains(t, body, "[!WARNING]")
+	assert.Contains(t, body, "doup also proposes `2.0.0`, its latest version")
+	assert.Contains(t, body, "_No release notes were found._")
+}
+
+// Scenario: "Pipe in a name".
+func TestValuesAreShownSafely(t *testing.T) {
+	u := serdeUpdate(Next, "1.4.0", "")
+	u.Dependency.Name = "we|ird`name"
+	body := prBody(u, nil, nil, nil)
+	assert.Contains(t, body, "| Dependency | ``we\\|ird`name`` |")
+	for line := range strings.SplitSeq(body, "\n") {
+		if strings.HasPrefix(line, "| Dependency |") {
+			assert.Equal(t, 3, strings.Count(line, "|")-strings.Count(line, `\|`), "the row keeps its columns")
+		}
+	}
+	assert.Equal(t, "`` `x` ``", code("`x`"))
+	assert.Equal(t, "(none)", code(" "))
+	assert.Equal(t, "`a b`", code("a\nb"))
+}
+
+func TestNoteHeadingsAreEscaped(t *testing.T) {
+	assert.Equal(t, `<a href="https://x/?a=1&amp;b=2">&lt;b&gt;</a>`,
+		noteHeading(doupplugin.ReleaseNote{Version: "<b>", URL: "https://x/?a=1&b=2"}))
+	assert.Equal(t, "1.0.0", noteHeading(doupplugin.ReleaseNote{Version: "1.0.0", URL: "javascript:alert(1)"}),
+		"only web addresses are linked")
+}
+
+// Scenario: "Shared notes": each pull request only shows notes up to its own version.
+func TestNotesUpToTheUpdatesVersion(t *testing.T) {
+	all := notes("1.3.0", "1.4.0", "2.0.0")
+	assert.Equal(t, []string{"1.4.0", "1.3.0"}, versionsOf(notesUpTo(all, "1.4.0")))
+	assert.Equal(t, []string{"2.0.0", "1.4.0", "1.3.0"}, versionsOf(notesUpTo(all, "2.0.0")))
+}
+
+// Scenario: "Lenient versions".
+func TestLenientVersions(t *testing.T) {
+	assert.Equal(t, []string{"v1.3", "nightly"}, versionsOf(notesUpTo(notes("nightly", "v1.3", "v1.5"), "1.4.0")))
+	assert.Equal(t, []string{"b", "a"}, versionsOf(notesUpTo(notes("b", "a"), "whatever")),
+		"an unreadable target keeps every note, in order")
+}
+
+// Scenario: "Two notes".
+func TestCollapsibleNotes(t *testing.T) {
+	body := prBody(serdeUpdate(Next, "1.4.0", ""), notes("1.3.0", "1.4.0"), nil, nil)
+	newest := strings.Index(body, "<details open>\n<summary><a href=\"https://example.com/1.4.0\">1.4.0</a></summary>")
+	older := strings.Index(body, "<details>\n<summary><a href=\"https://example.com/1.3.0\">1.3.0</a></summary>")
+	require.GreaterOrEqual(t, newest, 0)
+	require.GreaterOrEqual(t, older, 0)
+	assert.Less(t, newest, older)
+	assert.Contains(t, body, "Notes of 1.4.0")
+}
+
+// Scenario: "Too many notes".
+func TestTooManyNotes(t *testing.T) {
+	var many []doupplugin.ReleaseNote
+	for i := range 500 {
+		many = append(many, doupplugin.ReleaseNote{
+			Version: fmt.Sprintf("1.%d.0", i), URL: fmt.Sprintf("https://example.com/%d", i),
+			Body: strings.Repeat("x", 2000),
+		})
+	}
+	body := prBody(serdeUpdate(Next, "1.499.0", ""), many, nil, nil)
+	assert.LessOrEqual(t, len(body), MaxBodyLen)
+	assert.Contains(t, body, "<details open>\n<summary><a href=\"https://example.com/499\">1.499.0</a>")
+	assert.Contains(t, body, "Older releases:")
+	assert.Regexp(t, `_\d+ older releases left out\._`, body)
+	assert.True(t, strings.HasSuffix(body, "until the branch is deleted.\n"), "the footer is kept")
+}
+
+func TestHugeNotesAndOccurrencesStillFit(t *testing.T) {
+	u := serdeUpdate(Next, "1.4.0", "")
+	for i := range 5000 {
+		u.Dependency.Occurrences = append(u.Dependency.Occurrences, doupplugin.Occurrence{
+			ManifestPath: fmt.Sprintf("crates/%d/Cargo.toml", i), CurrentVersion: "1",
+		})
+	}
+	body := prBody(u, []doupplugin.ReleaseNote{{Version: "1.4.0", URL: "https://x", Body: strings.Repeat("y", 100_000)}},
+		nil, nil)
+	assert.LessOrEqual(t, len(body), MaxBodyLen)
+	assert.Regexp(t, `_\d+ more left out\._`, body)
+	assert.NotContains(t, body, "yyyy", "a note too big for the body becomes a link")
+}
+
+// Scenario: "Notes unavailable".
+func TestNotesUnavailable(t *testing.T) {
+	body := prBody(serdeUpdate(Next, "1.4.0", ""), nil, errors.New("boom"), nil)
+	assert.Contains(t, body, "_The release notes couldn't be fetched._")
+}
+
+// Scenario: "Rebuilt for a new version".
+func TestRebuiltBody(t *testing.T) {
+	reason := UpdateReason{Kind: UpdateNewVersion, Number: 3, From: "1.3.0", To: "1.4.0"}
+	body := prBody(serdeUpdate(Next, "1.4.0", ""), nil, nil, reason)
+	assert.Contains(t, body, "[!NOTE]\n> doup rebuilt this pull request. Pull request #3 proposed 1.3.0, but a newer "+
+		"version, 1.4.0, is available.")
+}
+
+// Scenario: "Close comment".
+func TestCloseComment(t *testing.T) {
+	comment := closeComment(CloseReason{Kind: CloseNoLongerUsed})
+	assert.Contains(t, comment, "no longer used")
+}

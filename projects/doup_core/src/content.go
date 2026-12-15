@@ -1,0 +1,204 @@
+package src
+
+import (
+	"fmt"
+	"html"
+	"sort"
+	"strings"
+
+	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
+)
+
+// MaxBodyLen is the most a pull request body may grow to, in bytes. Release notes are cut down to fit. It is well
+// below GitHub's limit of 65,536 characters, leaving room for what the platform plugin adds (eg: version markers).
+const MaxBodyLen = 60_000
+
+const (
+	doupLink = "[doup](https://github.com/brad-jones/doup-openspec)"
+	// omittedReserve is room kept for the line saying how many release notes were left out.
+	omittedReserve = 64
+	// minNotesRoom is room kept for release notes when cutting down the table of occurrences.
+	minNotesRoom = 1024
+)
+
+// CommitMessage is the commit message of an update, also used as its pull request's title, eg:
+// `chore(doup): update serde from 1.2.3 to 1.4.0`.
+func CommitMessage(u *PlannedUpdate) string {
+	return fmt.Sprintf("chore(doup): update %s from %s to %s", u.Dependency.Name, u.From(), u.To)
+}
+
+// closeComment is the comment posted on a pull request as doup closes it.
+func closeComment(reason Reason) string {
+	return "doup is closing this pull request. " + reason.String() + "\n"
+}
+
+// prBody is the markdown body of an update's pull request, at most MaxBodyLen bytes long. notes are the dependency's
+// release notes, notesErr why they couldn't be fetched, & rebuilt why an open pull request is being rebuilt (nil when
+// it isn't).
+func prBody(u *PlannedUpdate, notes []doupplugin.ReleaseNote, notesErr error, rebuilt Reason) string {
+	footer := "\n---\n\nThis pull request is managed by " + doupLink + ". doup rebuilds it when a newer version is " +
+		"out, when doup or its plugins change, or when the default branch moves on, & closes it once it isn't " +
+		"needed. Close it to decline this version: doup won't propose it again. Pushing to its branch stops doup " +
+		"touching it, until the branch is deleted.\n"
+
+	occurrences := u.Dependency.Occurrences
+	fits := func(head string) bool { return len(head)+len(footer)+minNotesRoom <= MaxBodyLen }
+	head := bodyHead(u, rebuilt, occurrences, 0)
+	if !fits(head) {
+		// The most occurrences that still fit, found by bisection as a head grows with every one it lists.
+		keep := sort.Search(len(occurrences)+1, func(n int) bool {
+			return !fits(bodyHead(u, rebuilt, occurrences[:n], len(occurrences)-n))
+		}) - 1
+		keep = max(keep, 0)
+		head = bodyHead(u, rebuilt, occurrences[:keep], len(occurrences)-keep)
+	}
+
+	var b strings.Builder
+	b.WriteString(head)
+	b.WriteString("\n## Release notes\n\n")
+	switch {
+	case notesErr != nil:
+		b.WriteString("_The release notes couldn't be fetched._\n")
+	case len(notesUpTo(notes, u.To)) == 0:
+		b.WriteString("_No release notes were found._\n")
+	default:
+		budget := MaxBodyLen - b.Len() - len(footer) - omittedReserve
+		b.WriteString(fitNotes(notesUpTo(notes, u.To), budget))
+	}
+	b.WriteString(footer)
+	return b.String()
+}
+
+// bodyHead is everything in a body before its release notes, listing occurrences, plus a count of omitted more.
+func bodyHead(u *PlannedUpdate, rebuilt Reason, occurrences []doupplugin.Occurrence, omitted int) string {
+	var b strings.Builder
+	if u.Kind == Latest {
+		fmt.Fprintf(&b, "This updates %s from %s to %s, its newest version, beyond its declared constraints.\n\n",
+			code(u.Dependency.Name), code(u.From()), code(u.To))
+		b.WriteString("> [!WARNING]\n> This update goes beyond the dependency's declared constraints, so it may " +
+			"contain breaking changes.\n")
+	} else {
+		fmt.Fprintf(&b, "This updates %s from %s to %s, the newest version its declared constraints allow.\n",
+			code(u.Dependency.Name), code(u.From()), code(u.To))
+	}
+	if u.Other != "" {
+		if u.Kind == Latest {
+			fmt.Fprintf(&b, "\ndoup also proposes %s, the newest version within its declared constraints, in "+
+				"another pull request.\n", code(u.Other))
+		} else {
+			fmt.Fprintf(&b, "\ndoup also proposes %s, its latest version, in another pull request, which may "+
+				"contain breaking changes.\n", code(u.Other))
+		}
+	}
+	if rebuilt != nil {
+		b.WriteString("\n> [!NOTE]\n> doup rebuilt this pull request. " + rebuilt.String() + "\n")
+	}
+
+	registry := "(the ecosystem's default)"
+	if r := u.Registry(); r != "" {
+		registry = cell(r)
+	}
+	b.WriteString("\n## Dependency\n\n| | |\n| --- | --- |\n")
+	fmt.Fprintf(&b, "| Dependency | %s |\n", cell(u.Dependency.Name))
+	fmt.Fprintf(&b, "| Ecosystem plugin | %s |\n", cell(u.Plugin))
+	fmt.Fprintf(&b, "| Registry | %s |\n", registry)
+	fmt.Fprintf(&b, "| Current version | %s |\n", cell(u.From()))
+	fmt.Fprintf(&b, "| Updated to | %s (%s) |\n", cell(u.To), u.Kind)
+
+	b.WriteString("\n## Where it's used\n\n")
+	if len(occurrences) == 0 && omitted == 0 {
+		b.WriteString("_The ecosystem plugin didn't say where it's used._\n")
+		return b.String()
+	}
+	b.WriteString("| Manifest | Lock file | Declared | Locked |\n| --- | --- | --- | --- |\n")
+	for _, o := range occurrences {
+		fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", cell(o.ManifestPath), optionalCell(o.LockPath),
+			cell(o.CurrentVersion), optionalCell(o.LockedVersion))
+	}
+	if omitted > 0 {
+		fmt.Fprintf(&b, "\n_%d more left out._\n", omitted)
+	}
+	return b.String()
+}
+
+// fitNotes renders notes (newest first) in collapsible sections, the newest open, within budget bytes. Once a note no
+// longer fits, it & every older note become links, & any that don't fit even then are counted.
+func fitNotes(notes []doupplugin.ReleaseNote, budget int) string {
+	var b strings.Builder
+	i := 0
+	for ; i < len(notes); i++ {
+		section := noteSection(notes[i], i == 0)
+		if b.Len()+len(section) > budget {
+			break
+		}
+		b.WriteString(section)
+	}
+	listed := false
+	for ; i < len(notes); i++ {
+		link := "- " + noteHeading(notes[i]) + "\n"
+		if !listed {
+			link = "Older releases:\n\n" + link
+		}
+		if b.Len()+len(link) > budget {
+			break
+		}
+		b.WriteString(link)
+		listed = true
+	}
+	if left := len(notes) - i; left > 0 {
+		fmt.Fprintf(&b, "\n_%d older releases left out._\n", left)
+	}
+	return b.String()
+}
+
+func noteSection(note doupplugin.ReleaseNote, open bool) string {
+	details := "<details>"
+	if open {
+		details = "<details open>"
+	}
+	return details + "\n<summary>" + noteHeading(note) + "</summary>\n\n" + strings.TrimSpace(note.Body) +
+		"\n\n</details>\n\n"
+}
+
+// noteHeading is a note's version, as HTML, linking to its URL when that is a web address.
+func noteHeading(note doupplugin.ReleaseNote) string {
+	version := html.EscapeString(note.Version)
+	if strings.HasPrefix(note.URL, "https://") || strings.HasPrefix(note.URL, "http://") {
+		return `<a href="` + html.EscapeString(note.URL) + `">` + version + "</a>"
+	}
+	return version
+}
+
+// code is value as markdown inline code that shows it as written, whatever backticks it holds.
+func code(value string) string {
+	value = strings.Join(strings.Fields(value), " ")
+	if value == "" {
+		return "(none)"
+	}
+	longest, run := 0, 0
+	for _, r := range value {
+		if r == '`' {
+			run++
+			longest = max(longest, run)
+		} else {
+			run = 0
+		}
+	}
+	fence := strings.Repeat("`", longest+1)
+	if strings.HasPrefix(value, "`") || strings.HasSuffix(value, "`") {
+		value = " " + value + " "
+	}
+	return fence + value + fence
+}
+
+// cell is code that is also safe in a table cell: a `|` would end the cell, even within code.
+func cell(value string) string {
+	return strings.ReplaceAll(code(value), "|", `\|`)
+}
+
+func optionalCell(value *string) string {
+	if value == nil {
+		return "(none)"
+	}
+	return cell(*value)
+}

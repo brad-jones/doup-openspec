@@ -1,0 +1,236 @@
+package src
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+
+	doupgit "github.com/brad-jones/doup-openspec/projects/doup_git"
+	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
+)
+
+// releaseNotes are a dependency's release notes, fetched once, on first use.
+type releaseNotes struct {
+	target string
+	once   sync.Once
+	notes  []doupplugin.ReleaseNote
+	err    error
+}
+
+// execute carries out the repo's actions: its updates first, then closes, then deletes. A dry run only plans them.
+func (p *repo) execute(ctx context.Context) error {
+	results := make([]ActionResult, len(p.actions))
+	for i, action := range p.actions {
+		results[i] = ActionResult{Action: action, Outcome: Outcome{Kind: OutcomePlanned}}
+		if action.Kind == ActionSkip {
+			results[i].Outcome.Kind = OutcomeSkipped
+		}
+	}
+	p.report.Actions = results
+	if p.r.opts.DryRun {
+		return nil
+	}
+
+	notes := p.releaseNotesOf()
+	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionSkip }, func(context.Context, *Action) Outcome {
+		return Outcome{Kind: OutcomeSkipped}
+	})
+	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionCreatePr || a.Kind == ActionUpdatePr },
+		func(ctx context.Context, a *Action) Outcome { return p.applyUpdate(ctx, a, notes) })
+	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionClosePr }, p.closePr)
+	failedCloses := map[string]bool{}
+	for _, result := range results {
+		if result.Action.Kind == ActionClosePr && result.Outcome.Kind == OutcomeFailed {
+			failedCloses[result.Action.Branch] = true
+		}
+	}
+	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionDeleteBranch },
+		func(ctx context.Context, a *Action) Outcome {
+			if failedCloses[a.Branch] {
+				return Outcome{Kind: OutcomeNotAttempted}
+			}
+			return p.deleteBranch(ctx, a)
+		})
+	return nil
+}
+
+// each carries out the actions picked, concurrently, recording & reporting each outcome as it finishes.
+func (p *repo) each(ctx context.Context, results []ActionResult, pick func(*Action) bool,
+	do func(context.Context, *Action) Outcome,
+) {
+	var wg sync.WaitGroup
+	for i := range results {
+		action := &results[i].Action
+		if !pick(action) {
+			continue
+		}
+		wg.Go(func() {
+			actionCtx, end := startSpan(ctx, "action", attrAction.String(action.Describe()))
+			outcome := do(actionCtx, action)
+			end(&outcome.Err)
+			results[i].Outcome = outcome
+			switch outcome.Kind {
+			case OutcomeFailed:
+				p.logger.ErrorContext(ctx, "failed "+action.Describe(), "action", action.Describe(),
+					"error", outcome.Err)
+			case OutcomeDone:
+				p.logger.InfoContext(ctx, "done "+action.Describe(), "action", action.Describe(), "url", outcome.URL)
+			}
+			p.r.events.emit(ActionFinished{Repo: p.job.id, Action: *action, Outcome: outcome})
+		})
+	}
+	wg.Wait()
+}
+
+// releaseNotesOf are the release notes of every dependency with an update to build, each to be fetched up to its
+// newest update's version.
+func (p *repo) releaseNotesOf() map[string]*releaseNotes {
+	notes := map[string]*releaseNotes{}
+	for _, action := range p.actions {
+		if action.Kind != ActionCreatePr && action.Kind != ActionUpdatePr {
+			continue
+		}
+		key := dependencyKey(action.Update)
+		existing, ok := notes[key]
+		switch {
+		case !ok:
+			notes[key] = &releaseNotes{target: action.Update.To}
+		case action.Update.Kind == Latest:
+			existing.target = action.Update.To
+		}
+	}
+	return notes
+}
+
+func dependencyKey(u *PlannedUpdate) string {
+	return u.Plugin + "\x00" + u.Dependency.Name + "\x00" + u.Registry()
+}
+
+// fetch fetches the notes once, from the dependency's ecosystem, at most `concurrency.plugin_calls` at once.
+func (n *releaseNotes) fetch(ctx context.Context, p *repo, u *PlannedUpdate) ([]doupplugin.ReleaseNote, error) {
+	n.once.Do(func() {
+		n.err = p.pluginCalls.with(ctx, func() (err error) {
+			n.notes, err = p.ecosystem(u.Plugin).container.FetchReleaseNotes(ctx, u.Dependency, n.target)
+			return err
+		})
+		if n.err != nil {
+			p.logger.WarnContext(ctx, "couldn't fetch release notes, the pull request will say so",
+				"plugin", u.Plugin, "dependency", u.Dependency.Name, "error", n.err)
+		}
+	})
+	return n.notes, n.err
+}
+
+// applyUpdate builds an update in a fresh worktree of its branch, leased at the tip it was observed at, with a fresh
+// writable container of its ecosystem, commits & pushes it, then creates or updates its pull request.
+func (p *repo) applyUpdate(ctx context.Context, a *Action, notes map[string]*releaseNotes) Outcome {
+	u := a.Update
+	fail := func(op ActionOp, err error) Outcome {
+		return Outcome{Kind: OutcomeFailed, Err: &ActionError{Action: a.Describe(), Op: op, Err: err}}
+	}
+
+	var worktree *doupgit.Worktree
+	err := p.withClone(func() (err error) {
+		worktree, err = p.clone.WorktreeAddAt(ctx, u.Branch, a.Lease)
+		return err
+	})
+	if err != nil {
+		return fail(OpWorktree, err)
+	}
+	defer func() {
+		err := p.withClone(func() error { return worktree.Remove(context.WithoutCancel(ctx)) })
+		p.warnOn(ctx, err, "failed to remove a worktree", u.Plugin)
+	}()
+
+	if err := p.applyIn(ctx, worktree, u); err != nil {
+		return fail(OpApply, err)
+	}
+	err = p.withClone(func() error {
+		_, err := worktree.Commit(ctx, CommitMessage(u))
+		return err
+	})
+	if errors.Is(err, doupgit.ErrNothingToCommit) {
+		err = ErrNothingChanged
+	}
+	if err != nil {
+		return fail(OpCommit, err)
+	}
+	if err := p.gitOps.with(ctx, func() error { return worktree.PushForce(ctx) }); err != nil {
+		return fail(OpPush, err)
+	}
+
+	releaseNotes, notesErr := notes[dependencyKey(u)].fetch(ctx, p, u)
+	var rebuilt Reason
+	if a.Kind == ActionUpdatePr {
+		rebuilt = a.Reason
+	}
+	content := doupplugin.PullRequestContent{
+		BaseBranch: p.defaultBranch, Title: CommitMessage(u), Body: prBody(u, releaseNotes, notesErr, rebuilt),
+		Version: u.To, Fingerprint: p.ecosystem(u.Plugin).fingerprint.String(),
+	}
+	var pr doupplugin.PullRequest
+	op := OpCreatePr
+	err = p.pluginCalls.with(ctx, func() (err error) {
+		if a.Kind == ActionUpdatePr {
+			op = OpUpdatePr
+			pr, err = p.pc.UpdatePr(ctx, a.PullRequest.Number, content)
+		} else {
+			pr, err = p.pc.CreatePr(ctx, u.Branch, content)
+		}
+		return err
+	})
+	if err != nil {
+		return fail(op, err)
+	}
+	return Outcome{Kind: OutcomeDone, URL: pr.URL}
+}
+
+// applyIn has the update's ecosystem apply it in a fresh writable container on the worktree, at most
+// `concurrency.apply_updates` at once across every repo.
+func (p *repo) applyIn(ctx context.Context, worktree *doupgit.Worktree, u *PlannedUpdate) error {
+	e := p.ecosystem(u.Plugin)
+	if e == nil {
+		return fmt.Errorf("no ecosystem plugin is named %q", u.Plugin)
+	}
+	return p.r.apply.with(ctx, func() error {
+		container, err := e.plugin.Start(ctx, worktree.Path(), false)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			p.warnOn(ctx, container.Close(context.WithoutCancel(ctx)), "failed to close a container", e.name)
+		}()
+		return container.ApplyUpdates(ctx, u.Dependency, u.To)
+	})
+}
+
+// closePr closes a pull request, posting why as a comment.
+func (p *repo) closePr(ctx context.Context, a *Action) Outcome {
+	comment := closeComment(a.Reason)
+	var pr doupplugin.PullRequest
+	err := p.pluginCalls.with(ctx, func() (err error) {
+		pr, err = p.pc.ClosePr(ctx, a.PullRequest.Number, &comment)
+		return err
+	})
+	if err != nil {
+		return Outcome{Kind: OutcomeFailed, Err: &ActionError{Action: a.Describe(), Op: OpClosePr, Err: err}}
+	}
+	return Outcome{Kind: OutcomeDone, URL: pr.URL}
+}
+
+// deleteBranch deletes a branch on the remote, leased at the tip it was observed at.
+func (p *repo) deleteBranch(ctx context.Context, a *Action) Outcome {
+	err := p.gitOps.with(ctx, func() error { return p.clone.DeleteRemoteBranchAt(ctx, a.Branch, a.Lease) })
+	if err != nil {
+		return Outcome{Kind: OutcomeFailed, Err: &ActionError{Action: a.Describe(), Op: OpDeleteBranch, Err: err}}
+	}
+	return Outcome{Kind: OutcomeDone}
+}
+
+// withClone runs fn holding the clone's write lock.
+func (p *repo) withClone(fn func() error) error {
+	p.cloneMu.Lock()
+	defer p.cloneMu.Unlock()
+	return fn()
+}
