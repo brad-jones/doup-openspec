@@ -43,6 +43,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0026](0026-talk-to-github-through-its-rest-api-with-go-github.md)               | Talk to GitHub through its REST API with go-github                                                 | accepted |
 | [0027](0027-discover-go-modules-natively-and-apply-with-the-go-toolchain.md)     | Discover Go modules natively and apply with the Go toolchain                                       | accepted |
 | [0028](0028-rewrite-go-imports-for-major-module-upgrades.md)                     | Rewrite Go imports for major module upgrades                                                       | accepted |
+| [0029](0029-talk-to-oci-registries-with-go-containerregistry.md)                 | Talk to OCI registries with go-containerregistry                                                   | accepted |
 
 ## Open Questions
 
