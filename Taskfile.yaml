@@ -262,6 +262,8 @@ tasks:
   fmt:
     desc: Format the code to ensure everything looks consistently the same and easy to read.
     summary: |
+      For Go, dprint runs `golangci-lint fmt --stdin` so formatting & linting share the rules in .golangci.yaml.
+
       see: <https://dprint.dev/>
     cmds:
       - dprint fmt

@@ -13,9 +13,13 @@
     "deno": true,
     "lineWidth": 120,
   },
-  "gofumpt": {
-    "langVersion": "go1.27",
-    "modulePath": "github.com/brad-jones/doup-go"
+  "exec": {
+    "cwd": "${configDir}",
+    "commands": [{
+      "command": "golangci-lint fmt --stdin",
+      "exts": ["go"],
+      "cacheKeyFiles": [".golangci.yaml", "pixi.lock"]
+    }]
   },
   "excludes": [
     "**/.git",
@@ -37,6 +41,6 @@
     "npm:@dprint/toml@0.10.0",
     "npm:@dprint/typescript@0.101.0",
     "npm:dprint-plugin-yaml@0.6.0",
-    "npm:@jakebailey/dprint-plugin-gofumpt@0.0.20",
+    "npm:@dprint/exec@0.9.1/plugin.json@3d65dde97cc4ed73616d0d9c7c446cd2679e7064ff8c128b6a59cdb1a6d09863",
   ]
 }
