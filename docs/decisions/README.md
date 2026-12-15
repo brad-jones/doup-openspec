@@ -40,6 +40,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0023](0023-control-the-proxy-with-json-rpc-over-its-stdio.md)                   | Control the proxy with JSON-RPC over its stdio, described in extended OpenRPC                      | accepted |
 | [0024](0024-define-the-plugin-interfaces-in-a-lightweight-doup-plugin-module.md) | Define the plugin interfaces in a lightweight `doup_plugin` module                                 | accepted |
 | [0025](0025-a-plugin-container-serves-one-workspace-configured-by-env-vars.md)   | A plugin container serves one workspace, is configured by env vars & runs tools through `host.run` | accepted |
+| [0026](0026-talk-to-github-through-its-rest-api-with-go-github.md)               | Talk to GitHub through its REST API with go-github                                                 | accepted |
 
 ## Open Questions
 
