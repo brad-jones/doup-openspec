@@ -20,6 +20,8 @@ use (
 	./projects/doup_plugin/tests
 	./projects/doup_proxy
 	./projects/doup_proxy/tests
+	./projects/doup_registry
+	./projects/doup_registry/tests
 	./projects/doup_sandbox
 	./projects/doup_sandbox/tests
 )
