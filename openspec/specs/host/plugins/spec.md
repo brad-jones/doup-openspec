@@ -1,0 +1,218 @@
+# host/plugins Specification
+
+## Purpose
+
+Defines how the doup host turns a plugin from a repo config into running plugin containers: which image it runs, what
+each container is given, how it is configured & called, & how it is closed.
+
+## Requirements
+
+### Requirement: Plugins only run locked images
+
+A plugin SHALL only run an image pinned by digest. A `use` pinned to a digest SHALL run as is. Any other image reference
+SHALL run the digest its lock file entry records. A plugin with no entry in the lock file SHALL fail to load with a "not
+locked" error that names the plugin & says to run `doup lock`, & nothing SHALL be started.
+
+#### Scenario: Locked range
+
+- **GIVEN** `use: bun@^0.1` & a lock entry resolving `^0.1` to tag `0.1.3` & digest `sha256:01…`
+- **WHEN** the plugin is loaded
+- **THEN** its containers run `ghcr.io/brad-jones/doup-openspec/ecosystem-bun@sha256:01…`
+
+#### Scenario: Pinned digest
+
+- **WHEN** a plugin with `use: ghcr.io/acme/doup-npm@sha256:ab…` is loaded with no lock file
+- **THEN** its containers run `ghcr.io/acme/doup-npm@sha256:ab…`
+
+#### Scenario: Not locked
+
+- **WHEN** a plugin with `use: ghcr.io/acme/doup-npm:1.2.3` is loaded & the lock file has no entry for it
+- **THEN** loading fails with a "not locked" error naming the plugin & `doup lock`, & no sandbox or container is created
+
+### Requirement: Script plugins are not supported yet
+
+A plugin whose `use` is a script SHALL fail to load with an "unsupported plugin" error naming the plugin.
+
+#### Scenario: Script plugin
+
+- **WHEN** a plugin with `use: ./.doup/ecosystems/apm.ts` is loaded
+- **THEN** loading fails with an "unsupported plugin" error naming the plugin
+
+### Requirement: Each plugin gets a sandbox of its own
+
+Every container of a plugin, & every tool it runs, SHALL run in one sandbox that belongs to that plugin alone. A plugin
+SHALL be able to start any number of containers.
+
+#### Scenario: Two plugins
+
+- **GIVEN** two loaded plugins, each with a started container
+- **WHEN** the containers of one try to reach the containers of the other
+- **THEN** they can't
+
+### Requirement: An ecosystem container serves one workspace
+
+An ecosystem plugin container SHALL be started on one workspace dir, mounted at `/workspace`, read-only or writable as
+the caller asks. It SHALL run as the workspace dir's owner.
+
+#### Scenario: Read-only workspace
+
+- **GIVEN** an ecosystem container started read-only on a workspace
+- **WHEN** the plugin writes to `/workspace`
+- **THEN** the write fails & the workspace is unchanged
+
+#### Scenario: Writable workspace
+
+- **GIVEN** an ecosystem container started writable on a worktree owned by uid 1000
+- **WHEN** the plugin writes a file in `/workspace`
+- **THEN** the file is in the worktree, owned by uid 1000
+
+### Requirement: Updates need a writable workspace
+
+Calling `applyUpdates` on an ecosystem container started read-only SHALL fail without calling the plugin.
+
+#### Scenario: Update on a read-only container
+
+- **GIVEN** an ecosystem container started read-only
+- **WHEN** `applyUpdates` is called on it
+- **THEN** the call fails saying the workspace is read-only, & the plugin never receives it
+
+### Requirement: A platform container has no workspace
+
+A platform plugin container SHALL be started without any workspace.
+
+#### Scenario: No workspace
+
+- **GIVEN** a started platform container
+- **WHEN** the plugin lists `/workspace`
+- **THEN** it doesn't exist
+
+### Requirement: Every container is given its config as env vars
+
+Starting a container SHALL give it the plugin's config as env vars, as the plugin interface describes: the plugin's
+`with`, with the shared `with` merged in & its secret references resolved. A container SHALL be started without anything
+else of the config, & the plugin's `with` SHALL never be passed in its arguments.
+
+#### Scenario: Config as env vars
+
+- **GIVEN** a plugin with `with: { a: 1 }` & a shared `with: { b: two }`
+- **WHEN** a container of it is started
+- **THEN** it has the env vars `A=1` & `B=two`
+
+#### Scenario: Config rejected
+
+- **WHEN** a plugin writes `invalid repository` to its standard error & exits with code 1 because it can't use its
+  config
+- **THEN** its calls fail with a "crashed" error holding exit code 1 & `invalid repository`
+
+### Requirement: Plugin errors are typed
+
+An error a plugin method declares SHALL reach the caller as a plugin error carrying its kind, message & causes. An
+"unsupported" error SHALL be recognisable as such.
+
+#### Scenario: Not found
+
+- **WHEN** a plugin's `lookupVersions` fails with a "not found" error & one cause
+- **THEN** the caller gets a plugin error of kind "not found" with that message & cause
+
+#### Scenario: Optional method unsupported
+
+- **WHEN** a platform plugin's `inspectBranches` fails with "unsupported", or with "method not found"
+- **THEN** the caller can tell the error means the method isn't implemented
+
+#### Scenario: Wrong kind of plugin
+
+- **WHEN** an image that only implements the platform interface is started as an ecosystem plugin & `discoverDeps` is
+  called
+- **THEN** the call fails with an error the caller can tell means the method isn't implemented
+
+### Requirement: Plugin answers are untrusted
+
+A result SHALL be checked against its method's declared result schema, & one that doesn't match, eg: a missing required
+member, a null where none is allowed, a value outside an enum, or anything but null from a method whose result is null,
+SHALL fail the call with an "invalid response" error. An error the method doesn't declare SHALL reach the caller as a
+plugin error of kind "other", with its message. Nothing a plugin answers SHALL crash the host.
+
+#### Scenario: Malformed result
+
+- **WHEN** a plugin answers `discoverDeps` with a string
+- **THEN** the call fails with an "invalid response" error naming the plugin & method
+
+#### Scenario: Missing required member
+
+- **WHEN** a plugin answers `lookupVersions` with a versions object that has no `next`
+- **THEN** the call fails with an "invalid response" error naming the plugin & method
+
+#### Scenario: Non-null result where null is declared
+
+- **WHEN** a plugin answers `applyUpdates` with `true`
+- **THEN** the call fails with an "invalid response" error
+
+#### Scenario: Undeclared error
+
+- **WHEN** a plugin answers a call with an internal error, eg: because its handler panicked
+- **THEN** the caller gets a plugin error of kind "other" with the plugin's message
+
+### Requirement: A crashed plugin fails its calls
+
+When a plugin container exits, every call to it in flight & every later call SHALL fail with the same "crashed" error,
+holding the plugin's name, its exit code & the last 4 KiB of its standard error, including a last line without a
+newline. The error SHALL only be settled once all of the container's output has been delivered.
+
+#### Scenario: Plugin exits mid-call
+
+- **GIVEN** a call to a plugin in flight
+- **WHEN** the plugin writes `boom` to its standard error & exits with code 2
+- **THEN** the call fails with a "crashed" error holding exit code 2 & `boom`
+
+#### Scenario: Last words without a newline
+
+- **GIVEN** two calls to a plugin in flight
+- **WHEN** the plugin writes `fatal` to its standard error, without a newline, & exits at once
+- **THEN** both calls, & a later one, fail with the same "crashed" error holding `fatal`
+
+### Requirement: Calls to a container may run concurrently
+
+A container SHALL accept calls concurrently, each answered independently & in any order, except `applyUpdates`: a second
+`applyUpdates` while one is in flight on the same container SHALL fail without calling the plugin.
+
+#### Scenario: Concurrent calls
+
+- **GIVEN** a started ecosystem container
+- **WHEN** `lookupVersions` is called for two dependencies at once, & the first takes longer
+- **THEN** the second call returns first, & both get their own result
+
+#### Scenario: Overlapping updates
+
+- **GIVEN** a writable ecosystem container with an `applyUpdates` call in flight
+- **WHEN** `applyUpdates` is called on it again
+- **THEN** the second call fails saying an update is already in progress, & the plugin never receives it
+
+### Requirement: An abandoned update stops its container
+
+When the caller of `applyUpdates` gives up before the plugin answers, eg: its context is cancelled or its deadline
+passes, the container SHALL be stopped & removed, & its tools killed, before the call returns. The container SHALL then
+be closed, so nothing keeps writing to the workspace.
+
+#### Scenario: Cancelled update
+
+- **GIVEN** a plugin whose `applyUpdates` keeps writing to the workspace until it is stopped
+- **WHEN** the caller cancels the call
+- **THEN** the call returns the cancellation only once the container is gone, & the workspace no longer changes
+
+### Requirement: Closing releases everything
+
+Closing a container SHALL stop & remove it. Closing a plugin SHALL close its containers, its proxy session & its
+sandbox, & remove its scratch dirs. Closing the host SHALL close every plugin still open, then the proxy. Anything
+closed SHALL fail later calls with a "closed" error.
+
+#### Scenario: Close a plugin
+
+- **GIVEN** a plugin with two started containers
+- **WHEN** the plugin is closed
+- **THEN** both containers & its sandbox are removed, & calling either container fails with a "closed" error
+
+#### Scenario: Close the host
+
+- **GIVEN** a host with open plugins & a running proxy
+- **WHEN** the host is closed
+- **THEN** every plugin is closed, then the proxy stops, & nothing the host started is left running

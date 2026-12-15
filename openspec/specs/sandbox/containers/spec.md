@@ -158,3 +158,14 @@ caller's context being done. Removal SHALL still be attempted when the caller's 
 
 - **WHEN** a container is run to completion with a context whose deadline passes first
 - **THEN** the call fails with the deadline exceeded error, & no container is left behind
+
+### Requirement: A process reports when it has finished
+
+A started process SHALL report when it has finished: it has exited, & every line of its output, a last line without a
+newline included, has been delivered to its output callback & its stdout has ended.
+
+#### Scenario: Last line delivered
+
+- **GIVEN** a started container that writes `fatal` to its stderr, without a newline, & exits
+- **WHEN** the caller waits for it to finish
+- **THEN** its output callback has already received `fatal`, & its exit code is known

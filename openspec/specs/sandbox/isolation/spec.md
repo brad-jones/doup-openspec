@@ -10,7 +10,8 @@ network, sandboxes that can only reach that gateway, & the capability policy eve
 ### Requirement: A runtime has at most one gateway
 
 A runtime SHALL start at most one gateway: a long running container, described & started like any other, that is the
-only container with a route to the outside network. Starting a second gateway on the same runtime SHALL fail.
+only container with a route to the outside network, apart from those in direct sandboxes. Starting a second gateway on
+the same runtime SHALL fail.
 
 #### Scenario: Gateway reaches the network
 
@@ -27,8 +28,8 @@ only container with a route to the outside network. Starting a second gateway on
 ### Requirement: Every other container runs in a sandbox
 
 Every container other than the gateway SHALL run in a sandbox: either started as a long running process or run to
-completion. A sandbox SHALL be a network of its own, with no route to the outside network, the host, or any other
-sandbox.
+completion. A sandbox SHALL be a network of its own, with no route to any other sandbox. Unless it is direct, it SHALL
+also have no route to the outside network or the host.
 
 #### Scenario: No route out
 
@@ -39,7 +40,7 @@ sandbox.
 #### Scenario: Host unreachable
 
 - **GIVEN** a server listening on every address of the machine doup runs on
-- **WHEN** a container in a sandbox connects to any of those addresses
+- **WHEN** a container in a sandbox that isn't direct connects to any of those addresses
 - **THEN** the connection fails
 
 #### Scenario: Other sandboxes unreachable
@@ -83,13 +84,41 @@ network's prefix, eg: `172.18.0.2/16`. The networks of open sandboxes SHALL NOT 
 
 ### Requirement: A sandbox may be offline
 
-A sandbox created without the gateway SHALL have no route anywhere, & SHALL report no gateway network.
+A sandbox created without the gateway, & not direct, SHALL have no route anywhere, & SHALL report no gateway network.
 
 #### Scenario: Offline sandbox
 
-- **GIVEN** a sandbox created without the gateway
+- **GIVEN** a sandbox created without the gateway & not direct
 - **WHEN** a container in it connects to any address outside the sandbox
 - **THEN** the connection fails
+
+### Requirement: A sandbox may be direct
+
+A sandbox created direct SHALL have a route of its own to the outside network & no gateway, & SHALL report no gateway
+network. It SHALL still have no route to any other sandbox. Asking for a direct sandbox with the gateway SHALL fail with
+an invalid description error.
+
+#### Scenario: Direct sandbox reaches the network
+
+- **GIVEN** a direct sandbox
+- **WHEN** a container in it connects to a server reachable from the machine doup runs on
+- **THEN** the connection succeeds
+
+#### Scenario: Direct sandbox stays apart
+
+- **GIVEN** a direct sandbox `a` & a sandbox `b`, with a container listening in `b`
+- **WHEN** a container in `a` connects to it
+- **THEN** the connection fails
+
+#### Scenario: Direct with the gateway
+
+- **WHEN** a sandbox is asked for direct & with the gateway
+- **THEN** the call fails with an invalid description error, & nothing is created
+
+#### Scenario: Capabilities still dropped
+
+- **WHEN** a container running as root in a direct sandbox reads its own effective capabilities
+- **THEN** it has none
 
 ### Requirement: Closing a sandbox removes it
 
