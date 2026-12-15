@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-14
+date: 2026-12-15
 decision-makers: Brad Jones
 tags:
   - security
@@ -127,3 +127,11 @@ Safeguard 2 was amended while planning that change, `add-doup-sandbox` (see its 
 `NET_RAW`, but `NET_ADMIN` allows the same attack without raw sockets, by giving a container another network's address.
 `SYS_ADMIN` was considered too & left grantable: changing an existing network namespace needs `NET_ADMIN` in the user
 namespace that owns it. `add-doup-sandbox` lands safeguard 2 & the end to end test.
+
+Amended while planning the `add-doup-host` OpenSpec change (see its `design.md`, D7, D12 & D13): the bot admin may
+disable the proxy. Plugins then get direct sandboxes ([ADR-0004](0004-container-runtime-behind-a-strategy.md)), each
+with a route out of its own, & the real values of the secrets their config references, in their env
+([ADR-0025](0025-a-plugin-container-serves-one-workspace-configured-by-env-vars.md)). The safeguards the proxy enforces
+(1, 3 & 4), its network rules & its placeholders then don't apply. A plugin still only gets the secrets its own config
+references, its containers still drop their capabilities (safeguard 2), & separation between plugins rests on the
+container runtime's network isolation, eg: Docker's rules between bridge networks, rather than on the proxy.

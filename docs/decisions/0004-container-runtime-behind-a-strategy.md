@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-14
+date: 2026-12-15
 decision-makers: Brad Jones
 tags:
   - plugins
@@ -33,11 +33,14 @@ Chosen option: "A `doup_sandbox` abstraction using the strategy pattern", becaus
 Docker daemon by default, while keeping a second implementation backed by goccy/go-linux possible.
 
 Its API is **intent based**: callers say what they want, never how. They don't get docker ids, networks or types. A
-runtime, opened with a strategy, starts at most one **gateway** (doup's proxy, the only container with a route out). It
-creates a **sandbox** per plugin, an isolated network that only the gateway can be reached from. In a sandbox, a
-container is either **started** (a long running plugin, its stdio attached) or **run** to completion (a tool). The
-strategy interface is internal: a front end shared by every strategy does validation, hardening policy, tracing & runs
-to completion, so a strategy only implements primitives.
+runtime, opened with a strategy, starts at most one **gateway** (doup's proxy, the only container with a route out, bar
+those in direct sandboxes). It creates a **sandbox** per plugin, an isolated network that only the gateway can be
+reached from. In a sandbox, a container is either **started** (a long running plugin, its stdio attached) or **run** to
+completion (a tool). The strategy interface is internal: a front end shared by every strategy does validation, hardening
+policy, tracing & runs to completion, so a strategy only implements primitives.
+
+A sandbox may instead be created **direct**, for when the bot admin disables the proxy: it has a route out of its own &
+no gateway. It stays apart from every other sandbox, & its containers drop their capabilities as in any other sandbox.
 
 ### Consequences
 
@@ -64,3 +67,7 @@ to completion, so a strategy only implements primitives.
 Amended while planning the `add-doup-sandbox` OpenSpec change (see its `design.md`): the abstraction was first named
 `doup_container`. It became `doup_sandbox`, with the intent based API above, because most of what it does is isolate
 plugins rather than merely run containers.
+
+Amended again while planning the `add-doup-host` OpenSpec change (see its `design.md`, D12 & D13): the gateway was the
+only container with a route out. Direct sandboxes were added so plugins can still reach the network when the bot admin
+disables the proxy, without sharing one network, which would let them reach each other.
