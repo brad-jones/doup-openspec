@@ -26,6 +26,7 @@ type fakeScript struct {
 type fakeStrategy struct {
 	scripts   map[string]fakeScript
 	removeErr error
+	leaveErr  error
 	prefix    netip.Prefix
 
 	mu         sync.Mutex
@@ -62,12 +63,16 @@ type fakeNetwork string
 
 func (n fakeNetwork) name() string { return string(n) }
 
-func (f *fakeStrategy) newNetwork(context.Context) (network, error) {
+func (f *fakeStrategy) newNetwork(_ context.Context, direct bool) (network, error) {
 	f.mu.Lock()
 	f.networks++
 	n := fakeNetwork(fmt.Sprintf("net-%d", f.networks))
 	f.mu.Unlock()
-	f.record("newNetwork " + n.name())
+	if direct {
+		f.record("newNetwork " + n.name() + " direct")
+	} else {
+		f.record("newNetwork " + n.name())
+	}
 	return n, nil
 }
 
@@ -92,7 +97,7 @@ func (f *fakeStrategy) join(_ context.Context, _ container, n network, alias str
 
 func (f *fakeStrategy) leave(_ context.Context, _ container, n network) error {
 	f.record("leave " + n.name())
-	return nil
+	return f.leaveErr
 }
 
 func (f *fakeStrategy) removeNetwork(_ context.Context, n network) error {

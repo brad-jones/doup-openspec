@@ -193,6 +193,39 @@ func TestStartExitIsObservable(t *testing.T) {
 	assert.Equal(t, []string{"bye"}, lines)
 }
 
+// Scenario: "Last line delivered".
+func TestFinishedOnceTheLastLineIsDelivered(t *testing.T) {
+	rt, fake := newFakeRuntime(t, nil)
+	fake.scripts["fatal"] = fakeScript{code: 1, stderr: "fatal"}
+	sandbox := newFakeSandbox(t, rt)
+
+	var lines []string
+	var mu sync.Mutex
+	process, err := sandbox.Start(t.Context(), Spec{Image: "fatal", Output: func(_ Stream, line string) {
+		mu.Lock()
+		defer mu.Unlock()
+		lines = append(lines, line)
+	}})
+	require.NoError(t, err)
+	go func() { _, _ = io.Copy(io.Discard, process.Stdout()) }()
+	select {
+	case <-process.Finished():
+	case <-time.After(10 * time.Second):
+		t.Fatal("the process never finished")
+	}
+	mu.Lock()
+	assert.Equal(t, []string{"fatal"}, lines)
+	mu.Unlock()
+	select {
+	case <-process.Done():
+	default:
+		t.Fatal("finished before it was done")
+	}
+	code, err := process.Wait(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, 1, code)
+}
+
 // Scenario: "Exits on end of input".
 func TestStopExitsOnEndOfInput(t *testing.T) {
 	rt, fake := newFakeRuntime(t, nil)
@@ -263,6 +296,47 @@ func TestGatewayNetwork(t *testing.T) {
 	_, ok = offline.GatewayNetwork()
 	assert.False(t, ok)
 	assert.Equal(t, 1, countCalls(fake.recorded(), "join "))
+}
+
+// Closing a sandbox whose gateway has exited succeeds, though the gateway can't be detached any more.
+func TestCloseSandboxOfAnExitedGateway(t *testing.T) {
+	rt, fake := newFakeRuntime(t, nil)
+	fake.scripts["proxy"] = fakeScript{waitStdin: true}
+	gateway, err := rt.StartGateway(t.Context(), GatewaySpec{Alias: "doup-proxy", Spec: Spec{Image: "proxy"}})
+	require.NoError(t, err)
+	sandbox, err := rt.NewSandbox(t.Context(), SandboxSpec{Gateway: gateway})
+	require.NoError(t, err)
+	fake.leaveErr = errors.New("container is marked for removal")
+
+	running, err := rt.NewSandbox(t.Context(), SandboxSpec{Gateway: gateway})
+	require.NoError(t, err)
+	require.Error(t, running.Close(t.Context()), "a running gateway that can't be detached is an error")
+
+	require.NoError(t, gateway.Stdin().Close())
+	<-gateway.Done()
+	require.NoError(t, sandbox.Close(t.Context()))
+	assert.Equal(t, 1, countCalls(fake.recorded(), "removeNetwork "+sandbox.network.name()))
+}
+
+// Scenarios: "Direct sandbox" (no gateway network) & "Direct with the gateway".
+func TestDirectSandbox(t *testing.T) {
+	rt, fake := newFakeRuntime(t, nil)
+	fake.scripts["proxy"] = fakeScript{block: true}
+	gateway, err := rt.StartGateway(t.Context(), GatewaySpec{Alias: "doup-proxy", Spec: Spec{Image: "proxy"}})
+	require.NoError(t, err)
+
+	_, err = rt.NewSandbox(t.Context(), SandboxSpec{Gateway: gateway, Direct: true})
+	var invalid *InvalidSpecError
+	require.ErrorAs(t, err, &invalid)
+	assert.Contains(t, invalid.Error(), "direct")
+	assert.Equal(t, 0, countCalls(fake.recorded(), "newNetwork"))
+
+	direct, err := rt.NewSandbox(t.Context(), SandboxSpec{Direct: true})
+	require.NoError(t, err)
+	_, ok := direct.GatewayNetwork()
+	assert.False(t, ok)
+	assert.Equal(t, 1, countCalls(fake.recorded(), "newNetwork net-1 direct"))
+	assert.Equal(t, 0, countCalls(fake.recorded(), "join "))
 }
 
 // Scenario: "Close with a running process".

@@ -47,3 +47,22 @@ func TestSchemaErrorsAreMaskedAndPointAtTheViolation(t *testing.T) {
 		})
 	}
 }
+
+func TestSchemaErrorsReportABadKeyAtTheKey(t *testing.T) {
+	for _, tc := range []struct {
+		name, config, pointer string
+		kind                  *fileKind
+	}{
+		// After the platform, the ecosystems are validated, which used to overwrite the location of /platform/with.
+		{"nested", `{"platform": {"use": "a", "with": {"Bad": 1}}, "ecosystems": [{"use": "b"}]}`, "/platform/with/Bad", repoKind},
+		{"top level", `{"secrets": {"Bad": {"value": "x", "hosts": ["a.com"]}}, "repos": [{"origin": "https://a/b.git"}]}`, "/secrets/Bad", botKind},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateSchema(tc.kind.schema, jsonValue(t, tc.config))
+			var schemaErr *SchemaError
+			require.ErrorAs(t, err, &schemaErr)
+			assert.Equal(t, tc.pointer, schemaErr.Pointer)
+			assert.Equal(t, "key does not match the pattern ^[a-z][a-z0-9_]*$", schemaErr.Message)
+		})
+	}
+}

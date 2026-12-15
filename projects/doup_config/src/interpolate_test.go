@@ -1,6 +1,8 @@
 package src
 
 import (
+	"errors"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -150,6 +152,80 @@ func TestSecretRefsAreReplacedByNameAndPointer(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, map[string]any{"a": "Bearer <token>", "b": []any{"${secret:literal}", "<x_1><token>"}}, value)
 	assert.Equal(t, []string{"token@/with/a", "x_1@/with/b/1", "token@/with/b/1"}, seen)
+}
+
+// secretRefsValue is a plugin's With with several references per string, nested at every depth, & escapes.
+func secretRefsValue() map[string]any {
+	return map[string]any{
+		"auth":    "Bearer ${secret:token}",
+		"pair":    "${secret:user}:${secret:pass}@${secret:user}",
+		"escaped": "$${secret:literal} & ${secret:token}",
+		"n":       float64(3),
+		"b":       true,
+		"nested":  map[string]any{"list": []any{"x", "${secret:deep}", map[string]any{"y": "${secret:deeper}"}}},
+	}
+}
+
+func TestSecretRefNamesAreSortedAndUnique(t *testing.T) {
+	value := secretRefsValue()
+	assert.Equal(t, []string{"deep", "deeper", "pass", "token", "user"}, SecretRefNames(value))
+	assert.Equal(t, secretRefsValue(), value, "the argument is not changed")
+	assert.Empty(t, SecretRefNames(map[string]any{"a": "$${secret:escaped}", "b": 1}))
+	assert.Empty(t, SecretRefNames(nil))
+	assert.Equal(t, []string{"a"}, SecretRefNames("${secret:a} ${secret:Bad} ${secret:b}"),
+		"a malformed reference ends the search of its string")
+}
+
+func TestReplaceSecretRefsReplacesEveryReferenceInACopy(t *testing.T) {
+	value := secretRefsValue()
+	replaced, err := ReplaceSecretRefs(value, func(name string) (string, error) { return "<" + name + ">", nil })
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{
+		"auth":    "Bearer <token>",
+		"pair":    "<user>:<pass>@<user>",
+		"escaped": "${secret:literal} & <token>",
+		"n":       float64(3),
+		"b":       true,
+		"nested":  map[string]any{"list": []any{"x", "<deep>", map[string]any{"y": "<deeper>"}}},
+	}, replaced)
+	assert.Equal(t, secretRefsValue(), value, "the argument is not changed")
+}
+
+func TestReplaceSecretRefsReturnsTheErrorOfReplace(t *testing.T) {
+	failed := errors.New("no placeholder")
+	value := secretRefsValue()
+	_, err := ReplaceSecretRefs(value, func(name string) (string, error) {
+		if name == "deeper" {
+			return "", failed
+		}
+		return "x", nil
+	})
+	assert.ErrorIs(t, err, failed)
+	assert.Same(t, failed, err, "returned as is")
+	assert.Equal(t, secretRefsValue(), value, "the argument is not changed, even on failure")
+
+	_, err = ReplaceSecretRefs(map[string]any{"a": []any{"${secret:Bad}"}}, func(string) (string, error) {
+		return "x", nil
+	})
+	var invalid *InvalidInterpolationError
+	require.ErrorAs(t, err, &invalid)
+	assert.Equal(t, "/a/0", invalid.Pointer)
+}
+
+func TestSecretRefFunctionsAreSafeToCallConcurrently(t *testing.T) {
+	value := secretRefsValue()
+	var wg sync.WaitGroup
+	for i := range 16 {
+		wg.Go(func() {
+			placeholder := string(rune('a' + i))
+			replaced, err := ReplaceSecretRefs(value, func(string) (string, error) { return placeholder, nil })
+			assert.NoError(t, err)
+			assert.Equal(t, "Bearer "+placeholder, replaced.(map[string]any)["auth"])
+			assert.Len(t, SecretRefNames(value), 5)
+		})
+	}
+	wg.Wait()
+	assert.Equal(t, secretRefsValue(), value, "the argument is not changed")
 }
 
 func TestMalformedSecretRefsAreAnError(t *testing.T) {

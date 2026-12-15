@@ -190,6 +190,17 @@ func IsExactVersion(text string) bool {
 	return src.IsExactVersion(text)
 }
 
+// SecretRefNames returns the NAME of every `${secret:NAME}` reference in value, eg: a plugin's With, sorted & unique.
+func SecretRefNames(value any) []string {
+	return src.SecretRefNames(value)
+}
+
+// ReplaceSecretRefs returns a deep copy of value with every `${secret:NAME}` reference replaced by replace(NAME) &
+// every `$${secret:` unescaped. value is never changed.
+func ReplaceSecretRefs(value any, replace func(name string) (string, error)) (any, error) {
+	return src.ReplaceSecretRefs(value, replace)
+}
+
 // ParseLock parses the contents of a lock file.
 func ParseLock(data []byte) (*DoupLockFile, error) {
 	return src.ParseLock(data)

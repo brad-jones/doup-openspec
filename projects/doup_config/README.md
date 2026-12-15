@@ -142,7 +142,7 @@ Every way of building a config goes through the same steps:
 1. For the resolved view only, `${env:...}` references are resolved, see [below](#env-var-references). The literal view
    only checks they are well formed.
 2. The generic value is validated against the type's JSON schema, so the schema files are not needed at runtime. Keys
-   the schema doesn't define are rejected, except in a plugin's `with`. Every key is snake_case.
+   the schema doesn't define are rejected, except in a `with`, which takes any key. Every key is snake_case.
 3. It is decoded into the Go type with `encoding/json/v2`. As env values are always strings, every `bool` field accepts
    `"true"`/`"false"` & every number field a string of digits (the schemas only allow those strings where it matters).
 4. `hydrate(baseDir, view)` runs, for checks the schema can't express. `baseDir` is the config file's dir (or the start
@@ -247,8 +247,10 @@ with: # optional, shared by every plugin
   github_token: ${secret:github_token} # the plugin only ever sees a placeholder
 platform:
   use: github@^1 # ghcr.io/brad-jones/doup-openspec/platform-github
-  with:
-    any: plugin specific config
+  with: # optional, plugin specific settings: snake_case keys & string, number or boolean values
+    labels: dependencies,automated # a list is encoded in a string, which the plugin parses itself
+    retries: 3
+    draft: true
   network: # optional, every public destination by default
     allow: [api.github.com]
 ecosystems:
@@ -266,15 +268,21 @@ Exactly one `platform` and at least one ecosystem must be given. Each plugin is 
 
 - `use` says which plugin to run, see [plugin references](#plugin-references). Every `use` is parsed when the config is
   loaded, in both views, so a bad one fails the load. `plugin.Reference()` gives its `PluginRef`.
-- `with` is an optional, untyped `map[string]any` handed to the plugin as is. The plugin validates it itself. Its
-  strings may reference the bot config's secrets as [`${secret:NAME}`](#secret-references).
+- `with` is the plugin's optional settings, a `map[string]any` handed to the plugin as is. The plugin validates it
+  itself. Each setting becomes one env var of the plugin, so a `with` is flat: every key is snake_case
+  (`[a-z][a-z0-9_]*`) & every value is a string, a number or a boolean (a `float64` or `bool` once loaded). A null, an
+  object or an array fails with a `SchemaError` at the value (eg: `/platform/with/registries`), & a key that is not
+  snake_case with one at the key (eg: `/platform/with/gitHubToken`). Leave a setting out rather than giving it no value.
+  A plugin needing a list or a nested value encodes it in a string itself, eg: comma separated or as JSON. Its strings
+  may reference the bot config's secrets as [`${secret:NAME}`](#secret-references).
 - `network` is where the plugin, & every container it runs, may reach (a `*PluginNetwork`): nil for the default (every
   public destination, with the proxy cache on), `false` (`Disabled`) for nothing, or `allow` & `deny` lists of
   [network rules](../doup_netrule/README.md) & whether it may use the response `cache` (default `true`, see
   `CacheEnabled()`). Rules are checked like the bot config's.
 - `id` is optional, see [plugin names & ids](#plugin-names--ids).
-- The top-level `with` is shared by every plugin: in the resolved view it is merged into the `with` of the platform &
-  every ecosystem. The merge is shallow, a plugin's own key replaces the shared one whole, even when both are objects.
+- The top-level `with` is shared by every plugin & follows the same rules: in the resolved view it is merged into the
+  `with` of the platform & every ecosystem, key by key, a plugin's own key winning. eg: a shared `{retries: 1, draft:
+  true}` & a plugin's `{retries: 3}` give the plugin `{retries: 3, draft: true}`.
 - `DoupRepoConfigFile.Plugins()` gives the platform followed by every ecosystem, in config order, & `LockPath()` where
   its lock file lives (`doup.lock` next to the file, empty when there is none).
 
@@ -349,6 +357,24 @@ Loading with `WithBotConfig(bot)` also checks them against the bot config & fail
 secret it doesn't define, or a `SecretsNeedNetworkError` for a plugin with `network: false` that references any, naming
 the plugin & where the reference is. Without it only the syntax is checked, eg: for an editor.
 
+The plugin host uses the same parser, through two functions that take a generic value such as a plugin's `With`:
+
+```go
+names := doupconfig.SecretRefNames(plugin.With) // eg: ["github_token", "npm_token"], sorted & unique
+
+with, err := doupconfig.ReplaceSecretRefs(plugin.With, func(name string) (string, error) {
+	return placeholders[name], nil // or the real value, when the proxy is disabled
+})
+```
+
+- `SecretRefNames(value)` gives the name of every reference in every string, at any depth, sorted & without duplicates.
+  An escaped `$${secret:` is not a reference.
+- `ReplaceSecretRefs(value, replace)` returns a deep copy with every reference replaced by `replace(name)`, & every
+  `$${secret:` unescaped to a literal `${secret:`. An error from `replace` is returned as is, & a malformed reference is
+  an `InvalidInterpolationError` with a pointer relative to `value`.
+- Neither ever changes `value`, so a config loaded once can have its plugins' references replaced many times,
+  concurrently.
+
 ## The lock file
 
 `DoupLockFile` is `doup.lock`, written by `doup lock` next to the repo config (`DoupRepoConfigFile.LockPath()`) & meant
@@ -397,7 +423,7 @@ DOUP_BOT_REPOS__0__AUTH__KEY_PATH=./id_ed25519               # repos[0].auth.key
 DOUP_BOT_SECRETS__GITHUB_TOKEN__VALUE='${env:GITHUB_TOKEN}'  # secrets.github_token.value
 DOUP_REPO_PLATFORM__USE=github@^1                            # platform.use
 DOUP_REPO_WITH__GITHUB_TOKEN=ghp_...                         # with.github_token, shared by every plugin
-DOUP_REPO_ECOSYSTEMS__0__WITH__GITHUB_TOKEN=ghp_...          # ecosystems[0].with.github_token
+DOUP_REPO_ECOSYSTEMS__0__WITH__RETRIES=3                     # ecosystems[0].with.retries, as the string "3"
 ```
 
 - A single `_` is always part of a key, at any depth. Only `__` goes a level deeper.
@@ -408,8 +434,11 @@ DOUP_REPO_ECOSYSTEMS__0__WITH__GITHUB_TOKEN=ghp_...          # ecosystems[0].wit
 - Values are always strings and keys are always lowercased, so keys with capitals can't be set from the env. Numeric &
   boolean settings accept strings for this reason.
 - Indexes above 65535 are treated as object keys, so a stray var can't allocate a huge array.
-- The schemas reject keys they don't know (other than in `with` config), so a typo, or any other var that shares the
-  prefix (eg: `DOUP_BOT_LOG`), fails validation rather than being ignored.
+- The schemas reject keys they don't know (other than in a `with`), so a typo, or any other var that shares the prefix
+  (eg: `DOUP_BOT_LOG`), fails validation rather than being ignored.
+- A `with` setting from the env is always a string, which a `with` allows, so `RETRIES=3` gives `"3"` where the file's
+  `retries: 3` gives the number `3`. A var nested deeper than a `with` key (eg: `DOUP_REPO_WITH__OPTS__A`) makes an
+  object, which a `with` rejects.
 
 ### Per-repo overrides
 

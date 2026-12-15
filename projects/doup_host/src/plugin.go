@@ -1,0 +1,156 @@
+package src
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"os"
+	"sync"
+)
+
+// Workspace is the dir an ecosystem container works on, mounted at `/workspace`.
+type Workspace struct {
+	// Dir is the workspace's path on the machine doup runs on. The container runs as its owner.
+	Dir string
+	// ReadOnly stops the plugin writing to it, eg: for discovery. A read-only container can't apply updates.
+	ReadOnly bool
+}
+
+// plugin is what both roles of loaded plugin share: its sandbox & session, & its containers.
+type plugin struct {
+	h    *Host
+	spec PluginSpec
+	role role
+	net  *pluginNetwork
+
+	mu         sync.Mutex
+	closed     bool
+	containers map[*container]struct{}
+	// toolCache is the dir its tools share as `/container-cache`, made on first use.
+	toolCache string
+}
+
+func (h *Host) load(ctx context.Context, spec PluginSpec, r role) (*plugin, error) {
+	if h.isClosed() {
+		return nil, ErrClosed
+	}
+	n, err := h.openNetwork(ctx, spec)
+	if err != nil {
+		return nil, err
+	}
+	p := &plugin{h: h, spec: spec, role: r, net: n, containers: map[*container]struct{}{}}
+	if err := h.track(p); err != nil {
+		_ = n.close(context.WithoutCancel(ctx))
+		return nil, err
+	}
+	h.logger.Debug("loaded a plugin", slog.String("plugin", spec.Name), slog.String("role", string(r)),
+		slog.String("image", spec.Image), slog.String("sandbox", n.kind.String()))
+	return p, nil
+}
+
+// close closes the plugin's containers, its session & sandbox, & removes its tool cache.
+func (p *plugin) close(ctx context.Context) error {
+	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return nil
+	}
+	p.closed = true
+	containers := make([]*container, 0, len(p.containers))
+	for c := range p.containers {
+		containers = append(containers, c)
+	}
+	p.mu.Unlock()
+
+	var errs []error
+	for _, c := range containers {
+		errs = append(errs, c.close(ctx))
+	}
+	errs = append(errs, p.net.close(ctx))
+	if p.toolCache != "" {
+		p.h.removeDir(p.toolCache)
+	}
+	p.h.untrack(p)
+	return errors.Join(errs...)
+}
+
+// toolCacheDir is the plugin's `/container-cache`, made on first use.
+func (p *plugin) toolCacheDir() (string, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed {
+		return "", ErrClosed
+	}
+	if p.toolCache == "" {
+		dir, err := p.h.mkdirShared("cache-")
+		if err != nil {
+			return "", err
+		}
+		p.toolCache = dir
+	}
+	return p.toolCache, nil
+}
+
+// removeDir removes a scratch or cache dir. Files a container made as another user may not be removable, which is
+// logged rather than failing a close.
+func (h *Host) removeDir(dir string) {
+	if err := os.RemoveAll(dir); err != nil {
+		h.logger.Warn("couldn't remove a scratch dir", slog.String("dir", dir), slog.String("error", err.Error()))
+	}
+}
+
+// Ecosystem is a loaded ecosystem plugin: its sandbox & session. Start a container on each workspace it works on.
+type Ecosystem struct{ p *plugin }
+
+// LoadEcosystem loads an ecosystem plugin: it makes its sandbox, starting the proxy & opening a session on it when the
+// plugin needs one, & resolves its config. Nothing of the plugin runs until a container is started.
+func (h *Host) LoadEcosystem(ctx context.Context, spec PluginSpec) (*Ecosystem, error) {
+	p, err := h.load(ctx, spec, roleEcosystem)
+	if err != nil {
+		return nil, err
+	}
+	return &Ecosystem{p}, nil
+}
+
+// Name is the plugin's name.
+func (e *Ecosystem) Name() string { return e.p.spec.Name }
+
+// Start starts a container of the plugin on ws, & returns once it is running. A container started read-only serves
+// discovery & lookups. Each update needs a fresh container, on a writable worktree.
+func (e *Ecosystem) Start(ctx context.Context, ws Workspace) (*EcosystemContainer, error) {
+	c, err := e.p.start(ctx, &ws)
+	if err != nil {
+		return nil, err
+	}
+	return &EcosystemContainer{c}, nil
+}
+
+// Close closes the plugin's containers, its session & its sandbox. Later calls fail with ErrClosed.
+func (e *Ecosystem) Close(ctx context.Context) error { return e.p.close(ctx) }
+
+// Platform is a loaded platform plugin: its sandbox & session.
+type Platform struct{ p *plugin }
+
+// LoadPlatform loads a platform plugin, as LoadEcosystem does an ecosystem plugin.
+func (h *Host) LoadPlatform(ctx context.Context, spec PluginSpec) (*Platform, error) {
+	p, err := h.load(ctx, spec, rolePlatform)
+	if err != nil {
+		return nil, err
+	}
+	return &Platform{p}, nil
+}
+
+// Name is the plugin's name.
+func (p *Platform) Name() string { return p.p.spec.Name }
+
+// Start starts a container of the plugin, without any workspace, & returns once it is running.
+func (p *Platform) Start(ctx context.Context) (*PlatformContainer, error) {
+	c, err := p.p.start(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &PlatformContainer{c}, nil
+}
+
+// Close closes the plugin's containers, its session & its sandbox. Later calls fail with ErrClosed.
+func (p *Platform) Close(ctx context.Context) error { return p.p.close(ctx) }

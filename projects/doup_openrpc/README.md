@@ -137,10 +137,44 @@ A loaded `*Document` is a normalized, typed view of the interface:
 - `doc.JSON()` is the document as compact JSON, with its members in the order written. It is what a component's
   `rpc.discover` returns.
 
+### Checking values against a method's schemas
+
+A loaded `*Method` checks JSON values against its schemas, eg: a peer's answer before decoding it into a Go type. Each
+returns every problem found, or nil when the value passes:
+
+- `m.CheckResult(value)` checks a result against the method's result schema. A result declared `type: "null"` accepts
+  only null. A notification has no result, so any value gets one problem saying so.
+- `m.CheckParam(name, value)` checks one param's value against its schema. An unknown param gets one problem.
+- `m.CheckParams(params)` checks a call's params as a whole: an object when passed by name (where `_meta` is ignored),
+  an array when passed by position, or nil for none. It reports required params that are missing, other params that
+  aren't the method's & params passed in a way the method's `paramStructure` doesn't allow. Each param's problems are at
+  pointers into `params`, eg: `/level`.
+
+```go
+var answer any
+dec := json.NewDecoder(bytes.NewReader(raw))
+dec.UseNumber()
+_ = dec.Decode(&answer)
+for _, p := range m.CheckResult(answer) { // or m.CheckResult(json.RawMessage(raw))
+	fmt.Println(p) // eg: `(value): "next" is required` or `/0/registry: got number, want null or string`
+}
+```
+
+A value is a decoded JSON value, made of `map[string]any`, `[]any`, `string`, `bool`, nil & numbers, which may be
+`json.Number` (as decoded with `UseNumber`), `float64` or any other Go int or float type. A `json.RawMessage` is decoded
+first. Any other Go type, eg: a struct, is a problem. Schemas are validated as JSON Schema draft 2020-12, with their
+`$ref`s resolved within the document, eg: `#/components/schemas/Dependency`, & are compiled once, on first use. Checking
+is safe for concurrent use.
+
+Each `Problem`'s `Pointer` is the JSON pointer of where it is in the value (empty for the value itself), & its `Line` &
+`Column` are 0. A missing required member is reported at the object that lacks it, naming the member, eg: `"next" is
+required` at the value's root. Where no branch of a `oneOf` or `anyOf` matches, branches that only fail because the
+value is of another type are left out, so a nullable object's problems are those of the object, not "want null".
+
 ## What comes next
 
-- **Done**: the Go library in this project, which loads documents, normalises `methods` to `exports` & checks every
-  rule, see [Loading a document from Go](#loading-a-document-from-go).
+- **Done**: the Go library in this project, which loads documents, normalises `methods` to `exports`, checks every rule
+  & checks values against a method's schemas, see [Loading a document from Go](#loading-a-document-from-go).
 - [`doup_bindgen`](../doup_bindgen/), which generates bindings for both sides of an interface from a document, using
   this library ([ADR-0008](../../docs/decisions/0008-generate-plugin-bindings-with-our-own-generator.md)).
 - The real documents for the proxy, ecosystem & platform plugin interfaces, written with the proxy & plugins.

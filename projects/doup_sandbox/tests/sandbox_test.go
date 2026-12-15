@@ -170,6 +170,7 @@ func TestIsolation(t *testing.T) {
 		assertAllFailed(t, runProbe(t, a, doupsandbox.Spec{}, "-connect", "1.1.1.1:443,8.8.8.8:53"))
 	})
 
+	// For a sandbox that isn't direct.
 	t.Run("Host unreachable", func(t *testing.T) {
 		assertAllFailed(t, runProbe(t, a, doupsandbox.Spec{}, "-connect", strings.Join(append(hostAddresses, bridge), ",")))
 	})
@@ -198,23 +199,78 @@ func TestIsolation(t *testing.T) {
 	})
 }
 
-// Scenario: "Offline sandbox".
+// Scenario: "Offline sandbox", created without the gateway & not direct.
 func TestOfflineSandbox(t *testing.T) {
 	rt := open(t, noReaper)
 	hostAddresses, bridge := hostServer(t)
 	gateway := startGateway(t, rt)
 	online := newSandbox(t, rt, gateway)
 	onlineNetwork, _ := online.GatewayNetwork()
+	_, directListener := startListener(t, newSandboxOf(t, rt, doupsandbox.SandboxSpec{Direct: true}), 8080)
 	offline := newSandbox(t, rt, nil)
 	_, ok := offline.GatewayNetwork()
 	assert.False(t, ok)
 
 	targets := append(
-		append([]string{"1.1.1.1:443", gatewayAlias + ":3128", net.JoinHostPort(onlineNetwork.Addr().String(), "3128")},
-			hostAddresses...),
+		append([]string{
+			"1.1.1.1:443",
+			gatewayAlias + ":3128",
+			net.JoinHostPort(onlineNetwork.Addr().String(), "3128"),
+			net.JoinHostPort(directListener.String(), "8080"),
+		}, hostAddresses...),
 		bridge,
 	)
 	assertAllFailed(t, runProbe(t, offline, doupsandbox.Spec{}, "-connect", strings.Join(targets, ",")))
+}
+
+func TestDirectSandbox(t *testing.T) {
+	rt := open(t, noReaper)
+	_, bridge := hostServer(t)
+	gateway := startGateway(t, rt)
+	direct := newSandboxOf(t, rt, doupsandbox.SandboxSpec{Direct: true})
+	b := newSandbox(t, rt, gateway)
+	bNetwork, _ := b.GatewayNetwork()
+	_, bListener := startListener(t, b, 8080)
+	otherDirect := newSandboxOf(t, rt, doupsandbox.SandboxSpec{Direct: true})
+	_, otherDirectListener := startListener(t, otherDirect, 8080)
+
+	t.Run("Direct sandbox reaches the network", func(t *testing.T) {
+		_, ok := direct.GatewayNetwork()
+		assert.False(t, ok, "a direct sandbox has no gateway network")
+		report := runProbe(t, direct, doupsandbox.Spec{}, "-connect", bridge)
+		assert.Equal(t, "ok", report.Attempts["connect "+bridge])
+	})
+
+	t.Run("Direct sandbox stays apart", func(t *testing.T) {
+		report := runProbe(t, direct, doupsandbox.Spec{}, "-connect", strings.Join([]string{
+			net.JoinHostPort(bListener.String(), "8080"),
+			net.JoinHostPort(bNetwork.Addr().String(), "3128"),
+			gatewayAlias + ":3128",
+			net.JoinHostPort(otherDirectListener.String(), "8080"),
+		}, ","))
+		assertAllFailed(t, report)
+		// While they're reachable from their own sandboxes.
+		target := net.JoinHostPort(otherDirectListener.String(), "8080")
+		report = runProbe(t, otherDirect, doupsandbox.Spec{}, "-connect", target)
+		assert.Equal(t, "ok", report.Attempts["connect "+target])
+	})
+
+	t.Run("Capabilities still dropped", func(t *testing.T) {
+		report := runProbe(t, direct, doupsandbox.Spec{})
+		assert.Equal(t, 0, report.EUID)
+		assert.Equal(t, "0000000000000000", report.Capabilities)
+	})
+}
+
+// Scenario: "Direct with the gateway".
+func TestDirectWithTheGateway(t *testing.T) {
+	rt := open(t, noReaper)
+	gateway := startGateway(t, rt)
+	_, err := rt.NewSandbox(timeout(t, time.Minute), doupsandbox.SandboxSpec{Gateway: gateway, Direct: true})
+	var invalid *doupsandbox.InvalidSpecError
+	require.ErrorAs(t, err, &invalid)
+	_, networks := leftovers(t, rt.Session())
+	assert.Empty(t, networks)
 }
 
 // Scenario: "Close with a running process".

@@ -52,7 +52,8 @@ plugin, err := sandbox.Start(ctx, doupsandbox.Spec{
 	Env:   []string{"HTTPS_PROXY=http://doup-proxy:3128", "SSL_CERT_FILE=/etc/doup/ca.pem"},
 	Files: []doupsandbox.File{{Path: "/etc/doup/ca.pem", Content: caCertPEM}},
 })
-// plugin.Stdin() & plugin.Stdout(); its stderr goes to Spec.Output. plugin.Wait, plugin.Done & plugin.Stop.
+// plugin.Stdin() & plugin.Stdout(); its stderr goes to Spec.Output. plugin.Wait, plugin.Done, plugin.Finished &
+// plugin.Stop.
 
 // A tool the plugin asked for: run to completion, in the plugin's sandbox.
 result, err := sandbox.Run(ctx, doupsandbox.Spec{
@@ -101,9 +102,11 @@ A description is checked before anything is pulled or created, failing with an `
   returned.
 - **`Sandbox.Start`** (& `StartGateway`) returns once the container is running, with its stdin & stdout attached: ctx
   only bounds starting it. Its stdout **must be read**, or it blocks once it has written enough & isn't removed once it
-  exits. `Wait` gives its exit code, `Done` is closed once it exits. `Stop` closes its stdin, gives it 5 seconds to
-  exit, kills it if it hasn't & removes it. A process that exits on its own is removed once its stdout has been read to
-  the end.
+  exits. `Wait` gives its exit code, `Done` is closed once it exits. `Finished` is closed once it has exited _and_ its
+  output has ended: every line of its stderr, a last one without a newline included, has gone to `Output`, & its stdout
+  has ended. Wait on `Finished` rather than `Done` to report what a process wrote before it died. `Stop` closes its
+  stdin, gives it 5 seconds to exit, kills it if it hasn't & removes it. A process that exits on its own is removed once
+  its stdout has been read to the end.
 
 Images are pulled once, even when many calls want the same image at once. Credentials come from the docker config like
 the docker CLI's (`auths`, `credsStore` & `credHelpers`, ie: `docker login` & credential helpers), a registry without
@@ -126,12 +129,21 @@ on it: its containers can't reach the outside network, the host's services or an
 the gateway has the gateway joined to it (under its alias) before `NewSandbox` returns, & that's the only thing its
 containers can reach, & only at its address on their own sandbox. Without a gateway it's offline.
 
-The **gateway** is on the daemon's default network too, its route out. A runtime has at most one (`ErrGatewayStarted`).
-`GatewayNetwork` is its address on a sandbox with the network's prefix: every container in the sandbox has an address
-inside it, & the daemon never hands out overlapping prefixes, as the proxy's sessions require.
+A **direct** sandbox (`SandboxSpec{Direct: true}`) has a route of its own to the outside network instead, & no gateway
+(`GatewayNetwork` reports none): a bridge network that isn't internal & keeps the daemon's default gateway mode (`nat`),
+so its containers reach the network (& the host) through the host. It's for when there's no proxy, eg: a bot admin
+turned it off. It still has no route to any other sandbox, direct or not, but that relies on the daemon's own rules
+between bridge networks. Hardening, labels & cleanup are the same as any sandbox's. `Direct` with a `Gateway` is an
+`*InvalidSpecError`, & nothing is created.
+
+The **gateway** is on the daemon's default network too, its route out, & the only container with one apart from those in
+direct sandboxes. A runtime has at most one (`ErrGatewayStarted`). `GatewayNetwork` is its address on a sandbox with the
+network's prefix: every container in the sandbox has an address inside it, & the daemon never hands out overlapping
+prefixes, as the proxy's sessions require.
 
 `Sandbox.Close` kills the sandbox's containers (their calls fail, `Wait` with `ErrClosed`), detaches the gateway (which
-keeps running for the other sandboxes) & removes the network.
+keeps running for the other sandboxes) & removes the network. A gateway that has exited has nothing to detach, so
+failing to detach it isn't an error.
 
 Docker's default address pools hold about 31 networks, so a run with more sandboxes than that open at once fails to
 create one. Close each sandbox once its plugin is done, or give the daemon more (smaller) pools with
@@ -236,7 +248,8 @@ pull `busybox:stable` & the reaper's image, & check every test leaves nothing be
 [`tests/probe`](./tests/probe/main.go), a static program put into containers as a `File`, which reports its uid &
 capabilities & whether a raw socket, adding an address or route & TCP connections work. The reaper's test SIGKILLs a
 helper process (the test binary, see `TestMain`) & waits for Ryuk to remove what it left. The isolation tests run an
-HTTP server on every interface of the host, to prove the gateway can reach it & sandboxes can't.
+HTTP server on every interface of the host, to prove the gateway & direct sandboxes can reach it & other sandboxes
+can't.
 
 `tests/proxy_e2e_test.go` is [ADR-0006](../../docs/decisions/0006-share-one-proxy-across-plugins.md)'s end to end test:
 the real proxy image (`task build:doup_proxy:image`, which `task test:integration` runs first) as the gateway, with a

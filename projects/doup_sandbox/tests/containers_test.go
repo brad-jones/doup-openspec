@@ -178,6 +178,38 @@ func TestProcesses(t *testing.T) {
 		assert.Equal(t, 2, code)
 	})
 
+	t.Run("Last line delivered", func(t *testing.T) {
+		var mu sync.Mutex
+		var lines []string
+		process, err := sandbox.Start(timeout(t, time.Minute), doupsandbox.Spec{
+			Image: image, Command: []string{"sh", "-c", "printf fatal >&2; exit 3"},
+			Output: func(_ doupsandbox.Stream, line string) {
+				mu.Lock()
+				defer mu.Unlock()
+				lines = append(lines, line)
+			},
+		})
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, process.Stop(context.Background())) })
+		go func() { _, _ = io.Copy(io.Discard, process.Stdout()) }()
+		select {
+		case <-process.Finished():
+		case <-time.After(time.Minute):
+			t.Fatal("the process never finished")
+		}
+		mu.Lock()
+		assert.Equal(t, []string{"fatal"}, lines)
+		mu.Unlock()
+		select {
+		case <-process.Done():
+		default:
+			t.Fatal("finished before its exit code was known")
+		}
+		code, err := process.Wait(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, 3, code)
+	})
+
 	t.Run("Stderr goes to Output", func(t *testing.T) {
 		lines := make(chan string, 1)
 		process, err := sandbox.Start(timeout(t, time.Minute), doupsandbox.Spec{

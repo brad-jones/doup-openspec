@@ -245,3 +245,68 @@ func TestLoadEnvOverridesOneFieldOfAnExistingRepo(t *testing.T) {
 	assert.Equal(t, &doupconfig.HTTPSAuth{User: "u", Pass: "from-env"}, loaded.Merged.Repos[0].Auth.HTTPS)
 	assert.Equal(t, "from-file", loaded.File.Repos[0].Auth.HTTPS.Pass)
 }
+
+// The scenarios of the "Plugin config" & "Shared plugin config" requirements, loading a repo's config file.
+func TestLoadRepoWith(t *testing.T) {
+	load := func(t *testing.T, config string, kvs ...string) (*doupconfig.Loaded[repo], error) {
+		t.Helper()
+		dir := t.TempDir()
+		write(t, dir, "doup.yaml", config)
+		return doupconfig.Load[repo](doupconfig.WithStartDir(dir), doupconfig.WithEnvScope(doupconfig.RepoEnvPrefix(0)),
+			doupconfig.WithEnviron(env(kvs...)))
+	}
+
+	t.Run("Scalar plugin config", func(t *testing.T) {
+		loaded, err := load(t, "platform: { use: github }\n"+
+			"ecosystems: [{ use: bun, with: { repository: acme/app, retries: 3, draft: true } }]\n")
+		require.NoError(t, err)
+		want := map[string]any{"repository": "acme/app", "retries": float64(3), "draft": true}
+		assert.Equal(t, want, loaded.File.Ecosystems[0].With)
+		assert.Equal(t, want, loaded.Merged.Ecosystems[0].With)
+	})
+
+	for name, tc := range map[string]struct{ with, pointer string }{
+		"Nested plugin config": {"{ registries: [{ url: 'https://x' }] }", "/ecosystems/0/with/registries"},
+		"Null value":           {"{ token: null }", "/ecosystems/0/with/token"},
+		"Key not snake_case":   {"{ gitHubToken: a }", "/ecosystems/0/with/gitHubToken"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := load(t, "platform: { use: github }\necosystems: [{ use: bun, with: "+tc.with+" }]\n")
+			var schemaErr *doupconfig.SchemaError
+			require.ErrorAs(t, err, &schemaErr)
+			assert.Equal(t, tc.pointer, schemaErr.Pointer)
+			assert.NotContains(t, err.Error(), "https://x", "the value is never in the error")
+		})
+	}
+
+	t.Run("Shared key applied", func(t *testing.T) {
+		loaded, err := load(t, "with: { github_token: a }\nplatform: { use: github }\necosystems: [{ use: bun }]\n")
+		require.NoError(t, err)
+		assert.Equal(t, map[string]any{"github_token": "a"}, loaded.Merged.Platform.With)
+		assert.Equal(t, map[string]any{"github_token": "a"}, loaded.Merged.Ecosystems[0].With)
+		assert.Nil(t, loaded.File.Platform.With, "the file is left as written")
+	})
+
+	t.Run("Shallow merge", func(t *testing.T) {
+		loaded, err := load(t, "with: { retries: 1, draft: true }\nplatform: { use: github }\n"+
+			"ecosystems: [{ use: bun, with: { retries: 3 } }]\n")
+		require.NoError(t, err)
+		assert.Equal(t, map[string]any{"retries": float64(3), "draft": true}, loaded.Merged.Ecosystems[0].With)
+		assert.Equal(t, map[string]any{"retries": float64(1), "draft": true}, loaded.Merged.Platform.With)
+	})
+
+	t.Run("env overrides", func(t *testing.T) {
+		loaded, err := load(t, "with: { retries: 1 }\nplatform: { use: github }\n"+
+			"ecosystems: [{ use: bun, with: { retries: 3 } }]\n",
+			"DOUP_REPO_WITH__DRAFT", "true", "DOUP_REPO_0_ECOSYSTEMS__0__WITH__RETRIES", "5")
+		require.NoError(t, err)
+		assert.Equal(t, map[string]any{"retries": "5", "draft": "true"}, loaded.Merged.Ecosystems[0].With)
+		assert.Equal(t, map[string]any{"retries": float64(1), "draft": "true"}, loaded.Merged.Platform.With)
+
+		_, err = load(t, "platform: { use: github }\necosystems: [{ use: bun }]\n",
+			"DOUP_REPO_ECOSYSTEMS__0__WITH__OPTS__A", "x")
+		var schemaErr *doupconfig.SchemaError
+		require.ErrorAs(t, err, &schemaErr)
+		assert.Equal(t, "/ecosystems/0/with/opts", schemaErr.Pointer)
+	})
+}

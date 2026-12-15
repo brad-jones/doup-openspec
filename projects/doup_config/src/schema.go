@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"math/big"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -41,8 +43,16 @@ func validateSchema(schema *jsonschema.Schema, value any) error {
 	}
 	// Descend while there is a single cause, stopping at a branch (eg: a failed oneOf), which is where the violation
 	// is best described from.
+	var ancestors []*jsonschema.ValidationError
 	for len(invalid.Causes) == 1 {
+		if _, ok := invalid.ErrorKind.(*kind.PropertyNames); ok {
+			break
+		}
+		ancestors = append(ancestors, invalid)
 		invalid = invalid.Causes[0]
+	}
+	if key, ok := invalid.ErrorKind.(*kind.PropertyNames); ok {
+		return propertyNameError(value, invalid, key, ancestors)
 	}
 	pointer := joinPointer(invalid.InstanceLocation)
 	// An unknown key is reported at the key, which is the config's own text & never a value.
@@ -52,10 +62,83 @@ func validateSchema(schema *jsonschema.Schema, value any) error {
 	return &SchemaError{Pointer: pointer, Message: maskedMessage(invalid.ErrorKind)}
 }
 
+// propertyNameError reports a key failing `propertyNames` at the key, which is the config's own text & never a value.
+// jsonschema shares the object's location with later siblings rather than copying it, so it may have been overwritten,
+// though never its length. The nearest ancestor's location was copied, so it is a true prefix, & the object is the
+// first one at the right depth below it that has the key.
+func propertyNameError(
+	value any, invalid *jsonschema.ValidationError, key *kind.PropertyNames, ancestors []*jsonschema.ValidationError,
+) *SchemaError {
+	var prefix []string
+	if len(ancestors) > 0 {
+		prefix = ancestors[len(ancestors)-1].InstanceLocation
+	}
+	location := prefix
+	if node, ok := lookupValue(value, prefix); ok {
+		if suffix, ok := findObjectWithKey(node, len(invalid.InstanceLocation)-len(prefix), key.Property); ok {
+			location = append(slices.Clone(prefix), suffix...)
+		}
+	}
+	message := maskedMessage(key)
+	if len(invalid.Causes) == 1 {
+		message = strings.Replace(maskedMessage(invalid.Causes[0].ErrorKind), "value", "key", 1)
+	}
+	return &SchemaError{Pointer: joinPointer(location) + "/" + escapePointer(key.Property), Message: message}
+}
+
+// lookupValue returns what is at path in a generic value.
+func lookupValue(value any, path []string) (any, bool) {
+	for _, segment := range path {
+		switch node := value.(type) {
+		case map[string]any:
+			item, ok := node[segment]
+			if !ok {
+				return nil, false
+			}
+			value = item
+		case []any:
+			i, err := strconv.Atoi(segment)
+			if err != nil || i < 0 || i >= len(node) {
+				return nil, false
+			}
+			value = node[i]
+		default:
+			return nil, false
+		}
+	}
+	return value, true
+}
+
+// findObjectWithKey returns the path of the first object depth levels below node that has key, in key & index order.
+func findObjectWithKey(node any, depth int, key string) ([]string, bool) {
+	if depth <= 0 {
+		object, ok := node.(map[string]any)
+		if _, has := object[key]; ok && has {
+			return nil, true
+		}
+		return nil, false
+	}
+	switch node := node.(type) {
+	case map[string]any:
+		for _, name := range slices.Sorted(maps.Keys(node)) {
+			if path, ok := findObjectWithKey(node[name], depth-1, key); ok {
+				return append([]string{name}, path...), true
+			}
+		}
+	case []any:
+		for i, item := range node {
+			if path, ok := findObjectWithKey(item, depth-1, key); ok {
+				return append([]string{strconv.Itoa(i)}, path...), true
+			}
+		}
+	}
+	return nil, false
+}
+
 // maskedMessage describes a violation in terms of what the schema wants, never what the value is.
 func maskedMessage(k jsonschema.ErrorKind) string {
 	switch k := k.(type) {
-	case *kind.Group, *kind.Schema:
+	case *kind.Group, *kind.Schema, *kind.Reference:
 		return "value is invalid"
 	case *kind.OneOf:
 		if len(k.Subschemas) > 1 {

@@ -116,7 +116,13 @@ func timeout(t *testing.T, d time.Duration) context.Context {
 // newSandbox is a sandbox closed once the test is done.
 func newSandbox(t *testing.T, rt *doupsandbox.Runtime, gateway *doupsandbox.Gateway) *doupsandbox.Sandbox {
 	t.Helper()
-	sandbox, err := rt.NewSandbox(timeout(t, time.Minute), doupsandbox.SandboxSpec{Gateway: gateway})
+	return newSandboxOf(t, rt, doupsandbox.SandboxSpec{Gateway: gateway})
+}
+
+// newSandboxOf is a sandbox as spec says, closed once the test is done.
+func newSandboxOf(t *testing.T, rt *doupsandbox.Runtime, spec doupsandbox.SandboxSpec) *doupsandbox.Sandbox {
+	t.Helper()
+	sandbox, err := rt.NewSandbox(timeout(t, time.Minute), spec)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sandbox.Close(context.Background())) })
 	return sandbox

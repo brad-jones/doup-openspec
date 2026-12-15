@@ -76,6 +76,30 @@ func replaceSecretRefs(value any, pointer string, replace func(name, pointer str
 	})
 }
 
+// SecretRefNames returns the NAME of every `${secret:NAME}` reference in every string of value, sorted & without
+// duplicates. value is a generic value, as a config holds, eg: a plugin's With. An escaped `$${secret:` is not a
+// reference, & a malformed reference (which loading rejects) ends the search of its string. value is never changed.
+func SecretRefNames(value any) []string {
+	seen := map[string]bool{}
+	_, _ = walkStrings(cloneValue(value), "", func(text, _ string) (string, *interpolationProblem) {
+		_, _ = renderSecrets(text, func(name string) (string, error) {
+			seen[name] = true
+			return "", nil
+		})
+		return text, nil
+	})
+	return slices.Sorted(maps.Keys(seen))
+}
+
+// ReplaceSecretRefs returns a deep copy of value with every `${secret:NAME}` reference in every string replaced by
+// what replace returns for its NAME, & every escaped `$${secret:` turned into a literal `${secret:`. value is a
+// generic value, as a config holds, eg: a plugin's With, & is never changed, so it is safe to call concurrently on
+// the same value. An error from replace is returned as is, a malformed reference is an InvalidInterpolationError with
+// a JSON pointer relative to value.
+func ReplaceSecretRefs(value any, replace func(name string) (string, error)) (any, error) {
+	return replaceSecretRefs(cloneValue(value), "", func(name, _ string) (string, error) { return replace(name) })
+}
+
 // checkSecretRefs checks every `${secret:NAME}` reference in value is well formed, without replacing any of them.
 func checkSecretRefs(value any, pointer string) error {
 	_, err := replaceSecretRefs(cloneValue(value), pointer, func(string, string) (string, error) { return "", nil })

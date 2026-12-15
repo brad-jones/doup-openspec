@@ -7,19 +7,22 @@ import (
 	"strings"
 )
 
-// Problem is one reason a document is invalid.
+// Problem is one reason a document is invalid, or one reason a value fails a method's schema (see Method.CheckParam).
 type Problem struct {
 	// Pointer is the JSON pointer of the value the problem concerns, eg: `/exports/1/name`. Empty for the whole
-	// document.
+	// document, or the whole value checked.
 	Pointer string
 	// Line & Column locate the value in the file, both from 1. A problem about a member that is missing, eg:
-	// `/info/title`, is located at its nearest existing parent.
+	// `/info/title`, is located at its nearest existing parent. Both are 0 for a problem with a checked value.
 	Line, Column int
-	// Message says which rule the document breaks.
+	// Message says which rule the document, or the value, breaks.
 	Message string
 }
 
 func (p Problem) String() string {
+	if p.Line == 0 {
+		return fmt.Sprintf("%s: %s", cmp.Or(p.Pointer, "(value)"), p.Message)
+	}
 	return fmt.Sprintf("%d:%d: %s: %s", p.Line, p.Column, displayPointer(p.Pointer), p.Message)
 }
 

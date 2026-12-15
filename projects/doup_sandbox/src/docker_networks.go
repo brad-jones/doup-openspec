@@ -15,24 +15,33 @@ type dockerNetwork string
 
 func (n dockerNetwork) name() string { return string(n) }
 
-// newNetwork creates an internal bridge network with isolated gateways: no route out, & the host has no address on
-// it, so its containers can't reach the host's services either.
-func (s *dockerStrategy) newNetwork(ctx context.Context) (network, error) {
+// newNetwork creates a sandbox's network, see networkCreateOptions.
+func (s *dockerStrategy) newNetwork(ctx context.Context, direct bool) (network, error) {
 	s.startReaper()
 	name := "doup-" + randomHex(6)
-	_, err := s.client.NetworkCreate(ctx, name, client.NetworkCreateOptions{
+	if _, err := s.client.NetworkCreate(ctx, name, networkCreateOptions(s.sess, direct)); err != nil {
+		return nil, fmt.Errorf("create a sandbox's network: %w", err)
+	}
+	return dockerNetwork(name), nil
+}
+
+// networkCreateOptions is a bridge network of session's. It's internal with isolated gateways, so it has no route
+// out & the host has no address on it (its containers can't reach the host's services either), unless direct: then
+// it isn't internal & keeps the daemon's default gateway mode (nat), its route out through the host. Docker's rules
+// between bridge networks keep either kind apart from every other network.
+func networkCreateOptions(session string, direct bool) client.NetworkCreateOptions {
+	if direct {
+		return client.NetworkCreateOptions{Driver: "bridge", Labels: labels(session, roleSandbox)}
+	}
+	return client.NetworkCreateOptions{
 		Driver:   "bridge",
 		Internal: true,
-		Labels:   labels(s.sess, roleSandbox),
+		Labels:   labels(session, roleSandbox),
 		Options: map[string]string{
 			"com.docker.network.bridge.gateway_mode_ipv4": "isolated",
 			"com.docker.network.bridge.gateway_mode_ipv6": "isolated",
 		},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("create a sandbox's network: %w", err)
 	}
-	return dockerNetwork(name), nil
 }
 
 // join connects the running gateway to n under alias, & returns its address on n with n's prefix.

@@ -23,6 +23,7 @@ type Document struct {
 	json             []byte
 	t                *tree
 	schemas          map[string]*Schema
+	checker          *checker
 }
 
 // Info is the document's Info Object.
@@ -245,7 +246,7 @@ func (m *OrderedMap[V]) All() iter.Seq2[string, V] {
 
 // newDocument builds the normalized view of a document that has passed every check.
 func newDocument(t *tree, r *resolver, name string) *Document {
-	d := &Document{Name: name, t: t, schemas: map[string]*Schema{}}
+	d := &Document{Name: name, t: t, schemas: map[string]*Schema{}, checker: &checker{}}
 	root, _ := t.value.(map[string]any)
 	d.OpenRPC, _ = root["openrpc"].(string)
 

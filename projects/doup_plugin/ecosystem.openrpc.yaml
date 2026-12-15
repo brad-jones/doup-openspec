@@ -1,0 +1,628 @@
+# yaml-language-server: $schema=../doup_openrpc/spec.schema.json
+openrpc: "2.0.0-rc1"
+info:
+  title: doup ecosystem plugin
+  version: 0.1.0
+  description: |
+    The interface of a doup ecosystem plugin: a plugin that knows a package
+    ecosystem, eg: cargo or npm. It discovers the dependencies of a workspace,
+    looks up their new versions & release notes, & applies updates, running
+    tools through the host when it needs to.
+
+    The plugin runs in its own container, started by the doup host on one
+    workspace, mounted at `/workspace`. The host calls the plugin's exports & the
+    plugin calls the host's imports, over the container's standard input &
+    output. The plugin writes nothing but messages to its standard output, its
+    diagnostics go to its standard error, & it exits once its standard input
+    closes.
+
+    The plugin is configured by the env vars its container starts with, one per
+    entry of its config, named after the entry's key upper-cased, eg:
+    `github_token` as `GITHUB_TOKEN`. A string is given as is, a number as its
+    decimal digits & a boolean as `true` or `false`. The config has the repo
+    config's shared config merged in & the container has the usual env vars too,
+    so a plugin ignores any var it doesn't know. A plugin that can't use its
+    config either writes why to its standard error & exits non-zero, or fails
+    its calls with an `InvalidConfig` error.
+
+    Every error a plugin declares carries `data: { causes: [string] }`, the
+    messages of the error's causes, outermost first. Its own message only
+    describes its own context, eg: "failed to read Cargo.toml".
+  license:
+    name: MIT
+    url: https://opensource.org/license/mit
+
+protocol:
+  transport: stdio
+  framing: content-length
+  serialization: json
+
+# Implemented by the plugin, called by the host.
+exports:
+  - name: discoverDeps
+    summary: Discovers the workspace's dependencies.
+    description: |
+      Returns every dependency of the workspace mounted at `/workspace`. A
+      dependency that occurs in many manifests, eg: in a monorepo, is returned
+      once, with an occurrence per manifest.
+    tags:
+      - $ref: "#/components/tags/Plugin"
+    paramStructure: by-name
+    params: []
+    result:
+      name: dependencies
+      description: Every dependency found in the workspace.
+      schema:
+        type: array
+        items:
+          $ref: "#/components/schemas/Dependency"
+    errors: &pluginErrors
+      - $ref: "#/components/errors/InvalidConfig"
+      - $ref: "#/components/errors/InvalidInput"
+      - $ref: "#/components/errors/InvalidWorkspace"
+      - $ref: "#/components/errors/NotFound"
+      - $ref: "#/components/errors/Http"
+      - $ref: "#/components/errors/InvalidResponse"
+      - $ref: "#/components/errors/Io"
+      - $ref: "#/components/errors/Container"
+      - $ref: "#/components/errors/Unsupported"
+      - $ref: "#/components/errors/Other"
+    examples:
+      - name: discoverDepsExample
+        description: A workspace whose two manifests both depend on serde.
+        params: []
+        result:
+          name: dependencies
+          value:
+            - name: serde
+              registry: null
+              occurrences:
+                - manifestPath: a/Cargo.toml
+                  lockPath: Cargo.lock
+                  currentVersion: ^1.0.100
+                  lockedVersion: 1.0.100
+                - manifestPath: b/Cargo.toml
+                  lockPath: Cargo.lock
+                  currentVersion: ^1.0.99
+                  lockedVersion: 1.0.100
+              currentVersion: 1.0.100
+
+  - name: lookupVersions
+    summary: Looks up a dependency's new versions.
+    description: |
+      Returns the dependency's next version, which satisfies the constraints its
+      manifests declare, & its latest version, which ignores them, when that
+      differs. Returns null when the dependency is already up to date.
+    tags:
+      - $ref: "#/components/tags/Plugin"
+    paramStructure: by-name
+    params:
+      - name: dependency
+        description: A dependency, as `discoverDeps` returned it.
+        required: true
+        schema:
+          $ref: "#/components/schemas/Dependency"
+    result:
+      name: versions
+      description: The dependency's new versions, or null when it is up to date.
+      schema:
+        oneOf:
+          - $ref: "#/components/schemas/Versions"
+          - type: "null"
+    errors: *pluginErrors
+    examples:
+      - name: lookupVersionsExample
+        description: A dependency declared as `^1.2.3`, with `1.4.0` & `2.0.0` published.
+        params:
+          - name: dependency
+            value:
+              name: left-pad
+              registry: null
+              occurrences:
+                - manifestPath: apps/web/package.json
+                  lockPath: apps/web/package-lock.json
+                  currentVersion: ^1.2.3
+                  lockedVersion: 1.2.5
+              currentVersion: 1.2.5
+        result:
+          name: versions
+          value:
+            next: 1.4.0
+            latest: 2.0.0
+
+  - name: fetchReleaseNotes
+    summary: Fetches a dependency's release notes.
+    description: |
+      Returns a note for every version after the dependency's current version,
+      up to & including `to`.
+    tags:
+      - $ref: "#/components/tags/Plugin"
+    paramStructure: by-name
+    params:
+      - name: dependency
+        description: A dependency, as `discoverDeps` returned it.
+        required: true
+        schema:
+          $ref: "#/components/schemas/Dependency"
+      - name: to
+        description: The version to fetch notes up to, `versions.latest` when `lookupVersions` returned one, else `versions.next`.
+        required: true
+        schema:
+          type: string
+    result:
+      name: releaseNotes
+      description: A note per version.
+      schema:
+        type: array
+        items:
+          $ref: "#/components/schemas/ReleaseNote"
+    errors: *pluginErrors
+    examples:
+      - name: fetchReleaseNotesExample
+        description: Notes for `1.3.0` & `1.4.0` of a dependency at `1.2.3`.
+        params:
+          - name: dependency
+            value:
+              name: serde
+              registry: null
+              occurrences:
+                - manifestPath: Cargo.toml
+                  lockPath: Cargo.lock
+                  currentVersion: "1.2.3"
+                  lockedVersion: 1.2.3
+              currentVersion: 1.2.3
+          - name: to
+            value: 1.4.0
+        result:
+          name: releaseNotes
+          value:
+            - version: 1.3.0
+              url: https://github.com/serde-rs/serde/releases/tag/v1.3.0
+              body: "- Added `#[serde(flatten)]` to enums."
+            - version: 1.4.0
+              url: https://github.com/serde-rs/serde/releases/tag/v1.4.0
+              body: "- Faster deserialization of maps."
+
+  - name: applyUpdates
+    summary: Updates a dependency in the workspace.
+    description: |
+      Updates every occurrence of the dependency in the workspace to `to`, by
+      editing its manifests & lock files in place. The host then commits
+      whatever changed.
+
+      The plugin is started on a fresh, writable worktree mounted at
+      `/workspace`, & given an empty, writable `/container-init` dir, scratch
+      space for files to mount into the tools it runs. This is the only method
+      that may call `host.run`.
+    tags:
+      - $ref: "#/components/tags/Plugin"
+    paramStructure: by-name
+    params:
+      - name: dependency
+        description: A dependency, as `discoverDeps` returned it.
+        required: true
+        schema:
+          $ref: "#/components/schemas/Dependency"
+      - name: to
+        description: The version to update to, `versions.next` or `versions.latest` as `lookupVersions` returned them.
+        required: true
+        schema:
+          type: string
+    result:
+      name: updated
+      description: Always null.
+      schema:
+        type: "null"
+    errors: *pluginErrors
+    examples:
+      - name: applyUpdatesExample
+        description: Updates serde to `1.4.0`.
+        params:
+          - name: dependency
+            value:
+              name: serde
+              registry: null
+              occurrences:
+                - manifestPath: Cargo.toml
+                  lockPath: Cargo.lock
+                  currentVersion: "1.2.3"
+                  lockedVersion: 1.2.3
+              currentVersion: 1.2.3
+          - name: to
+            value: 1.4.0
+        result:
+          name: updated
+          value: null
+
+  - name: rpc.discover
+    summary: Returns this document.
+    paramStructure: by-name
+    params: []
+    result:
+      name: document
+      schema:
+        $ref: https://raw.githubusercontent.com/brad-jones/doup-openspec/refs/heads/master/projects/doup_openrpc/spec.schema.json
+    examples:
+      - name: discover
+        description: Returns this document, abbreviated here.
+        params: []
+        result:
+          name: document
+          value:
+            openrpc: "2.0.0-rc1"
+            info:
+              title: doup ecosystem plugin
+              version: 0.1.0
+            protocol:
+              transport: stdio
+              framing: content-length
+              serialization: json
+            exports: []
+
+# Implemented by the host, called by the plugin.
+imports:
+  - name: host.version
+    summary: Returns the host's version.
+    tags:
+      - $ref: "#/components/tags/Host"
+    paramStructure: by-name
+    params: []
+    result:
+      name: version
+      description: The version of the doup host running the plugin.
+      schema:
+        type: string
+    examples:
+      - name: hostVersionExample
+        description: Asks the host for its version.
+        params: []
+        result:
+          name: version
+          value: 1.2.3
+
+  - name: host.log
+    summary: Logs one of the plugin's diagnostics through the host.
+    description: |
+      A notification. A record sent while handling a call carries that call's
+      trace context in `_meta`, so the host logs it within the call's span.
+    tags:
+      - $ref: "#/components/tags/Host"
+    paramStructure: by-name
+    params:
+      - name: level
+        required: true
+        schema:
+          enum: [debug, info, warn, error]
+      - name: message
+        required: true
+        schema:
+          type: string
+      - name: attributes
+        description: Structured attributes of the log record.
+        schema:
+          type: object
+    examples:
+      - name: hostLogExample
+        description: Logs that a manifest couldn't be parsed.
+        params:
+          - name: level
+            value: warn
+          - name: message
+            value: skipping a manifest that can't be parsed
+          - name: attributes
+            value:
+              manifest: Cargo.toml
+
+  - name: host.run
+    summary: Runs a tool container to completion.
+    description: |
+      Runs a short lived tool container, managed by the host, to completion &
+      returns its output. So a plugin can lean on real tooling, eg: `cargo
+      update`, rather than re-implementing it. Only a plugin handling
+      `applyUpdates` may call it: every other call fails with `RunNotPermitted`.
+      A tool still running when that `applyUpdates` call ends is killed.
+
+      The tool runs as the workspace's owner, so `HOME` may not be writable, with
+      no Linux capabilities, & gets three dirs:
+
+      - `/workspace`: the plugin's workspace, writable.
+      - `/container-init`: the plugin's `/container-init`, read-only. Write
+        scripts & config there first, so they don't end up in the workspace,
+        & run scripts through an interpreter, eg: `sh /container-init/run.sh`.
+      - `/container-cache`: writable & shared by every tool of the plugin, but
+        not by the plugin itself. Point a tool's cache at it, eg: `CARGO_HOME`.
+        It is only an optimisation: it may be empty at any time, & tools may
+        use it at once.
+
+      The tool runs in the plugin's sandbox, with the plugin's network. Unless
+      the plugin has none, it reaches everything through the host's proxy, with
+      the plugin's rules & secrets, so the plugin's placeholders work in the tool
+      too. `HTTP_PROXY`, `HTTPS_PROXY`, `http_proxy` & `https_proxy` point at it,
+      with an empty `NO_PROXY` & `no_proxy`. The proxy intercepts HTTPS with its
+      own CA, at `/etc/doup/ca.pem`, which `SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`,
+      `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO` & `REQUESTS_CA_BUNDLE` point at. A
+      request's `env` can't override them. Point a tool with a setting of its own
+      at the CA too, eg: `CARGO_HTTP_CAINFO`. None of this applies when the bot
+      admin disabled the proxy: the tool then reaches the network directly.
+    tags:
+      - $ref: "#/components/tags/Host"
+    paramStructure: by-name
+    params:
+      - name: request
+        required: true
+        schema:
+          $ref: "#/components/schemas/RunRequest"
+    result:
+      name: output
+      description: The tool's output, once it exited successfully.
+      schema:
+        $ref: "#/components/schemas/RunOutput"
+    errors:
+      - $ref: "#/components/errors/RunNotPermitted"
+      - $ref: "#/components/errors/RunInvalidRequest"
+      - $ref: "#/components/errors/RunFailed"
+      - $ref: "#/components/errors/RunExited"
+    examples:
+      - name: hostRunExample
+        description: Runs `cargo update` for serde.
+        params:
+          - name: request
+            value:
+              image: docker.io/library/rust:slim
+              command: [cargo, update, --package, serde]
+              env:
+                CARGO_HOME: /container-cache/cargo
+        result:
+          name: output
+          value:
+            stdout: ""
+            stderr: "    Updating crates.io index\n    Updating serde v1.2.3 -> v1.4.0\n"
+
+components:
+  schemas:
+    Dependency:
+      description: |
+        A dependency of the workspace. It is identified by its name & registry
+        together, so the same name from two registries is two dependencies.
+      type: object
+      required: [name, registry, occurrences, currentVersion]
+      properties:
+        name:
+          description: "The name of the dependency, unique within its registry, eg: `@types/node`."
+          type: string
+        registry:
+          description: |
+            The registry the dependency is resolved from, opaque to the host &
+            defined by the ecosystem, eg: the index URL of an alternate cargo
+            registry. Null for the ecosystem's default registry.
+          type: [string, "null"]
+        occurrences:
+          description: |
+            Where the dependency occurs. A dependency may occur many times, eg: a
+            monorepo with many manifests that all depend on it.
+          type: array
+          items:
+            $ref: "#/components/schemas/Occurrence"
+        currentVersion:
+          description: |
+            The canonical current version of the dependency, a plain version
+            without constraints, eg: `1.2.3`. Usually the lowest locked version
+            of its occurrences, else the lowest declared version. The host only
+            uses it to identify & display the dependency, eg: in a commit
+            message "bump serde from 1.2.3 to 1.4.0".
+          type: string
+    Occurrence:
+      description: Where a dependency occurs in the workspace.
+      type: object
+      required: [manifestPath, lockPath, currentVersion, lockedVersion]
+      properties:
+        manifestPath:
+          description: 'The manifest''s path, relative to the workspace root, eg: `apps/web/package.json`.'
+          type: string
+        lockPath:
+          description: |
+            The lock file's path, relative to the workspace root, eg:
+            `apps/web/package-lock.json`. Null without one, as not every
+            ecosystem has lock files.
+          type: [string, "null"]
+        currentVersion:
+          description: "The version as declared, eg: `^1.2.3`. Opaque to the host."
+          type: string
+        lockedVersion:
+          description: "The version as locked, eg: `1.2.5`. Null without a lock file. Opaque to the host."
+          type: [string, "null"]
+    Versions:
+      description: A dependency's new versions.
+      type: object
+      required: [next]
+      properties:
+        next:
+          description: |
+            The newest version that still satisfies the constraints the
+            manifests declare, eg: below `2.0.0` when declared as `^1.2.3`.
+          type: string
+        latest:
+          description: |
+            The newest version, whatever the manifests declare. Left out, or
+            null, when it is `next`. When given, the host may open a second pull
+            request for it, which maintainers may merge instead.
+          type: [string, "null"]
+    ReleaseNote:
+      description: The release notes of one version of a dependency.
+      type: object
+      required: [version, url, body]
+      properties:
+        version:
+          description: |
+            The version the notes are for, eg: `1.2.3`, unique within the
+            dependency. Opaque to the host.
+          type: string
+        url:
+          description: |
+            Where a person can read the notes. When it points at a file holding
+            the notes of many versions, eg: `CHANGELOG.md`, it should link to the
+            version's own part of it.
+          type: string
+        body:
+          description: The notes of this version only, as markdown.
+          type: string
+    RunRequest:
+      description: A tool to run through `host.run`.
+      type: object
+      required: [image, command]
+      properties:
+        image:
+          description: "The image to run, eg: `docker.io/library/rust:slim`. The tag defaults to `latest`."
+          type: string
+          minLength: 1
+        entrypoint:
+          description: Overrides the image's entrypoint.
+          type: array
+          items:
+            type: string
+        command:
+          description: |
+            The command to run, as an argument list. There is no implicit shell,
+            use eg: `["sh", "-c", "..."]` when one is needed.
+          type: array
+          minItems: 1
+          items:
+            type: string
+        env:
+          description: Extra env vars for the command, by name.
+          type: object
+          additionalProperties:
+            type: string
+        workingDir:
+          description: The absolute path of the command's working dir, `/workspace` by default.
+          type: string
+    RunOutput:
+      description: The output of a tool that exited successfully.
+      type: object
+      required: [stdout, stderr]
+      properties:
+        stdout:
+          type: string
+        stderr:
+          type: string
+    PluginErrorData:
+      description: The data of every error a plugin declares.
+      type: object
+      required: [causes]
+      properties:
+        causes:
+          description: 'The messages of the error''s causes, outermost first, eg: `["No such file or directory (os error 2)"]`.'
+          type: array
+          items:
+            type: string
+    RunInvalidRequestData:
+      description: The data of a `RunInvalidRequest` error.
+      type: object
+      required: [problems]
+      properties:
+        problems:
+          description: "What is wrong with the request, eg: `command is empty`."
+          type: array
+          items:
+            type: string
+    RunFailedData:
+      description: The data of a `RunFailed` error.
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          description: 'Why the tool couldn''t be run, eg: its image couldn''t be pulled.'
+          type: string
+    RunExitedData:
+      description: The data of a `RunExited` error.
+      type: object
+      required: [code, stdout, stderr]
+      properties:
+        code:
+          description: The tool's exit code, null when the container runtime couldn't report one.
+          type: [integer, "null"]
+        stdout:
+          type: string
+        stderr:
+          description: The tail of the tool's standard error, its last 4 KiB.
+          type: string
+
+  errors:
+    InvalidConfig:
+      code: -32020
+      message: The plugin's config is invalid.
+      data:
+        causes: []
+    InvalidInput:
+      code: -32021
+      message: An argument is invalid.
+      data:
+        causes: []
+    InvalidWorkspace:
+      code: -32022
+      message: The workspace holds something the plugin can't understand.
+      data:
+        causes: []
+    NotFound:
+      code: -32023
+      message: Something the method needed doesn't exist.
+      data:
+        causes: []
+    Http:
+      code: -32024
+      message: An HTTP request failed.
+      data:
+        causes: []
+    InvalidResponse:
+      code: -32025
+      message: A remote service, or the host, answered with something the plugin can't understand.
+      data:
+        causes: []
+    Io:
+      code: -32026
+      message: A file couldn't be read or written.
+      data:
+        causes: []
+    Container:
+      code: -32027
+      message: Running a tool through host.run failed.
+      data:
+        causes: []
+    Unsupported:
+      code: -32028
+      message: The plugin doesn't implement this optional method.
+      data:
+        causes: []
+    Other:
+      code: -32029
+      message: Something else went wrong.
+      data:
+        causes: []
+    RunNotPermitted:
+      code: -32040
+      message: Tools may only be run while handling applyUpdates.
+    RunInvalidRequest:
+      code: -32041
+      message: The tool request is invalid.
+      data:
+        problems: []
+    RunFailed:
+      code: -32042
+      message: The tool couldn't be run.
+      data:
+        reason: ""
+    RunExited:
+      code: -32043
+      message: The tool exited with a non-zero code.
+      data:
+        code: null
+        stdout: ""
+        stderr: ""
+
+  tags:
+    Plugin:
+      name: plugin
+      description: Methods the plugin implements & the host calls.
+    Host:
+      name: host
+      description: Methods & notifications the host implements & the plugin calls.

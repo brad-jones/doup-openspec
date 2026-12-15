@@ -29,9 +29,9 @@ type DoupRepoConfigFile struct {
 	// SchemaURI is `$schema`, kept so it round trips.
 	SchemaURI string `json:"$schema,omitzero"`
 
-	// With is an untyped property bag shared by every plugin. In ViewResolved it has been merged into the With of the
-	// platform & every ecosystem, whose own keys win. eg: a `github_token` needed by several plugins can be given once
-	// here. Plugins ignore keys they don't know.
+	// With is settings shared by every plugin, held to the same rules as a plugin's With. In ViewResolved it has been
+	// merged into the With of the platform & every ecosystem key by key, a plugin's own key winning. eg: a
+	// `github_token` needed by several plugins can be given once here. Plugins ignore keys they don't know.
 	With map[string]any `json:"with,omitzero"`
 
 	// Platform is the platform doup submits pull requests to, eg: github, gitlab.
@@ -146,8 +146,7 @@ func (c *DoupRepoConfigFile) checkPluginNames() error {
 	return nil
 }
 
-// applyDefaults merges the top-level With into every plugin's With, shallowly: a plugin's own key replaces the shared
-// one whole, even when both are objects.
+// applyDefaults merges the top-level With into every plugin's With, key by key: a plugin's own key wins.
 func (c *DoupRepoConfigFile) applyDefaults() {
 	if len(c.With) == 0 {
 		return
@@ -201,8 +200,10 @@ type DoupRepoPlugin struct {
 	// Use says which plugin to run, see ParsePluginRef & Reference.
 	Use string `json:"use"`
 
-	// With is an untyped property bag, passed to the plugin as JSON, which validates it itself. Its strings may
-	// reference the bot config's secrets as `${secret:NAME}`, which the plugin only ever sees as a placeholder.
+	// With is the plugin's settings, handed to it as is, which validates them itself. Once loaded, the schema
+	// guarantees every key is snake_case (`[a-z][a-z0-9_]*`) & every value a string, a number (float64) or a bool,
+	// never nil, a map or a slice, so each setting can become one env var. Its strings may reference the bot config's
+	// secrets as `${secret:NAME}`, which the plugin only ever sees as a placeholder, see ReplaceSecretRefs.
 	With map[string]any `json:"with,omitzero"`
 
 	// Network is where the plugin may reach on the network, nil being the default: every public destination.

@@ -45,14 +45,8 @@ type refSite struct {
 // `$anchor` & `$ref` their exact meaning, & each Schema Object in it is compiled. A `$ref` that fails is reported at
 // the `$ref`.
 func checkSchemaRefs(r *resolver) {
-	root, ok := r.t.value.(map[string]any)
-	if !ok {
-		return
-	}
-	doc := maps.Clone(root)
-	delete(doc, "$schema") // It names the meta-schema, not a dialect.
-	c := newCompiler()
-	if err := c.AddResource(documentURL, doc); err != nil {
+	c, err := newDocumentCompiler(r.t.value)
+	if err != nil {
 		return
 	}
 
@@ -101,6 +95,22 @@ func checkSchemaRefs(r *resolver) {
 			r.ps.add(loc, "the schema can't be compiled: %v", err)
 		}
 	}
+}
+
+// newDocumentCompiler returns a compiler that knows the document, without its root `$schema`, as a JSON Schema
+// resource at documentURL, so each of its Schema Objects compiles at fragmentURL(pointer).
+func newDocumentCompiler(value any) (*jsonschema.Compiler, error) {
+	root, ok := value.(map[string]any)
+	if !ok {
+		return nil, errors.New("the document is not an object")
+	}
+	doc := maps.Clone(root)
+	delete(doc, "$schema") // It names the meta-schema, not a dialect.
+	c := newCompiler()
+	if err := c.AddResource(documentURL, doc); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 // collectRefs walks a schema's subschemas, collecting every `$ref` with its absolute URL. base is the schema's base

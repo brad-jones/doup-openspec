@@ -111,6 +111,13 @@ func (p *Process) Done() <-chan struct{} {
 	return p.done
 }
 
+// Finished is closed once the process has exited & its output has ended: every line of its stderr, a last one
+// without a line ending included, has gone to Spec.Output, & its stdout has ended. Its stdout must be read (or the
+// process stopped) for that to happen. Once it's closed, Wait returns straight away.
+func (p *Process) Finished() <-chan struct{} {
+	return p.finished
+}
+
 // Wait waits for the process to exit & returns its exit code. It fails with ErrClosed when the process was killed
 // because its sandbox or runtime was closed.
 func (p *Process) Wait(ctx context.Context) (int, error) {

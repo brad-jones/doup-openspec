@@ -180,11 +180,14 @@ func (r *Runtime) StartGateway(ctx context.Context, spec GatewaySpec) (gateway *
 	return &Gateway{Process: process, alias: spec.Alias}, nil
 }
 
-// NewSandbox creates a sandbox: a network of its own, with no route anywhere but the gateway it's created with, or
-// nowhere at all when it has none. Close it once done.
+// NewSandbox creates a sandbox: a network of its own, with no route anywhere but the gateway it's created with,
+// nowhere at all when it has none, or out on its own when it's direct. Close it once done.
 func (r *Runtime) NewSandbox(ctx context.Context, spec SandboxSpec) (sandbox *Sandbox, err error) {
 	ctx, _, end := r.startSpan(ctx, "create")
 	defer end(&err)
+	if spec.Direct && spec.Gateway != nil {
+		return nil, &InvalidSpecError{Reason: "a direct sandbox can't have a gateway"}
+	}
 	leave, err := r.enter()
 	if err != nil {
 		return nil, err
@@ -202,7 +205,7 @@ func (r *Runtime) NewSandbox(ctx context.Context, spec SandboxSpec) (sandbox *Sa
 		}
 	}
 
-	n, err := r.strategy.newNetwork(ctx)
+	n, err := r.strategy.newNetwork(ctx, spec.Direct)
 	if err != nil {
 		return nil, err
 	}

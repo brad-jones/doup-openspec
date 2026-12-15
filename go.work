@@ -7,9 +7,13 @@ use (
 	./projects/doup_config/tests
 	./projects/doup_git
 	./projects/doup_git/tests
+	./projects/doup_host
+	./projects/doup_host/tests
 	./projects/doup_jsonrpc
 	./projects/doup_netrule
 	./projects/doup_openrpc
+	./projects/doup_plugin
+	./projects/doup_plugin/tests
 	./projects/doup_proxy
 	./projects/doup_proxy/tests
 	./projects/doup_sandbox

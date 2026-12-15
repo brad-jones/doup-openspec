@@ -10,12 +10,16 @@ import (
 
 // SandboxSpec describes a sandbox.
 type SandboxSpec struct {
-	// Gateway is the only thing the sandbox's containers can reach, by its alias. Without one the sandbox is offline.
+	// Gateway is the only thing the sandbox's containers can reach, by its alias. Without one (& not Direct) the
+	// sandbox is offline.
 	Gateway *Gateway
+	// Direct gives the sandbox a route of its own to the outside network (& the host), rather than a gateway. Its
+	// containers still can't reach any other sandbox. It can't be used with Gateway.
+	Direct bool
 }
 
-// Sandbox is a network of its own, with no route anywhere (the host & other sandboxes included) but its gateway.
-// Containers are started or run in it. It's safe for concurrent use.
+// Sandbox is a network of its own, with no route anywhere (the host & other sandboxes included) but its gateway, or
+// the outside network when it's direct. Containers are started or run in it. It's safe for concurrent use.
 type Sandbox struct {
 	rt      *Runtime
 	network network
@@ -34,8 +38,8 @@ type Sandbox struct {
 }
 
 // GatewayNetwork is the gateway's address on the sandbox's network, with the network's prefix, eg: 172.18.0.2/16.
-// It's false for an offline sandbox. Every container in the sandbox has an address inside the prefix, & no other open
-// sandbox's prefix overlaps it.
+// It's false for an offline or direct sandbox. Every container in the sandbox has an address inside the prefix, & no
+// other open sandbox's prefix overlaps it.
 func (s *Sandbox) GatewayNetwork() (netip.Prefix, bool) {
 	return s.prefix, s.prefix.IsValid()
 }
@@ -111,6 +115,16 @@ func (s *Sandbox) Start(ctx context.Context, spec Spec) (process *Process, err e
 	return process, nil
 }
 
+// exited reports whether p has exited.
+func exited(p *Process) bool {
+	select {
+	case <-p.Done():
+		return true
+	default:
+		return false
+	}
+}
+
 // Close removes the sandbox: its containers are killed (their calls fail), the gateway leaves it (& keeps running)
 // & its network is removed. It's safe to call more than once.
 func (s *Sandbox) Close(ctx context.Context) error {
@@ -139,7 +153,9 @@ func (s *Sandbox) Close(ctx context.Context) error {
 		wg.Wait()
 		if s.gateway != nil {
 			leaveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
-			if err := s.rt.strategy.leave(leaveCtx, s.gateway.c, s.network); err != nil {
+			// A gateway that has exited has nothing left to detach, whatever the strategy says, eg: Docker refusing to
+			// disconnect a container being removed.
+			if err := s.rt.strategy.leave(leaveCtx, s.gateway.c, s.network); err != nil && !exited(s.gateway.Process) {
 				s.rt.warn(ctx, "failed to detach the gateway from a sandbox", "network", s.network.name(), "error", err)
 				errs = append(errs, err)
 			}

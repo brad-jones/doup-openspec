@@ -25,8 +25,8 @@
           "not": { "pattern": "\\$\\{" }
         },
         "with": {
-          "description": "An untyped property bag passed to the plugin, which is free to validate it as it wishes. Merged over the top-level `with`, its own keys win. String values may reference env vars, eg: `${env:SOME_VAR}`, & the bot config's secrets, eg: `${secret:github_token}`, which the plugin only ever sees as a placeholder.",
-          "type": "object"
+          "description": "Settings passed to the plugin, which validates them itself. Merged over the top-level `with`, its own keys win.",
+          "$ref": "#/$defs/with"
         },
         "network": {
           "description": "Where the plugin, & every container it runs, may reach on the network. By default every public destination, through doup's proxy. `false` gives it no network at all.",
@@ -57,6 +57,12 @@
         }
       }
     },
+    "with": {
+      "description": "Plugin settings: snake_case keys with a string, number or boolean value each, as each becomes one env var of the plugin. Null, an object or an array is not allowed, leave a setting out instead, & a plugin needing a list or a nested value encodes it in a string itself. String values may reference env vars, eg: `${env:SOME_VAR}`, & the bot config's secrets, eg: `${secret:github_token}`, which the plugin only ever sees as a placeholder.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+      "additionalProperties": { "type": ["string", "number", "boolean"] }
+    },
     "networkRules": {
       "description": "Hosts (`example.com`, or `*.example.com` for its subdomains), IP addresses & CIDR ranges, each host or IP address optionally limited to a port, eg: `example.com:8443` or `[::1]:8080`. Addresses that are not public (loopback, private, link-local, ...) are only matched by an IP/CIDR rule or by a host without a wildcard.",
       "type": "array",
@@ -69,8 +75,8 @@
       "type": "string"
     },
     "with": {
-      "description": "An untyped property bag shared by every plugin: it is merged into the `with` of the platform & every ecosystem, whose own keys win (a shallow merge). Plugins ignore keys they don't know, so values needed by several plugins can be given once here. String values may reference env vars, eg: `github_token: ${env:GITHUB_TOKEN}`. May reference the bot config's secrets, eg: `${secret:github_token}`.",
-      "type": "object"
+      "description": "Settings shared by every plugin: merged into the `with` of the platform & every ecosystem key by key, a plugin's own key wins. Plugins ignore keys they don't know, so values needed by several plugins can be given once here.",
+      "$ref": "#/$defs/with"
     },
     "platform": {
       "description": "The platform that doup will operate against, submitting pull requests with it's dependency updates. Think github, gitlab, bitbucket, etc. ONE MUST BE GIVEN.",

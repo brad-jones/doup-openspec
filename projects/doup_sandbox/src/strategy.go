@@ -59,8 +59,10 @@ type strategy interface {
 	session() string
 	// ensureImage pulls ref unless it's already there.
 	ensureImage(ctx context.Context, ref string) error
-	// newNetwork creates a sandbox's network: no route anywhere, & no address of the host on it.
-	newNetwork(ctx context.Context) (network, error)
+	// newNetwork creates a sandbox's network: no route anywhere, & no address of the host on it, unless direct: then
+	// it has a route of its own to the outside network. Either way it has no route to any other sandbox's network.
+	// On go-linux, a direct network would be a linux.Network with Connect rules to the outside, like the gateway's.
+	newNetwork(ctx context.Context, direct bool) (network, error)
 	// start creates a container, writes its files & starts it, writing its stdout & stderr to the given writers
 	// from one goroutine, as they're written. Its image must already be there.
 	start(ctx context.Context, spec *Spec, at placement, stdout, stderr io.Writer) (container, error)

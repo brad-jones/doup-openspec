@@ -1,6 +1,7 @@
 package src
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -118,12 +119,20 @@ func TestRepoSchemaRules(t *testing.T) {
 		{"id with upper case", `{"platform": ` + plugin + `, "ecosystems": [{"use": "bun", "id": "My_Plugin"}]}`, false},
 		{"id with a digit first", `{"platform": ` + plugin + `, "ecosystems": [{"use": "bun", "id": "2npm"}]}`, false},
 		{"empty use", `{"platform": {"use": ""}, "ecosystems": [` + plugin + `]}`, false},
-		{"free form with", `{"platform": ` + plugin + `, "ecosystems": [{"use": "bun", "with": {"x": {"y": [1, {"z": null}]}}}]}`, true},
+		{"scalar with", `{"platform": ` + plugin + `, "ecosystems": [{"use": "bun", "with": {"s": "x", "n": 1.5, "b": false}}]}`, true},
+		{"empty with", `{"platform": {"use": "github", "with": {}}, "ecosystems": [` + plugin + `]}`, true},
+		{"nested with", `{"platform": ` + plugin + `, "ecosystems": [{"use": "bun", "with": {"x": {"y": 1}}}]}`, false},
+		{"array in with", `{"platform": ` + plugin + `, "ecosystems": [{"use": "bun", "with": {"x": [1]}}]}`, false},
+		{"null in with", `{"platform": ` + plugin + `, "ecosystems": [{"use": "bun", "with": {"x": null}}]}`, false},
+		{"with key not snake_case", `{"platform": {"use": "github", "with": {"a-b": "x"}}, "ecosystems": [` + plugin + `]}`, false},
+		{"with key starts with a digit", `{"platform": {"use": "github", "with": {"1a": "x"}}, "ecosystems": [` + plugin + `]}`, false},
 		{"with must be an object", `{"platform": {"use": "github", "with": "x"}, "ecosystems": [` + plugin + `]}`, false},
 		{"network false", `{"platform": ` + plugin + `, "ecosystems": [{"use": "bun", "network": false}]}`, true},
 		{"network rules", `{"platform": ` + plugin + `, "ecosystems": [{"use": "bun", "network": {"allow": ["a.com"], "deny": ["b.com"], "cache": false}}]}`, true},
 		{"network typo", `{"platform": ` + plugin + `, "ecosystems": [{"use": "bun", "network": {"alow": ["a.com"]}}]}`, false},
 		{"top level with", `{"with": {"a": 1}, "platform": ` + plugin + `, "ecosystems": [` + plugin + `]}`, true},
+		{"nested top level with", `{"with": {"a": {"b": 1}}, "platform": ` + plugin + `, "ecosystems": [` + plugin + `]}`, false},
+		{"top level with key not snake_case", `{"with": {"A": 1}, "platform": ` + plugin + `, "ecosystems": [` + plugin + `]}`, false},
 	} {
 		assert.Equal(t, tc.valid, validRepo(jsonValue(t, tc.config)), tc.name)
 	}
@@ -134,36 +143,92 @@ func TestRepoSchemaRules(t *testing.T) {
 	assert.Equal(t, "/ecosystems", schemaErr.Pointer)
 }
 
-func TestRepoPluginWithIsHandedOverUnchanged(t *testing.T) {
-	config := repoFromYAML(t, "platform: { use: github }\n"+
-		"ecosystems: [{ use: bun, with: { registries: [{ url: 'https://x' }] } }]\n")
-	assert.Equal(t, map[string]any{"registries": []any{map[string]any{"url": "https://x"}}}, config.Ecosystems[0].With)
+// The scenarios of the "Plugin config" requirement: a `with` holds snake_case keys & scalar values only.
+func TestRepoPluginWith(t *testing.T) {
+	t.Run("Scalar plugin config", func(t *testing.T) {
+		config := repoFromYAML(t, "platform: { use: github }\n"+
+			"ecosystems: [{ use: bun, with: { repository: acme/app, retries: 3, draft: true } }]\n")
+		assert.Equal(t, map[string]any{"repository": "acme/app", "retries": float64(3), "draft": true},
+			config.Ecosystems[0].With, "handed over unchanged")
+	})
+
+	for name, tc := range map[string]struct{ with, pointer, message string }{
+		"Nested plugin config": {
+			"{ registries: [{ url: 'https://x' }] }", "/platform/with/registries", "must be of type boolean or number or string",
+		},
+		"Nested object":      {"{ opts: { a: x } }", "/platform/with/opts", "must be of type boolean or number or string"},
+		"Null value":         {"{ token: null }", "/platform/with/token", "must be of type boolean or number or string"},
+		"Value left empty":   {"{ token: }", "/platform/with/token", "must be of type boolean or number or string"},
+		"Key not snake_case": {"{ gitHubToken: a }", "/platform/with/gitHubToken", "key does not match the pattern"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := FromYAML[DoupRepoConfigFile]([]byte("platform: { use: github, with: " + tc.with + " }\n" +
+				"ecosystems: [{ use: bun }, { use: cargo }]\n"))
+			var schemaErr *SchemaError
+			require.ErrorAs(t, err, &schemaErr)
+			assert.Equal(t, tc.pointer, schemaErr.Pointer)
+			assert.Contains(t, schemaErr.Message, tc.message)
+
+			_, err = FromYAML[DoupRepoConfigFile]([]byte("with: " + tc.with + "\nplatform: { use: github }\n" +
+				"ecosystems: [{ use: bun }]\n"))
+			require.ErrorAs(t, err, &schemaErr, "the shared with is held to the same rules")
+			assert.Equal(t, strings.TrimPrefix(tc.pointer, "/platform"), schemaErr.Pointer)
+
+			_, err = FromYAML[DoupRepoConfigFile]([]byte("platform: { use: github }\n" +
+				"ecosystems: [{ use: bun }, { use: cargo, with: " + tc.with + " }]\n"))
+			require.ErrorAs(t, err, &schemaErr, "an ecosystem's with is reported at its own pointer")
+			assert.Equal(t, strings.Replace(tc.pointer, "/platform", "/ecosystems/1", 1), schemaErr.Pointer)
+		})
+	}
 }
 
-func TestRepoSharedWithIsMergedShallowlyIntoEveryPlugin(t *testing.T) {
+// The scenarios of the "Shared plugin config" requirement: the top-level `with` is merged key by key.
+func TestRepoSharedWith(t *testing.T) {
 	text := `
 with:
   github_token: a
-  opts: { a: x, b: y }
+  retries: 1
+  draft: true
 platform: { use: github }
 ecosystems:
   - use: bun
-    with: { opts: { a: z }, own: x }
+    with: { retries: 3 }
 `
 	literal := repoFromYAML(t, text)
 	assert.Nil(t, literal.Platform.With, "the literal view is left as written")
+	assert.Equal(t, map[string]any{"retries": float64(3)}, literal.Ecosystems[0].With)
 
 	merged, err := resolvedRepo(text, nil)
 	require.NoError(t, err)
-	assert.Equal(t, map[string]any{"github_token": "a", "opts": map[string]any{"a": "x", "b": "y"}}, merged.Platform.With)
-	assert.Equal(t, map[string]any{"github_token": "a", "opts": map[string]any{"a": "z"}, "own": "x"},
-		merged.Ecosystems[0].With, "a plugin's own key replaces the shared key whole")
-	assert.Equal(
-		t,
-		map[string]any{"a": "x", "b": "y"},
-		merged.With["opts"],
-		"the shared with is not changed by the merge",
-	)
+
+	t.Run("Shared key applied", func(t *testing.T) {
+		assert.Equal(t, map[string]any{"github_token": "a", "retries": float64(1), "draft": true}, merged.Platform.With)
+	})
+
+	t.Run("Shallow merge", func(t *testing.T) {
+		assert.Equal(t, map[string]any{"github_token": "a", "retries": float64(3), "draft": true},
+			merged.Ecosystems[0].With, "a plugin's own key wins")
+		assert.Equal(t, map[string]any{"github_token": "a", "retries": float64(1), "draft": true}, merged.With,
+			"the shared with is not changed by the merge")
+	})
+}
+
+func TestRepoWithFromEnv(t *testing.T) {
+	env := []string{
+		"DOUP_REPO_PLATFORM__USE=github", "DOUP_REPO_ECOSYSTEMS__0__USE=bun",
+		"DOUP_REPO_WITH__GITHUB_TOKEN=a", "DOUP_REPO_WITH__RETRIES=1",
+		"DOUP_REPO_PLATFORM__WITH__RETRIES=3", "DOUP_REPO_PLATFORM__WITH__DRAFT=false",
+	}
+	merged, err := FromEnv[DoupRepoConfigFile](WithEnviron(env))
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"github_token": "a", "retries": "3", "draft": "false"}, merged.Platform.With,
+		"env values are strings, which a with allows")
+	assert.Equal(t, map[string]any{"github_token": "a", "retries": "1"}, merged.Ecosystems[0].With)
+
+	_, err = FromEnv[DoupRepoConfigFile](WithEnviron(append(env, "DOUP_REPO_PLATFORM__WITH__OPTS__A=x")))
+	var schemaErr *SchemaError
+	require.ErrorAs(t, err, &schemaErr, "a nested value can't be set from the env either")
+	assert.Equal(t, "/platform/with/opts", schemaErr.Pointer)
 }
 
 func TestRepoSecretReferencesAreKeptAndChecked(t *testing.T) {
@@ -177,10 +242,10 @@ func TestRepoSecretReferencesAreKeptAndChecked(t *testing.T) {
 
 	for _, bad := range []string{"${secret:Bad-Name}", "${secret:}", "${secret:unterminated", "${secret:1x}"} {
 		_, err := FromYAML[DoupRepoConfigFile]([]byte(
-			"platform: { use: github, with: { x: { y: [ '" + bad + "' ] } } }\necosystems: [{ use: bun }]\n"))
+			"platform: { use: github, with: { x: 'a', y: '" + bad + "' } }\necosystems: [{ use: bun }]\n"))
 		var invalid *InvalidInterpolationError
 		require.ErrorAs(t, err, &invalid, bad)
-		assert.Equal(t, "/platform/with/x/y/0", invalid.Pointer)
+		assert.Equal(t, "/platform/with/y", invalid.Pointer)
 	}
 
 	_, err = FromYAML[DoupRepoConfigFile]([]byte("with: { t: '${secret:Bad}' }\nplatform: { use: github }\n" +
@@ -238,11 +303,11 @@ func TestRepoSecretsMustExistWhenCheckedAgainstTheBotConfig(t *testing.T) {
 
 func TestSecretsNeedNetwork(t *testing.T) {
 	text := "platform: { use: github }\n" +
-		"ecosystems: [{ use: bun, id: offline, network: false, with: { a: { b: '${secret:github_token}' } } }]\n"
+		"ecosystems: [{ use: bun, id: offline, network: false, with: { a: x, b: '${secret:github_token}' } }]\n"
 	_, err := resolvedRepo(text, nil, WithBotConfig(testBot(t, "github_token")))
 	var needsNetwork *SecretsNeedNetworkError
 	require.ErrorAs(t, err, &needsNetwork)
-	assert.Equal(t, SecretsNeedNetworkError{Plugin: "offline", Pointer: "/ecosystems/0/with/a/b"}, *needsNetwork)
+	assert.Equal(t, SecretsNeedNetworkError{Plugin: "offline", Pointer: "/ecosystems/0/with/b"}, *needsNetwork)
 	assert.Contains(t, err.Error(), "needs network access")
 
 	text = "platform: { use: github }\necosystems: [{ use: bun, network: false, with: { a: 'no secrets' } }]\n"
