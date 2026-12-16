@@ -66,36 +66,53 @@ const lockStatusWidth = len("upgraded") + 2
 
 // writeLockReport writes what locking did to w: each locked plugin, each removed entry & what became of the file.
 func writeLockReport(w io.Writer, profile colorprofile.Profile, s *secrets, report *doupcore.LockReport) {
+	var b strings.Builder
+	writeLockEntries(&b, report, lockStatusWidth)
+	b.WriteString(lockFileLine(report))
+	writeMasked(w, profile, s, b.String())
+}
+
+// writeLockEntries writes a line per locked plugin & removed entry, its status padded to statusWidth.
+func writeLockEntries(b *strings.Builder, report *doupcore.LockReport, statusWidth int) {
 	nameWidth := 0
 	for _, plugin := range report.Plugins {
 		nameWidth = max(nameWidth, len(plugin.Name))
 	}
-	entry := func(b *strings.Builder, status, name, text string) {
-		fmt.Fprintf(b, "  %s%s", status, strings.Repeat(" ", lockStatusWidth-lipgloss.Width(status)))
-		if nameWidth > 0 {
-			fmt.Fprintf(b, "%-*s  ", nameWidth, name)
-		}
-		fmt.Fprintf(b, "%s\n", text)
-	}
-
-	var b strings.Builder
 	for _, plugin := range report.Plugins {
 		status := plugin.Status.String()
 		if plugin.Status != doupcore.LockKept {
 			status = styleDone.Render(status)
 		}
-		entry(&b, status, plugin.Name, fmt.Sprintf("%s:%s@%s", plugin.Image, plugin.Tag, plugin.Digest))
+		writeReportLine(b, statusWidth, status, nameWidth, plugin.Name,
+			fmt.Sprintf("%s:%s@%s", plugin.Image, plugin.Tag, plugin.Digest))
 	}
 	for _, removed := range report.Removed {
-		entry(&b, styleFaint.Render("removed"), "", removed)
+		writeReportLine(b, statusWidth, styleFaint.Render("removed"), nameWidth, "", removed)
 	}
+}
+
+// lockFileLine is the report's last line, saying what became of the lock file.
+func lockFileLine(report *doupcore.LockReport) string {
 	switch {
 	case report.Written:
-		fmt.Fprintf(&b, "wrote %s\n", report.Path)
+		return fmt.Sprintf("wrote %s\n", report.Path)
 	case len(report.Plugins) == 0 && len(report.Removed) == 0:
-		b.WriteString("no plugins to lock\n")
+		return "no plugins to lock\n"
 	default:
-		fmt.Fprintf(&b, "%s is up to date\n", report.Path)
+		return fmt.Sprintf("%s is up to date\n", report.Path)
 	}
-	_, _ = io.WriteString(&colorprofile.Writer{Forward: w, Profile: profile}, s.mask(b.String()))
+}
+
+// writeReportLine writes an indented line of a status, padded to statusWidth, a name, padded to nameWidth, & text.
+func writeReportLine(b *strings.Builder, statusWidth int, status string, nameWidth int, name, text string) {
+	fmt.Fprintf(b, "  %s%s", status, strings.Repeat(" ", statusWidth-lipgloss.Width(status)))
+	if nameWidth > 0 {
+		fmt.Fprintf(b, "%-*s  ", nameWidth, name)
+	}
+	fmt.Fprintf(b, "%s\n", text)
+}
+
+// writeMasked writes a report to w, its secrets masked, in the colours profile allows.
+func writeMasked(w io.Writer, profile colorprofile.Profile, s *secrets, text string) {
+	_, _ = io.WriteString(&colorprofile.Writer{Forward: w, Profile: profile}, s.mask(text))
 }
