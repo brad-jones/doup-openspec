@@ -285,3 +285,38 @@ const (
 
 // ErrNoPluginsToRemove is returned by Remove when it is given no plugins.
 var ErrNoPluginsToRemove = src.ErrNoPluginsToRemove
+
+// CacheDir is doup's cache dir: getenv("DOUP_CACHE_DIR") made absolute when not empty, else DefaultCacheDir().
+func CacheDir(getenv func(string) string) (string, error) { return src.CacheDir(getenv) }
+
+// DefaultCacheDir is <os.UserCacheDir()>/doup, or an error wrapping ErrNoCacheDir.
+func DefaultCacheDir() (string, error) { return src.DefaultCacheDir() }
+
+// CacheNames are the names of doup's caches, in doup's order.
+func CacheNames() []string { return src.CacheNames() }
+
+// ReadCaches reads every cache, in doup's order. A cache whose dir doesn't exist holds nothing. It changes nothing &
+// needs no container runtime.
+func ReadCaches(ctx context.Context, opts CacheOptions) ([]CacheStatus, error) {
+	return src.ReadCaches(ctx, opts)
+}
+
+// ClearCaches clears the caches named in opts.Caches, or every cache, in doup's order, returning the names cleared.
+// An unknown name fails it before anything is cleared. It needs no container runtime.
+func ClearCaches(ctx context.Context, opts CacheOptions) ([]string, error) {
+	return src.ClearCaches(ctx, opts)
+}
+
+// Caches.
+type (
+	// CacheOptions configure reading & clearing doup's caches.
+	CacheOptions = src.CacheOptions
+	// CacheStatus is one cache: its name, its dir, how many responses it holds & their total size in bytes.
+	CacheStatus = src.CacheStatus
+
+	UnknownCacheError = src.UnknownCacheError
+	CacheError        = src.CacheError
+)
+
+// ErrNoCacheDir is returned when DOUP_CACHE_DIR isn't set & the OS has no per-user cache dir.
+var ErrNoCacheDir = src.ErrNoCacheDir

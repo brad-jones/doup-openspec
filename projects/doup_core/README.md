@@ -35,6 +35,7 @@ It is a port of the Rust version's [`core`](https://github.com/brad-jones/doup/t
 | `src/lock.go`          | `Lock`, planning a lock & writing it.                                            |
 | `src/add.go`           | `Add`.                                                                           |
 | `src/remove.go`        | `Remove`.                                                                        |
+| `src/cache.go`         | doup's cache dir, its caches, `ReadCaches` & `ClearCaches`.                      |
 | `src/telemetry.go`     | Spans & a small semaphore.                                                       |
 | `tests/`               | The whole pipeline against git remotes on disk, with fake plugins.               |
 
@@ -76,7 +77,7 @@ if !report.Success() {
 | `AllowUnlocked` | `false`                         | Run unlocked exact tags the runtime has locally, see [local mode](#local-mode). |
 | `Observer`      | none                            | Told of the run's progress, see [Progress events](#progress-events).            |
 | `Logger`        | discarded                       | The logs of the run, the plugin host, its plugins & the proxy.                  |
-| `CacheDir`      | `douphost`'s                    | The proxy's response cache.                                                     |
+| `CacheDir`      | `CacheDir(os.Getenv)`           | doup's cache dir, see [Caches](#caches). The proxy gets its `proxy` subdir.     |
 | `TempDir`       | `os.TempDir()`                  | Where repos are cloned, & the plugin host's private dir.                        |
 | `IDToken`       | GitHub Actions'                 | OIDC ID tokens for the proxy's OIDC secrets.                                    |
 | `Plugins`       | the `doup_host` backed loader   | Loads plugins instead, eg: fakes. Nothing is opened for plugins then.           |
@@ -368,6 +369,40 @@ or present, & `NoVersionTags`), whether the config was `Written`, `DryRun`, & th
 `RemoveReport` has the config's `ConfigPath`, every plugin asked for in order (`Requested`, `Name`, `Use` & `Status`:
 removed or not present), whether the config was `Written`, `DryRun`, & the `Lock` report of the edited config (nil when
 nothing was removed, & not `Written` in a dry run).
+
+## Caches
+
+doup keeps what it caches between runs in **doup's cache dir**. `CacheDir(getenv)` is `DOUP_CACHE_DIR` when it is set &
+not empty (a relative path is made absolute from the current dir), else `DefaultCacheDir()`: the `doup` dir in the OS's
+per-user cache dir (`os.UserCacheDir`), eg: `~/.cache/doup` on Linux. When the OS has none either, eg: on Linux with
+`XDG_CACHE_HOME` & `HOME` both unset, both fail with an error wrapping `ErrNoCacheDir`, which says to set
+`DOUP_CACHE_DIR`. `Options.CacheDir` is doup's cache dir too (`CacheDir(os.Getenv)` when empty), so `Update` &
+`UpdateLocal` give the plugin host its `proxy` subdir, before any container runtime is opened.
+
+doup has one cache (`CacheNames()`), **`proxy`**: the responses the proxy cached for plugins, in `<cache dir>/proxy`.
+Caches are always read & cleared in that order. `ReadCaches` & `ClearCaches` work on the files alone, through
+`doup_proxy`'s `StatCache` & `ClearCache`, so neither needs a container runtime or any config:
+
+```go
+statuses, err := doupcore.ReadCaches(ctx, doupcore.CacheOptions{Dir: dir}) // Dir: CacheDir(os.Getenv) when empty
+for _, cache := range statuses {
+	fmt.Println(cache.Name, cache.Dir, cache.Responses, cache.Size)
+}
+cleared, err := doupcore.ClearCaches(ctx, doupcore.CacheOptions{Dir: dir, Caches: []string{"proxy"}})
+```
+
+- `ReadCaches` gives a `CacheStatus` per cache. A cache whose dir doesn't exist holds 0 responses of 0 bytes, & reading
+  never creates, changes or removes anything.
+- `ClearCaches` clears the caches named in `Caches` (every cache when empty), each once, returning the names cleared. A
+  name that is no cache fails with an `*UnknownCacheError` (`"plugins" is no cache, the caches are: proxy`) before
+  anything is cleared. A cache whose dir doesn't exist is cleared without creating anything. The proxy's salt is kept.
+- A cache that can't be read or cleared fails with a `*CacheError` naming it & the op (`failed to clear the proxy cache:
+  …`), which unwraps to why. They run under `core.cache.read` & `core.cache.clear` spans, & log at `debug`.
+
+Plugin, tool & proxy images aren't doup's caches: they are kept by the container runtime & pruned with it, eg: `docker
+image prune`, see
+[ADR-0037](../../docs/decisions/0037-keep-doups-own-caches-under-one-cache-dir-and-leave-images-to-the-container-runtime.md).
+`src/cache.go` never imports `doup_sandbox` or `doup_host`, & a test checks it.
 
 ## Plugins & testing
 

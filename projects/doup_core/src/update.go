@@ -31,11 +31,13 @@ type Options struct {
 	Observer func(Event)
 	// Logger gets the logs of the run, the plugin host, its plugins & the proxy. Discarded when nil.
 	Logger *slog.Logger
-	// CacheDir, TempDir & IDToken are handed to the plugin host, see douphost.Options. TempDir is also where repos
-	// are cloned, os.TempDir() when empty.
+	// CacheDir is doup's cache dir, see CacheDir; CacheDir(os.Getenv) when empty. The plugin host gets its `proxy`
+	// subdir.
 	CacheDir string
-	TempDir  string
-	IDToken  func(ctx context.Context, audience string) (string, error)
+	// TempDir & IDToken are handed to the plugin host, see douphost.Options. TempDir is also where repos are cloned,
+	// os.TempDir() when empty.
+	TempDir string
+	IDToken func(ctx context.Context, audience string) (string, error)
 	// Plugins loads every repo's plugins instead of the plugin host, eg: fakes in tests. Runtime, Version, CacheDir,
 	// IDToken & AllowUnlocked are then unused, & nothing is opened or closed for it.
 	Plugins PluginLoader
@@ -141,9 +143,12 @@ func (r *run) openLoader(ctx context.Context) (PluginLoader, func(context.Contex
 	if r.opts.Plugins != nil {
 		return r.opts.Plugins, func(context.Context) {}, nil
 	}
+	cacheDir, err := proxyCacheDir(r.opts.CacheDir)
+	if err != nil {
+		return nil, nil, err
+	}
 	rt, owned := r.opts.Runtime, false
 	if rt == nil {
-		var err error
 		rt, err = doupsandbox.OpenDocker(ctx, doupsandbox.DockerOptions{Logger: r.logger})
 		if err != nil {
 			return nil, nil, err
@@ -151,7 +156,7 @@ func (r *run) openLoader(ctx context.Context) (PluginLoader, func(context.Contex
 		owned = true
 	}
 	host, err := douphost.New(ctx, douphost.Options{
-		Runtime: rt, Bot: r.bot, Version: r.opts.Version, CacheDir: r.opts.CacheDir, TempDir: r.opts.TempDir,
+		Runtime: rt, Bot: r.bot, Version: r.opts.Version, CacheDir: cacheDir, TempDir: r.opts.TempDir,
 		IDToken: r.opts.IDToken, Logger: r.logger,
 	})
 	if err != nil {

@@ -28,6 +28,7 @@ require (
 	github.com/brad-jones/doup-openspec/projects/doup_git v0.0.0-00010101000000-000000000000
 	github.com/brad-jones/doup-openspec/projects/doup_host v0.0.0-00010101000000-000000000000
 	github.com/brad-jones/doup-openspec/projects/doup_plugin v0.0.0-00010101000000-000000000000
+	github.com/brad-jones/doup-openspec/projects/doup_proxy v0.0.0-00010101000000-000000000000
 	github.com/brad-jones/doup-openspec/projects/doup_registry v0.0.0-00010101000000-000000000000
 	github.com/brad-jones/doup-openspec/projects/doup_sandbox v0.0.0-00010101000000-000000000000
 	github.com/google/go-containerregistry v0.22.1
@@ -46,7 +47,6 @@ require (
 	github.com/brad-jones/doup-openspec/projects/doup_jsonrpc v0.0.0 // indirect
 	github.com/brad-jones/doup-openspec/projects/doup_netrule v0.0.0 // indirect
 	github.com/brad-jones/doup-openspec/projects/doup_openrpc v0.0.0-00010101000000-000000000000 // indirect
-	github.com/brad-jones/doup-openspec/projects/doup_proxy v0.0.0-00010101000000-000000000000 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/containerd/errdefs v1.0.0 // indirect
 	github.com/containerd/errdefs/pkg v0.3.0 // indirect
