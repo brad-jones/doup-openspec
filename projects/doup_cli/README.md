@@ -5,13 +5,13 @@ The `doup` command: doup's CLI, a thin layer over [`doup_core`](../doup_core/), 
 runs the pipeline, renders its progress & report, & maps the result to an exit status. Every decision about repos,
 plugins & pull requests is `doup_core`'s.
 
-It is an executable-only project: just [`cmd/`](cmd/), as nothing imports a CLI.
+It is an executable-only project: just [`cmd/`](cmd/), as nothing imports a CLI, & its end-to-end [`tests/`](tests/).
 
 > **The binary is named `doup`, not `doup_cli`.** This is an exception to the repo's rule that an executable is named
 > after its project, because `doup` is the command people type. `task build:doup_cli` writes `bin/doup-<os>-<arch>`
 > (`.exe` on Windows).
 
-So far it has one command, `doup update`. `init`, `add`, `remove`, `lock`, `cache` & `self-update` come later.
+It has two commands: `doup update` & `doup lock`. `init`, `add`, `remove`, `cache` & `self-update` come later.
 
 ## `doup update`
 
@@ -112,6 +112,64 @@ The first Ctrl+C (`SIGINT`) or `SIGTERM` cancels the run: repos stop at their ne
 worktree is removed, & the report of what happened is written before exiting `1`. A second Ctrl+C exits straight away,
 without waiting for that cleanup.
 
+## `doup lock`
+
+```sh
+doup lock [NAME...] [--upgrade] [--dir DIR]
+```
+
+Pins the image plugins of the repo config (`doup.{json,yaml,yml}`) found at, or above, the current dir to a tag & digest
+in the `doup.lock` beside it, which should be committed. `doup update` only ever runs what `doup.lock` pins (see
+[Unlocked local images](#unlocked-local-images) for the one exception). The repo config is read as written, ignoring
+`DOUP_REPO_*` env overrides, as the lock is for the file, & it is never changed.
+
+| Flag        | What it does                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| `--upgrade` | Resolves every plugin again, even those already locked. With `NAME`s, only those plugins.                          |
+| `--dir DIR` | Looks for the repo config in `DIR` & its parents, up to the repo's root, instead of starting from the current dir. |
+
+A plugin's `NAME` is its `id`, or else its reference's name, eg: `go` for `use: go@^0.1`. Names are only accepted with
+`--upgrade`, & a name the repo config doesn't have fails before anything is resolved.
+
+Without `--upgrade`, each image plugin is:
+
+- **kept** as locked, without reaching its registry, when it already has an entry, even when a newer version is out;
+- **added** when it has no entry: a range (`go@^0.1`) is resolved to its highest matching tag, & an exact tag (`go`, ie:
+  `latest`, or `go:0.1.1`) to the digest it points at now.
+
+With `--upgrade`, plugins are resolved as though they had no entry, & reported as **upgraded** when their tag or digest
+changed. Entries no plugin uses any more (eg: after editing a range) are **removed**. Plugins pinned to a digest
+(`image@sha256:…`) & script plugins aren't locked.
+
+Registry credentials come from the docker config, as `docker login` writes them (`$DOCKER_CONFIG/config.json`, else
+`~/.docker/config.json`), exactly as images are pulled. Registries without credentials are used anonymously, which is
+enough for the official plugins on ghcr.io.
+
+### Lock report
+
+Once every plugin is locked, the report goes to **stdout**: each plugin in config order with its image, tag & digest,
+each removed entry, & what became of the file:
+
+```text
+  kept      github  ghcr.io/brad-jones/doup-openspec/platform-github:0.1.1@sha256:5b10f7f79f135696436e526dbe094bd66e7f240ec6e9c990bdd016c6beafacb7
+  added     go      ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.1.1@sha256:9122a7bd9c3588e4db34ada72c8eea8f8d561b3642b48565cd666b6c5c2bb1ec
+  removed           ghcr.io/brad-jones/doup-openspec/ecosystem-bun@^0.1
+wrote /repo/doup.lock
+```
+
+The last line is `wrote <path>` when the lock changed, `<path> is up to date` when it didn't (& the file isn't touched),
+or `no plugins to lock` when the repo config has no image plugins to lock.
+
+### Lock exit statuses
+
+| Status | When                                                                                                                         |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `0`    | Every plugin was locked, whether or not the lock changed.                                                                    |
+| `1`    | No repo config, an unknown name, no tag in a range, a registry failure, Ctrl+C or a usage error. The lock is left as it was. |
+
+A failure writes no report. Its error names the plugin & shows its whole chain of causes on stderr, eg: a registry that
+refuses anonymous access says the image may not exist or may not be public, & that `docker login` gives credentials.
+
 ## Logging
 
 Per [ADR-0031](../../docs/decisions/0031-log-with-slog-and-trace-with-opentelemetry-over-otlp-http-or-grpc.md), every
@@ -168,6 +226,7 @@ changes its exit status.
 | [`cmd/redact.go`](cmd/redact.go)       | The redacting slog handler & the known secrets.                             |
 | [`cmd/telemetry.go`](cmd/telemetry.go) | Detecting OTLP config, choosing exporters & the providers.                  |
 | [`cmd/update.go`](cmd/update.go)       | `doup update`: flags, loading the bot config, running, the exit status.     |
+| [`cmd/lock.go`](cmd/lock.go)           | `doup lock`: flags & names, running, the lock report.                       |
 | [`cmd/progress.go`](cmd/progress.go)   | Progress lines from `doup_core`'s events.                                   |
 | [`cmd/report.go`](cmd/report.go)       | The report.                                                                 |
 
@@ -177,10 +236,17 @@ changes its exit status.
 task build:doup_cli                 # bin/doup-<os>-<arch>, for linux, darwin & windows on amd64 & arm64
 VERSION=1.2.3 task build:doup_cli   # doup's version, also the tag of the proxy image it runs (default 0.0.0-dev)
 task test:unit                      # cmd/: flags, levels, redaction, telemetry, progress & report, with a fake pipeline
+task test:integration               # tests/: builds doup & runs `doup lock` against the official images on ghcr.io
 ```
 
-The unit tests need no Docker, git or network: the pipeline is swapped for fakes, & telemetry is exported to in-process
-OTLP collectors over HTTP & gRPC.
+The unit tests need no Docker, git or network: the pipeline & locking are swapped for fakes, & telemetry is exported to
+in-process OTLP collectors over HTTP & gRPC.
+
+The [`tests/`](tests/) module builds `doup` & drives it as a subprocess. `doup lock` needs only the network, not Docker
+or a token, so it is tested end to end there: against the official plugin images on ghcr.io, reached anonymously with an
+empty docker config. Its assertions never name an exact release, so a new release doesn't break them. The tests are
+skipped by `go test -short`. `doup update` is checked end to end by `task run:update` instead, as it needs Docker,
+GitHub & a token.
 
 ### Running it against this repo
 

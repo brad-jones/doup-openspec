@@ -4,6 +4,7 @@ use (
 	./projects/doup_bindgen
 	./projects/doup_bindgen/tests
 	./projects/doup_cli
+	./projects/doup_cli/tests
 	./projects/doup_config
 	./projects/doup_config/tests
 	./projects/doup_core

@@ -37,9 +37,10 @@ type app struct {
 	span         trace.Span
 	flushTimeout time.Duration
 
-	// runUpdate & runLocal run the pipeline, swapped for fakes in tests.
+	// runUpdate, runLocal & runLock run the pipeline & locking, swapped for fakes in tests.
 	runUpdate func(context.Context, doupcore.Options) *doupcore.UpdateReport
 	runLocal  func(context.Context, string, doupcore.Options) (*doupcore.UpdateReport, error)
+	runLock   func(context.Context, doupcore.LockOptions) (*doupcore.LockReport, error)
 }
 
 // newApp is doup writing to stdout & stderr, with environ (`KEY=value` pairs) in place of the process env.
@@ -56,6 +57,7 @@ func newApp(stdout, stderr io.Writer, environ []string) *app {
 		flushTimeout: 5 * time.Second,
 		runUpdate:    doupcore.Update,
 		runLocal:     doupcore.UpdateLocal,
+		runLock:      doupcore.Lock,
 	}
 }
 
@@ -71,7 +73,7 @@ func (a *app) command() *cobra.Command {
 	flags.CountVarP(&a.verbose, "verbose", "v", "log more: -v info, -vv debug, -vvv trace (default: warnings & errors)")
 	flags.CountVarP(&a.quiet, "quiet", "q", "log less: -q errors only & no progress, -qq nothing")
 	flags.StringVar(&a.logFormat, "log-format", "human", "the format of logs on stderr: human or json")
-	root.AddCommand(a.updateCommand())
+	root.AddCommand(a.updateCommand(), a.lockCommand())
 	return root
 }
 
