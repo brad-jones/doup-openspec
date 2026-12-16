@@ -260,6 +260,14 @@ jobs:
           restore-keys: |
             go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
 
+      # Windows' temp dir is on C:, while the checkout is on D:. No relative path crosses drives, which the tests need
+      # (eg: doup_bindgen names its document relative to the output dir), so keep temp files on the checkout's drive.
+      - name: 📁 Keep temp files on the checkout's drive
+        if: matrix.pixi && runner.os == 'Windows'
+        run: |
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
       - name: 🧪 Run Integration Tests
         if: matrix.pixi
         run: task test:integration

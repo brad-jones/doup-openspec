@@ -152,6 +152,10 @@ The Linux legs build the test images from source again inside `test:integration`
 artifact. This keeps `test:integration` identical locally & in CI. It costs a few seconds of Go builds. Reusing the
 artifact would mean teaching the Taskfile's `sources`/`generates` about downloaded binaries.
 
+On Windows legs, `TMP` & `TEMP` point at `runner.temp`, on the checkout's drive (`D:`). The default temp dir is on `C:`,
+& no relative path crosses drives, which the `bindings/generator` spec's header needs. Generating bindings across
+Windows drives stays unsupported, as tier 2.
+
 `linux-aarch64` is added to `[workspace].platforms` in `pixi.toml`, & `pixi.lock` is regenerated. `osx-64` & `win-arm64`
 are not added, see ADR-0032.
 
