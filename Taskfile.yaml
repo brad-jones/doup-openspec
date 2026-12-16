@@ -283,6 +283,14 @@ tasks:
     cmds:
       - bun scripts/release.ts verify {{.VERSION}} --pr {{.PR_NUMBER}}
 
+  release:smoke-images:
+    desc: Builds each image for this machine's architecture from the downloaded binaries & checks it starts.
+    deps: [init:bun]
+    requires:
+      vars: [VERSION]
+    cmds:
+      - bun scripts/release.ts smoke-images {{.VERSION}}
+
   release:images:
     desc: Pushes the multi-arch images of VERSION from the downloaded binaries. CI only, after `release:verify`.
     deps: [init:bun]

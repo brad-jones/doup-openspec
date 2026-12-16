@@ -52,10 +52,10 @@ doup's interfaces stable`. That push's release PR proposes `v1.0.0`, & merging i
 
 ## Manual steps
 
-- **After the first release, make the packages public, once.** New ghcr.io packages start private. In
-  [the repo's packages](https://github.com/brad-jones?tab=packages&repo_name=doup-openspec), set `proxy`,
-  `platform-github` & `ecosystem-go` to public, so doup can pull them without credentials. Their
-  `org.opencontainers.image.source` label links them to the repo.
+- **A new image must be public.** The `org.opencontainers.image.source` label links each package to this public repo, &
+  `proxy`, `platform-github` & `ecosystem-go` were public from their first push. If a new image ever starts private, set
+  it to public, once, in [the repo's packages](https://github.com/brad-jones?tab=packages&repo_name=doup-openspec), so
+  doup can pull it without credentials.
 - **A release PR whose artifacts expired.** Build artifacts are kept for 30 days. Merging an older release PR fails in
   the `release` job's download step, before anything is published. Run the workflow on master again (Actions → CI/CD →
   Run workflow) to refresh the PR with new artifacts, then merge that.

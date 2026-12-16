@@ -21,7 +21,7 @@ import {
 
 const root = path.join(import.meta.dir, "..");
 
-export const actions = ["verify", "images", "github"] as const;
+export const actions = ["verify", "smoke-images", "images", "github"] as const;
 export type Action = (typeof actions)[number];
 
 // Where the release job downloads the artifacts of the run named by the release PR's marker. The images artifact holds
@@ -132,10 +132,39 @@ function requireCI(): void {
   if (!Bun.env["CI"]) throw new Error("Publishing only happens in the release job, where CI is set.");
 }
 
+// Builds each image for this machine's architecture from the downloaded binaries, exactly as it will be published, &
+// runs it with stdin closed, which every image's binary exits 0 on. That catches an image that can't start, eg: a binary
+// that lost its execute bit, which the integration tests can't, as they build their images from source.
+export async function smokeImages(o: Pick<Options, "images">): Promise<void> {
+  const host = hostPlatform();
+  if (host?.os !== "linux") throw new Error("The images are Linux images, smoke test them on Linux.");
+  for (const image of images) {
+    const tag = `doup-smoke/${image.name}:test`;
+    await $`docker buildx build ${[
+      "--load",
+      "--platform",
+      `linux/${host.arch}`,
+      "--provenance=false",
+      "--file",
+      path.join(root, "projects", image.project, "Dockerfile"),
+      "--tag",
+      tag,
+      path.join(o.images, image.project, "bin"),
+    ]}`.quiet();
+    const run = await $`docker run --rm ${tag} < /dev/null`.nothrow().quiet();
+    await $`docker rmi --force ${tag}`.quiet().nothrow();
+    if (run.exitCode !== 0) {
+      throw new Error(`${image.name} on linux/${host.arch} exited ${run.exitCode}: ${run.stderr.toString().trim()}`);
+    }
+    console.log(`${image.name} starts on linux/${host.arch}`);
+  }
+}
+
 // Builds & pushes every image for both platforms, from the downloaded binaries. The Dockerfiles only copy a binary in,
 // so no emulation is needed. Docker must be logged in to the registry already.
 export async function publishImages(o: Options): Promise<void> {
   requireCI();
+  await smokeImages(o);
   for (const image of images) {
     const meta = path.join(await mkdtemp(path.join(tmpdir(), "doup-image-")), "metadata.json");
     const tags = imageTags(image, o.version, o.registry).flatMap((tag) => ["--tag", tag]);
@@ -182,6 +211,8 @@ export async function release(action: Action, o: Options): Promise<void> {
   switch (action) {
     case "verify":
       return verify(o);
+    case "smoke-images":
+      return smokeImages(o);
     case "images":
       return publishImages(o);
     case "github":
@@ -201,7 +232,8 @@ if (import.meta.main) {
       type: "string",
       required: true,
       choices: actions,
-      description: "verify (checks only), images (pushes the images) or github (tags & creates the GitHub release).",
+      description:
+        "verify (checks only), smoke-images (runs each image), images (pushes the images) or github (tags & creates the GitHub release).",
     })
     .args({
       name: "version",
