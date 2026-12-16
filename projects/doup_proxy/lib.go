@@ -37,6 +37,18 @@ func DefaultTimeouts() Timeouts { return src.DefaultTimeouts() }
 // Version is the proxy's version.
 func Version() string { return src.Version }
 
+// Cache dirs, read & cleared without a proxy.
+type (
+	// CacheUsage is how many responses a cache dir holds & their total size in bytes.
+	CacheUsage = src.CacheStats
+)
+
+// StatCache counts the responses in a cache dir & their size, without a proxy & without changing anything.
+func StatCache(dir string) (CacheUsage, error) { return src.StatCacheDir(dir) }
+
+// ClearCache removes every response from a cache dir, without a proxy. It keeps the salt & creates nothing.
+func ClearCache(dir string) error { return src.ClearCacheDir(dir) }
+
 // The peer side of the management interface, which the host drives the proxy with.
 type (
 	// ExportsClient calls the proxy's methods.

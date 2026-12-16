@@ -103,6 +103,63 @@ func TestAnAuthenticatedResponseIsOnlyServedToTheSameSecret(t *testing.T) {
 	assert.Equal(t, int32(3), calls.Load())
 }
 
+// Scenario: Cleared under a running proxy
+func TestAProxyKeepsWorkingWhenItsCacheIsCleared(t *testing.T) {
+	w := newWorld(t, &doupproxy.CacheLimits{MaxSize: 1 << 30, MaxEntrySize: 1 << 20})
+	var calls atomic.Int32
+	port := w.destination(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		rw.Header().Set("Cache-Control", "public, max-age=300")
+		_, _ = io.WriteString(rw, "left-pad")
+	}))
+	w.open("a", networks[0], nil)
+	url := fmt.Sprintf("https://api.example.com:%d/left-pad", port)
+	get := func() doupproxy.RequestReportCache {
+		seen := w.host.count()
+		assert.Equal(t, "left-pad", body(t, must(w.clientIn(networks[0]).Get(url))))
+		return w.host.reportAfter(t, seen).Cache
+	}
+
+	require.Equal(t, doupproxy.RequestReportCacheMiss, get())
+	require.Equal(t, doupproxy.RequestReportCacheHit, get())
+	require.NoError(t, doupproxy.ClearCache(w.cacheDir))
+	assert.Equal(t, doupproxy.RequestReportCacheMiss, get(), "the first repeat is sent upstream")
+	assert.Equal(t, doupproxy.RequestReportCacheHit, get(), "the second is answered from the cache")
+	assert.Equal(t, int32(2), calls.Load())
+}
+
+// Scenario: Same secret after a clear
+func TestAResponseStoredAfterAClearIsServedToTheSameSecretByALaterProxy(t *testing.T) {
+	limits := &doupproxy.CacheLimits{MaxSize: 1 << 30, MaxEntrySize: 1 << 20}
+	w := newWorld(t, limits)
+	var calls atomic.Int32
+	port := w.destination(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		rw.Header().Set("Cache-Control", "public, max-age=300")
+		_, _ = io.WriteString(rw, "b's repo")
+	}))
+	url := fmt.Sprintf("https://api.example.com:%d/repos/o/r", port)
+	get := func(w *world, placeholder string) doupproxy.RequestReportCache {
+		seen := w.host.count()
+		req := must(http.NewRequest(http.MethodGet, url, nil))
+		req.Header.Set("Authorization", "Bearer "+placeholder)
+		assert.Equal(t, "b's repo", body(t, must(w.clientIn(networks[0]).Do(req))))
+		return w.host.reportAfter(t, seen).Cache
+	}
+
+	placeholder := w.open("a", networks[0], nil, secret("token", tokenB))["token"]
+	require.Equal(t, doupproxy.RequestReportCacheMiss, get(w, placeholder))
+	require.NoError(t, doupproxy.ClearCache(w.cacheDir))
+	require.Equal(t, doupproxy.RequestReportCacheMiss, get(w, placeholder), "stored again after the clear")
+
+	// The later proxy can't reach the destination, which only trusts the first world's certificate, so only a hit
+	// answers it.
+	later := newWorldIn(t, w.cacheDir, limits)
+	assert.Equal(t, doupproxy.RequestReportCacheHit,
+		get(later, later.open("c", networks[0], nil, secret("token", tokenB))["token"]))
+	assert.Equal(t, int32(2), calls.Load())
+}
+
 // ADR-0006's Confirmation: the proxy refuses to forward to any of its own addresses.
 func TestTheProxyRefusesItsOwnOtherAddress(t *testing.T) {
 	w := newWorld(t, nil)

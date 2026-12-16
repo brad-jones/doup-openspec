@@ -174,6 +174,20 @@ A shared RFC 9111 cache of `GET` responses, kept in `--cache-dir` & safe for sev
 
 Reports say how the cache answered: `hit`, `revalidated`, `miss` or `bypass`.
 
+A cache dir can also be read & cleared on disk, without a proxy (& so without its container), eg: by `doup cache`:
+
+```go
+usage, err := doupproxy.StatCache(dir) // usage.Entries responses, of usage.Size bytes in all
+err = doupproxy.ClearCache(dir)
+```
+
+- `StatCache` counts the entries that parse & sums their sizes. It never creates, changes or removes anything: entry
+  files it can't read or parse are skipped, not removed, & a missing dir holds 0 responses of 0 bytes.
+- `ClearCache` removes every file in `entries/`, then in `bodies/`, & stops at the first it can't remove, naming it. It
+  keeps `salt` (so responses stored after a clear still answer the same secrets) & the two dirs, & creates nothing when
+  the dir doesn't exist.
+- A running proxy keeps working when its cache is cleared under it: a cleared response is a `miss`, then stored again.
+
 ## The executable
 
 ```text

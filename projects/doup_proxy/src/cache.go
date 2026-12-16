@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -216,20 +217,62 @@ func (c *ResponseCache) Stats() CacheStats {
 	return stats
 }
 
-// Clear removes every response.
+// Clear removes every response, see ClearCacheDir.
 func (c *ResponseCache) Clear() error {
-	for _, dir := range []string{c.entries, c.bodies} {
-		files, err := os.ReadDir(dir)
+	if err := ClearCacheDir(c.dir); err != nil {
+		return err
+	}
+	c.size.Store(0)
+	return nil
+}
+
+// StatCacheDir counts the responses in the cache in dir & their total size, without opening it: nothing is created,
+// changed or removed. A missing dir holds nothing. Entry files that can't be read or parsed are skipped.
+func StatCacheDir(dir string) (CacheStats, error) {
+	var stats CacheStats
+	entries := filepath.Join(dir, "entries")
+	files, err := os.ReadDir(entries)
+	if errors.Is(err, fs.ErrNotExist) {
+		return stats, nil
+	}
+	if err != nil {
+		return stats, err
+	}
+	for _, file := range files {
+		key, ok := strings.CutSuffix(file.Name(), ".json")
+		if !ok || strings.HasPrefix(key, ".") {
+			continue
+		}
+		entry, ok := readEntryFile(filepath.Join(entries, file.Name()))
+		if !ok {
+			continue
+		}
+		stats.Entries++
+		stats.Size += entry.Size
+	}
+	return stats, nil
+}
+
+// ClearCacheDir removes every response from the cache in dir, without opening it. It keeps the salt & the entries &
+// bodies dirs, & creates nothing. Entries are removed before bodies, so a failure never leaves an entry whose body has
+// gone. It stops at the first file it can't remove, a re-run removes what's left.
+func ClearCacheDir(dir string) error {
+	for _, sub := range []string{"entries", "bodies"} {
+		path := filepath.Join(dir, sub)
+		files, err := os.ReadDir(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			return err
 		}
 		for _, file := range files {
-			if err := os.Remove(filepath.Join(dir, file.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return err
+			name := filepath.Join(path, file.Name())
+			if err := os.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return fmt.Errorf("failed to remove %s: %w", name, err)
 			}
 		}
 	}
-	c.size.Store(0)
 	return nil
 }
 
@@ -249,10 +292,26 @@ func (c *ResponseCache) read(key string) (cacheEntry, bool) {
 	if err != nil {
 		return cacheEntry{}, false
 	}
-	var entry cacheEntry
-	if err := json.Unmarshal(data, &entry); err != nil || entry.Policy == nil {
+	entry, ok := parseEntry(data)
+	if !ok {
 		// Written by an incompatible doup, or corrupt.
 		_ = os.Remove(path)
+	}
+	return entry, ok
+}
+
+// readEntryFile reads an entry file, false when it can't be read or parsed. It never removes it.
+func readEntryFile(path string) (cacheEntry, bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return cacheEntry{}, false
+	}
+	return parseEntry(data)
+}
+
+func parseEntry(data []byte) (cacheEntry, bool) {
+	var entry cacheEntry
+	if err := json.Unmarshal(data, &entry); err != nil || entry.Policy == nil {
 		return cacheEntry{}, false
 	}
 	return entry, true

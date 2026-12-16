@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -448,4 +449,125 @@ func TestCacheWriteFailuresAreLogged(t *testing.T) {
 	require.NoError(t, os.RemoveAll(filepath.Join(env.dir, "bodies")))
 	env.getAs(env.withToken("a", ""))
 	assert.Contains(t, env.logs.String(), "level=WARN msg=\"could not store a response in the cache\"")
+}
+
+// storeResponses stores a response of each size in the cache in dir, as a proxy would, then closes it.
+func storeResponses(t *testing.T, dir string, sizes ...int) {
+	t.Helper()
+	cache := must(OpenResponseCache(dir, bigCache, nil))
+	for i, size := range sizes {
+		req := must(http.NewRequest(http.MethodGet, fmt.Sprintf("https://api.example.com/%d", i), nil))
+		writer := cache.Store(req, "", http.StatusOK, headers(cacheControl, "max-age=300"))
+		require.NotNil(t, writer)
+		_, _ = writer.Write(bytes.Repeat([]byte("x"), size))
+		writer.Finish()
+	}
+	_ = must(cacheSalt(dir))
+}
+
+type fileState struct {
+	data    string
+	modTime time.Time
+}
+
+// snapshot is every file in dir, with its contents & mtime.
+func snapshot(t *testing.T, dir string) map[string]fileState {
+	t.Helper()
+	files := map[string]fileState{}
+	require.NoError(t, filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info := must(d.Info())
+		state := fileState{modTime: info.ModTime()}
+		if !d.IsDir() {
+			state.data = string(must(os.ReadFile(path)))
+		}
+		files[path] = state
+		return nil
+	}))
+	return files
+}
+
+func skipWithoutPermissions(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs file permissions to be enforced")
+	}
+}
+
+// Scenario: Read without a proxy
+func TestACacheDirIsReadWithoutChangingIt(t *testing.T) {
+	dir := t.TempDir()
+	storeResponses(t, dir, 1000, 3000)
+	corrupt := filepath.Join(dir, "entries", "corrupt.json")
+	require.NoError(t, os.WriteFile(corrupt, []byte("{"), 0o644))
+	before := snapshot(t, dir)
+
+	stats, err := StatCacheDir(dir)
+	require.NoError(t, err)
+	assert.Equal(t, CacheStats{Entries: 2, Size: 4000}, stats)
+	assert.Equal(t, before, snapshot(t, dir))
+	assert.FileExists(t, corrupt)
+}
+
+// Scenario: Read a missing directory
+func TestAMissingCacheDirReadsAsEmpty(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "missing")
+	stats, err := StatCacheDir(dir)
+	require.NoError(t, err)
+	assert.Zero(t, stats)
+	assert.NoDirExists(t, dir)
+}
+
+// Scenario: Clear without a proxy
+// Scenario: Same secret after a clear (the salt is kept)
+func TestACacheDirIsClearedWithoutAProxy(t *testing.T) {
+	dir := t.TempDir()
+	storeResponses(t, dir, 1000, 3000)
+	salt := must(os.ReadFile(filepath.Join(dir, saltFile)))
+
+	require.NoError(t, ClearCacheDir(dir))
+	stats, err := StatCacheDir(dir)
+	require.NoError(t, err)
+	assert.Zero(t, stats)
+	assert.Empty(t, must(os.ReadDir(filepath.Join(dir, "entries"))))
+	assert.Empty(t, must(os.ReadDir(filepath.Join(dir, "bodies"))))
+	assert.Equal(t, salt, must(os.ReadFile(filepath.Join(dir, saltFile))))
+}
+
+// Scenario: Clear a missing directory
+func TestClearingAMissingCacheDirCreatesNothing(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "missing")
+	require.NoError(t, ClearCacheDir(dir))
+	assert.NoDirExists(t, dir)
+}
+
+// Scenario: Unreadable directory
+func TestAnUnreadableCacheDirFailsToRead(t *testing.T) {
+	skipWithoutPermissions(t)
+	dir := t.TempDir()
+	storeResponses(t, dir, 1000)
+	entries := filepath.Join(dir, "entries")
+	require.NoError(t, os.Chmod(entries, 0o000))
+	t.Cleanup(func() { _ = os.Chmod(entries, 0o755) })
+
+	_, err := StatCacheDir(dir)
+	assert.ErrorIs(t, err, fs.ErrPermission)
+}
+
+// Scenario: Can't remove
+func TestAFileThatCantBeRemovedFailsTheClear(t *testing.T) {
+	skipWithoutPermissions(t)
+	dir := t.TempDir()
+	storeResponses(t, dir, 1000)
+	bodies := filepath.Join(dir, "bodies")
+	body := must(os.ReadDir(bodies))[0].Name()
+	require.NoError(t, os.Chmod(bodies, 0o555))
+	t.Cleanup(func() { _ = os.Chmod(bodies, 0o755) })
+
+	err := ClearCacheDir(dir)
+	require.ErrorIs(t, err, fs.ErrPermission)
+	assert.Contains(t, err.Error(), filepath.Join(bodies, body))
+	assert.Empty(t, must(os.ReadDir(filepath.Join(dir, "entries"))), "entries go first")
 }

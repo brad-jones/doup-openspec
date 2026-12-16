@@ -88,18 +88,26 @@ type world struct {
 	port   uint16
 	caPEM  string
 	cert   tls.Certificate
+	// cacheDir is the proxy's cache dir.
+	cacheDir string
 }
 
 func newWorld(t *testing.T, cache *doupproxy.CacheLimits) *world {
 	t.Helper()
+	return newWorldIn(t, t.TempDir(), cache)
+}
+
+// newWorldIn is a world whose proxy keeps its cache in cacheDir, eg: one another world's proxy uses too.
+func newWorldIn(t *testing.T, cacheDir string, cache *doupproxy.CacheLimits) *world {
+	t.Helper()
 	requireLinux(t)
 	cert, roots := testCert(t)
-	w := &world{t: t, host: &host{}, cert: cert}
+	w := &world{t: t, host: &host{}, cert: cert, cacheDir: cacheDir}
 	listener := must(net.Listen("tcp", ":0"))
 	w.port = uint16(listener.Addr().(*net.TCPAddr).Port)
 	_ = listener.Close()
 	proxy := must(doupproxy.New(doupproxy.Options{
-		CacheDir: t.TempDir(),
+		CacheDir: w.cacheDir,
 		Port:     w.port,
 		Interfaces: func() ([]netip.Prefix, error) {
 			prefixes := make([]netip.Prefix, len(networks))
