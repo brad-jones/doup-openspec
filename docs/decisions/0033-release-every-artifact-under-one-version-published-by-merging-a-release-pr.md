@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-16
 decision-makers: Brad Jones
 tags:
@@ -88,12 +88,18 @@ We rejected "A fresh build on merge", because the published bytes would not be t
 
 ### Confirmation
 
-This ADR is `proposed` until `add-release-pipeline` publishes `v0.1.0` this way. After that,
-`.github/workflows/ci-cd.yaml` & the `scripts/release-*.ts` scripts are the implementation, & the release job's version
-check is the fitness function.
+`.github/workflows/ci-cd.yaml` & the `scripts/release*.ts` scripts are the implementation. The release job's version
+check, & the image smoke test that the Linux test legs & the release job run, are the fitness functions.
 
 ## More Information
 
 This ports the Rust version's
 [`ci-cd.yaml`](https://github.com/brad-jones/doup/blob/master/.github/workflows/ci-cd.yaml) & its release scripts. They
 are prior art, not a compatibility target.
+
+Accepted on 2026-12-16, once `add-release-pipeline` released `v0.1.1` this way & a released `doup` ran its published
+images against this repo. `v0.1.0` was published the same way but its images couldn't start: `actions/download-artifact`
+drops the execute bit, & nothing ran the images built from the uploaded binaries, as the integration tests build theirs
+from source. So the Dockerfiles now set the mode themselves, & each image is smoke tested from the uploaded binaries
+before it can be released. The archives' provenance is attested by the build job, which built them, & the images' by the
+release job, which builds them.

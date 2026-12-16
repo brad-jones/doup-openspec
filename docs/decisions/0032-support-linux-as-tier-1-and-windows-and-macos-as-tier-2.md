@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-16
 decision-makers: Brad Jones
 tags:
@@ -68,12 +68,15 @@ code paths would go untested.
 
 ### Confirmation
 
-This ADR is `proposed` until the first CI run of `add-release-pipeline` passes on every runner in its test matrix. That
-run is the first time the integration tests have ever run on Windows & macOS. After that, the matrix in
-`.github/workflows/ci-cd.yaml` is the fitness function: Linux rows run the full suite, & the other rows set
-`DOUP_TEST_DOCKER=false`.
+The matrix in `.github/workflows/ci-cd.yaml` is the fitness function: Linux rows run the full suite, & the other rows
+set `DOUP_TEST_DOCKER=false`.
 
 ## More Information
 
 Revisit this if paid runners (eg: avrea) or GitHub-hosted runners can run Linux containers on Windows or macOS, or if
 real usage shows `doup update` is commonly run on those platforms.
+
+Accepted on 2026-12-16, once `add-release-pipeline`'s CI passed on every runner of its test matrix, the first time the
+integration tests ran on Windows & macOS. Getting there took only test fixes (paths, `.exe` names, macOS's `/var`
+symlink & socket path limit, `chmod` on Windows), & on Windows, temp files on the checkout's drive. The Linux legs on
+both architectures ran every Docker test, with nothing skipped.

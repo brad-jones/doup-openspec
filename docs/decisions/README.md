@@ -46,8 +46,8 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0029](0029-talk-to-oci-registries-with-go-containerregistry.md)                           | Talk to OCI registries with go-containerregistry                                                   | accepted               |
 | [0030](0030-report-progress-as-typed-events-apart-from-logs.md)                            | Report progress as typed events, apart from logs                                                   | accepted               |
 | [0031](0031-log-with-slog-and-trace-with-opentelemetry-over-otlp-http-or-grpc.md)          | Log with slog & trace with OpenTelemetry, exported over OTLP HTTP or gRPC only when configured     | accepted               |
-| [0032](0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)                    | Support Linux as tier 1 & Windows & macOS as tier 2                                                | proposed               |
-| [0033](0033-release-every-artifact-under-one-version-published-by-merging-a-release-pr.md) | Release every artifact under one version, set at build time & published by merging a release PR    | proposed               |
+| [0032](0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)                    | Support Linux as tier 1 & Windows & macOS as tier 2                                                | accepted               |
+| [0033](0033-release-every-artifact-under-one-version-published-by-merging-a-release-pr.md) | Release every artifact under one version, set at build time & published by merging a release PR    | accepted               |
 
 ## Open Questions
 
