@@ -97,7 +97,7 @@
 
 ## 9. First run & first release
 
-- [ ] 9.1 Push to master & get every `ci-cd` job green. Fix whatever the first integration run on `windows-amd64` &
+- [x] 9.1 Push to master & get every `ci-cd` job green. Fix whatever the first integration run on `windows-amd64` &
       `darwin-arm64` turns up, or skip a tier 2 only test with a reason, per ADR-0032. Verify the run is green, every
       smoke leg ran on its native runner, & the Linux legs ran the Docker tests (not skipped).
 - [ ] 9.2 Check that the run opened a `release: v0.1.0` pull request, which changes only `CHANGELOG.md` & whose body has
