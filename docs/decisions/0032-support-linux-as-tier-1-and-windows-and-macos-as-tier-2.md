@@ -69,7 +69,8 @@ code paths would go untested.
 ### Confirmation
 
 The matrix in `.github/workflows/ci-cd.yaml` is the fitness function: Linux rows run the full suite, & the other rows
-set `DOUP_TEST_DOCKER=false`.
+set `DOUP_TEST_DOCKER=false`. `.github/workflows/pr-checks.yaml` runs the same rows on every pull request, less the
+smoke test only `windows-arm64` & `darwin-amd64`.
 
 ## More Information
 
