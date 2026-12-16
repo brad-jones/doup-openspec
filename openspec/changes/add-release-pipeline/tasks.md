@@ -88,7 +88,7 @@
       the host's architecture from the downloaded binaries & runs it with stdin closed, requiring exit `0`, & runs
       before `images` pushes anything. Make the Dockerfiles `COPY --chmod=0755`. Verify it fails on the `v0.1.0`
       Dockerfiles with `0644` binaries (exit `126`, permission denied), & passes on the new ones.
-- [ ] 7.5 Attest the archives in the `build` job rather than in `release` (design D3), so their provenance names the run
+- [x] 7.5 Attest the archives in the `build` job rather than in `release` (design D3), so their provenance names the run
       & commit that built them. Verify `gh attestation verify` of a released archive names the build run.
 
 ## 8. The workflow
@@ -116,11 +116,13 @@
 - [x] 9.3 Merge the release PR. Verify that the `v0.1.0` tag & GitHub release exist with the 12 archives & the notes
       without the table or marker, & that the three images exist with the expected tags & both platforms (`docker buildx
       imagetools inspect`).
-- [ ] 9.4 Make the three ghcr.io packages public, once. Verify an anonymous `docker pull
-      ghcr.io/brad-jones/doup-openspec/proxy:0.1.0` works. Verify `gh attestation verify` passes for an archive & an
+- [x] 9.4 Check the published images can be pulled anonymously (they were public from the first push, linked to the repo
+      by their source label, so nothing needed making public). Verify `gh attestation verify` passes for an archive & an
       image. Verify a released `doup` runs `doup update --local --dry-run` against this repo with `use: github` / `use:
-      go`, so the published `latest` images & `proxy:0.1.0` are pulled.
-- [ ] 9.5 Use the `adr` skill to mark ADR-0032 & ADR-0033 `accepted`, & update the index. Verify with `pixi run --
+      go`, pulling `proxy:<version>` itself & running the anonymously pulled `latest` plugin images. Until `doup lock`
+      exists, that needs `--allow-unlocked`. v0.1.0 failed this (its images can't start, see 7.4), so it's marked broken
+      & v0.1.1 passed.
+- [x] 9.5 Use the `adr` skill to mark ADR-0032 & ADR-0033 `accepted`, & update the index. Verify with `pixi run --
       dprint check docs/decisions/*.md`.
 
 ## Workflow follow-up
