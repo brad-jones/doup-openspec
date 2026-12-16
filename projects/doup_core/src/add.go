@@ -84,7 +84,7 @@ func (e *UnsupportedPluginError) Error() string {
 	return fmt.Sprintf("cannot add plugin %q: %s", e.Plugin, e.Reason)
 }
 
-// ConfigWrittenError is returned by Add when it wrote the repo config but then failed to write its lock.
+// ConfigWrittenError is returned by Add & Remove when they wrote the repo config but then failed to write its lock.
 type ConfigWrittenError struct {
 	ConfigPath string
 	LockPath   string

@@ -1,8 +1,8 @@
 # doup_core
 
 The programmatic interface of doup as a whole. It updates the dependencies of every repo the bot is configured for,
-opening, updating & closing pull requests as needed, & adds & locks a repo config's plugins. doup's CLI (`doup_cli`) is
-a thin layer over it: flags in, a report & events out. It joins up:
+opening, updating & closing pull requests as needed, & adds, removes & locks a repo config's plugins. doup's CLI
+(`doup_cli`) is a thin layer over it: flags in, a report & events out. It joins up:
 
 - [`doup_config`](../doup_config/): the bot & repo configs & the lock file;
 - [`doup_host`](../doup_host/): running plugins, in containers, behind the proxy;
@@ -34,6 +34,7 @@ It is a port of the Rust version's [`core`](https://github.com/brad-jones/doup/t
 | `src/errors.go`        | `Stage`, the error types & sentinels.                                            |
 | `src/lock.go`          | `Lock`, planning a lock & writing it.                                            |
 | `src/add.go`           | `Add`.                                                                           |
+| `src/remove.go`        | `Remove`.                                                                        |
 | `src/telemetry.go`     | Spans & a small semaphore.                                                       |
 | `tests/`               | The whole pipeline against git remotes on disk, with fake plugins.               |
 
@@ -334,6 +335,39 @@ add`, then locks the edited config as `Lock` does:
 `AddReport` has the config's `ConfigPath`, every plugin asked for in order (`Requested`, `Name`, `Use`, `Status`: added
 or present, & `NoVersionTags`), whether the config was `Written`, `DryRun`, & the `Lock` report of the edited config
 (nil when nothing was added, & not `Written` in a dry run).
+
+## Removing
+
+`Remove(ctx, opts)` is what `doup remove` runs. It removes the ecosystem plugins in `Plugins` from the repo config, like
+`cargo remove`, then locks the edited config as `Lock` does:
+
+- The config is found & read as `Lock` finds & reads it, & must load. So a script plugin whose file was already deleted
+  can't be removed: the config fails to load with its `*doupconfig.ScriptNotFoundError`, naming the script, & nothing is
+  written. Remove the plugin before its script, or edit the config by hand. No plugins at all fail with
+  `ErrNoPluginsToRemove`.
+- **Matching**: a plugin matches the ecosystem whose name (its `id`, or the name derived from its `use`) it is, first.
+  Otherwise it is parsed as an ecosystem's `use` (an invalid one fails with its `*doupconfig.InvalidPluginRefError`) &
+  matches the ecosystem with the same image, whatever its version or `id` (so `go` matches `id: go-frontend` with `use:
+  go@^0.1`), or the script whose `use` is the same path. A script path is read as a `use` is, from the config's dir, &
+  both paths are cleaned before they are compared as text.
+- **Not present**: a plugin that matches no ecosystem is reported as not present, with no `Use`, & skipped. Its script
+  file isn't looked for. A plugin asked for twice is removed once & reported twice.
+- **Rejected**, with an `*UnremovablePluginError` before any registry is reached: a plugin with a tag, range or digest
+  (plugins are removed by name alone), the platform by name, image or script path, an official platform image, & an
+  image more than one ecosystem uses (ambiguous, naming each, so one can be removed by its name). The checks run in that
+  order, so `github@^0.1` fails as versioned.
+- **The last ecosystem**: removing every ecosystem fails with a `*LastEcosystemError`, as a repo config needs one.
+- **Nothing is written unless everything resolves**: every plugin is checked first, so any rejection fails the whole
+  request. Then the matched ecosystems are taken out & the whole edited config is locked in memory, keeping what's
+  locked, resolving what isn't & pruning the removed plugins' entries. When every remaining plugin is locked, no
+  registry is reached. Only then, & if not cancelled meanwhile, is the config saved (a YAML file keeps every other
+  ecosystem's comments), then the lock. Any failure before that leaves both files as they were. Should the lock's write
+  alone fail, a `*ConfigWrittenError` says so, & `doup lock` finishes the job.
+- With no plugin present, nothing is resolved or written. `DryRun` resolves everything but writes nothing.
+
+`RemoveReport` has the config's `ConfigPath`, every plugin asked for in order (`Requested`, `Name`, `Use` & `Status`:
+removed or not present), whether the config was `Written`, `DryRun`, & the `Lock` report of the edited config (nil when
+nothing was removed, & not `Written` in a dry run).
 
 ## Plugins & testing
 

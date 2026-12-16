@@ -27,6 +27,12 @@ func Lock(ctx context.Context, opts LockOptions) (*LockReport, error) { return s
 // highest release, then locks the edited config. Everything is resolved before either file is written.
 func Add(ctx context.Context, opts AddOptions) (*AddReport, error) { return src.Add(ctx, opts) }
 
+// Remove removes ecosystem plugins from the repo config, matched by name, image or script path, then locks the edited
+// config. Everything is checked & resolved before either file is written.
+func Remove(ctx context.Context, opts RemoveOptions) (*RemoveReport, error) {
+	return src.Remove(ctx, opts)
+}
+
 // NewFingerprint is the fingerprint of the current host revision, with a platform & an ecosystem plugin running the
 // images pinned to the given digests, with their `with` as written in the config file.
 func NewFingerprint(platformDigest string, platformWith map[string]any, ecosystemDigest string,
@@ -256,3 +262,26 @@ const (
 
 // ErrNoPluginsToAdd is returned by Add when it is given no plugins.
 var ErrNoPluginsToAdd = src.ErrNoPluginsToAdd
+
+// Removing.
+type (
+	// RemoveOptions configure removing.
+	RemoveOptions = src.RemoveOptions
+	// RemoveReport is what removing did.
+	RemoveReport = src.RemoveReport
+	// RemovedPlugin is a plugin removing was asked for, & what came of it.
+	RemovedPlugin = src.RemovedPlugin
+	// RemoveStatus is what removing did with a plugin.
+	RemoveStatus = src.RemoveStatus
+
+	UnremovablePluginError = src.UnremovablePluginError
+	LastEcosystemError     = src.LastEcosystemError
+)
+
+const (
+	RemoveRemoved    = src.RemoveRemoved
+	RemoveNotPresent = src.RemoveNotPresent
+)
+
+// ErrNoPluginsToRemove is returned by Remove when it is given no plugins.
+var ErrNoPluginsToRemove = src.ErrNoPluginsToRemove
