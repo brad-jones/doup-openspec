@@ -23,6 +23,10 @@ func UpdateLocal(ctx context.Context, dir string, opts Options) (*UpdateReport, 
 // Lock pins every image plugin of the repo config to a tag & digest in the doup.lock beside it.
 func Lock(ctx context.Context, opts LockOptions) (*LockReport, error) { return src.Lock(ctx, opts) }
 
+// Add adds ecosystem plugins to the repo config, pinning those given without a version to a caret range on their
+// highest release, then locks the edited config. Everything is resolved before either file is written.
+func Add(ctx context.Context, opts AddOptions) (*AddReport, error) { return src.Add(ctx, opts) }
+
 // NewFingerprint is the fingerprint of the current host revision, with a platform & an ecosystem plugin running the
 // images pinned to the given digests, with their `with` as written in the config file.
 func NewFingerprint(platformDigest string, platformWith map[string]any, ecosystemDigest string,
@@ -229,3 +233,26 @@ const (
 	LockAdded    = src.LockAdded
 	LockUpgraded = src.LockUpgraded
 )
+
+// Adding.
+type (
+	// AddOptions configure adding.
+	AddOptions = src.AddOptions
+	// AddReport is what adding did.
+	AddReport = src.AddReport
+	// AddedPlugin is a plugin adding was asked for, & what came of it.
+	AddedPlugin = src.AddedPlugin
+	// AddStatus is what adding did with a plugin.
+	AddStatus = src.AddStatus
+
+	UnsupportedPluginError = src.UnsupportedPluginError
+	ConfigWrittenError     = src.ConfigWrittenError
+)
+
+const (
+	AddAdded   = src.AddAdded
+	AddPresent = src.AddPresent
+)
+
+// ErrNoPluginsToAdd is returned by Add when it is given no plugins.
+var ErrNoPluginsToAdd = src.ErrNoPluginsToAdd

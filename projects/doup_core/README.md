@@ -1,13 +1,13 @@
 # doup_core
 
 The programmatic interface of doup as a whole. It updates the dependencies of every repo the bot is configured for,
-opening, updating & closing pull requests as needed, & locks a repo config's plugins. doup's CLI (`doup_cli`) is a thin
-layer over it: flags in, a report & events out. It joins up:
+opening, updating & closing pull requests as needed, & adds & locks a repo config's plugins. doup's CLI (`doup_cli`) is
+a thin layer over it: flags in, a report & events out. It joins up:
 
 - [`doup_config`](../doup_config/): the bot & repo configs & the lock file;
 - [`doup_host`](../doup_host/): running plugins, in containers, behind the proxy;
 - [`doup_git`](../doup_git/): cloning, inspecting branches, worktrees, commits & leased pushes;
-- [`doup_registry`](../doup_registry/): tags & digests, for locking.
+- [`doup_registry`](../doup_registry/): tags & digests, for adding & locking.
 
 It is a port of the Rust version's [`core`](https://github.com/brad-jones/doup/tree/master/projects/core) & doup-bun's
 [`@doup/core`](https://github.com/brad-jones/doup-bun/tree/master/projects/doup-core), onto these modules.
@@ -32,7 +32,8 @@ It is a port of the Rust version's [`core`](https://github.com/brad-jones/doup/t
 | `src/events.go`        | The progress events & the serialising observer.                                  |
 | `src/report.go`        | `UpdateReport`, `RepoReport` & outcomes.                                         |
 | `src/errors.go`        | `Stage`, the error types & sentinels.                                            |
-| `src/lock.go`          | `Lock`.                                                                          |
+| `src/lock.go`          | `Lock`, planning a lock & writing it.                                            |
+| `src/add.go`           | `Add`.                                                                           |
 | `src/telemetry.go`     | Spans & a small semaphore.                                                       |
 | `tests/`               | The whole pipeline against git remotes on disk, with fake plugins.               |
 
@@ -306,6 +307,33 @@ problems that fail nothing (eg: release notes), `error` for failures. A plugin's
 
 `LockReport` has the lock's `Path`, every locked plugin in config order (`Name`, `Image`, `Tag`, `Digest` & `Status`:
 kept, added or upgraded), the `Removed` entries (`<image>@<range>` or `<image>:<tag>`) & whether it was `Written`.
+
+## Adding
+
+`Add(ctx, opts)` is what `doup add` runs. It adds the ecosystem plugins in `Plugins` to the repo config, like `cargo
+add`, then locks the edited config as `Lock` does:
+
+- The config is found & read as `Lock` finds & reads it. Each plugin is parsed as an ecosystem's `use`, so `go` is the
+  official `ecosystem-go`. An invalid one fails with its `*doupconfig.InvalidPluginRefError`, & no plugins at all with
+  `ErrNoPluginsToAdd`.
+- **Pinning**: a plugin given without a tag, range or digest (`ImageRef.DefaultTag`) is written with a caret range on
+  its image's highest released version, eg: `go@^0.1.7`, pre-releases & tags that aren't versions ignored. An image
+  without any is written as given, ie: `latest`, & flagged `NoVersionTags`. A plugin given with a version is written as
+  given.
+- **Present plugins**: a plugin with the same name or image as an ecosystem, or as a plugin earlier in `Plugins`, is
+  left alone whatever its version, & reported with the existing `use`. It reaches no registry.
+- **Rejected**, with an `*UnsupportedPluginError` before any registry is reached: scripts (not supported yet), official
+  platform images & a plugin with the platform's name.
+- **Nothing is written unless everything resolves**: the new plugins are pinned, appended after the ecosystems & the
+  whole edited config is locked in memory, keeping what's locked, resolving what isn't & pruning unused entries. Only
+  then is the config saved (a YAML file keeps its comments), then the lock. Any failure before that, eg: a
+  `*PluginLockError` or `*NoMatchingTagError` for any plugin, leaves both files as they were. Should the lock's write
+  alone fail, a `*ConfigWrittenError` says so, & `doup lock` finishes the job.
+- With every plugin present, nothing is resolved or written. `DryRun` resolves everything but writes nothing.
+
+`AddReport` has the config's `ConfigPath`, every plugin asked for in order (`Requested`, `Name`, `Use`, `Status`: added
+or present, & `NoVersionTags`), whether the config was `Written`, `DryRun`, & the `Lock` report of the edited config
+(nil when nothing was added, & not `Written` in a dry run).
 
 ## Plugins & testing
 
