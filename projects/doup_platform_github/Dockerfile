@@ -3,6 +3,6 @@
 # (golang.org/x/crypto/x509roots/fallback) for when the proxy is off, as there are none here.
 FROM scratch
 ARG TARGETARCH
-COPY doup_platform_github-linux-${TARGETARCH} /doup_platform_github
+COPY --chmod=0755 doup_platform_github-linux-${TARGETARCH} /doup_platform_github
 USER 65534:65534
 ENTRYPOINT ["/doup_platform_github"]
