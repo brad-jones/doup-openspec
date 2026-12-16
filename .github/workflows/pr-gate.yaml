@@ -1,0 +1,37 @@
+# The one check for branch protection to require. It waits for every other check run on the PR's head commit (eg: each
+# leg of pr-checks.yaml's matrix) & passes only if they all do, so the required checks don't need listing one by one.
+name: Pull Request Gate
+
+on:
+  pull_request:
+    branches:
+      - master
+
+concurrency:
+  group: pr-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+env:
+  CI: true
+
+jobs:
+  pr-gate:
+    runs-on: ubuntu-latest
+    # Outlives sloth's own timeout, so sloth reports why it gave up.
+    timeout-minutes: 65
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: 🦥 Wait for all checks
+        uses: lendable/sloth@a1047af3ec3bc2f2942b239310d838ad344f055d # 1.2.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          name: pr-gate
+          allow-empty: true
+          # In seconds. The default (10 minutes) is shorter than pr-checks.yaml's integration tests may take.
+          timeout: 3600
+          ignored: |
+            copilot-pull-request-reviewer

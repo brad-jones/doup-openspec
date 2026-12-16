@@ -1,0 +1,132 @@
+# Lints & tests every pull request, as .github/workflows/ci-cd.yaml does for every push to master. Its jobs mirror
+# ci-cd's `checks` & `test` jobs & keep their ids, so a PR restores the Go caches master's runs saved. pr-gate.yaml
+# waits for all of them, & is the one check to require.
+name: Pull Request Checks
+
+on:
+  pull_request:
+    branches:
+      - master
+
+# Nothing here publishes anything, so a push to the PR can safely cancel its superseded run.
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+# Every step runs in bash (Git Bash on Windows), which GitHub runs with -eo pipefail.
+defaults:
+  run:
+    shell: bash
+
+env:
+  CI: true
+  # The version pixi.lock was written with.
+  PIXI_VERSION: v0.87.0
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # Full history, so convco can walk the PR's commits (a shallow clone only holds GitHub's synthetic merge commit).
+      - name: ⬇️ Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: ${{ env.PIXI_VERSION }}
+          activate-environment: true
+
+      - name: 📁 Locate the Go caches
+        id: go
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+
+      - name: 💾 Cache Go builds & modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.mod }}
+          key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+
+      # Only the PR's own commits are checked by convco.
+      - name: 👮 Lint Code Base
+        run: task lint
+        env:
+          COMMIT_RANGE: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
+
+      - name: 🧪 Run Unit Tests
+        run: task test:unit
+
+  # The rows of ci-cd's test matrix that have a pixi env, see
+  # docs/decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md. Only the Linux legs can run Linux
+  # containers, so the others skip the Docker tests. There are no archives to smoke test, as nothing is built for a PR.
+  test:
+    name: Test ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-amd64, runner: ubuntu-24.04, docker: true }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm, docker: true }
+          - { target: windows-amd64, runner: windows-2025, docker: false }
+          - { target: darwin-arm64, runner: macos-15, docker: false }
+    steps:
+      - name: ⬇️ Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: ${{ env.PIXI_VERSION }}
+          activate-environment: true
+
+      - name: 📁 Locate the Go caches
+        id: go
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+
+      - name: 💾 Cache Go builds & modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.mod }}
+          key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+
+      # Windows' temp dir is on C:, while the checkout is on D:. No relative path crosses drives, which the tests need
+      # (eg: doup_bindgen names its document relative to the output dir), so keep temp files on the checkout's drive.
+      - name: 📁 Keep temp files on the checkout's drive
+        if: runner.os == 'Windows'
+        run: |
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      # PRs from forks get no secrets, so the SSH test fails on them, as it must not silently skip under CI.
+      - name: 🧪 Run Integration Tests
+        run: task test:integration
+        env:
+          DOUP_TEST_DOCKER: ${{ matrix.docker }}
+          DOUP_TEST_SSH_URL: ${{ vars.DOUP_TEST_SSH_URL }}
+          DOUP_TEST_SSH_KEY: ${{ secrets.DOUP_TEST_SSH_KEY }}
