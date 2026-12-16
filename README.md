@@ -16,3 +16,7 @@ task run:update                # really opens, updates & closes pull requests on
 
 It needs a Docker daemon, & a GitHub token in `GITHUB_TOKEN`, else from `gh auth token -u brad-jones`. See
 [projects/doup_cli](projects/doup_cli/README.md#running-it-against-this-repo).
+
+## Releasing
+
+Merging the release pull request publishes a release, see [docs/releasing.md](docs/releasing.md).

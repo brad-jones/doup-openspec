@@ -9,6 +9,7 @@ node_modules/
 
 # build output
 projects/*/bin/
+dist/
 
 # pixi environments
 .pixi/*
@@ -25,6 +26,7 @@ apm_modules/
 .github/*
 !.github/actions/
 !.github/workflows/
+!.github/jactionlint.yaml
 !.github/pull_request_template.md
 .vscode/lsp.json
 .vscode/mcp.json

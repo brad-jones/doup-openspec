@@ -1,0 +1,227 @@
+#!/usr/bin/env bun
+import { Crust } from "@crustjs/core";
+import { help, schema } from "@crustjs/extensions";
+import { $ } from "bun";
+import { appendFile, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import * as path from "node:path";
+import semver from "semver";
+import { z } from "zod";
+import { archiveName, binaries, type Platform } from "./package";
+import { parseMarker, stripReleaseMetadata } from "./release-prepare";
+import {
+  archiveNames,
+  digestOutput,
+  type Image,
+  images,
+  imageTags,
+  registry as defaultRegistry,
+  source,
+} from "./release-artifacts";
+
+const root = path.join(import.meta.dir, "..");
+
+export const actions = ["verify", "images", "github"] as const;
+export type Action = (typeof actions)[number];
+
+// Where the release job downloads the artifacts of the run named by the release PR's marker. The images artifact holds
+// each image's projects/<project>/bin/, without the leading projects/.
+export const defaultArchives = path.join(root, "artifacts", "archives");
+export const defaultImages = path.join(root, "artifacts", "images");
+
+const imageArchs = ["amd64", "arm64"] as const;
+
+export type Options = {
+  version: string;
+  pr?: string;
+  repo: string;
+  archives: string;
+  images: string;
+  registry: string;
+};
+
+// The platform of the machine running this, as the archives name it, if one is released for it.
+export function hostPlatform(
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+): Platform | undefined {
+  const os = ({ linux: "linux", darwin: "darwin", win32: "windows" } as const)[platform as "linux"];
+  const goArch = ({ x64: "amd64", arm64: "arm64" } as const)[arch as "x64"];
+  return os && goArch ? { os, arch: goArch } as Platform : undefined;
+}
+
+export function isVersionOutput(output: string, version: string): boolean {
+  return output.trim() === `doup version ${version}`;
+}
+
+// Go links -X strings in with no terminator, so a binary built with a version holds its bytes somewhere.
+export function containsVersion(binary: Uint8Array, version: string): boolean {
+  return Buffer.from(binary).includes(Buffer.from(version));
+}
+
+export function imageBinary(dir: string, image: Image, arch: string): string {
+  return path.join(dir, image.project, "bin", `${image.project}-linux-${arch}`);
+}
+
+function requirePr(pr: string | undefined): string {
+  if (!pr) throw new Error("--pr is required, the number of the merged release PR.");
+  return pr;
+}
+
+async function prBody(repo: string, pr: string): Promise<string> {
+  return (await $`gh pr view ${pr} --repo ${repo} --json body --jq .body`.text()).trim();
+}
+
+// Checks everything about to be published is what the release PR proposes, before anything is published.
+export async function verify(o: Options): Promise<void> {
+  const pr = requirePr(o.pr);
+
+  // The release PR proposes this version, & it hasn't been released yet.
+  const marker = parseMarker(await prBody(o.repo, pr));
+  if (marker?.version !== o.version) {
+    throw new Error(`Release PR #${pr} is for version ${marker?.version}, not ${o.version}.`);
+  }
+  if ((await $`git ls-remote --tags origin ${`refs/tags/v${o.version}`}`.cwd(root).text()).trim() !== "") {
+    throw new Error(`Tag v${o.version} already exists.`);
+  }
+
+  await verifyArtifacts(o);
+  console.log(`verified version ${o.version} of release PR #${pr}`);
+}
+
+// Checks the downloaded artifacts are all there & were built with the version.
+export async function verifyArtifacts(o: Pick<Options, "version" | "archives" | "images">): Promise<void> {
+  // Every archive is there, & the doup of this machine's platform reports the version.
+  for (const name of archiveNames()) {
+    if (!(await Bun.file(path.join(o.archives, name)).exists())) {
+      throw new Error(`${name} is missing in ${o.archives}.`);
+    }
+  }
+  const host = hostPlatform();
+  if (!host) throw new Error(`No doup archive is released for ${process.platform}/${process.arch}.`);
+  const dir = await mkdtemp(path.join(tmpdir(), "doup-verify-"));
+  try {
+    const doup = binaries.find((_) => _.name === "doup")!;
+    await $`tar -xf ${path.join(o.archives, archiveName(doup.name, host))} -C ${dir}`;
+    const output = await $`${path.join(dir, host.os === "windows" ? "doup.exe" : "doup")} --version`.text();
+    if (!isVersionOutput(output, o.version)) throw new Error(`doup reports "${output.trim()}", not ${o.version}.`);
+    console.log(`doup ${host.os}-${host.arch} reports ${o.version}`);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+
+  // Every image binary was built with the version.
+  for (const image of images) {
+    for (const arch of imageArchs) {
+      const file = imageBinary(o.images, image, arch);
+      if (!(await Bun.file(file).exists())) throw new Error(`${file} is missing.`);
+      if (!containsVersion(await Bun.file(file).bytes(), o.version)) {
+        throw new Error(`${file} wasn't built with version ${o.version}.`);
+      }
+    }
+  }
+}
+
+async function output(key: string, value: string): Promise<void> {
+  console.log(`${key}=${value}`);
+  const out = Bun.env["GITHUB_OUTPUT"];
+  if (out) await appendFile(out, `${key}=${value}\n`);
+}
+
+function requireCI(): void {
+  if (!Bun.env["CI"]) throw new Error("Publishing only happens in the release job, where CI is set.");
+}
+
+// Builds & pushes every image for both platforms, from the downloaded binaries. The Dockerfiles only copy a binary in,
+// so no emulation is needed. Docker must be logged in to the registry already.
+export async function publishImages(o: Options): Promise<void> {
+  requireCI();
+  for (const image of images) {
+    const meta = path.join(await mkdtemp(path.join(tmpdir(), "doup-image-")), "metadata.json");
+    const tags = imageTags(image, o.version, o.registry).flatMap((tag) => ["--tag", tag]);
+    const labels = [
+      `org.opencontainers.image.source=${source}`,
+      `org.opencontainers.image.url=${source}`,
+      "org.opencontainers.image.licenses=MIT",
+      `org.opencontainers.image.version=${o.version}`,
+      `org.opencontainers.image.description=${image.description}`,
+    ].flatMap((label) => ["--label", label]);
+    // No provenance from buildx, actions/attest is the one source of provenance, see design D8.
+    await $`docker buildx build ${[
+      "--platform",
+      imageArchs.map((arch) => `linux/${arch}`).join(","),
+      "--provenance=false",
+      "--file",
+      path.join(root, "projects", image.project, "Dockerfile"),
+      ...labels,
+      ...tags,
+      "--metadata-file",
+      meta,
+      "--push",
+      path.join(o.images, image.project, "bin"),
+    ]}`;
+    const digest = z.object({ "containerimage.digest": z.string() }).parse(await Bun.file(meta).json());
+    await output(digestOutput(image), digest["containerimage.digest"]);
+  }
+}
+
+// Tags the checked out commit, the release PR's merge, & publishes the archives with the PR's notes.
+export async function publishGitHub(o: Options): Promise<void> {
+  requireCI();
+  const pr = requirePr(o.pr);
+  const notes = path.join(await mkdtemp(path.join(tmpdir(), "doup-notes-")), "notes.md");
+  await Bun.write(notes, stripReleaseMetadata(await prBody(o.repo, pr)));
+  const sha = (await $`git rev-parse HEAD`.cwd(root).text()).trim();
+  const tag = `v${o.version}`;
+  const files = archiveNames().map((name) => path.join(o.archives, name));
+  await $`gh release create ${tag} --repo ${o.repo} --target ${sha} --title ${tag} --notes-file ${notes} ${files}`;
+  console.log(`released ${tag}`);
+}
+
+export async function release(action: Action, o: Options): Promise<void> {
+  switch (action) {
+    case "verify":
+      return verify(o);
+    case "images":
+      return publishImages(o);
+    case "github":
+      return publishGitHub(o);
+  }
+}
+
+// The CLI only runs when this file is executed directly, not when it is imported.
+if (import.meta.main) {
+  await new Crust(import.meta.file, {
+    description:
+      "Publishes a release from the artifacts its PR's run built: verify them, then push the images, then the GitHub release.",
+  })
+    .extend(help(), schema())
+    .args({
+      name: "action",
+      type: "string",
+      required: true,
+      choices: actions,
+      description: "verify (checks only), images (pushes the images) or github (tags & creates the GitHub release).",
+    })
+    .args({
+      name: "version",
+      description: "The version to release, SemVer without a v prefix.",
+      schema: z.string().refine((_) => semver.valid(_) === _, "must be a SemVer version without a v prefix"),
+    })
+    .flags({
+      pr: { type: "string", description: "The number of the merged release PR, for verify & github." },
+      repo: {
+        type: "string",
+        required: true,
+        env: { name: "GITHUB_REPOSITORY" },
+        description: "The repository, eg: owner/name.",
+      },
+      archives: { type: "path", default: defaultArchives, description: "Where the archives artifact was downloaded." },
+      images: { type: "path", default: defaultImages, description: "Where the images artifact was downloaded." },
+      registry: { type: "string", default: defaultRegistry, description: "The namespace images are pushed under." },
+    })
+    .action(async ({ args: { action, version }, flags }) => {
+      await release(action, { version, ...flags });
+    })
+    .execute();
+}

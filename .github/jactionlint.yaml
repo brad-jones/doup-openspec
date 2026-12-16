@@ -1,0 +1,4 @@
+# jactionlint lints the workflows in `task lint`, with its default profile, see https://jactionlint.jdx.dev.
+# `jactionlint update --apply` keeps every action pinned to a commit SHA, with its version in a comment.
+update:
+  freeze: true

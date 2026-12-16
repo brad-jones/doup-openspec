@@ -94,12 +94,25 @@ tasks:
       - task: build:doup_platform_github
       - task: build:doup_ecosystem_go
 
+  version:stamp:
+    desc: Records VERSION in .task/version, a source of every versioned build, so a new VERSION rebuilds them.
+    summary: |
+      Task fingerprints a task by its sources, not its vars, so without this `VERSION=1.2.3 task build` after a dev
+      build would be "up to date" & keep the 0.0.0-dev binaries. The stamp only changes when VERSION does.
+    internal: true
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    cmds:
+      - mkdir -p .task
+      - printf '%s' '{{.VERSION}}' > .task/version
+
   build:doup_proxy:
     desc: Cross compile the doup_proxy executable for linux on amd64 & arm64, the image's platforms, into projects/doup_proxy/bin/.
-    deps: [generate:doup_proxy]
+    deps: [generate:doup_proxy, version:stamp]
     vars:
       VERSION: '{{.VERSION | default "0.0.0-dev"}}'
     sources:
+      - .task/version
       - projects/doup_proxy/**/*.go
       - projects/doup_proxy/go.mod
       - projects/doup_proxy/go.sum
@@ -134,10 +147,11 @@ tasks:
 
   build:doup_platform_github:
     desc: Cross compile the doup_platform_github plugin for linux on amd64 & arm64, the image's platforms, into projects/doup_platform_github/bin/.
-    deps: [generate:doup_plugin]
+    deps: [generate:doup_plugin, version:stamp]
     vars:
       VERSION: '{{.VERSION | default "0.0.0-dev"}}'
     sources:
+      - .task/version
       - projects/doup_platform_github/cmd/**/*.go
       - projects/doup_platform_github/go.mod
       - projects/doup_platform_github/go.sum
@@ -172,8 +186,11 @@ tasks:
 
   build:doup_ecosystem_go:
     desc: Cross compile the Go ecosystem plugin for the linux amd64 & arm64 images.
-    deps: [generate:doup_plugin]
+    deps: [generate:doup_plugin, version:stamp]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
     sources:
+      - .task/version
       - projects/doup_ecosystem_go/cmd/**/*.go
       - projects/doup_ecosystem_go/go.mod
       - projects/doup_ecosystem_go/go.sum
@@ -186,7 +203,9 @@ tasks:
       - for: [linux-amd64, linux-arm64]
         cmd: >-
           GOOS=linux GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
-          go build -trimpath -o projects/doup_ecosystem_go/bin/doup_ecosystem_go-{{.ITEM}}
+          go build -trimpath
+          -ldflags "-X main.buildVersion={{.VERSION}}"
+          -o projects/doup_ecosystem_go/bin/doup_ecosystem_go-{{.ITEM}}
           ./projects/doup_ecosystem_go/cmd
 
   build:doup_ecosystem_go:image:
@@ -209,10 +228,11 @@ tasks:
     summary: |
       The binary is named doup rather than doup_cli, see projects/doup_cli/README.md.
       VERSION (default 0.0.0-dev) is doup's version, which is also the tag of the proxy image it runs.
-    deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy]
+    deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy, version:stamp]
     vars:
       VERSION: '{{.VERSION | default "0.0.0-dev"}}'
     sources:
+      - .task/version
       - projects/doup_cli/cmd/**/*.go
       - projects/*/lib.go
       - projects/*/src/**/*.go
@@ -228,6 +248,56 @@ tasks:
           go build -trimpath -ldflags "-X main.version={{.VERSION}}"
           -o projects/doup_cli/bin/doup-{{.ITEM}}{{if hasPrefix "windows" .ITEM}}.exe{{end}}
           ./projects/doup_cli/cmd
+
+  package:
+    desc: Package the built doup & doup_bindgen binaries into the release archives, in dist/.
+    summary: |
+      dist/<binary>-<os>-<arch>.tar.gz (.zip on windows), each holding the binary, LICENSE & a README.md: the repo's
+      root README for doup, & projects/doup_bindgen/README.md for doup_bindgen. See scripts/package.ts.
+      Set VERSION to package a versioned build.
+    deps: [init:bun, build:doup_cli, build:doup_bindgen]
+    cmds:
+      - bun scripts/package.ts
+
+  release:context:
+    desc: Works out the current & next versions, & whether SHA is the merge of a release PR, writing them to $GITHUB_OUTPUT.
+    deps: [init:bun]
+    requires:
+      vars: [SHA]
+    cmds:
+      - bun scripts/release-context.ts {{.SHA}}
+
+  release:prepare:
+    desc: Prepares the release PR for VERSION, built by RUN_ID, writing CHANGELOG.md & the PR body to BODY_FILE.
+    deps: [init:bun]
+    requires:
+      vars: [VERSION, RUN_ID, BODY_FILE]
+    cmds:
+      - bun scripts/release-prepare.ts --run-id {{.RUN_ID}} --body-file {{.BODY_FILE}} {{.VERSION}}
+
+  release:verify:
+    desc: Checks the downloaded artifacts of release PR PR_NUMBER are VERSION, & that VERSION isn't released yet.
+    deps: [init:bun]
+    requires:
+      vars: [VERSION, PR_NUMBER]
+    cmds:
+      - bun scripts/release.ts verify {{.VERSION}} --pr {{.PR_NUMBER}}
+
+  release:images:
+    desc: Pushes the multi-arch images of VERSION from the downloaded binaries. CI only, after `release:verify`.
+    deps: [init:bun]
+    requires:
+      vars: [VERSION]
+    cmds:
+      - bun scripts/release.ts images {{.VERSION}}
+
+  release:github:
+    desc: Tags VERSION & creates its GitHub release, with the archives & release PR PR_NUMBER's notes. CI only.
+    deps: [init:bun]
+    requires:
+      vars: [VERSION, PR_NUMBER]
+    cmds:
+      - bun scripts/release.ts github {{.VERSION}} --pr {{.PR_NUMBER}}
 
   run:update:
     desc: Runs a freshly built doup, plugins & proxy against this repo in local mode.
@@ -368,27 +438,22 @@ tasks:
       module's dependencies change, every module is tidied, not only the one that changed.
 
       see: <https://go.dev/ref/mod#go-mod-tidy>
+    deps: [init:bun]
     cmds:
-      - |
-        go work edit -json |
-        jaq -r '.Use[].DiskPath' |
-        xargs -I{} sh -c 'echo "Tidying $1"; cd "$1" && GOWORK=off go mod tidy; rc=$?; echo; exit $rc' _ {}
+      - bun scripts/go-workspace.ts tidy
 
   lint:
     desc: Lint our code base to ensure we maintain decent quality.
+    deps: [init:bun]
     cmds:
       # COMMIT_RANGE (eg: base..head) should be set in CI to only check a PR's commits.
       - convco check {{.COMMIT_RANGE}}
       - dprint check
+      # Every workflow, with jactionlint's default profile & shellcheck on its scripts, see .github/jactionlint.yaml.
+      - jactionlint
       # Builds & tests in the workspace can't tell when a module's go.mod is missing something, see `task tidy`.
-      - |
-        go work edit -json |
-        jaq -r '.Use[].DiskPath' |
-        xargs -I{} sh -c 'echo "Checking $1 is tidy"; cd "$1" && GOWORK=off go mod tidy -diff; rc=$?; echo; exit $rc' _ {}
-      - |
-        go work edit -json |
-        jaq -r '.Use[].DiskPath' |
-        xargs -I{} sh -c 'echo "Linting $1"; golangci-lint run "$1/..."; rc=$?; echo; exit $rc' _ {}
+      - bun scripts/go-workspace.ts tidy-check
+      - bun scripts/go-workspace.ts lint
 
   test:
     desc: Run all tests for the project.
@@ -398,13 +463,14 @@ tasks:
 
   test:unit:
     desc: Run unit tests for the project (pure and very fast).
+    summary: |
+      Go unit tests run with -race on Linux only, as the race detector needs cgo, see ADR-0032.
     silent: true
+    deps: [init:bun]
     cmds:
-      - |
-        go work edit -json |
-        jaq -r '.Use[].DiskPath | select(endswith("/tests") | not)' |
-        xargs -I{} sh -c 'echo "Unit testing $1"; gotestsum -f testname -- -race "$1/..."; rc=$?; echo; exit $rc' _ {}
+      - bun scripts/go-workspace.ts test --kind unit
       - task: test:doup_openrpc
+      - bun test ./scripts/
 
   test:doup_openrpc:
     desc: Check the extended OpenRPC meta-schema against its examples, fixtures & embedded documents.
@@ -415,17 +481,20 @@ tasks:
 
   test:integration:
     desc: Run integration tests for the project (impure, often slower & require external dependencies).
+    summary: |
+      The images the Docker tests run are built first, when a daemon is reachable. Set DOUP_TEST_DOCKER=false on a
+      machine that can't run Linux containers (eg: GitHub's Windows & macOS runners) to build no images & skip the Docker
+      tests, which otherwise fail under CI without a daemon. Only Linux is tested with Docker & -race, see
+      docs/decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md.
     silent: true
+    deps: [init:bun]
     cmds:
       # doup_sandbox's end to end test runs the proxy's image, which needs a docker daemon to build & run.
       - task: build:doup_proxy:image
-        if: docker info >/dev/null 2>&1
+        if: '[ "$DOUP_TEST_DOCKER" != "false" ] && docker info >/dev/null 2>&1'
       # doup_platform_github's image test runs the plugin's image through doup_host.
       - task: build:doup_platform_github:image
-        if: docker info >/dev/null 2>&1
+        if: '[ "$DOUP_TEST_DOCKER" != "false" ] && docker info >/dev/null 2>&1'
       - task: build:doup_ecosystem_go:image
-        if: docker info >/dev/null 2>&1
-      - |
-        go work edit -json |
-        jaq -r '.Use[].DiskPath | select(endswith("/tests"))' |
-        xargs -I{} sh -c 'echo "Integration testing $1"; gotestsum -f testname -- -count=1 -race "$1/..."; rc=$?; echo; exit $rc' _ {}
+        if: '[ "$DOUP_TEST_DOCKER" != "false" ] && docker info >/dev/null 2>&1'
+      - bun scripts/go-workspace.ts test --kind integration

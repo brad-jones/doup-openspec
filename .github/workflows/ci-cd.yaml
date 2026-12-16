@@ -1,0 +1,436 @@
+# Every push to master is built once, tested on every platform & proposed as the next release, in a release PR. Merging
+# that PR publishes exactly what was built & tested for it. See docs/releasing.md &
+# docs/decisions/0033-release-every-artifact-under-one-version-published-by-merging-a-release-pr.md.
+name: CI/CD
+
+# No workflow-level concurrency: cancelling a superseded run could cancel a release half way through publishing. The
+# release-prepare job skips itself when master has moved on, & release-prepare & release each queue in their own group.
+# jactionlint ignore=concurrency-limits
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+
+permissions: {}
+
+# Every step runs in bash (Git Bash on Windows), which GitHub runs with -eo pipefail.
+defaults:
+  run:
+    shell: bash
+
+env:
+  CI: true
+  # The version pixi.lock was written with.
+  PIXI_VERSION: v0.87.0
+
+jobs:
+  # Works out what this run is for. Normally a push to master is a candidate for the next release, so everything is
+  # built & tested & the release PR is (re)created. When the push is the merge of the release PR, the release job
+  # publishes what was built for that PR instead, & nothing else runs.
+  context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      current: ${{ steps.context.outputs.current }}
+      next: ${{ steps.context.outputs.next }}
+      release: ${{ steps.context.outputs.release }}
+      pr-number: ${{ steps.context.outputs.pr-number }}
+      run-id: ${{ steps.context.outputs.run-id }}
+      version: ${{ steps.context.outputs.version }}
+    steps:
+      # Full history & tags, so convco can find the last release.
+      - name: ⬇️ Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: ${{ env.PIXI_VERSION }}
+          activate-environment: true
+
+      - name: 🔍 Determine Versions & Release PR
+        id: context
+        run: task release:context
+        env:
+          SHA: ${{ github.sha }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  checks:
+    needs: [context]
+    if: needs.context.outputs.release != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # Full history, so convco checks every commit, as it does locally.
+      - name: ⬇️ Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: ${{ env.PIXI_VERSION }}
+          activate-environment: true
+
+      - name: 📁 Locate the Go caches
+        id: go
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+
+      - name: 💾 Cache Go builds & modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.mod }}
+          key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: 👮 Lint Code Base
+        run: task lint
+
+      - name: 🧪 Run Unit Tests
+        run: task test:unit
+
+  # Go cross-compiles everything with CGO_ENABLED=0, so one runner builds every platform. Every artifact is built with
+  # the next version, so if this run becomes a release nothing needs building again.
+  build:
+    needs: [context, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.context.outputs.next }}
+    steps:
+      - name: ⬇️ Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: ${{ env.PIXI_VERSION }}
+          activate-environment: true
+
+      - name: 📁 Locate the Go caches
+        id: go
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+
+      - name: 💾 Cache Go builds & modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.mod }}
+          key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: 🏗️ Build v${{ needs.context.outputs.next }}
+        run: task build
+
+      - name: 📦 Package Archives
+        run: task package
+
+      # The archives the test matrix smoke tests, & the release publishes.
+      - name: ⬆️ Upload Archives
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archives
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+      # The linux binaries the release packages into the images. Uploaded from under projects/, so the artifact holds
+      # <project>/bin/, each image's build context.
+      - name: ⬆️ Upload Image Binaries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: |
+            projects/doup_proxy/bin/doup_proxy-linux-*
+            projects/doup_platform_github/bin/doup_platform_github-linux-*
+            projects/doup_ecosystem_go/bin/doup_ecosystem_go-linux-*
+          if-no-files-found: error
+          retention-days: 30
+
+  # Each platform on its own native runner, see docs/decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md.
+  # Every leg smoke tests the archives it would release. Legs with a pixi env also run the integration tests, & only
+  # the Linux legs can run Linux containers, so the others skip the Docker tests.
+  test:
+    needs: [context, build]
+    name: Test ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-amd64, runner: ubuntu-24.04, pixi: true, docker: true }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm, pixi: true, docker: true }
+          - { target: windows-amd64, runner: windows-2025, pixi: true, docker: false }
+          - { target: darwin-arm64, runner: macos-15, pixi: true, docker: false }
+          - { target: windows-arm64, runner: windows-11-arm, pixi: false, docker: false }
+          - { target: darwin-amd64, runner: macos-15-intel, pixi: false, docker: false }
+    steps:
+      - name: ⬇️ Download Archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archives
+          path: ${{ runner.temp }}/archives
+
+      - name: 🧪 Smoke Test Archives
+        working-directory: ${{ runner.temp }}
+        env:
+          NEXT: ${{ needs.context.outputs.next }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -u
+          ext=tar.gz exe="" untar=tar
+          if [[ "$TARGET" == windows-* ]]; then
+            # Git Bash's tar is GNU tar, which can't read zips. Windows' own tar is bsdtar, which can.
+            ext=zip exe=.exe untar="$(cygpath -u "$SYSTEMROOT")/System32/tar.exe"
+          fi
+          for bin in doup doup_bindgen; do
+            mkdir -p "smoke/$bin"
+            "$untar" -xf "archives/$bin-$TARGET.$ext" -C "smoke/$bin"
+            got="$(find "smoke/$bin" -mindepth 1 -maxdepth 1 -exec basename {} \; | sort | xargs)"
+            want="$(printf '%s\n' "$bin$exe" LICENSE README.md | sort | xargs)"
+            if [[ "$got" != "$want" ]]; then
+              echo "::error::$bin-$TARGET.$ext holds '$got', not '$want'"
+              exit 1
+            fi
+          done
+          version="$("./smoke/doup/doup$exe" --version)"
+          if [[ "$version" != "doup version $NEXT" ]]; then
+            echo "::error::doup reports '$version', not 'doup version $NEXT'"
+            exit 1
+          fi
+          "./smoke/doup/doup$exe" --help > /dev/null
+          "./smoke/doup_bindgen/doup_bindgen$exe" --help > /dev/null
+          echo "$TARGET: $version"
+
+      - name: ⬇️ Git Checkout
+        if: matrix.pixi
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        if: matrix.pixi
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: ${{ env.PIXI_VERSION }}
+          activate-environment: true
+
+      - name: 📁 Locate the Go caches
+        if: matrix.pixi
+        id: go
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+
+      - name: 💾 Cache Go builds & modules
+        if: matrix.pixi
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.mod }}
+          key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: 🧪 Run Integration Tests
+        if: matrix.pixi
+        run: task test:integration
+        env:
+          DOUP_TEST_DOCKER: ${{ matrix.docker }}
+          DOUP_TEST_SSH_URL: ${{ vars.DOUP_TEST_SSH_URL }}
+          DOUP_TEST_SSH_KEY: ${{ secrets.DOUP_TEST_SSH_KEY }}
+
+  # Opens (or updates) the PR proposing the next release. The PR is kept on a fixed branch, so every later push to
+  # master refreshes it until the day it is merged.
+  release-prepare:
+    needs: [context, test]
+    if: github.ref == 'refs/heads/master' && needs.context.outputs.current != needs.context.outputs.next
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release-prepare
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - name: ⬇️ Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Runs can queue behind each other, don't let an older run clobber a PR built from newer commits.
+      - name: 🕰️ Is this still the latest commit?
+        id: fresh
+        run: |
+          head="$(git ls-remote origin refs/heads/master | cut -f1)"
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "master has moved on to $head, leaving the release PR as it is"
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: ✨ Install pixi
+        if: steps.fresh.outputs.latest == 'true'
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: ${{ env.PIXI_VERSION }}
+          activate-environment: true
+
+      # The PR body is the proposed release notes, then a table of what the merge publishes, then a hidden marker
+      # naming this run, which is how the release job finds this run's artifacts.
+      - name: 📝 Prepare Release
+        if: steps.fresh.outputs.latest == 'true'
+        run: task release:prepare
+        env:
+          VERSION: ${{ needs.context.outputs.next }}
+          RUN_ID: ${{ github.run_id }}
+          BODY_FILE: ${{ runner.temp }}/release-pr-body.md
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 🔀 Create or Update Release PR
+        if: steps.fresh.outputs.latest == 'true'
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          branch: release/next
+          base: master
+          title: "release: v${{ needs.context.outputs.next }}"
+          commit-message: "release: v${{ needs.context.outputs.next }}"
+          body-path: ${{ runner.temp }}/release-pr-body.md
+          add-paths: CHANGELOG.md
+          delete-branch: true
+
+  # Runs when the release PR is merged, publishing exactly what was built & tested for it. It restores no cache, so
+  # nothing another run wrote can reach a release.
+  release:
+    needs: [context]
+    if: needs.context.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      # Attesting an image pushed to a registry also records where it's stored, see actions/attest.
+      artifact-metadata: write
+      attestations: write
+      contents: write
+      id-token: write
+      packages: write
+      pull-requests: read
+    env:
+      VERSION: ${{ needs.context.outputs.version }}
+      PR_NUMBER: ${{ needs.context.outputs.pr-number }}
+    steps:
+      - name: ⬇️ Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: ${{ env.PIXI_VERSION }}
+          activate-environment: true
+          cache: false
+
+      # From the run that built them for the release PR, not this one. If they have expired, this fails before anything
+      # is published, see docs/releasing.md.
+      - name: ⬇️ Download Archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archives
+          path: artifacts/archives
+          run-id: ${{ needs.context.outputs.run-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: ⬇️ Download Image Binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+          path: artifacts/images
+          run-id: ${{ needs.context.outputs.run-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 🔍 Verify v${{ needs.context.outputs.version }}
+        run: task release:verify
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 🐳 Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: 🔑 Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Images first, so a downloadable doup never lacks its proxy image.
+      - name: 🚀 Publish Images
+        id: images
+        run: task release:images
+
+      - name: 🏷️ Attest the proxy image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/brad-jones/doup-openspec/proxy
+          subject-digest: ${{ steps.images.outputs.proxy_digest }}
+          push-to-registry: true
+
+      - name: 🏷️ Attest the platform-github image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/brad-jones/doup-openspec/platform-github
+          subject-digest: ${{ steps.images.outputs.platform_github_digest }}
+          push-to-registry: true
+
+      - name: 🏷️ Attest the ecosystem-go image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/brad-jones/doup-openspec/ecosystem-go
+          subject-digest: ${{ steps.images.outputs.ecosystem_go_digest }}
+          push-to-registry: true
+
+      - name: 🏷️ Attest the archives
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: artifacts/archives/*
+
+      - name: 🚀 Publish GitHub Release
+        run: task release:github
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
