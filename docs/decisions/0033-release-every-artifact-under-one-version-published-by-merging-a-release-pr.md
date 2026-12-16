@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0035
 date: 2026-12-16
 decision-makers: Brad Jones
 tags:
@@ -103,3 +103,7 @@ drops the execute bit, & nothing ran the images built from the uploaded binaries
 from source. So the Dockerfiles now set the mode themselves, & each image is smoke tested from the uploaded binaries
 before it can be released. The archives' provenance is attested by the build job, which built them, & the images' by the
 release job, which builds them.
+
+Superseded by
+[ADR-0035](0035-release-every-artifact-under-one-version-published-by-merging-a-release-pr-that-commits-the-action.md),
+as the release PR now also commits the GitHub Action's bundle.
