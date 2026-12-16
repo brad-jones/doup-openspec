@@ -58,6 +58,9 @@ type world struct {
 	starts []start
 	// applying is how many updates are being applied now, & maxApplying the most ever at once.
 	applying, maxApplying int
+	// overlap, when set, holds each update being applied until that many have applied at once (or 10s pass), so a
+	// test of concurrency doesn't depend on how long it takes to start each update.
+	overlap int
 	// applied are the updates applied, as `dep@version`.
 	applied []string
 	// notesFetched counts release notes lookups, by dependency.
@@ -219,6 +222,19 @@ func (c *fakeEcoContainer) ApplyUpdates(ctx context.Context, dep doupplugin.Depe
 	case <-time.After(50 * time.Millisecond):
 	case <-ctx.Done():
 		return ctx.Err()
+	}
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
+		c.w.mu.Lock()
+		overlapping := c.w.maxApplying >= c.w.overlap
+		c.w.mu.Unlock()
+		if overlapping {
+			break
+		}
+		select {
+		case <-time.After(5 * time.Millisecond):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 	if hook != nil {
 		if err := hook(ctx, dep.Name, to); err != nil {

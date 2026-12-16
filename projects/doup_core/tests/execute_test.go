@@ -128,6 +128,7 @@ func TestConcurrentUpdates(t *testing.T) {
 	w := newWorld()
 	w.versions["serde"] = &doupplugin.Versions{Next: "1.4.0"}
 	w.versions["tokio"] = &doupplugin.Versions{Next: "1.1.0"}
+	w.overlap = 2
 	config := bot(r)
 	config.Concurrency.ApplyUpdates = 2
 
