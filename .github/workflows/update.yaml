@@ -1,0 +1,45 @@
+# Keeps this repo's dependencies up to date, by running doup's own GitHub Action, see projects/doup_action/README.md.
+# The action is pinned to a release's commit. Bump it (eg: `jactionlint update --apply`) after each release, & the
+# plugins in doup.lock with `doup lock --upgrade`, as nothing updates either yet. See docs/releasing.md.
+name: Update Dependencies
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: 0 4 * * *
+      timezone: Australia/Sydney
+
+# One run at a time, as overlapping runs would race on the same doup/... branches. A queued run isn't cancelled.
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  CI: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      # Only for verifying the downloaded doup's provenance, as GH_TOKEN below.
+      attestations: read
+    steps:
+      # doup pushes its branches & opens its pull requests as the GitHub App, not as the workflow's GITHUB_TOKEN.
+      - name: 🔑 Authenticate as GitHub App
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ secrets.RENOVATE_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: 🚀 Update Dependencies with Doup
+        uses: brad-jones/doup-openspec@a4ccbf54b0bccc7a410b7dc33f9af04e915c1eaa # v0.1.2
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+        env:
+          GH_TOKEN: ${{ github.token }}
