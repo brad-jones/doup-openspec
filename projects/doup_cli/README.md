@@ -11,7 +11,7 @@ It is an executable-only project: just [`cmd/`](cmd/), as nothing imports a CLI,
 > after its project, because `doup` is the command people type. `task build:doup_cli` writes `bin/doup-<os>-<arch>`
 > (`.exe` on Windows).
 
-It has four commands: `doup update`, `doup lock`, `doup add` & `doup remove`. `init`, `cache` & `self-update` come
+It has five commands: `doup update`, `doup lock`, `doup add`, `doup remove` & `doup cache`. `init` & `self-update` come
 later.
 
 ## `doup update`
@@ -31,6 +31,10 @@ Updates the dependencies of every repo of the bot config (`doupbot.{json,yaml,ym
 
 `DIR` is a positional argument, only accepted with `--local`, so both `--local ../app` & `--local` work. Without
 `--local`, the bot config must have at least one repo.
+
+Both modes keep the proxy's response cache in `<cache dir>/proxy`, `<cache dir>` being `DOUP_CACHE_DIR` or the OS
+default, see [`doup cache`](#doup-cache). Without either, `doup update` fails before anything runs, saying to set
+`DOUP_CACHE_DIR`.
 
 ### Local mode
 
@@ -302,6 +306,47 @@ A failure writes no report. Its error names the plugin (or, for the last ecosyst
 of causes on stderr. Should only the lock's write fail, after the config was written, the error says so & that `doup
 lock` retries.
 
+## `doup cache`
+
+```sh
+doup cache info
+doup cache clear [CACHE...]
+```
+
+Shows & clears the caches doup keeps between runs, in **doup's cache dir**: `DOUP_CACHE_DIR` when it is set & not empty
+(a relative path is read from the current dir), else the `doup` dir in the OS's per-user cache dir, eg: `~/.cache/doup`
+on Linux (`$XDG_CACHE_HOME/doup` when that is set). `doup update` uses the same dir. doup has one cache, **`proxy`**:
+the responses the proxy cached for plugins, in `<cache dir>/proxy`. `doup cache` on its own shows its help.
+
+- `doup cache info` writes a line per cache to **stdout**: its name, how many responses it holds, their total size & its
+  dir. A size under 1024 bytes is written as `<n> B`, a larger one to one decimal in the largest of `KiB`, `MiB`, `GiB`
+  or `TiB` it is at least one of. A cache whose dir doesn't exist yet holds `0 responses` of `0 B`, & nothing is
+  created, changed or removed. It takes no arguments.
+
+  ```text
+  proxy  12 responses  3.4 MiB  /home/u/.cache/doup/proxy
+  ```
+
+- `doup cache clear` empties each `CACHE`, or every cache when none is given, & writes `cleared the <name> cache` to
+  **stdout** for each. A `CACHE` that is no cache is a usage error (`"plugins" is no cache, the caches are: proxy`) &
+  nothing is cleared. A cache whose dir doesn't exist is already empty, & nothing is created.
+
+Neither needs a container runtime or a config, & both are safe while `doup update` runs: its proxy misses what was
+cleared, then caches it again. Plugin & tool images aren't doup's caches: they are kept by the container runtime & are
+removed with it, eg: `docker image prune`
+([ADR-0037](../../docs/decisions/0037-keep-doups-own-caches-under-one-cache-dir-and-leave-images-to-the-container-runtime.md)).
+
+### Cache exit statuses
+
+| Status | When                                                                                                                                                        |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`    | Every cache was read, or every cache asked for was cleared.                                                                                                 |
+| `1`    | A cache that can't be read or cleared, no cache dir (`DOUP_CACHE_DIR` unset & no OS cache dir), Ctrl+C or a usage error (eg: an unknown cache or argument). |
+
+A failure writes nothing to stdout. Its error names the cache & why, eg: `failed to clear the proxy cache: failed to
+remove …: permission denied`, & a cache that failed to clear may hold the files it hadn't reached yet: running it again
+removes them.
+
 ## Logging
 
 Per [ADR-0031](../../docs/decisions/0031-log-with-slog-and-trace-with-opentelemetry-over-otlp-http-or-grpc.md), every
@@ -361,6 +406,7 @@ changes its exit status.
 | [`cmd/lock.go`](cmd/lock.go)           | `doup lock`: flags & names, running, the lock report.                       |
 | [`cmd/add.go`](cmd/add.go)             | `doup add`: flags & plugins, running, the add report.                       |
 | [`cmd/remove.go`](cmd/remove.go)       | `doup remove`: flags & plugins, running, the remove report.                 |
+| [`cmd/cache.go`](cmd/cache.go)         | `doup cache`: `info` & `clear`, their arguments, sizes & reports.           |
 | [`cmd/progress.go`](cmd/progress.go)   | Progress lines from `doup_core`'s events.                                   |
 | [`cmd/report.go`](cmd/report.go)       | The report.                                                                 |
 
@@ -370,17 +416,19 @@ changes its exit status.
 task build:doup_cli                 # bin/doup-<os>-<arch>, for linux, darwin & windows on amd64 & arm64
 VERSION=1.2.3 task build:doup_cli   # doup's version, also the tag of the proxy image it runs (default 0.0.0-dev)
 task test:unit                      # cmd/: flags, levels, redaction, telemetry, progress & report, with a fake pipeline
-task test:integration               # tests/: builds doup & runs `doup lock`, `doup add` & `doup remove` against ghcr.io
+task test:integration               # tests/: builds doup & runs `doup lock`, `doup add` & `doup remove` against ghcr.io,
+                                    # & `doup cache` without a container runtime
 ```
 
-The unit tests need no Docker, git or network: the pipeline, locking, adding & removing are swapped for fakes, &
-telemetry is exported to in-process OTLP collectors over HTTP & gRPC.
+The unit tests need no Docker, git or network: the pipeline, locking, adding, removing & the caches are swapped for
+fakes, & telemetry is exported to in-process OTLP collectors over HTTP & gRPC.
 
 The [`tests/`](tests/) module builds `doup` & drives it as a subprocess. `doup lock`, `doup add` & `doup remove` need
 only the network, not Docker or a token, so they are tested end to end there: against the official plugin images on
 ghcr.io, reached anonymously with an empty docker config. Its assertions never name an exact release, so a new release
-doesn't break them. The tests are skipped by `go test -short`. `doup update` is checked end to end by `task run:update`
-instead, as it needs Docker, GitHub & a token.
+doesn't break them. `doup cache` is tested there too, in a dir without any config & with no container runtime reachable.
+The tests are skipped by `go test -short`. `doup update` is checked end to end by `task run:update` instead, as it needs
+Docker, GitHub & a token.
 
 ### Running it against this repo
 

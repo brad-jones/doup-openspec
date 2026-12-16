@@ -37,32 +37,36 @@ type app struct {
 	span         trace.Span
 	flushTimeout time.Duration
 
-	// runUpdate, runLocal, runLock, runAdd & runRemove run the pipeline, locking, adding & removing, swapped for fakes
-	// in tests.
-	runUpdate func(context.Context, doupcore.Options) *doupcore.UpdateReport
-	runLocal  func(context.Context, string, doupcore.Options) (*doupcore.UpdateReport, error)
-	runLock   func(context.Context, doupcore.LockOptions) (*doupcore.LockReport, error)
-	runAdd    func(context.Context, doupcore.AddOptions) (*doupcore.AddReport, error)
-	runRemove func(context.Context, doupcore.RemoveOptions) (*doupcore.RemoveReport, error)
+	// runUpdate, runLocal, runLock, runAdd, runRemove, runCacheRead & runCacheClear run the pipeline, locking,
+	// adding, removing & reading & clearing the caches, swapped for fakes in tests.
+	runUpdate     func(context.Context, doupcore.Options) *doupcore.UpdateReport
+	runLocal      func(context.Context, string, doupcore.Options) (*doupcore.UpdateReport, error)
+	runLock       func(context.Context, doupcore.LockOptions) (*doupcore.LockReport, error)
+	runAdd        func(context.Context, doupcore.AddOptions) (*doupcore.AddReport, error)
+	runRemove     func(context.Context, doupcore.RemoveOptions) (*doupcore.RemoveReport, error)
+	runCacheRead  func(context.Context, doupcore.CacheOptions) ([]doupcore.CacheStatus, error)
+	runCacheClear func(context.Context, doupcore.CacheOptions) ([]string, error)
 }
 
 // newApp is doup writing to stdout & stderr, with environ (`KEY=value` pairs) in place of the process env.
 func newApp(stdout, stderr io.Writer, environ []string) *app {
 	return &app{
-		stdout:       stdout,
-		stderr:       &lockedWriter{w: stderr},
-		outProfile:   detectProfile(stdout, environ),
-		errProfile:   detectProfile(stderr, environ),
-		getenv:       lookupEnv(environ),
-		level:        slog.LevelWarn,
-		secrets:      &secrets{},
-		logger:       slog.New(slog.DiscardHandler),
-		flushTimeout: 5 * time.Second,
-		runUpdate:    doupcore.Update,
-		runLocal:     doupcore.UpdateLocal,
-		runLock:      doupcore.Lock,
-		runAdd:       doupcore.Add,
-		runRemove:    doupcore.Remove,
+		stdout:        stdout,
+		stderr:        &lockedWriter{w: stderr},
+		outProfile:    detectProfile(stdout, environ),
+		errProfile:    detectProfile(stderr, environ),
+		getenv:        lookupEnv(environ),
+		level:         slog.LevelWarn,
+		secrets:       &secrets{},
+		logger:        slog.New(slog.DiscardHandler),
+		flushTimeout:  5 * time.Second,
+		runUpdate:     doupcore.Update,
+		runLocal:      doupcore.UpdateLocal,
+		runLock:       doupcore.Lock,
+		runAdd:        doupcore.Add,
+		runRemove:     doupcore.Remove,
+		runCacheRead:  doupcore.ReadCaches,
+		runCacheClear: doupcore.ClearCaches,
 	}
 }
 
@@ -78,7 +82,7 @@ func (a *app) command() *cobra.Command {
 	flags.CountVarP(&a.verbose, "verbose", "v", "log more: -v info, -vv debug, -vvv trace (default: warnings & errors)")
 	flags.CountVarP(&a.quiet, "quiet", "q", "log less: -q errors only & no progress, -qq nothing")
 	flags.StringVar(&a.logFormat, "log-format", "human", "the format of logs on stderr: human or json")
-	root.AddCommand(a.updateCommand(), a.lockCommand(), a.addCommand(), a.removeCommand())
+	root.AddCommand(a.updateCommand(), a.lockCommand(), a.addCommand(), a.removeCommand(), a.cacheCommand())
 	return root
 }
 

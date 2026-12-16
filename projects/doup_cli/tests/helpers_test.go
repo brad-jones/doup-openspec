@@ -83,13 +83,19 @@ type result struct {
 // machine's own credentials are.
 func runDoup(t *testing.T, dir string, args ...string) result {
 	t.Helper()
+	return runDoupEnv(t, dir, nil, args...)
+}
+
+// runDoupEnv is runDoup with env (`KEY=value` pairs) added after the process env, so they win over it.
+func runDoupEnv(t *testing.T, dir string, env []string, args ...string) result {
+	t.Helper()
 	dockerConfig := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dockerConfig, "config.json"), []byte("{}"), 0o644))
 
 	var stdout, stderr bytes.Buffer
 	cmd := exec.Command(doup, args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "DOCKER_CONFIG="+dockerConfig, "NO_COLOR=1")
+	cmd.Env = append(append(os.Environ(), "DOCKER_CONFIG="+dockerConfig, "NO_COLOR=1"), env...)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
 	r := result{stdout: stdout.String(), stderr: stderr.String()}

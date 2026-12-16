@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -136,5 +137,37 @@ func TestBotConfigSecretsAreMaskedInEveryOutput(t *testing.T) {
 		assert.NotContains(t, out, "s3cr3t-value")
 		assert.NotContains(t, out, "p4ss-value")
 		assert.Contains(t, out, "<redacted>")
+	}
+}
+
+// Scenario: "Update uses the cache dir" (core/cache), in both modes.
+func TestUpdateUsesDOUPCACHEDIR(t *testing.T) {
+	dir := t.TempDir()
+	env := map[string]string{"DOUP_CACHE_DIR": dir}
+	r := runDoup(t, env, fakes{}, "update", "--local")
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Equal(t, dir, r.local.opts.CacheDir)
+
+	t.Setenv("DOUP_BOT_REPOS__0__ORIGIN", "https://github.com/acme/one.git")
+	r = runDoup(t, env, fakes{}, "update")
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Equal(t, dir, r.update.CacheDir)
+}
+
+// Scenario: "No cache dir" (core/cache).
+func TestUpdateFailsWithoutACacheDir(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("os.UserCacheDir's rules are Linux's")
+	}
+	t.Setenv("DOUP_BOT_REPOS__0__ORIGIN", "https://github.com/acme/one.git")
+	t.Setenv("HOME", "")
+	t.Setenv("XDG_CACHE_HOME", "")
+	for _, args := range [][]string{{"update"}, {"update", "--local"}} {
+		r := runDoup(t, nil, fakes{}, args...)
+		assert.Equal(t, 1, r.code, args)
+		assert.Contains(t, r.stderr, "set DOUP_CACHE_DIR", args)
+		assert.Nil(t, r.update, args)
+		assert.Nil(t, r.local, args)
+		assert.Empty(t, r.stdout, args)
 	}
 }

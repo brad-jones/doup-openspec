@@ -56,6 +56,10 @@ func (a *app) updateCommand() *cobra.Command {
 
 func (a *app) update(cmd *cobra.Command, flags updateFlags, dir string) error {
 	ctx := cmd.Context()
+	cacheDir, err := doupcore.CacheDir(a.getenv)
+	if err != nil {
+		return err
+	}
 	bot, err := loadBot(flags.local)
 	if err != nil {
 		return err
@@ -68,6 +72,7 @@ func (a *app) update(cmd *cobra.Command, flags updateFlags, dir string) error {
 		DryRun:        flags.dryRun,
 		AllowUnlocked: flags.allowUnlocked,
 		Logger:        a.logger,
+		CacheDir:      cacheDir,
 	}
 	if a.showProgress() {
 		opts.Observer = newProgress(a.stderr, a.errProfile, a.secrets, flags.local).observe

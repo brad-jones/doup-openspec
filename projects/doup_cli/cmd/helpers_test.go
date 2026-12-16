@@ -21,7 +21,10 @@ type run struct {
 	add *doupcore.AddOptions
 	// remove is the options fake removing was called with, nil when it wasn't.
 	remove *doupcore.RemoveOptions
-	app    *app
+	// cacheRead & cacheClear are the options fake reading & clearing the caches were called with, nil when they
+	// weren't.
+	cacheRead, cacheClear *doupcore.CacheOptions
+	app                   *app
 }
 
 type localCall struct {
@@ -36,6 +39,9 @@ type fakes struct {
 	lock   func(context.Context, doupcore.LockOptions) (*doupcore.LockReport, error)
 	add    func(context.Context, doupcore.AddOptions) (*doupcore.AddReport, error)
 	remove func(context.Context, doupcore.RemoveOptions) (*doupcore.RemoveReport, error)
+	// cacheRead & cacheClear, when unset, report every cache empty & cleared.
+	cacheRead  func(context.Context, doupcore.CacheOptions) ([]doupcore.CacheStatus, error)
+	cacheClear func(context.Context, doupcore.CacheOptions) ([]string, error)
 	// configure changes the app before it runs, eg: its flush timeout.
 	configure func(*app)
 }
@@ -86,6 +92,20 @@ func runDoup(t *testing.T, env map[string]string, f fakes, args ...string) run {
 			return f.remove(ctx, opts)
 		}
 		return &doupcore.RemoveReport{ConfigPath: "/repo/doup.yaml"}, nil
+	}
+	a.runCacheRead = func(ctx context.Context, opts doupcore.CacheOptions) ([]doupcore.CacheStatus, error) {
+		r.cacheRead = &opts
+		if f.cacheRead != nil {
+			return f.cacheRead(ctx, opts)
+		}
+		return []doupcore.CacheStatus{{Name: "proxy", Dir: opts.Dir + "/proxy"}}, nil
+	}
+	a.runCacheClear = func(ctx context.Context, opts doupcore.CacheOptions) ([]string, error) {
+		r.cacheClear = &opts
+		if f.cacheClear != nil {
+			return f.cacheClear(ctx, opts)
+		}
+		return []string{"proxy"}, nil
 	}
 	if f.configure != nil {
 		f.configure(a)
