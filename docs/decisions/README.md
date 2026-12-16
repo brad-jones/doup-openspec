@@ -50,6 +50,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0033](0033-release-every-artifact-under-one-version-published-by-merging-a-release-pr.md)                         | Release every artifact under one version, set at build time & published by merging a release PR                                     | superseded by ADR-0035 |
 | [0034](0034-ship-a-node24-github-action-that-runs-the-doup-release-it-was-built-with.md)                           | Ship a node24 GitHub Action that runs the doup release it was built with, after verifying its provenance                            | accepted               |
 | [0035](0035-release-every-artifact-under-one-version-published-by-merging-a-release-pr-that-commits-the-action.md) | Release every artifact under one version, set at build time & published by merging a release PR that also commits the GitHub Action | accepted               |
+| [0036](0036-write-tool-versions-inline-in-github-actions-workflows.md)                                             | Write tool versions inline in GitHub Actions workflows                                                                              | accepted               |
 
 ## Open Questions
 

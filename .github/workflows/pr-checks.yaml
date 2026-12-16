@@ -22,8 +22,6 @@ defaults:
 
 env:
   CI: true
-  # The version pixi.lock was written with.
-  PIXI_VERSION: v0.87.0
 
 jobs:
   checks:
@@ -42,7 +40,7 @@ jobs:
       - name: ✨ Install pixi
         uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
-          pixi-version: ${{ env.PIXI_VERSION }}
+          pixi-version: v0.87.0
           activate-environment: true
 
       - name: 📁 Locate the Go caches
@@ -96,7 +94,7 @@ jobs:
       - name: ✨ Install pixi
         uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
-          pixi-version: ${{ env.PIXI_VERSION }}
+          pixi-version: v0.87.0
           activate-environment: true
 
       - name: 📁 Locate the Go caches
