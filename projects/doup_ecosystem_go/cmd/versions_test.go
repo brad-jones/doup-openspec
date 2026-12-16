@@ -33,7 +33,7 @@ func source(data map[string]string) *plugin {
 	})
 	return &plugin{
 		config: config{proxy: "https://source.test/base"},
-		http:   &http.Client{Transport: &limitedTransport{tr, make(chan struct{}, 1)}},
+		http:   &http.Client{Transport: &limitedTransport{base: tr, slots: make(chan struct{}, 1)}},
 	}
 }
 

@@ -13,6 +13,9 @@ import (
 	_ "golang.org/x/crypto/x509roots/fallback"
 )
 
+// buildVersion is set at build time, with -ldflags "-X main.buildVersion=...". It isn't `version`, which go/version is.
+var buildVersion = "0.0.0-dev"
+
 // The subprocess tests link a local release service and use their own working directory.
 var (
 	workspace = "/workspace"
@@ -36,8 +39,12 @@ func main() {
 			host:    host,
 			log:     slog.New(sdk.EcosystemLogHandler(host, nil)),
 			http: &http.Client{
-				Timeout:   45 * time.Second,
-				Transport: &limitedTransport{base: http.DefaultTransport, slots: make(chan struct{}, 4)},
+				Timeout: 45 * time.Second,
+				Transport: &limitedTransport{
+					base:      http.DefaultTransport,
+					slots:     make(chan struct{}, 4),
+					userAgent: "doup-ecosystem-go/" + buildVersion,
+				},
 			},
 		}
 	})

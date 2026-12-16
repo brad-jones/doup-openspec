@@ -18,8 +18,9 @@ import (
 )
 
 type limitedTransport struct {
-	base  http.RoundTripper
-	slots chan struct{}
+	base      http.RoundTripper
+	slots     chan struct{}
+	userAgent string
 }
 
 type responseBody struct {
@@ -40,6 +41,9 @@ func (l *limitedTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	r = r.Clone(r.Context())
 	r.Header.Set("Cache-Control", "no-cache")
+	if l.userAgent != "" {
+		r.Header.Set("User-Agent", l.userAgent)
+	}
 	resp, err := l.base.RoundTrip(r)
 	if err != nil {
 		<-l.slots
