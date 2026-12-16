@@ -250,8 +250,10 @@ task test:unit         # src/: descriptions, the front end over a fake strategy,
 task test:integration  # tests/: against the local Docker daemon, with busybox:stable & the probe
 ```
 
-The integration tests skip without a reachable daemon, unless `CI` is set (then they fail). They need Docker Engine 28+,
-pull `busybox:stable` & the reaper's image, & check every test leaves nothing behind. `TestMain` builds
+The integration tests skip without a reachable daemon, unless `CI` is set (then they fail). `DOUP_TEST_DOCKER=false`
+always skips them: CI sets it on runners that can't run Linux containers, as only Linux is tested with Docker
+([ADR-0032](../../docs/decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)). They need Docker
+Engine 28+, pull `busybox:stable` & the reaper's image, & check every test leaves nothing behind. `TestMain` builds
 [`tests/probe`](./tests/probe/main.go), a static program put into containers as a `File`, which reports its uid &
 capabilities & whether a raw socket, adding an address or route & TCP connections work. The reaper's test SIGKILLs a
 helper process (the test binary, see `TestMain`) & waits for Ryuk to remove what it left. The isolation tests run an

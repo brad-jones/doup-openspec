@@ -73,6 +73,7 @@ func buildFixture() error {
 // Without a daemon the test is skipped, unless CI is set.
 func open(t *testing.T) *doupsandbox.Runtime {
 	t.Helper()
+	skipIfDockerDisabled(t)
 	rt, err := doupsandbox.OpenDocker(t.Context(), doupsandbox.DockerOptions{
 		Reaper: doupsandbox.ReaperOptions{Disabled: true},
 	})
@@ -106,6 +107,7 @@ func running(t *testing.T, rt *doupsandbox.Runtime) []string {
 
 func requireProxyImage(t *testing.T) {
 	t.Helper()
+	skipIfDockerDisabled(t)
 	if err := exec.Command("docker", "image", "inspect", proxyImage).Run(); err != nil {
 		if os.Getenv("CI") != "" {
 			t.Fatalf("%s is missing, run `task build:doup_proxy:image`: %v", proxyImage, err)
@@ -340,6 +342,7 @@ type upstream struct {
 
 func newUpstream(t *testing.T) *upstream {
 	t.Helper()
+	skipIfDockerDisabled(t)
 	listener, err := net.Listen("tcp", ":0")
 	require.NoError(t, err)
 	u := &upstream{hits: map[string][]http.Header{}}

@@ -63,6 +63,7 @@ func buildProbe() error {
 // Without a daemon the test is skipped, unless CI is set.
 func open(t *testing.T, options doupsandbox.DockerOptions) *doupsandbox.Runtime {
 	t.Helper()
+	skipIfDockerDisabled(t)
 	rt, err := doupsandbox.OpenDocker(t.Context(), options)
 	var unreachable *doupsandbox.DaemonUnreachableError
 	if errors.As(err, &unreachable) {

@@ -21,6 +21,7 @@ const image = "ghcr.io/brad-jones/doup-openspec/platform-github:" + douphost.Def
 // image, the test is skipped, unless CI is set.
 func startImage(t *testing.T, with map[string]any) *douphost.PlatformContainer {
 	t.Helper()
+	skipIfDockerDisabled(t)
 	skip := t.Skip
 	if os.Getenv("CI") != "" {
 		skip = t.Fatal

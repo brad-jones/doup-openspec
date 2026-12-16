@@ -151,7 +151,9 @@ pixi run -- task build:doup_platform_github:image  # ghcr.io/brad-jones/doup-ope
   ([`harness_test.go`](tests/harness_test.go)). There is a test per scenario of the `platform-github/*` specs.
 - `tests/image_test.go`: runs the image through [`doup_host`](../doup_host/), offline, to prove it starts, reads its
   env, speaks JSON-RPC & maps errors. It needs a docker daemon & the image, which `task test:integration` builds first,
-  & is skipped without them, unless `CI` is set.
+  & is skipped without them, unless `CI` is set. `DOUP_TEST_DOCKER=false` always skips it, as CI does on runners that
+  can't run Linux containers
+  ([ADR-0032](../../docs/decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)).
 
 ```sh
 pixi run -- task test:integration

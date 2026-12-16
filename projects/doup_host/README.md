@@ -265,11 +265,14 @@ Logs go through `log/slog` & spans through OpenTelemetry's global tracer provide
   against a fake plugin over `net.Pipe`, the masker, telemetry with an in-memory span exporter & a capturing slog
   handler, the ID token client against `httptest`, & driving an in-process proxy over `net.Pipe`.
 - `tests/` (integration): one test per `host/*` scenario, against a real Docker daemon & the real proxy image. Without a
-  daemon they are skipped, unless `CI` is set. `TestMain` builds `tests/fixture/main.go` (`CGO_ENABLED=0`, linux, the
-  host's arch) into `doup-host-fixture-ecosystem:test` & `doup-host-fixture-platform:test`, `FROM scratch`. The proxy
-  image comes from `task build:doup_proxy:image`, which `task test:integration` runs first. Tools run `busybox:stable`.
-  An HTTP server on the host's addresses stands in for upstreams, allowed by IP, as the proxy denies addresses that
-  aren't public otherwise. Each test checks nothing of its runtime's session is left behind.
+  daemon they are skipped, unless `CI` is set. `DOUP_TEST_DOCKER=false` always skips them, as CI does on runners that
+  can't run Linux containers
+  ([ADR-0032](../../docs/decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)). `TestMain` builds
+  `tests/fixture/main.go` (`CGO_ENABLED=0`, linux, the host's arch) into `doup-host-fixture-ecosystem:test` &
+  `doup-host-fixture-platform:test`, `FROM scratch`. The proxy image comes from `task build:doup_proxy:image`, which
+  `task test:integration` runs first. Tools run `busybox:stable`. An HTTP server on the host's addresses stands in for
+  upstreams, allowed by IP, as the proxy denies addresses that aren't public otherwise. Each test checks nothing of its
+  runtime's session is left behind.
 
 ```sh
 pixi run -- task build:doup_proxy:image

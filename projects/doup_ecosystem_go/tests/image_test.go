@@ -19,6 +19,7 @@ import (
 const image = "ghcr.io/brad-jones/doup-openspec/ecosystem-go:" + host.DefaultVersion
 
 func TestImage(t *testing.T) {
+	skipIfDockerDisabled(t)
 	skip := t.Skip
 	if os.Getenv("CI") != "" {
 		skip = t.Fatal

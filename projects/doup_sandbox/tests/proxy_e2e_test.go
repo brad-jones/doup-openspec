@@ -25,6 +25,7 @@ const proxyImage = "ghcr.io/brad-jones/doup-openspec/proxy:0.0.0-dev"
 // requireProxyImage skips the test without the proxy's image, unless CI is set.
 func requireProxyImage(t *testing.T) {
 	t.Helper()
+	skipIfDockerDisabled(t)
 	if err := exec.Command("docker", "image", "inspect", proxyImage).Run(); err != nil {
 		if os.Getenv("CI") != "" {
 			t.Fatalf("%s is missing, run `task build:doup_proxy:image`: %v", proxyImage, err)
