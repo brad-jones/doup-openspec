@@ -1,0 +1,197 @@
+# doup_cli
+
+The `doup` command: doup's CLI, a thin layer over [`doup_core`](../doup_core/), built with cobra & fang
+([ADR-0003](../../docs/decisions/0003-build-the-cli-with-cobra-and-fang.md)). It parses flags, loads the bot config,
+runs the pipeline, renders its progress & report, & maps the result to an exit status. Every decision about repos,
+plugins & pull requests is `doup_core`'s.
+
+It is an executable-only project: just [`cmd/`](cmd/), as nothing imports a CLI.
+
+> **The binary is named `doup`, not `doup_cli`.** This is an exception to the repo's rule that an executable is named
+> after its project, because `doup` is the command people type. `task build:doup_cli` writes `bin/doup-<os>-<arch>`
+> (`.exe` on Windows).
+
+So far it has one command, `doup update`. `init`, `add`, `remove`, `lock`, `cache` & `self-update` come later.
+
+## `doup update`
+
+```sh
+doup update [--local [DIR]] [--dry-run] [--allow-unlocked]
+```
+
+Updates the dependencies of every repo of the bot config (`doupbot.{json,yaml,yml}` & `DOUP_BOT_*` env vars, see
+[`doup_config`](../doup_config/)), opening, updating & closing pull requests.
+
+| Flag               | What it does                                                                                                                                          |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--dry-run`        | Works out every action without carrying any out: nothing is pushed & no pull request is touched. Actions are reported as planned or skipped.          |
+| `--local [DIR]`    | Updates only the repo checked out at, or above, `DIR` (the current dir by default), see [Local mode](#local-mode).                                    |
+| `--allow-unlocked` | Runs a plugin whose `use` has an exact tag missing from `doup.lock` as the image the container runtime already has under that tag. It's never pulled. |
+
+`DIR` is a positional argument, only accepted with `--local`, so both `--local ../app` & `--local` work. Without
+`--local`, the bot config must have at least one repo.
+
+### Local mode
+
+`doup update --local` is for trying out a `doup.yaml` change before committing it:
+
+- The repo's `doup.yaml` & `doup.lock` are read from the checkout as they are, uncommitted changes included, & may
+  reference any env var.
+- Its dependencies are updated in a fresh clone of its `origin`'s default branch, so unpushed commits & stray files
+  never end up in an update, & the checkout is never changed.
+- A bot config is optional. When it has a repo that is the same repo as `origin` (by host & path, whatever the
+  transport), that repo's auth & `DOUP_REPO_<index>_*` overrides are used, eg: to push to an SSH checkout's repo over
+  HTTPS with a token.
+- Without `--dry-run`, pull requests really are opened, so the platform plugin needs credentials.
+
+Not being in a git working tree, a repo without an `origin` & a repo config that can't be loaded all fail before
+anything runs, without a report.
+
+### Unlocked local images
+
+Plugins only run what `doup.lock` pinned. To try out a plugin image built locally, give its `use` an exact tag (eg:
+`go:0.0.0-dev`) & pass `--allow-unlocked`: the plugin runs the image the runtime has under that tag, pinned to its local
+image ID. A range, or a tag the runtime doesn't have, still fails the repo as not locked.
+
+### Progress
+
+While it runs, `doup update` writes a line per progress event to **stderr**
+([ADR-0030](../../docs/decisions/0030-report-progress-as-typed-events-apart-from-logs.md)), naming the repo by its
+origin, its password redacted:
+
+```text
+doup 0.0.0-dev: updating 1 repo (local, dry run)
+https://github.com/acme/app.git: started
+https://github.com/acme/app.git: clone
+https://github.com/acme/app.git: update available: go golang.org/x/sync 0.7.0 -> next 0.8.0 -> latest 0.9.0
+https://github.com/acme/app.git: inspected doup/go/a (3/5)
+https://github.com/acme/app.git: planned: create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next)
+https://github.com/acme/app.git: done: create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next) https://github.com/acme/app/pull/12
+https://github.com/acme/app.git: finished: 1 done, 1 skipped
+doup: finished 1 repo, 0 not successful
+```
+
+A branch inspected with git gets one line, once it's inspected. Progress is silenced, along with logs, by `-q`, `-qq` &
+`DOUP_LOG=error|off`.
+
+### Report
+
+Once the run ends, the report goes to **stdout**: each repo's actions with their outcome, reason & pull request URL or
+error, its dependency errors & its own error. Errors show their whole chain of causes.
+
+```text
+https://github.com/acme/one.git
+  done          create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next)
+                No pull request proposes this update yet.
+                https://github.com/acme/one/pull/12
+  failed        close PR #7: doup/go/old
+                The dependency this pull request updates is no longer used, so this pull request isn't needed any more.
+                failed to close the pull request (close PR #7: doup/go/old): 403 forbidden
+                resource not accessible
+  not attempted delete branch: doup/go/old
+                Its pull request, #0, is being closed.
+
+https://github.com/acme/two.git
+  error         failed to clone the repo: repository not found
+
+2 repos, 2 not successful
+```
+
+A repo with nothing to do says `nothing to do`, & a dry run's summary ends with `(dry run)`.
+
+### Exit statuses
+
+| Status | When                                                                                                                             |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `0`    | Every repo succeeded: no repo error, no dependency error & no failed action.                                                     |
+| `1`    | Any repo wasn't successful (after the report is written), the bot config or local checkout couldn't be loaded, or a usage error. |
+
+### Cancelling
+
+The first Ctrl+C (`SIGINT`) or `SIGTERM` cancels the run: repos stop at their next stage, every container, clone &
+worktree is removed, & the report of what happened is written before exiting `1`. A second Ctrl+C exits straight away,
+without waiting for that cleanup.
+
+## Logging
+
+Per [ADR-0031](../../docs/decisions/0031-log-with-slog-and-trace-with-opentelemetry-over-otlp-http-or-grpc.md), every
+command logs to **stderr**, & stdout only ever holds the command's own output, so `doup update > report.txt` captures
+only the report.
+
+| Flags  | Level           | Progress lines |
+| ------ | --------------- | -------------- |
+| `-vvv` | `trace` & above | shown          |
+| `-vv`  | `debug` & above | shown          |
+| `-v`   | `info` & above  | shown          |
+| _none_ | `warn` & above  | shown          |
+| `-q`   | `error` only    | hidden         |
+| `-qq`  | nothing         | hidden         |
+
+- `-v` & `-q` can't be given together, unless `DOUP_LOG` is set.
+- `DOUP_LOG=trace|debug|info|warn|error|off` (any case) overrides the flags, whatever they are. Anything else is a usage
+  error.
+- `--log-format human` (the default) writes a level, message & attributes per line, styled only when stderr is a
+  terminal & `NO_COLOR` is unset. `--log-format json` writes one JSON object per record per line, with `time`, `level`,
+  `msg` & the attributes. The trace level shows as `TRAC` & `TRACE`.
+- **Masking**: every secret value & credential in the bot config (`secrets.*.value`, & the HTTPS `pass` & inline SSH
+  `key` of the shared & each repo's `auth`), by file or env var, is replaced with `<redacted>` in every log record,
+  progress line, report & error, before it is written or exported. Plugins' secrets are masked by `doup_host`.
+
+## Telemetry
+
+Nothing is exported, & no telemetry connection is made, unless OpenTelemetry's standard env vars configure an OTLP
+exporter. A signal (traces or logs) is exported when:
+
+- `OTEL_EXPORTER_OTLP_ENDPOINT`, or the signal's `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` / `..._LOGS_ENDPOINT`, is set; or
+- `OTEL_TRACES_EXPORTER` / `OTEL_LOGS_EXPORTER` is `otlp`.
+
+`OTEL_SDK_DISABLED=true` turns both off, & `OTEL_TRACES_EXPORTER=none` / `OTEL_LOGS_EXPORTER=none` turns one off. Any
+other exporter is a usage error.
+
+The protocol is the signal's `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` / `..._LOGS_PROTOCOL`, else
+`OTEL_EXPORTER_OTLP_PROTOCOL`, else `http/protobuf`. `grpc` is supported too. `http/json` isn't, & fails as a usage
+error. The exporters read every other standard variable (headers, timeouts, certificates, compression) themselves, &
+`OTEL_SERVICE_NAME` & `OTEL_RESOURCE_ATTRIBUTES` override the resource (`service.name=doup`, `service.version`).
+
+Each command is one trace, under a root span named after it (eg: `doup update`), with `doup_core`'s, `doup_git`'s &
+`doup_host`'s spans beneath. Logs made within a span carry its trace context. Before exiting, doup flushes what it
+hasn't exported, waiting at most 5 seconds. An export failure is logged as a warning, never fails the command & never
+changes its exit status.
+
+## Layout
+
+| File                                   | Holds                                                                       |
+| -------------------------------------- | --------------------------------------------------------------------------- |
+| [`cmd/main.go`](cmd/main.go)           | `version` (set by ldflags), signal handling & the exit status.              |
+| [`cmd/root.go`](cmd/root.go)           | The root command & its global flags, & setting up & tearing down telemetry. |
+| [`cmd/logging.go`](cmd/logging.go)     | Levels, `DOUP_LOG`, the human & JSON handlers & the locked stderr writer.   |
+| [`cmd/redact.go`](cmd/redact.go)       | The redacting slog handler & the known secrets.                             |
+| [`cmd/telemetry.go`](cmd/telemetry.go) | Detecting OTLP config, choosing exporters & the providers.                  |
+| [`cmd/update.go`](cmd/update.go)       | `doup update`: flags, loading the bot config, running, the exit status.     |
+| [`cmd/progress.go`](cmd/progress.go)   | Progress lines from `doup_core`'s events.                                   |
+| [`cmd/report.go`](cmd/report.go)       | The report.                                                                 |
+
+## Building & testing
+
+```sh
+task build:doup_cli                 # bin/doup-<os>-<arch>, for linux, darwin & windows on amd64 & arm64
+VERSION=1.2.3 task build:doup_cli   # doup's version, also the tag of the proxy image it runs (default 0.0.0-dev)
+task test:unit                      # cmd/: flags, levels, redaction, telemetry, progress & report, with a fake pipeline
+```
+
+The unit tests need no Docker, git or network: the pipeline is swapped for fakes, & telemetry is exported to in-process
+OTLP collectors over HTTP & gRPC.
+
+### Running it against this repo
+
+`task run:update` is the end-to-end check. It builds `doup` & the proxy, `platform-github` & `ecosystem-go` images, all
+tagged `0.0.0-dev`, then runs `doup update --local --allow-unlocked` against this repo, with the repo's
+[`doup.yaml`](../../doup.yaml) pointed at those local images through env overrides:
+
+```sh
+task run:update -- --dry-run   # plan only: nothing is pushed & no pull request changes
+task run:update                # really opens, updates & closes pull requests on brad-jones/doup-openspec
+task run:update -- -vv         # anything after -- is passed to doup update
+```
+
+It needs a Docker daemon, & a GitHub token in `GITHUB_TOKEN`, else from `gh auth token -u brad-jones`.

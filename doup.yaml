@@ -1,0 +1,10 @@
+# doup's own config: it keeps this repo's dependencies up to date. See projects/doup_cli/README.md.
+# `task run:update` points these plugins at locally built images, through DOUP_REPO_* env overrides.
+with:
+  github_token: ${secret:github_token}
+platform:
+  use: github
+  with:
+    github_repository: brad-jones/doup-openspec
+ecosystems:
+  - use: go

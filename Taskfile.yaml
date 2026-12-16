@@ -88,6 +88,7 @@ tasks:
       Register each executable project's `build:<project_name>` task here
       (as a `- task: build:<project_name>` cmd) so that `task build` builds them all.
     cmds:
+      - task: build:doup_cli
       - task: build:doup_bindgen
       - task: build:doup_proxy
       - task: build:doup_platform_github
@@ -122,8 +123,10 @@ tasks:
     vars:
       VERSION: '{{.VERSION | default "0.0.0-dev"}}'
     cmds:
+      # No provenance attestation, which would give every rebuild a new image ID & so a new fingerprint under
+      # `doup update --allow-unlocked`, rebuilding every pull request.
       - >-
-        docker build
+        docker build --provenance=false
         --file projects/doup_proxy/Dockerfile
         --build-arg TARGETARCH={{ARCH}}
         --tag ghcr.io/brad-jones/doup-openspec/proxy:{{.VERSION}}
@@ -158,8 +161,10 @@ tasks:
     vars:
       VERSION: '{{.VERSION | default "0.0.0-dev"}}'
     cmds:
+      # No provenance attestation, which would give every rebuild a new image ID & so a new fingerprint under
+      # `doup update --allow-unlocked`, rebuilding every pull request.
       - >-
-        docker build
+        docker build --provenance=false
         --file projects/doup_platform_github/Dockerfile
         --build-arg TARGETARCH={{ARCH}}
         --tag ghcr.io/brad-jones/doup-openspec/platform-github:{{.VERSION}}
@@ -190,12 +195,65 @@ tasks:
     vars:
       VERSION: '{{.VERSION | default "0.0.0-dev"}}'
     cmds:
+      # No provenance attestation, which would give every rebuild a new image ID & so a new fingerprint under
+      # `doup update --allow-unlocked`, rebuilding every pull request.
       - >-
-        docker build
+        docker build --provenance=false
         --file projects/doup_ecosystem_go/Dockerfile
         --build-arg TARGETARCH={{ARCH}}
         --tag ghcr.io/brad-jones/doup-openspec/ecosystem-go:{{.VERSION}}
         projects/doup_ecosystem_go/bin
+
+  build:doup_cli:
+    desc: Cross compile the doup CLI for every supported platform, into projects/doup_cli/bin/doup-<os>-<arch>.
+    summary: |
+      The binary is named doup rather than doup_cli, see projects/doup_cli/README.md.
+      VERSION (default 0.0.0-dev) is doup's version, which is also the tag of the proxy image it runs.
+    deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    sources:
+      - projects/doup_cli/cmd/**/*.go
+      - projects/*/lib.go
+      - projects/*/src/**/*.go
+      - projects/*/gen/**/*
+      - projects/*/go.mod
+      - projects/*/go.sum
+    generates:
+      - projects/doup_cli/bin/*
+    cmds:
+      - for: [linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64, windows-arm64]
+        cmd: >-
+          GOOS={{index (splitList "-" .ITEM) 0}} GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
+          go build -trimpath -ldflags "-X main.version={{.VERSION}}"
+          -o projects/doup_cli/bin/doup-{{.ITEM}}{{if hasPrefix "windows" .ITEM}}.exe{{end}}
+          ./projects/doup_cli/cmd
+
+  run:update:
+    desc: Runs a freshly built doup, plugins & proxy against this repo in local mode.
+    summary: |
+      Really opens, updates & closes pull requests on brad-jones/doup-openspec, unless given `-- --dry-run`.
+      Anything after `--` is passed to `doup update`. Needs a Docker daemon, & GITHUB_TOKEN or `gh`.
+      The repo's doup.yaml names the official plugins; the env overrides below point them at the local 0.0.0-dev images.
+    deps:
+      - build:doup_cli
+      - build:doup_proxy:image
+      - build:doup_platform_github:image
+      - build:doup_ecosystem_go:image
+    env:
+      GITHUB_TOKEN:
+        sh: echo "${GITHUB_TOKEN:-$(gh auth token -u brad-jones)}"
+      DOUP_BOT_REPOS__0__ORIGIN: https://github.com/brad-jones/doup-openspec.git
+      DOUP_BOT_REPOS__0__AUTH__USER: x-access-token
+      DOUP_BOT_REPOS__0__AUTH__PASS: "${env:GITHUB_TOKEN}"
+      DOUP_BOT_SECRETS__GITHUB_TOKEN__VALUE: "${env:GITHUB_TOKEN}"
+      DOUP_BOT_SECRETS__GITHUB_TOKEN__HOSTS__0: api.github.com
+      DOUP_BOT_SECRETS__GITHUB_TOKEN__HOSTS__1: github.com
+      DOUP_BOT_SECRETS__GITHUB_TOKEN__HOSTS__2: "*.githubusercontent.com"
+      DOUP_REPO_PLATFORM__USE: github:0.0.0-dev
+      DOUP_REPO_ECOSYSTEMS__0__USE: go:0.0.0-dev
+    cmds:
+      - projects/doup_cli/bin/doup-{{OS}}-{{ARCH}}{{exeExt}} update --local --allow-unlocked {{.CLI_ARGS}}
 
   build:doup_bindgen:
     desc: Cross compile the doup_bindgen executable for every supported platform, into projects/doup_bindgen/bin/.
