@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -386,13 +387,35 @@ func save(config any, path string) error {
 			if err != nil {
 				return err
 			}
-			if patched, ok := patchYAML(original, data); ok {
+			if patched, ok := patchYAML(original, normalizedYAML(config, original), data); ok {
 				data = patched
 			}
 			return writeFile(path, data)
 		}
 	}
 	return toFile(config, path)
+}
+
+// normalizedYAML is original as it would save: decoded into config's type, as decode does but without the schema check
+// or hydration, & serialized with toYAML. Nil when any of that fails.
+func normalizedYAML(config any, original []byte) []byte {
+	value, err := decodeYAML(original)
+	if err != nil {
+		return nil
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil
+	}
+	fresh := reflect.New(reflect.TypeOf(config).Elem()).Interface()
+	if err := json.Unmarshal(data, fresh, decodeOptions); err != nil {
+		return nil
+	}
+	normalized, err := toYAML(fresh)
+	if err != nil {
+		return nil
+	}
+	return normalized
 }
 
 func writeFile(path string, data []byte) error {

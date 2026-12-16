@@ -127,6 +127,13 @@ values that changed are replaced, so comments, quoting, flow style & key order s
 so **blank lines are dropped & indentation is normalized**. A JSON file is rewritten whole. An existing file keeps its
 permissions.
 
+A sequence that only had items removed (eg: an ecosystem taken out of `ecosystems`) loses those items along with their
+comments, & every other item keeps its own comments. Items are compared as they save, so one written in another form
+than it saves in (eg: `network: true`, saved as `network: {}`) still keeps its comments. As YAML attaches a comment
+directly under a sequence's key to its first item, removing the first item drops that comment too. Any other change to a
+sequence is patched item by item, by position. A value saved as another type than written (eg: `network: "false"`, saved
+as `network: false`) loses the quoting it no longer needs, so it reads back as saved & the file keeps its comments.
+
 ### Finding the file
 
 `LocateFile` looks in `startDir`, then each parent in turn, and returns the first file it finds (`""` for none). The

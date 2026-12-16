@@ -47,9 +47,12 @@ func clearStyles(node *yaml.Node) {
 // copied from updated, so they're formatted the way updated has them. As the document is re-encoded, blank lines &
 // indentation are normalised.
 //
+// normalized, when not nil, is the original as it would save (eg: `network: true` as `network: {}`). It is only used
+// to line up a sequence that had items removed with the original's items, see patchSequence.
+//
 // False when that isn't possible, eg: either doesn't parse or isn't a mapping, or the edited YAML doesn't read back
 // the same as updated. The caller should then use updated as is.
-func patchYAML(original, updated []byte) ([]byte, bool) {
+func patchYAML(original, normalized, updated []byte) ([]byte, bool) {
 	oldValue, err := decodeYAML(original)
 	if err != nil {
 		return nil, false
@@ -63,13 +66,21 @@ func patchYAML(original, updated []byte) ([]byte, bool) {
 	if !ok1 || !ok2 {
 		return nil, false
 	}
+	normMap := oldMap
+	if normalized != nil {
+		if normValue, err := decodeYAML(normalized); err == nil {
+			if m, ok := normValue.(map[string]any); ok {
+				normMap = m
+			}
+		}
+	}
 
 	var doc, newDoc yaml.Node
 	if yaml.Load(original, &doc) != nil || yaml.Load(updated, &newDoc) != nil {
 		return nil, false
 	}
 	root, newRoot := documentRoot(&doc), documentRoot(&newDoc)
-	if root == nil || newRoot == nil || !patchMapping(root, newRoot, oldMap, newMap) {
+	if root == nil || newRoot == nil || !patchMapping(root, newRoot, oldMap, normMap, newMap) {
 		return nil, false
 	}
 
@@ -91,8 +102,9 @@ func documentRoot(doc *yaml.Node) *yaml.Node {
 	return nil
 }
 
-// patchMapping edits mapping from old into updated, the values of newMapping.
-func patchMapping(mapping, newMapping *yaml.Node, old, updated map[string]any) bool {
+// patchMapping edits mapping from old into updated, the values of newMapping. norm is old as it would save, a key it
+// lacks being taken from old.
+func patchMapping(mapping, newMapping *yaml.Node, old, norm, updated map[string]any) bool {
 	content := mapping.Content[:0:0]
 	for i := 0; i+1 < len(mapping.Content); i += 2 {
 		if _, keep := updated[mapping.Content[i].Value]; keep {
@@ -118,7 +130,11 @@ func patchMapping(mapping, newMapping *yaml.Node, old, updated map[string]any) b
 			if index < 0 {
 				return false
 			}
-			if !patchInPlace(mapping.Content[index], newNode, oldItem, newItem) {
+			normItem, ok := norm[key]
+			if !ok {
+				normItem = oldItem
+			}
+			if !patchInPlace(mapping.Content[index], newNode, oldItem, normItem, newItem) {
 				mapping.Content[index] = newNode
 			}
 		}
@@ -135,16 +151,37 @@ func valueIndex(mapping *yaml.Node, key string) int {
 	return -1
 }
 
-// patchSequence edits sequence from old into updated, the values of newSequence.
-func patchSequence(sequence, newSequence *yaml.Node, old, updated []any) bool {
+// patchSequence edits sequence from old into updated, the values of newSequence. norm is old as it would save, old
+// itself when it isn't a sequence of the same length.
+//
+// When updated is old with items removed, the removed items' nodes are dropped, comments & all, & every other item
+// keeps its own node. Otherwise items are patched by position, & the tail is appended or cut off.
+func patchSequence(sequence, newSequence *yaml.Node, old, norm, updated []any) bool {
 	if len(sequence.Content) != len(old) || len(newSequence.Content) != len(updated) {
 		return false
+	}
+	if len(norm) != len(old) {
+		norm = old
+	}
+	if kept, ok := removedFrom(norm, updated); ok {
+		content := make([]*yaml.Node, len(kept))
+		for i, j := range kept {
+			content[i] = sequence.Content[j]
+			if reflect.DeepEqual(old[j], updated[i]) {
+				continue
+			}
+			if !patchInPlace(content[i], newSequence.Content[i], old[j], norm[j], updated[i]) {
+				content[i] = newSequence.Content[i]
+			}
+		}
+		sequence.Content = content
+		return true
 	}
 	for i := range min(len(old), len(updated)) {
 		if reflect.DeepEqual(old[i], updated[i]) {
 			continue
 		}
-		if !patchInPlace(sequence.Content[i], newSequence.Content[i], old[i], updated[i]) {
+		if !patchInPlace(sequence.Content[i], newSequence.Content[i], old[i], norm[i], updated[i]) {
 			sequence.Content[i] = newSequence.Content[i]
 		}
 	}
@@ -156,9 +193,24 @@ func patchSequence(sequence, newSequence *yaml.Node, old, updated []any) bool {
 	return true
 }
 
-// patchInPlace edits node from old into updated, the value of newNode, keeping node's comments. False if they aren't
-// the same kind of node.
-func patchInPlace(node, newNode *yaml.Node, old, updated any) bool {
+// removedFrom is the index in items of each of updated's, when updated is shorter & items with some taken out. The
+// earliest of identical items are matched.
+func removedFrom(items, updated []any) ([]int, bool) {
+	if len(updated) >= len(items) {
+		return nil, false
+	}
+	kept := make([]int, 0, len(updated))
+	for i, item := range items {
+		if len(kept) < len(updated) && reflect.DeepEqual(item, updated[len(kept)]) {
+			kept = append(kept, i)
+		}
+	}
+	return kept, len(kept) == len(updated)
+}
+
+// patchInPlace edits node from old into updated, the value of newNode, keeping node's comments. norm is old as it
+// would save. False if they aren't the same kind of node.
+func patchInPlace(node, newNode *yaml.Node, old, norm, updated any) bool {
 	if node.Kind != newNode.Kind {
 		return false
 	}
@@ -166,14 +218,18 @@ func patchInPlace(node, newNode *yaml.Node, old, updated any) bool {
 	case yaml.MappingNode:
 		oldMap, ok1 := old.(map[string]any)
 		newMap, ok2 := updated.(map[string]any)
-		return ok1 && ok2 && patchMapping(node, newNode, oldMap, newMap)
+		normMap, _ := norm.(map[string]any)
+		return ok1 && ok2 && patchMapping(node, newNode, oldMap, normMap, newMap)
 	case yaml.SequenceNode:
 		oldSeq, ok1 := old.([]any)
 		newSeq, ok2 := updated.([]any)
-		return ok1 && ok2 && patchSequence(node, newNode, oldSeq, newSeq)
+		normSeq, _ := norm.([]any)
+		return ok1 && ok2 && patchSequence(node, newNode, oldSeq, normSeq, newSeq)
 	case yaml.ScalarNode:
-		// A block scalar can't hold a single line value, otherwise the original quoting is kept.
-		if node.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 && !strings.Contains(newNode.Value, "\n") {
+		// A value saved as another type (eg: "false" as false) would read back wrong in its old quoting, & a block
+		// scalar can't hold a single line value. Otherwise the original quoting is kept.
+		retyped := reflect.TypeOf(old) != reflect.TypeOf(updated)
+		if retyped || node.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 && !strings.Contains(newNode.Value, "\n") {
 			node.Style = newNode.Style
 		}
 		node.Value, node.Tag = newNode.Value, newNode.Tag

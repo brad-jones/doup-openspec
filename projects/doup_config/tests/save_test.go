@@ -49,6 +49,79 @@ ecosystems:
 	assertSameConfig(t, config, reread)
 }
 
+// Scenario: "Quoted boolean".
+func TestSaveDropsTheQuotingOfAValueSavedAsAnotherType(t *testing.T) {
+	file := write(t, t.TempDir(), "doup.yaml", `# The repo's config.
+platform:
+  use: github # the platform
+ecosystems:
+  # Rust
+  - use: cargo@^1
+    network: "false" # offline
+`)
+	config, err := doupconfig.FromFile[repo](file)
+	require.NoError(t, err)
+
+	config.Ecosystems = append(config.Ecosystems, doupconfig.DoupRepoPlugin{Use: "npm@^2"})
+	require.NoError(t, config.Save())
+
+	assert.Equal(t, `# The repo's config.
+platform:
+  use: github # the platform
+ecosystems:
+  # Rust
+  - use: cargo@^1
+    network: false # offline
+  - use: npm@^2
+`, read(t, file))
+	reread, err := doupconfig.FromFile[repo](file)
+	require.NoError(t, err)
+	assertSameConfig(t, config, reread)
+}
+
+// removedSecond loads a doup.yaml with a comment above each of three ecosystems, the first with network, removes the
+// second from its literal view & saves it, returning the saved file.
+func removedSecond(t *testing.T, network string) string {
+	t.Helper()
+	first := "  # Go\n  - use: go@^0.1 # go's\n"
+	if network != "" {
+		first += "    network: " + network + "\n"
+	}
+	file := write(t, t.TempDir(), "doup.yaml", "# The repo's config.\nplatform:\n  use: github\necosystems:\n"+
+		first+"  # Bun\n  - use: bun@^0.1 # bun's\n  # npm\n  - use: npm@^0.1 # npm's\n")
+	config, err := doupconfig.FromFile[repo](file)
+	require.NoError(t, err)
+
+	config.Ecosystems = append(config.Ecosystems[:1], config.Ecosystems[2:]...)
+	require.NoError(t, config.Save())
+
+	reread, err := doupconfig.FromFile[repo](file)
+	require.NoError(t, err)
+	assertSameConfig(t, config, reread)
+	return read(t, file)
+}
+
+// Scenario: "Item removed from a list".
+func TestSaveRemovesAnItemWithItsComments(t *testing.T) {
+	assert.Equal(t, "# The repo's config.\nplatform:\n  use: github\necosystems:\n"+
+		"  # Go\n  - use: go@^0.1 # go's\n  # npm\n  - use: npm@^0.1 # npm's\n",
+		removedSecond(t, ""))
+}
+
+// Scenario: "Item removed before one saved in another form".
+func TestSaveRemovesAnItemBeforeOneSavedInAnotherForm(t *testing.T) {
+	assert.Equal(t, "# The repo's config.\nplatform:\n  use: github\necosystems:\n"+
+		"  # Go\n  - use: go@^0.1 # go's\n    network: {}\n  # npm\n  - use: npm@^0.1 # npm's\n",
+		removedSecond(t, "true"))
+}
+
+// Scenario: "Item removed before one with a quoted boolean".
+func TestSaveRemovesAnItemBeforeOneWithAQuotedBoolean(t *testing.T) {
+	assert.Equal(t, "# The repo's config.\nplatform:\n  use: github\necosystems:\n"+
+		"  # Go\n  - use: go@^0.1 # go's\n    network: false\n  # npm\n  - use: npm@^0.1 # npm's\n",
+		removedSecond(t, `"false"`))
+}
+
 func TestSaveWritesYAMLBackToAYAMLFileAndJSONToAJSONFile(t *testing.T) {
 	dir := t.TempDir()
 	for name, content := range map[string]string{
