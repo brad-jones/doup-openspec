@@ -21,6 +21,7 @@ jobs:
   update:
     runs-on: ubuntu-latest
     permissions:
+      attestations: read
       contents: write
       pull-requests: write
     steps:
@@ -30,8 +31,17 @@ jobs:
 
 No checkout step is needed. doup clones the repository itself, & reads its `doup.yaml` & `doup.lock` from the clone.
 
+The token needs these permissions on the repository:
+
+| Permission      | Access | Why                                                                                  |
+| --------------- | ------ | ------------------------------------------------------------------------------------ |
+| `contents`      | write  | doup clones the repository, & pushes & deletes its branches.                         |
+| `pull-requests` | write  | doup opens, updates, comments on & closes its pull requests.                         |
+| `attestations`  | read   | The action verifies the downloaded doup's provenance, see [Provenance](#provenance). |
+
 Pull requests opened with the workflow's own `GITHUB_TOKEN` don't trigger other workflows. To run your checks on doup's
-pull requests, give the action a GitHub App's token (or a PAT) instead:
+pull requests, give the action a GitHub App's token (or a PAT) instead. Give the App all three permissions above, &
+scope its token to them:
 
 ```yaml
 steps:
@@ -41,11 +51,41 @@ steps:
     with:
       client-id: ${{ secrets.APP_CLIENT_ID }}
       private-key: ${{ secrets.APP_PRIVATE_KEY }}
+      permission-attestations: read
+      permission-contents: write
+      permission-pull-requests: write
 
   - name: 🚀 Update Dependencies with Doup
     uses: brad-jones/doup-openspec@<sha> # v0.2.0
     with:
       token: ${{ steps.app-token.outputs.token }}
+```
+
+If you'd rather not give the App `attestations: read`, leave it off the App & its token, & verify the download with the
+workflow's own token instead, by granting the job `attestations: read` & setting `GH_TOKEN`:
+
+```yaml
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      attestations: read
+    steps:
+      - name: 🔑 Authenticate as a GitHub App
+        uses: actions/create-github-app-token@<sha> # v3
+        id: app-token
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: 🚀 Update Dependencies with Doup
+        uses: brad-jones/doup-openspec@<sha> # v0.2.0
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+        env:
+          GH_TOKEN: ${{ github.token }}
 ```
 
 ## Inputs
@@ -101,9 +141,9 @@ Before running a doup it downloaded, the action runs `gh attestation verify` on 
 `brad-jones/doup-openspec`, & fails the step if the archive's provenance doesn't check out. A failed archive is never
 extracted or cached. A doup already in the runner's tool cache is run without downloading or verifying it again.
 
-`gh` is on every GitHub-hosted runner, & needs a token valid on github.com. That's the `token` input, unless the step
-sets `GH_TOKEN`. On a GitHub Enterprise Server runner, whose token isn't valid on github.com, set `GH_TOKEN` to a
-github.com token, eg:
+`gh` is on every GitHub-hosted runner, & needs a token valid on github.com, with `attestations: read`. That's the
+`token` input, unless the step sets `GH_TOKEN`. On a GitHub Enterprise Server runner, whose token isn't valid on
+github.com, set `GH_TOKEN` to a github.com token, eg:
 
 ```yaml
 - uses: brad-jones/doup-openspec@<sha> # v0.2.0
