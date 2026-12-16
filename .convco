@@ -1,0 +1,28 @@
+# Conventional commit types, how each bumps the next version & where it goes in CHANGELOG.md. See docs/releasing.md.
+# While the major is 0 a breaking change bumps the minor. To go to 1.0.0, add `treatMajorZeroAsStable: true` here in a
+# breaking commit, see docs/releasing.md.
+
+types:
+  - { type: feat, increment: Minor, section: Added, hidden: false }
+  - { type: fix, increment: Patch, section: Fixed, hidden: false }
+  - { type: build, increment: Patch, section: Changed, hidden: false }
+  - { type: chore, increment: Patch, section: Changed, hidden: false }
+  - { type: ci, increment: Patch, section: Changed, hidden: false }
+  - { type: docs, increment: Patch, section: Changed, hidden: false }
+  - { type: style, increment: Patch, section: Changed, hidden: false }
+  - { type: refactor, increment: Patch, section: Changed, hidden: false }
+  - { type: perf, increment: Patch, section: Changed, hidden: false }
+  - { type: test, increment: Patch, section: Changed, hidden: false }
+  - { type: revert, increment: Patch, section: Changed, hidden: false }
+
+  # The release PR's commit, `release: v1.2.3`, which only updates CHANGELOG.md. It bumps nothing & is hidden, so it
+  # doesn't add noise to the changelog.
+  - { type: release, increment: None, section: Release, hidden: true }
+
+header: |
+  # Changelog
+
+  All notable changes to this project will be documented in this file.
+
+  The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+  and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).

@@ -13,8 +13,9 @@ merge the release PR --> context --> release --> images, tag & GitHub release
 ```
 
 1. **Every push to master** works out the next version from the conventional commits since the last release (`convco
-   version --bump`). A `feat` bumps the minor, a `fix` the patch, & a breaking change the major, or the minor while the
-   major is `0`. Pushes with neither propose no release.
+   version --bump`, configured by [`.convco`](../.convco)). A breaking change bumps the major, or the minor while the
+   major is `0`. A `feat` bumps the minor, & every other type the patch. The release PR's own `release:` commit bumps
+   nothing, & is left out of the changelog.
 2. **One Linux runner builds everything** with that version, & packages the `doup` & `doup_bindgen` archives.
 3. **The test matrix** smoke tests the archives of every platform on its own runner, & runs the integration tests where
    pixi can. Only the Linux legs run the Docker tests
@@ -41,6 +42,13 @@ it publish, in this order:
 3. The tag `v<version>`, on the merge commit, & a GitHub release with the 12 archives.
 
 Nothing is rebuilt, so what's published is byte for byte what was tested.
+
+## Going to 1.0.0
+
+While the major is `0`, a breaking change only bumps the minor, so doup never reaches `1.0.0` by accident. When it's
+ready, make one breaking commit that adds `treatMajorZeroAsStable: true` to [`.convco`](../.convco), eg: `feat!: declare
+doup's interfaces stable`. That push's release PR proposes `v1.0.0`, & merging it releases it as usual. Don't tag
+`v1.0.0` by hand: only the `release` job publishes the archives & images.
 
 ## Manual steps
 

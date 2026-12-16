@@ -53,8 +53,11 @@ merge publishes the artifacts built for it".
 - **One version.** Every archive & image of a release has its version. The git tag is that version with a `v` prefix.
   Image tags have no prefix, so version ranges in plugin references
   ([ADR-0017](0017-reference-plugins-by-image-with-ranges-after-at.md)) can match them.
-- **From the commits.** `convco version --bump` gives the next version. A `feat` bumps the minor, a `fix` the patch, & a
-  breaking change the major, or the minor while the major is `0`. With no tags, the first release is `0.1.0`.
+- **From the commits.** `convco version --bump` gives the next version, with the types configured in `.convco`. A
+  breaking change bumps the major, or the minor while the major is `0`. A `feat` bumps the minor, & every other type the
+  patch, so any change gets released. The release PR's own `release: v<version>` commit bumps nothing & is left out of
+  the changelog. With no tags, the first release is `0.1.0`. Going to `1.0.0` is a deliberate breaking commit that also
+  sets `treatMajorZeroAsStable: true` in `.convco`.
 - **Set at build time.** CI builds every push to master with the next version, passing `VERSION` to the Taskfile build
   tasks, which pass it to `-ldflags`. No file in the repo holds the version. Local builds default to `0.0.0-dev`.
 - **The release PR.** `release-prepare` keeps one pull request, on the `release/next` branch, proposing the newest
