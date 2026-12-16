@@ -64,6 +64,10 @@ func (r registry) publish(t *testing.T, name, v, mod string, files map[string]st
 
 func localGo(t *testing.T, root string) runner {
 	t.Helper()
+	// go compares its working dir, which the OS reports with symlinks resolved, with GOWORK & friends. macOS's temp dir
+	// is under the /var symlink, so resolve root to keep them comparable.
+	root, err := filepath.EvalSymlinks(root)
+	require.NoError(t, err)
 	cache := t.TempDir()
 	return func(ctx context.Context, r sdk.RunRequest) (sdk.RunOutput, error) {
 		if r.Command[0] != "go" || r.WorkingDir == nil || !strings.HasPrefix(*r.WorkingDir, "/workspace") {

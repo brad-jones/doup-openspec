@@ -130,7 +130,8 @@ func (r *remote) serveHTTP(user, pass string) string {
 func doupYAML(bare string, opts repoOptions) string {
 	var b strings.Builder
 	b.WriteString("platform:\n  id: github\n  use: ghcr.io/acme/platform@" + platformDigest + "\n")
-	b.WriteString("  with: { remote: \"" + bare + "\"" + opts.platformWith + " }\n")
+	// Single quoted, as a double quoted YAML scalar would read a Windows path's backslashes as escapes.
+	b.WriteString("  with: { remote: '" + bare + "'" + opts.platformWith + " }\n")
 	b.WriteString("ecosystems:\n")
 	for i, e := range opts.ecosystems {
 		use := "ghcr.io/acme/ecosystem@" + ecosystemDigest

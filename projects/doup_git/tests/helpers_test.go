@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -232,6 +233,14 @@ func trackingTip(repo *doupgit.ClonedRepo, branch string) string {
 func isolateTempDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
+	if runtime.GOOS == "darwin" {
+		// The in-memory ssh agent's socket lives in the temp dir, & macOS caps a unix socket's path at 104 bytes, which
+		// t.TempDir() under macOS's long $TMPDIR already nearly uses up.
+		var err error
+		dir, err = os.MkdirTemp("/tmp", "doup-git-")
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	}
 	t.Setenv("TMPDIR", dir)
 	t.Setenv("TMP", dir)
 	t.Setenv("TEMP", dir)

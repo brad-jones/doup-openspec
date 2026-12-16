@@ -3,6 +3,7 @@ package tests
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -86,6 +87,9 @@ func TestLockWritingAnUnchangedLockGivesIdenticalBytes(t *testing.T) {
 func TestLockAFailedWriteLeavesTheOldFileIntact(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root can write anywhere")
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows ignores a directory's permission bits, so chmod can't stop a file being created in it")
 	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, doupconfig.LockFileName)

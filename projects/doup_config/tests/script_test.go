@@ -3,6 +3,7 @@ package tests
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
@@ -83,7 +84,7 @@ func TestMissingScriptsNameThePath(t *testing.T) {
 	require.ErrorAs(t, err, &missing)
 	assert.Equal(t, "./.doup/missing.ts", missing.Use)
 	assert.Equal(t, filepath.Join(dir, ".doup", "missing.ts"), missing.Path)
-	assert.Contains(t, err.Error(), filepath.Join(dir, ".doup", "missing.ts"))
+	assert.Contains(t, err.Error(), strconv.Quote(filepath.Join(dir, ".doup", "missing.ts")))
 
 	write(t, dir, "doup.yaml", repoWithScript("./adir.ts"))
 	_, err = loadRepo(t, dir)

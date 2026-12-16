@@ -1,8 +1,10 @@
 package tests
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
@@ -11,7 +13,16 @@ import (
 )
 
 func sshRepo(keyPath string) string {
-	return botWithRepo(`{"origin": "git@github.com:a/b.git", "auth": {"key_path": "` + keyPath + `"}}`)
+	return botWithRepo(`{"origin": "git@github.com:a/b.git", "auth": {"key_path": ` + jsonString(keyPath) + `}}`)
+}
+
+// jsonString is s as a JSON string, eg: a Windows path with its backslashes escaped.
+func jsonString(s string) string {
+	data, err := json.Marshal(s)
+	if err != nil {
+		panic(err)
+	}
+	return string(data)
 }
 
 func TestSSHKeyPathIsReadAndRoundTripsAsAPath(t *testing.T) {
@@ -22,7 +33,7 @@ func TestSSHKeyPathIsReadAndRoundTripsAsAPath(t *testing.T) {
 
 	data, err := config.ToJSON()
 	require.NoError(t, err)
-	assert.Contains(t, string(data), `"key_path": "`+keyFile+`"`)
+	assert.Contains(t, string(data), `"key_path": `+jsonString(keyFile))
 	assert.NotContains(t, string(data), "OPENSSH")
 }
 
@@ -113,6 +124,9 @@ func TestSSHKeyPathFromTheEnvResolvesAgainstTheConfigFileDir(t *testing.T) {
 func TestSSHUnreadableKeyFileIsAnError(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root can read anything")
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod can't make a file unreadable on Windows")
 	}
 	keyFile := write(t, t.TempDir(), "id_ed25519", key)
 	require.NoError(t, os.Chmod(keyFile, 0))

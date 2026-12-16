@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -34,7 +35,7 @@ func TestMain(m *testing.M) {
 
 // buildFixturePlugin builds cmd/fixtureplugin once.
 var buildFixturePlugin = sync.OnceValues(func() (string, error) {
-	bin := filepath.Join(buildDir, "fixtureplugin")
+	bin := filepath.Join(buildDir, exe("fixtureplugin"))
 	if out, err := exec.Command("go", "build", "-o", bin, "./cmd/fixtureplugin").CombinedOutput(); err != nil {
 		return "", errors.New(string(out))
 	}
@@ -181,4 +182,12 @@ func TestComponentExitsMidCall(t *testing.T) {
 		t.Fatal("the call didn't fail when the plugin exited")
 	}
 	close(h.release)
+}
+
+// exe is name as an executable's file name, with .exe on Windows, which won't run a binary without it.
+func exe(name string) string {
+	if runtime.GOOS == "windows" {
+		return name + ".exe"
+	}
+	return name
 }

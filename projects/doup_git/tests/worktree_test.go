@@ -100,7 +100,7 @@ func TestCommitsAsTheBotUnsignedWhateverTheUsersConfig(t *testing.T) {
 	global := f.path("gitconfig-of-a-user")
 	// Signing would fail, as the program doesn't exist, so the commit only succeeds unsigned.
 	writeFile(t, global, "[user]\n\tname = Someone Else\n\temail = someone@example.com\n"+
-		"[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = "+f.path("no-such-gpg")+"\n")
+		"[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = "+filepath.ToSlash(f.path("no-such-gpg"))+"\n")
 	t.Setenv("GIT_CONFIG_GLOBAL", global)
 
 	worktree := addWorktree(t, repo, branch)

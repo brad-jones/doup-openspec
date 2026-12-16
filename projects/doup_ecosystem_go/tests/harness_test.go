@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -29,7 +30,7 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic(err)
 	}
-	binary = filepath.Join(dir, "plugin")
+	binary = filepath.Join(dir, exe("plugin"))
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/dl/" {
 			releasesMu.Lock()
@@ -130,4 +131,12 @@ func TestInvalidConfig(t *testing.T) {
 		require.ErrorIs(t, err, sdk.ErrInvalidConfig)
 		require.NotContains(t, err.Error(), "bad token")
 	}
+}
+
+// exe is name as an executable's file name, with .exe on Windows, which won't run a binary without it.
+func exe(name string) string {
+	if runtime.GOOS == "windows" {
+		return name + ".exe"
+	}
+	return name
 }

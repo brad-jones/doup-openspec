@@ -15,7 +15,7 @@ import (
 
 // buildCLI builds doup_bindgen's command once.
 var buildCLI = sync.OnceValues(func() (string, error) {
-	bin := filepath.Join(buildDir, "doup_bindgen")
+	bin := filepath.Join(buildDir, exe("doup_bindgen"))
 	if out, err := exec.Command("go", "build", "-o", bin, "../cmd").CombinedOutput(); err != nil {
 		return "", errors.New(string(out))
 	}
