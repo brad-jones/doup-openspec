@@ -5,7 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-### [v0.1.1](https://github.com/brad-jones/doup-openspec/compare/v0.1.0...43a700f5e6d20b6ed70c484a6123ec8da3cbb05e) (2026-12-16)
+### [v0.1.2](https://github.com/brad-jones/doup-openspec/compare/v0.1.1...e3eb1b1e4a18c9f1e47544d2b69e897a4470436d) (2026-12-16)
+
+#### Added
+
+* **action:** add the doup GitHub Action ([10865c6](https://github.com/brad-jones/doup-openspec/commit/10865c6c6a638361cadbbd7779f47e66a3f440e5))
+* **cli:** add doup lock ([e0587da](https://github.com/brad-jones/doup-openspec/commit/e0587da80439ca3c7dc822ffaa8e23ceec69dca3))
+
+#### Changed
+
+* commit the GitHub Action in release PRs and check it on release ([e3eb1b1](https://github.com/brad-jones/doup-openspec/commit/e3eb1b1e4a18c9f1e47544d2b69e897a4470436d))
+* **openspec:** add the add-github-action change ([ae6f8d3](https://github.com/brad-jones/doup-openspec/commit/ae6f8d3650c0c045b424dd0a2bcf464eb2f29c91))
+* **adr:** record ADRs 0034 and 0035 for the GitHub Action ([4f6fa3a](https://github.com/brad-jones/doup-openspec/commit/4f6fa3ab9d56c31b34d50db10d221d5c24385e29))
+* **openspec:** archive add-doup-lock-command and sync its specs ([2206be1](https://github.com/brad-jones/doup-openspec/commit/2206be13646ce8803f153b23a5a699605d88fee3))
+* **cli:** check doup lock says the registry refused a missing image ([b662ebe](https://github.com/brad-jones/doup-openspec/commit/b662ebea2d7a592a6b740fce6e71343950ca3729))
+* **openspec:** complete the add-doup-lock-command tasks ([3df717a](https://github.com/brad-jones/doup-openspec/commit/3df717a5c979a86504615077350dd13e09b13002))
+* lock this repo's plugins to their 0.1 releases ([1c02f1a](https://github.com/brad-jones/doup-openspec/commit/1c02f1a87f2967c087f46cb8ddd8e02a51aea1f6))
+* **openspec:** plan add-doup-lock-command ([90c1983](https://github.com/brad-jones/doup-openspec/commit/90c19833ecfa0a993660b57cf8e0dcde276b7284))
+* **openspec:** archive add-release-pipeline and sync its specs ([280ee28](https://github.com/brad-jones/doup-openspec/commit/280ee28e0524504230f2ad6ede36a45375fd3125))
+* **openspec:** complete the add-release-pipeline tasks ([2df6e97](https://github.com/brad-jones/doup-openspec/commit/2df6e974c68e9916fe774d7eacba6bde0dd675df))
+* **adr:** accept ADRs 0032 and 0033 ([a06e9c3](https://github.com/brad-jones/doup-openspec/commit/a06e9c318ef5e7cc6075d41830df9f46522e2dbd))
+
+### [v0.1.1](https://github.com/brad-jones/doup-openspec/compare/v0.1.0...v0.1.1) (2026-12-16)
 
 #### Fixed
 
