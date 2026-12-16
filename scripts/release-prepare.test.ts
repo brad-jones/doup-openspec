@@ -47,4 +47,11 @@ describe("releaseNotes", () => {
     const changelog = "# Changelog\n\n## v0.2.0 (2026-12-16)\n\n### Features\n\n* a thing\n\n### Fixes\n\n* a fix\n";
     expect(releaseNotes(changelog)).toBe("### Features\n\n* a thing\n\n### Fixes\n\n* a fix");
   });
+
+  test("drops a patch version's deeper heading too", () => {
+    const changelog =
+      "# Changelog\n\nKeep a Changelog.\n\n### [v0.1.1](https://x/compare/v0.1.0...abc) (2026-12-16)\n\n" +
+      "#### Fixed\n\n* a fix\n";
+    expect(releaseNotes(changelog)).toBe("#### Fixed\n\n* a fix");
+  });
 });

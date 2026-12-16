@@ -30,10 +30,12 @@ export function stripReleaseMetadata(body: string): string {
   return `${body.replace(artifactsPattern, "").replace(new RegExp(markerPattern, "g"), "").trim()}\n`;
 }
 
-// The notes of one version, from `convco changelog -m 1`, without the changelog's title & the version's heading.
+// The notes of one version, from `convco changelog -m 1`, without the changelog's header & the version's heading. convco
+// heads a major or minor version with `##` & a patch version with `###`, eg: `### [v0.1.1](<compare link>) (<date>)`.
 export function releaseNotes(changelog: string): string {
-  const start = changelog.indexOf("\n### ");
-  return (start >= 0 ? changelog.slice(start) : changelog).trim();
+  const lines = changelog.split("\n");
+  const heading = lines.findIndex((line) => /^#{2,3} \[?v\d/.test(line));
+  return (heading >= 0 ? lines.slice(heading + 1) : lines).join("\n").trim();
 }
 
 export type RunArtifact = { id: number; name: string };
