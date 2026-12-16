@@ -307,9 +307,10 @@ or more than one `@`, is an error. Docker Hub library images must be written in 
 name without a `/` is a short name. Anything invalid fails with an `InvalidPluginRefError` that names the reference &
 why.
 
-A `PluginRef` has exactly one of `Image` (an `ImageRef`: `Repository`, `Official`, `Tag`, `Digest` & `Range`) or
-`Script` (a `ScriptRef`: `Path` & `Language`). `Lockable()` is true for an image that is not pinned to a digest, the
-only kind that has an entry in the lock.
+A `PluginRef` has exactly one of `Image` (an `ImageRef`: `Repository`, `Official`, `Tag`, `DefaultTag`, `Digest` &
+`Range`) or `Script` (a `ScriptRef`: `Path` & `Language`). `DefaultTag` is true when `Tag` is `latest` only because the
+reference gave no tag, digest or range (`bun`, but not `bun:latest` or `bun@latest`). `Lockable()` is true for an image
+that is not pinned to a digest, the only kind that has an entry in the lock.
 
 **Ranges** (`Range`, from `ParseRange`) follow npm's semantics, using
 [Masterminds/semver](https://github.com/Masterminds/semver) with fixes for where it differs: `^1.2.3`, `~1.2`, `1.x`,

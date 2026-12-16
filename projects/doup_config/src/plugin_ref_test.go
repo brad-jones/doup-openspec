@@ -28,7 +28,7 @@ func TestKindsOfPluginReference(t *testing.T) {
 
 	image := parseRef(t, "ghcr.io/acme/doup-npm", RoleEcosystem)
 	assert.Nil(t, image.Script)
-	assert.Equal(t, &ImageRef{Repository: "ghcr.io/acme/doup-npm", Tag: "latest"}, image.Image)
+	assert.Equal(t, &ImageRef{Repository: "ghcr.io/acme/doup-npm", Tag: "latest", DefaultTag: true}, image.Image)
 
 	for _, use := range []string{"Not An Image!", "", "UPPER", "a b", "-x", "9lives", "foo/", "/foo", "foo//bar", "foo/Bar"} {
 		_, err := ParsePluginRef(use, RoleEcosystem)
@@ -45,7 +45,7 @@ func TestKindsOfPluginReference(t *testing.T) {
 
 func TestShortNamesExpandToTheOfficialNamespace(t *testing.T) {
 	ref := parseRef(t, "bun", RoleEcosystem)
-	assert.Equal(t, &ImageRef{Repository: bunImage, Official: true, Tag: "latest"}, ref.Image)
+	assert.Equal(t, &ImageRef{Repository: bunImage, Official: true, Tag: "latest", DefaultTag: true}, ref.Image)
 
 	ref = parseRef(t, "github@^1", RolePlatform)
 	assert.Equal(t, "ghcr.io/brad-jones/doup-openspec/platform-github", ref.Image.Repository)
@@ -66,7 +66,7 @@ func TestExactTagsUseAColon(t *testing.T) {
 	assert.Equal(t, "v1.2.3-rc_1", parseRef(t, "ghcr.io/acme/foo:v1.2.3-rc_1", RoleEcosystem).Image.Tag)
 
 	registryPort := parseRef(t, "localhost:5000/foo", RoleEcosystem)
-	assert.Equal(t, &ImageRef{Repository: "localhost:5000/foo", Tag: "latest"}, registryPort.Image)
+	assert.Equal(t, &ImageRef{Repository: "localhost:5000/foo", Tag: "latest", DefaultTag: true}, registryPort.Image)
 	assert.Equal(t, "2", parseRef(t, "localhost:5000/foo:2", RoleEcosystem).Image.Tag)
 
 	_, err := ParsePluginRef("ghcr.io/acme/foo:^1.2.3", RoleEcosystem)
@@ -78,6 +78,15 @@ func TestExactTagsUseAColon(t *testing.T) {
 	for _, use := range []string{"ghcr.io/acme/foo:", "ghcr.io/acme/foo:-x", "ghcr.io/acme/foo:" + string(make([]byte, 129))} {
 		_, err := ParsePluginRef(use, RoleEcosystem)
 		assert.Error(t, err, use)
+	}
+}
+
+func TestDefaultTagIsOnlySetWhenNoVersionIsGiven(t *testing.T) {
+	for _, use := range []string{"go", "ghcr.io/acme/foo", "localhost:5000/foo"} {
+		assert.True(t, parseRef(t, use, RoleEcosystem).Image.DefaultTag, use)
+	}
+	for _, use := range []string{"go:latest", "go@latest", "go@^0.1", "go:1.0.0", "go@" + digest256} {
+		assert.False(t, parseRef(t, use, RoleEcosystem).Image.DefaultTag, use)
 	}
 }
 

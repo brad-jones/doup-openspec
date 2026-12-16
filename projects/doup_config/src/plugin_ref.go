@@ -62,6 +62,10 @@ type ImageRef struct {
 	// Tag is the literal tag: `latest` by default & empty for a reference that is only a digest or a range.
 	Tag string
 
+	// DefaultTag is whether Tag is `latest` only because the reference gave no tag, digest or range, eg: `bun` but not
+	// `bun:latest` or `bun@latest`.
+	DefaultTag bool
+
 	// Digest pins the image, eg: `sha256:...`. Empty when it isn't pinned.
 	Digest string
 
@@ -236,7 +240,7 @@ func ParsePluginRef(use string, role PluginRole) (PluginRef, error) {
 	}
 
 	if image.Tag == "" && image.Digest == "" && image.Range == nil {
-		image.Tag = "latest"
+		image.Tag, image.DefaultTag = "latest", true
 	}
 	return PluginRef{Use: use, Image: &image}, nil
 }
