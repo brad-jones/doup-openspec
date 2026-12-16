@@ -402,3 +402,36 @@ func TestLockReport(t *testing.T) {
 		Written: true,
 	}, report)
 }
+
+// planLock locks a config edited in memory, against the lock beside its file, without writing anything.
+func TestPlanLockOfAnEditedConfigWritesNothing(t *testing.T) {
+	r := newTestRegistry(t)
+	r.push(t, "acme/bun", "0.1.3")
+	npmDigest := r.push(t, "acme/npm", "1.2.0")
+	dir := lockRepo(t, pinned(r), r.image("acme/bun")+"@^0.1")
+	_, err := Lock(t.Context(), LockOptions{StartDir: dir})
+	require.NoError(t, err)
+	configBefore, err := os.ReadFile(filepath.Join(dir, "doup.yaml"))
+	require.NoError(t, err)
+	lockBefore, err := os.ReadFile(filepath.Join(dir, "doup.lock"))
+	require.NoError(t, err)
+
+	config, err := loadRepoConfigFile(dir)
+	require.NoError(t, err)
+	config.Ecosystems = append(config.Ecosystems, doupconfig.DoupRepoPlugin{Use: r.image("acme/npm") + "@^1"})
+	plan, err := planLock(t.Context(), config, LockOptions{})
+	require.NoError(t, err)
+
+	assert.True(t, plan.changed)
+	assert.False(t, plan.report.Written)
+	npm := findLocked(t, plan.report, "acme-npm")
+	assert.Equal(t, LockAdded, npm.Status)
+	assert.Equal(t, npmDigest, npm.Digest)
+	assert.Equal(t, LockKept, findLocked(t, plan.report, "acme-bun").Status)
+	configAfter, err := os.ReadFile(filepath.Join(dir, "doup.yaml"))
+	require.NoError(t, err)
+	assert.Equal(t, string(configBefore), string(configAfter))
+	lockAfter, err := os.ReadFile(filepath.Join(dir, "doup.lock"))
+	require.NoError(t, err)
+	assert.Equal(t, string(lockBefore), string(lockAfter))
+}

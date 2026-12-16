@@ -129,8 +129,23 @@ func (e *PluginLockError) Unwrap() error { return e.Err }
 func Lock(ctx context.Context, opts LockOptions) (report *LockReport, err error) {
 	ctx, end := startSpan(ctx, "lock")
 	defer end(&err)
-	startDir := orDefault(opts.StartDir, ".")
+	config, err := loadRepoConfigFile(opts.StartDir)
+	if err != nil {
+		return nil, err
+	}
+	plan, err := planLock(ctx, config, opts)
+	if err != nil {
+		return nil, err
+	}
+	if err := plan.write(); err != nil {
+		return nil, err
+	}
+	return plan.report, nil
+}
 
+// loadRepoConfigFile locates the repo config from startDir (the current dir when empty) & reads it as written.
+func loadRepoConfigFile(startDir string) (*doupconfig.DoupRepoConfigFile, error) {
+	startDir = orDefault(startDir, ".")
 	path, err := doupconfig.LocateFile[doupconfig.DoupRepoConfigFile](startDir)
 	if err != nil {
 		return nil, err
@@ -138,10 +153,21 @@ func Lock(ctx context.Context, opts LockOptions) (report *LockReport, err error)
 	if path == "" {
 		return nil, &NoConfigError{StartDir: startDir}
 	}
-	config, err := doupconfig.FromFile[doupconfig.DoupRepoConfigFile](path)
-	if err != nil {
-		return nil, err
-	}
+	return doupconfig.FromFile[doupconfig.DoupRepoConfigFile](path)
+}
+
+// lockPlan is the lock of a repo config, worked out but not yet written.
+type lockPlan struct {
+	// report is what locking did, Written once write has written the file.
+	report *LockReport
+	lock   *doupconfig.DoupLockFile
+	// changed is whether the file needs writing.
+	changed bool
+}
+
+// planLock works out the lock of config, which may only exist in memory, against the doup.lock beside its file: it
+// keeps, resolves & prunes entries as Lock does, but writes nothing.
+func planLock(ctx context.Context, config *doupconfig.DoupRepoConfigFile, opts LockOptions) (*lockPlan, error) {
 	lockPath := config.LockPath()
 	before, err := os.ReadFile(lockPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -200,7 +226,7 @@ func Lock(ctx context.Context, opts LockOptions) (report *LockReport, err error)
 	}
 
 	removed := removedEntries(lock, refs)
-	report = &LockReport{Path: lockPath, Removed: removed}
+	report := &LockReport{Path: lockPath, Removed: removed}
 	for i, plugin := range plugins {
 		if locked[i] == nil {
 			continue
@@ -225,14 +251,20 @@ func Lock(ctx context.Context, opts LockOptions) (report *LockReport, err error)
 	if err != nil {
 		return nil, err
 	}
-	if bytes.Equal(before, after) || (before == nil && lock.IsEmpty()) {
-		return report, nil
+	changed := !bytes.Equal(before, after) && (before != nil || !lock.IsEmpty())
+	return &lockPlan{report: report, lock: lock, changed: changed}, nil
+}
+
+// write writes the planned lock when it changed, atomically.
+func (p *lockPlan) write() error {
+	if !p.changed {
+		return nil
 	}
-	if err := lock.Write(lockPath); err != nil {
-		return nil, err
+	if err := p.lock.Write(p.report.Path); err != nil {
+		return err
 	}
-	report.Written = true
-	return report, nil
+	p.report.Written = true
+	return nil
 }
 
 // upgrades are the names of the plugins to re-resolve. Naming a plugin the config doesn't have fails.
