@@ -111,7 +111,7 @@
 - [x] 9.2 Check that the run opened a `release: v0.1.0` pull request, which changes only `CHANGELOG.md` & whose body has
       the notes, the artifacts table & the marker. Push a later commit, & verify the same PR was updated rather than a
       new one opened.
-- [ ] 9.3 Merge the release PR. Verify that the `v0.1.0` tag & GitHub release exist with the 12 archives & the notes
+- [x] 9.3 Merge the release PR. Verify that the `v0.1.0` tag & GitHub release exist with the 12 archives & the notes
       without the table or marker, & that the three images exist with the expected tags & both platforms (`docker buildx
       imagetools inspect`).
 - [ ] 9.4 Make the three ghcr.io packages public, once. Verify an anonymous `docker pull
