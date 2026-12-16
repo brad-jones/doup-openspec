@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+### [v0.1.1](https://github.com/brad-jones/doup-openspec/compare/v0.1.0...43a700f5e6d20b6ed70c484a6123ec8da3cbb05e) (2026-12-16)
+
+#### Fixed
+
+* make the images' binaries executable whatever the build context ([74ad325](https://github.com/brad-jones/doup-openspec/commit/74ad3259af47c8bf1b5597802ac7385548b0a9f0))
+
+#### Changed
+
+* **openspec:** attest archives in the build job in add-release-pipeline ([43a700f](https://github.com/brad-jones/doup-openspec/commit/43a700f5e6d20b6ed70c484a6123ec8da3cbb05e))
+* attest the archives in the job that builds them ([a813b31](https://github.com/brad-jones/doup-openspec/commit/a813b319a6d8c2bef6d503701de8663b77eb7f43))
+* **openspec:** mark the v0.1.0 release checks done ([e7f26fc](https://github.com/brad-jones/doup-openspec/commit/e7f26fcb63874a8a5a9bb71f37ec41b76a864d86))
+* drop a patch version's heading from its release notes ([b03766c](https://github.com/brad-jones/doup-openspec/commit/b03766cae606e8fc7c4281b7ab02f4b9afd318b4))
+* **openspec:** record the image smoke test in add-release-pipeline ([1966290](https://github.com/brad-jones/doup-openspec/commit/196629036a728b183c5951e3278c8abdad9af539))
+* smoke test the images as they would be published ([b185e7b](https://github.com/brad-jones/doup-openspec/commit/b185e7b2ac8229a9659018916967063b88325364))
+
 ## v0.1.0 (2026-12-16)
 
 ### Added
