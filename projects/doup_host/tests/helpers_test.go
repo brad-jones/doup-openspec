@@ -37,7 +37,7 @@ const (
 )
 
 func TestMain(m *testing.M) {
-	if err := exec.Command("docker", "info").Run(); err == nil {
+	if err := exec.Command("docker", "info").Run(); err == nil && !dockerDisabled() {
 		if err := buildFixture(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
