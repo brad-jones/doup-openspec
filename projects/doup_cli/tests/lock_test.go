@@ -196,6 +196,7 @@ func TestLockFailuresLeaveTheLockAsItWas(t *testing.T) {
 			assert.Empty(t, r.stdout, "a failure writes no report")
 			assert.Equal(t, seed, string(readLock(t, repo)))
 			if name == "image that doesn't exist" {
+				assert.Contains(t, r.stderr, "the registry refused")
 				assert.Contains(t, r.stderr, "may not exist or may not be public")
 			}
 		})
