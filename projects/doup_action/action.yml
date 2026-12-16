@@ -1,0 +1,30 @@
+# doup's GitHub Action, see README.md. This is its source: release PRs copy it to the repo's root, where `uses:
+# owner/repo@ref` reads it, along with the bundle it runs. So `main` is relative to the root, & the action is only
+# usable by a release's tag, or the commit SHA that tag points to, eg: `brad-jones/doup-openspec@<sha> # v0.2.0`.
+name: Doup
+description: Runs doup, the dependency updater bot, against the current repository.
+author: Brad Jones
+branding:
+  icon: refresh-cw
+  color: blue
+
+inputs:
+  token:
+    description: >-
+      A GitHub token that doup uses to clone the repository, push branches & manage pull requests, & that verifies the
+      downloaded doup's provenance. Use a GitHub App token (or PAT) if you want workflows to run on the pull requests
+      that doup opens.
+    default: ${{ github.token }}
+  args:
+    description: >-
+      The arguments passed to doup, eg: `update --dry-run` or `lock`. Any doup command can be run.
+    default: update
+  version:
+    description: >-
+      The version of doup to run. Defaults to the version of this action's release, eg: `brad-jones/doup-openspec@v1.2.3`
+      runs doup 1.2.3.
+    default: ""
+
+runs:
+  using: node24
+  main: projects/doup_action/dist/index.js

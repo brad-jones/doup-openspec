@@ -50,6 +50,7 @@ tasks:
       see: <https://bun.com/>
     sources:
       - package.json
+      - projects/doup_action/package.json
     generates:
       - bun.lock
     cmds:
@@ -93,6 +94,7 @@ tasks:
       - task: build:doup_proxy
       - task: build:doup_platform_github
       - task: build:doup_ecosystem_go
+      - task: build:doup_action
 
   version:stamp:
     desc: Records VERSION in .task/version, a source of every versioned build, so a new VERSION rebuilds them.
@@ -354,6 +356,26 @@ tasks:
           go build -trimpath -o projects/doup_bindgen/bin/doup_bindgen-{{.ITEM}}{{if hasPrefix "windows" .ITEM}}.exe{{end}}
           ./projects/doup_bindgen/cmd
 
+  build:doup_action:
+    desc: Bundle the GitHub Action into projects/doup_action/bin/index.js.
+    summary: |
+      VERSION (default 0.0.0-dev) is baked in as the doup version the action runs, & as the bundle's first line.
+      The root action.yml (a copy of projects/doup_action/action.yml) runs projects/doup_action/dist/index.js. Only the
+      release PR writes either, see docs/releasing.md.
+    deps: [init:bun, version:stamp]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    sources:
+      - .task/version
+      - projects/doup_action/src/**/*.ts
+      - projects/doup_action/scripts/build.ts
+      - projects/doup_action/package.json
+      - bun.lock
+    generates:
+      - projects/doup_action/bin/index.js
+    cmds:
+      - bun projects/doup_action/scripts/build.ts --version {{.VERSION}} --out projects/doup_action/bin/index.js
+
   generate:doup_openrpc:
     desc: Generate doup_openrpc's gen/, an embeddable copy of the extended OpenRPC meta-schema.
     sources:
@@ -478,7 +500,7 @@ tasks:
     cmds:
       - bun scripts/go-workspace.ts test --kind unit
       - task: test:doup_openrpc
-      - bun test ./scripts/
+      - bun test ./scripts/ ./projects/doup_action/
 
   test:doup_openrpc:
     desc: Check the extended OpenRPC meta-schema against its examples, fixtures & embedded documents.

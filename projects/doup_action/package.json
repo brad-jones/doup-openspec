@@ -1,0 +1,16 @@
+{
+  "name": "doup-action",
+  "private": true,
+  "description": "GitHub Action that downloads the doup release it was built with & runs it.",
+  "type": "module",
+  "dependencies": {
+    "@actions/core": "^3.0.1",
+    "@actions/tool-cache": "^4.0.0"
+  },
+  "devDependencies": {
+    "@crustjs/core": "^0.6.1",
+    "@crustjs/extensions": "^0.6.1",
+    "@types/bun": "^1.4.4",
+    "@types/node": "^24.0.0"
+  }
+}
