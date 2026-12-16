@@ -38,7 +38,7 @@ it publish, in this order:
 
 1. The images, for `linux/amd64` & `linux/arm64`: `ghcr.io/brad-jones/doup-openspec/proxy:<version>`, &
    `platform-github` & `ecosystem-go` tagged `<version>` & `latest`.
-2. Build provenance attestations for every image & archive.
+2. Build provenance attestations for every image. The archives were already attested by the run that built them.
 3. The tag `v<version>`, on the merge commit, & a GitHub release with the 12 archives.
 
 Nothing is rebuilt, so what's published is byte for byte what was tested.
