@@ -241,7 +241,7 @@ The handler only ever answers with the interface's errors, so no host error text
 ## Telemetry
 
 Logs go through `log/slog` & spans through OpenTelemetry's global tracer provider, as `doup_host`
-([ADR-0011](../../docs/decisions/0011-log-with-slog-and-trace-with-opentelemetry.md)):
+([ADR-0031](../../docs/decisions/0031-log-with-slog-and-trace-with-opentelemetry-over-otlp-http-or-grpc.md)):
 
 - **Spans**: `plugin.start` (plugin, image, role), `plugin.<method>` (plugin, image, `rpc.method`) & `plugin.run`
   (plugin, tool image, exit code), each recording its error, masked. `doup_sandbox`'s spans sit beneath them.

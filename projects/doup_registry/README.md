@@ -129,8 +129,8 @@ Requests that may pass on a retry (eg: a dropped connection, `408`, `429` or a `
 ## Telemetry
 
 Spans come from OpenTelemetry's global tracer provider, under this module's path, as
-[ADR-0011](../../docs/decisions/0011-log-with-slog-and-trace-with-opentelemetry.md) asks. This module never installs a
-provider.
+[ADR-0031](../../docs/decisions/0031-log-with-slog-and-trace-with-opentelemetry-over-otlp-http-or-grpc.md) asks. This
+module never installs a provider.
 
 | Span                 | Attributes                                                            |
 | -------------------- | --------------------------------------------------------------------- |

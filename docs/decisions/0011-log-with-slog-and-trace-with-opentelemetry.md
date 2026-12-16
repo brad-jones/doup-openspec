@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0031
 date: 2026-12-13
 decision-makers: Brad Jones
 tags:
@@ -98,3 +98,6 @@ google.golang.org/grpc` finds no path from the CLI.
 
 - The cobra guide this builds on: <https://cobra.dev/docs/how-to-guides/context-and-tracing/>
 - The Rust version's logging: <https://github.com/brad-jones/doup/blob/master/projects/cli/src/logging.rs>
+- Superseded by [ADR-0031](0031-log-with-slog-and-trace-with-opentelemetry-over-otlp-http-or-grpc.md): the OTLP/HTTP
+  exporters import gRPC regardless, so gRPC export is offered too, & the default log level became `warn` now that
+  progress is shown as lines.

@@ -278,11 +278,11 @@ as a slow one slows the run.
 ## Telemetry
 
 Spans come from OpenTelemetry's global tracer provider, as
-[ADR-0011](../../docs/decisions/0011-log-with-slog-and-trace-with-opentelemetry.md) asks: `core.update`, `core.repo`
-(index & redacted origin), one per stage (`core.clone` … `core.execute`) & `core.action` (its description), with
-`doup_git`'s & `doup_host`'s spans beneath. `core.lock` wraps locking. Failures are recorded on their span. Logs go to
-`Options.Logger`: `info` for progress (`update available: …`, `planned …`, `done …`), `warn` for problems that fail
-nothing (eg: release notes), `error` for failures. A plugin's config is never logged.
+[ADR-0031](../../docs/decisions/0031-log-with-slog-and-trace-with-opentelemetry-over-otlp-http-or-grpc.md) asks:
+`core.update`, `core.repo` (index & redacted origin), one per stage (`core.clone` … `core.execute`) & `core.action` (its
+description), with `doup_git`'s & `doup_host`'s spans beneath. `core.lock` wraps locking. Failures are recorded on their
+span. Logs go to `Options.Logger`: `info` for progress (`update available: …`, `planned …`, `done …`), `warn` for
+problems that fail nothing (eg: release notes), `error` for failures. A plugin's config is never logged.
 
 ## Locking
 

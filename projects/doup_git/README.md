@@ -252,11 +252,11 @@ No error message ever contains a password, token or key.
 
 ## Tracing & logging
 
-As [ADR-0011](../../docs/decisions/0011-log-with-slog-and-trace-with-opentelemetry.md) asks, every public operation
-starts a span named `git.<operation>` (eg: `git.clone`, `git.push_force`) from OpenTelemetry's global tracer provider,
-with the redacted URL (`git.url`), branch (`git.branch`) or depth (`git.depth`) as attributes where they apply. A failed
-operation records its error & sets the span's status to error. This module never installs a provider, so spans are
-no-ops until the caller (eg: doup's CLI) installs one.
+As [ADR-0031](../../docs/decisions/0031-log-with-slog-and-trace-with-opentelemetry-over-otlp-http-or-grpc.md) asks,
+every public operation starts a span named `git.<operation>` (eg: `git.clone`, `git.push_force`) from OpenTelemetry's
+global tracer provider, with the redacted URL (`git.url`), branch (`git.branch`) or depth (`git.depth`) as attributes
+where they apply. A failed operation records its error & sets the span's status to error. This module never installs a
+provider, so spans are no-ops until the caller (eg: doup's CLI) installs one.
 
 Every git process is logged with `slog.DebugContext` on the default logger, as `ran git` with its `args` (URLs
 redacted), `dir`, `exit_code` & `duration`. Its environment, which holds the credentials, is never logged.
