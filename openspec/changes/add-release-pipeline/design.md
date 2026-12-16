@@ -94,6 +94,10 @@ there's nothing older to adopt.
 with `fetch-depth: 0`, so convco sees the tags. It writes these `$GITHUB_OUTPUT` values:
 
 - `current` & `next`: from `convco version` & `convco version --bump`. With no tags, these are `0.0.0` & `0.1.0`.
+  `.convco`, ported from the Rust version, sets how each type bumps & which changelog section it goes in. It also
+  declares the `release` type, hidden & bumping nothing, without which `convco check` in `task lint` would reject the
+  release PR's `release: v<version>` commit, failing every later lint of master. It drops the Rust version's
+  `treatMajorZeroAsStable: true`, which makes a breaking change on `0.x` go to `1.0.0`, see `docs/releasing.md`.
 - `release`, `pr-number`, `run-id` & `version`. The script looks up the pull requests of `SHA` with `gh api
   repos/<repo>/commits/<sha>/pulls`. If one was merged from `release/next` into `master`, `release` is `true`, &
   `run-id` & `version` are parsed from its marker. A merged release PR without a marker fails the job.

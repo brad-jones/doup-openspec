@@ -17,6 +17,10 @@
 - [x] 2.3 Add `jactionlint` (from the `brads-forge` channel) & `shellcheck` to pixi (design D1). Verify `pixi run --
       jactionlint --version` & `pixi run -- shellcheck --version` work. `task lint` only calls jactionlint from 8.1,
       because until a workflow exists it exits with status 3, as it finds no project.
+- [x] 2.4 Port the Rust version's `.convco`: the patch bump for every type, the `Added`/`Fixed`/`Changed` sections, the
+      Keep a Changelog header & the hidden `release` type, without `treatMajorZeroAsStable` (design D2). Verify `pixi
+      run -- convco check` passes on the whole history, a `release: v1.2.3` commit passes `convco check` & bumps
+      nothing, & a `feat!` on `0.1.0` bumps to `0.2.0`.
 
 ## 3. Module pipelines as a script
 
@@ -100,7 +104,7 @@
 - [x] 9.1 Push to master & get every `ci-cd` job green. Fix whatever the first integration run on `windows-amd64` &
       `darwin-arm64` turns up, or skip a tier 2 only test with a reason, per ADR-0032. Verify the run is green, every
       smoke leg ran on its native runner, & the Linux legs ran the Docker tests (not skipped).
-- [ ] 9.2 Check that the run opened a `release: v0.1.0` pull request, which changes only `CHANGELOG.md` & whose body has
+- [x] 9.2 Check that the run opened a `release: v0.1.0` pull request, which changes only `CHANGELOG.md` & whose body has
       the notes, the artifacts table & the marker. Push a later commit, & verify the same PR was updated rather than a
       new one opened.
 - [ ] 9.3 Merge the release PR. Verify that the `v0.1.0` tag & GitHub release exist with the 12 archives & the notes

@@ -20,8 +20,9 @@ Every artifact of a release SHALL share one version, the release's. The release'
 ### Requirement: The next version comes from conventional commits
 
 The next version SHALL be the last release's version, bumped by the conventional commits since then. A breaking change
-bumps the major version, or the minor while the major is `0`. A `feat` bumps the minor & a `fix` bumps the patch. With
-no releases yet, the last version SHALL be taken as `0.0.0`.
+bumps the major version, or the minor while the major is `0`. A `feat` bumps the minor. Every other type bumps the
+patch, except a release pull request's own `release` commit, which bumps nothing. With no releases yet, the last version
+SHALL be taken as `0.0.0`.
 
 #### Scenario: First release
 
@@ -47,6 +48,18 @@ no releases yet, the last version SHALL be taken as `0.0.0`.
 - **WHEN** the next version is worked out
 - **THEN** it is `2.0.1`
 
+#### Scenario: Other types
+
+- **GIVEN** the last release is `2.0.0` & only `docs` & `ci` commits since
+- **WHEN** the next version is worked out
+- **THEN** it is `2.0.1`
+
+#### Scenario: Release commit
+
+- **GIVEN** the last release is `2.0.0` & only its `release: v2.0.0` commit since
+- **WHEN** the next version is worked out
+- **THEN** it is `2.0.0`
+
 ### Requirement: Releasable changes are proposed as a release pull request
 
 After every push to master that has passed checks & tests, & whose next version differs from the last release, one
@@ -62,7 +75,7 @@ version is the last release's, no release pull request SHALL be opened or update
 #### Scenario: Nothing to release
 
 - **GIVEN** the last release is `0.1.0`
-- **WHEN** only `docs` commits are pushed to master
+- **WHEN** master has nothing since the release but its `release: v0.1.0` commit
 - **THEN** no release pull request is opened or updated
 
 #### Scenario: Failing build
@@ -89,14 +102,22 @@ the newest commit on master by the time its run finishes, it SHALL leave the pul
 
 ### Requirement: The release pull request carries the changelog
 
-The release pull request SHALL add the release to the repo's `CHANGELOG.md`, generated from the conventional commits.
-Its description SHALL start with that release's notes, which are editable, followed by a table of every artifact the
-merge will publish, each linked to the build that produced it.
+The release pull request SHALL add the release to the repo's `CHANGELOG.md`, generated from the conventional commits &
+grouped into `Added` (`feat`), `Fixed` (`fix`) & `Changed` (every other type). `release` commits SHALL be left out. Its
+description SHALL start with that release's notes, which are editable, followed by a table of every artifact the merge
+will publish, each linked to the build that produced it.
 
 #### Scenario: Pull request contents
 
 - **WHEN** the release pull request for `0.2.0` is opened
 - **THEN** it changes `CHANGELOG.md`, & its description has the `0.2.0` notes followed by the table of artifacts
+
+#### Scenario: Changelog sections
+
+- **GIVEN** a `feat`, a `fix`, a `docs` & an earlier `release: v0.1.0` commit since the last release
+- **WHEN** the release pull request is opened
+- **THEN** the notes list the `feat` under `Added`, the `fix` under `Fixed` & the `docs` under `Changed`, & not the
+  `release` commit
 
 ### Requirement: Merging the release pull request publishes it
 
