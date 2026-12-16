@@ -11,7 +11,8 @@ It is an executable-only project: just [`cmd/`](cmd/), as nothing imports a CLI,
 > after its project, because `doup` is the command people type. `task build:doup_cli` writes `bin/doup-<os>-<arch>`
 > (`.exe` on Windows).
 
-It has three commands: `doup update`, `doup lock` & `doup add`. `init`, `remove`, `cache` & `self-update` come later.
+It has four commands: `doup update`, `doup lock`, `doup add` & `doup remove`. `init`, `cache` & `self-update` come
+later.
 
 ## `doup update`
 
@@ -232,6 +233,75 @@ nothing written`. When every plugin is present, it ends with `<path> is unchange
 
 A failure writes no report. Its error names the plugin & shows its whole chain of causes on stderr.
 
+## `doup remove`
+
+```sh
+doup remove PLUGIN... [--dir DIR] [--dry-run]
+```
+
+Removes ecosystem plugins from the repo config (`doup.{json,yaml,yml}`) found at, or above, the current dir, like `cargo
+remove`, then locks the whole edited config into the `doup.lock` beside it, as [`doup lock`](#doup-lock) does. The
+config is read as written, ignoring `DOUP_REPO_*` env overrides, & a YAML config keeps its comments & formatting: every
+other ecosystem keeps its own comments, & the removed ones' comments go with them.
+
+| Flag        | What it does                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| `--dir DIR` | Looks for the repo config in `DIR` & its parents, up to the repo's root, instead of starting from the current dir. |
+| `--dry-run` | Checks & resolves everything & reports what would be removed & locked, without writing either file.                |
+
+Each `PLUGIN` is matched against the config's ecosystems:
+
+- By **name** first: an ecosystem's `id`, or the name derived from its `use`, eg: `go`, `acme-doup-npm` or `apm` (for
+  `./.doup/ecosystems/apm.ts`).
+- Otherwise as a plugin reference **without a version**, read as a `use` is: by image, whatever the ecosystem's version
+  or `id` (eg: `ghcr.io/brad-jones/doup-openspec/ecosystem-go`, or `go` over `id: go-frontend` & `use: go@^0.1`), or by
+  script path. A script path is read from the config's dir, as a `use` is, not from the current dir or `DIR`, & is
+  compared once cleaned, so `./.doup/../.doup/ecosystems/apm.ts` matches `./.doup/ecosystems/apm.ts`.
+- A `PLUGIN` that matches no ecosystem is reported as **not present** & skipped. It isn't an error.
+- **Rejected**, before any registry is reached: a `PLUGIN` with a tag, range or digest (eg: `go@^0.1`, as plugins are
+  removed by name alone), the platform (by name, image or script path) & the official platform plugins, & an image more
+  than one ecosystem uses, eg: two instances with different `id`s. That error names each instance, so one can be removed
+  by its name.
+- Removing **every ecosystem** is rejected, as a repo config needs at least one.
+- The config must load, as for `doup lock`. So a script plugin whose file was already deleted can't be removed: the
+  error names the missing script. Remove the plugin before its script, or edit the config by hand.
+
+Every `PLUGIN` is checked, & the lock of the whole edited config resolved, before anything is written: plugins already
+locked are kept, any without an entry are resolved, & the removed plugins' entries are pruned. Only then is the config
+written, then the lock. So a failure, eg: another plugin with no tag in its range, leaves both files as they were. When
+every other plugin is already locked, no registry is reached, & when no `PLUGIN` is present, nothing is resolved or
+written. Registry credentials come from the docker config, as for `doup lock`, & are only needed when another plugin
+isn't locked yet.
+
+### Remove report
+
+Once removing succeeds, the report goes to **stdout**: each plugin in the order given, removed with its name & `use` or
+not present with its name, what became of the config, then the [lock report](#lock-report) of the edited config:
+
+```text
+  removed       bun  bun@^0.1
+  not present   npm
+wrote /repo/doup.yaml
+  kept          github  ghcr.io/brad-jones/doup-openspec/platform-github:0.1.1@sha256:5b10f7f79f135696436e526dbe094bd66e7f240ec6e9c990bdd016c6beafacb7
+  kept          go      ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.1.7@sha256:9122a7bd9c3588e4db34ada72c8eea8f8d561b3642b48565cd666b6c5c2bb1ec
+  removed               ghcr.io/brad-jones/doup-openspec/ecosystem-bun@^0.1
+wrote /repo/doup.lock
+```
+
+With `--dry-run` removed plugins say `would remove` & the report ends with `dry run: nothing written`. When no plugin is
+present, it ends with `<path> is unchanged` & has no lock section.
+
+### Remove exit statuses
+
+| Status | When                                                                                                                                                                                                               |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0`    | Every plugin was removed or not present & the edited config was locked, whether or not anything was written.                                                                                                       |
+| `1`    | No repo config, a config that doesn't load, an invalid or rejected plugin, the last ecosystem, no tag in a range, a registry failure, Ctrl+C or a usage error (eg: no `PLUGIN`). Both files are left as they were. |
+
+A failure writes no report. Its error names the plugin (or, for the last ecosystem, the config) & shows its whole chain
+of causes on stderr. Should only the lock's write fail, after the config was written, the error says so & that `doup
+lock` retries.
+
 ## Logging
 
 Per [ADR-0031](../../docs/decisions/0031-log-with-slog-and-trace-with-opentelemetry-over-otlp-http-or-grpc.md), every
@@ -290,6 +360,7 @@ changes its exit status.
 | [`cmd/update.go`](cmd/update.go)       | `doup update`: flags, loading the bot config, running, the exit status.     |
 | [`cmd/lock.go`](cmd/lock.go)           | `doup lock`: flags & names, running, the lock report.                       |
 | [`cmd/add.go`](cmd/add.go)             | `doup add`: flags & plugins, running, the add report.                       |
+| [`cmd/remove.go`](cmd/remove.go)       | `doup remove`: flags & plugins, running, the remove report.                 |
 | [`cmd/progress.go`](cmd/progress.go)   | Progress lines from `doup_core`'s events.                                   |
 | [`cmd/report.go`](cmd/report.go)       | The report.                                                                 |
 
@@ -299,17 +370,17 @@ changes its exit status.
 task build:doup_cli                 # bin/doup-<os>-<arch>, for linux, darwin & windows on amd64 & arm64
 VERSION=1.2.3 task build:doup_cli   # doup's version, also the tag of the proxy image it runs (default 0.0.0-dev)
 task test:unit                      # cmd/: flags, levels, redaction, telemetry, progress & report, with a fake pipeline
-task test:integration               # tests/: builds doup & runs `doup lock` & `doup add` against ghcr.io
+task test:integration               # tests/: builds doup & runs `doup lock`, `doup add` & `doup remove` against ghcr.io
 ```
 
-The unit tests need no Docker, git or network: the pipeline, locking & adding are swapped for fakes, & telemetry is
-exported to in-process OTLP collectors over HTTP & gRPC.
+The unit tests need no Docker, git or network: the pipeline, locking, adding & removing are swapped for fakes, &
+telemetry is exported to in-process OTLP collectors over HTTP & gRPC.
 
-The [`tests/`](tests/) module builds `doup` & drives it as a subprocess. `doup lock` & `doup add` need only the network,
-not Docker or a token, so they are tested end to end there: against the official plugin images on ghcr.io, reached
-anonymously with an empty docker config. Its assertions never name an exact release, so a new release doesn't break
-them. The tests are skipped by `go test -short`. `doup update` is checked end to end by `task run:update` instead, as it
-needs Docker, GitHub & a token.
+The [`tests/`](tests/) module builds `doup` & drives it as a subprocess. `doup lock`, `doup add` & `doup remove` need
+only the network, not Docker or a token, so they are tested end to end there: against the official plugin images on
+ghcr.io, reached anonymously with an empty docker config. Its assertions never name an exact release, so a new release
+doesn't break them. The tests are skipped by `go test -short`. `doup update` is checked end to end by `task run:update`
+instead, as it needs Docker, GitHub & a token.
 
 ### Running it against this repo
 
