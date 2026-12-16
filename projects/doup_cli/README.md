@@ -11,7 +11,7 @@ It is an executable-only project: just [`cmd/`](cmd/), as nothing imports a CLI,
 > after its project, because `doup` is the command people type. `task build:doup_cli` writes `bin/doup-<os>-<arch>`
 > (`.exe` on Windows).
 
-It has two commands: `doup update` & `doup lock`. `init`, `add`, `remove`, `cache` & `self-update` come later.
+It has three commands: `doup update`, `doup lock` & `doup add`. `init`, `remove`, `cache` & `self-update` come later.
 
 ## `doup update`
 
@@ -170,6 +170,68 @@ or `no plugins to lock` when the repo config has no image plugins to lock.
 A failure writes no report. Its error names the plugin & shows its whole chain of causes on stderr, eg: a registry that
 refuses anonymous access says the image may not exist or may not be public, & that `docker login` gives credentials.
 
+## `doup add`
+
+```sh
+doup add PLUGIN... [--dir DIR] [--dry-run]
+```
+
+Adds ecosystem plugins to the repo config (`doup.{json,yaml,yml}`) found at, or above, the current dir, like `cargo
+add`, then locks the whole edited config into the `doup.lock` beside it, as [`doup lock`](#doup-lock) does. The config
+is read as written, ignoring `DOUP_REPO_*` env overrides, & a YAML config keeps its comments & formatting.
+
+| Flag        | What it does                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| `--dir DIR` | Looks for the repo config in `DIR` & its parents, up to the repo's root, instead of starting from the current dir. |
+| `--dry-run` | Resolves everything & reports what would be added & locked, without writing either file.                           |
+
+Each `PLUGIN` is written as a plugin's `use` is: a short name for an official ecosystem plugin (eg: `go`), or an image,
+optionally with a tag, digest or range. New plugins are added after the existing ecosystems, in the order given:
+
+- A plugin given **without a tag, range or digest** is pinned to a caret range on its image's highest released version,
+  eg: `go` is added as `go@^0.1.7`, so `doup lock --upgrade` can move it within that range. Pre-releases & tags that
+  aren't versions are ignored. An image without any version tag is added as given, ie: `latest`.
+- A plugin given **with** a tag, range or digest (eg: `go@^0.2` or `ghcr.io/acme/doup-foo:1.0.0`) is added as given.
+- A plugin is **present**, & left alone whatever its version, when an ecosystem (or an earlier `PLUGIN`) has the same
+  name or the same image, eg: `doup add go` over `id: go-frontend` & `use: go@^0.1`. To add a second instance on
+  purpose, add it by hand with an `id`.
+- **Rejected**, before any registry is reached: script plugins (not supported yet, add them by hand), the official
+  platform plugins, & a plugin whose name is the platform's.
+
+Every new plugin, & the lock of the whole edited config, is resolved before anything is written: plugins already locked
+are kept, any without an entry (added or not) are resolved, & unused entries are removed. Only then is the config
+written, then the lock. So a failure, eg: a range with no matching tag or a registry that refuses access, for any plugin
+leaves both files as they were. When every plugin is present, nothing is resolved or written. Registry credentials come
+from the docker config, as for `doup lock`.
+
+### Add report
+
+Once adding succeeds, the report goes to **stdout**: each plugin in the order given with its name & `use`, what became
+of the config, then the [lock report](#lock-report) of the edited config:
+
+```text
+  added      go        go@^0.1.7
+  added      acme-foo  ghcr.io/acme/foo  (no version tags, using latest)
+  present    npm       npm@^2.0
+wrote /repo/doup.yaml
+  kept       github    ghcr.io/brad-jones/doup-openspec/platform-github:0.1.1@sha256:5b10f7f79f135696436e526dbe094bd66e7f240ec6e9c990bdd016c6beafacb7
+  added      go        ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.1.7@sha256:9122a7bd9c3588e4db34ada72c8eea8f8d561b3642b48565cd666b6c5c2bb1ec
+  added      acme-foo  ghcr.io/acme/foo:latest@sha256:77ab…
+wrote /repo/doup.lock
+```
+
+A present plugin shows the existing `use`. With `--dry-run` new plugins say `would add` & the report ends with `dry run:
+nothing written`. When every plugin is present, it ends with `<path> is unchanged` & has no lock section.
+
+### Add exit statuses
+
+| Status | When                                                                                                                                                               |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0`    | Every plugin was added or present & the edited config was locked, whether or not anything was written.                                                             |
+| `1`    | No repo config, an invalid or rejected plugin, no tag in a range, a registry failure, Ctrl+C or a usage error (eg: no `PLUGIN`). Both files are left as they were. |
+
+A failure writes no report. Its error names the plugin & shows its whole chain of causes on stderr.
+
 ## Logging
 
 Per [ADR-0031](../../docs/decisions/0031-log-with-slog-and-trace-with-opentelemetry-over-otlp-http-or-grpc.md), every
@@ -227,6 +289,7 @@ changes its exit status.
 | [`cmd/telemetry.go`](cmd/telemetry.go) | Detecting OTLP config, choosing exporters & the providers.                  |
 | [`cmd/update.go`](cmd/update.go)       | `doup update`: flags, loading the bot config, running, the exit status.     |
 | [`cmd/lock.go`](cmd/lock.go)           | `doup lock`: flags & names, running, the lock report.                       |
+| [`cmd/add.go`](cmd/add.go)             | `doup add`: flags & plugins, running, the add report.                       |
 | [`cmd/progress.go`](cmd/progress.go)   | Progress lines from `doup_core`'s events.                                   |
 | [`cmd/report.go`](cmd/report.go)       | The report.                                                                 |
 
@@ -236,17 +299,17 @@ changes its exit status.
 task build:doup_cli                 # bin/doup-<os>-<arch>, for linux, darwin & windows on amd64 & arm64
 VERSION=1.2.3 task build:doup_cli   # doup's version, also the tag of the proxy image it runs (default 0.0.0-dev)
 task test:unit                      # cmd/: flags, levels, redaction, telemetry, progress & report, with a fake pipeline
-task test:integration               # tests/: builds doup & runs `doup lock` against the official images on ghcr.io
+task test:integration               # tests/: builds doup & runs `doup lock` & `doup add` against ghcr.io
 ```
 
-The unit tests need no Docker, git or network: the pipeline & locking are swapped for fakes, & telemetry is exported to
-in-process OTLP collectors over HTTP & gRPC.
+The unit tests need no Docker, git or network: the pipeline, locking & adding are swapped for fakes, & telemetry is
+exported to in-process OTLP collectors over HTTP & gRPC.
 
-The [`tests/`](tests/) module builds `doup` & drives it as a subprocess. `doup lock` needs only the network, not Docker
-or a token, so it is tested end to end there: against the official plugin images on ghcr.io, reached anonymously with an
-empty docker config. Its assertions never name an exact release, so a new release doesn't break them. The tests are
-skipped by `go test -short`. `doup update` is checked end to end by `task run:update` instead, as it needs Docker,
-GitHub & a token.
+The [`tests/`](tests/) module builds `doup` & drives it as a subprocess. `doup lock` & `doup add` need only the network,
+not Docker or a token, so they are tested end to end there: against the official plugin images on ghcr.io, reached
+anonymously with an empty docker config. Its assertions never name an exact release, so a new release doesn't break
+them. The tests are skipped by `go test -short`. `doup update` is checked end to end by `task run:update` instead, as it
+needs Docker, GitHub & a token.
 
 ### Running it against this repo
 

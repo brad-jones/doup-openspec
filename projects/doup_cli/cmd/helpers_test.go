@@ -17,7 +17,9 @@ type run struct {
 	local  *localCall
 	// lock is the options fake locking was called with, nil when it wasn't.
 	lock *doupcore.LockOptions
-	app  *app
+	// add is the options fake adding was called with, nil when it wasn't.
+	add *doupcore.AddOptions
+	app *app
 }
 
 type localCall struct {
@@ -30,6 +32,7 @@ type fakes struct {
 	update func(context.Context, doupcore.Options) *doupcore.UpdateReport
 	local  func(context.Context, string, doupcore.Options) (*doupcore.UpdateReport, error)
 	lock   func(context.Context, doupcore.LockOptions) (*doupcore.LockReport, error)
+	add    func(context.Context, doupcore.AddOptions) (*doupcore.AddReport, error)
 	// configure changes the app before it runs, eg: its flush timeout.
 	configure func(*app)
 }
@@ -66,6 +69,13 @@ func runDoup(t *testing.T, env map[string]string, f fakes, args ...string) run {
 			return f.lock(ctx, opts)
 		}
 		return &doupcore.LockReport{Path: "/repo/doup.lock"}, nil
+	}
+	a.runAdd = func(ctx context.Context, opts doupcore.AddOptions) (*doupcore.AddReport, error) {
+		r.add = &opts
+		if f.add != nil {
+			return f.add(ctx, opts)
+		}
+		return &doupcore.AddReport{ConfigPath: "/repo/doup.yaml"}, nil
 	}
 	if f.configure != nil {
 		f.configure(a)
