@@ -111,7 +111,10 @@ with `fetch-depth: 0`, so convco sees the tags. It writes these `$GITHUB_OUTPUT`
    doup, so it doesn't ship. `doup_bindgen` gets `projects/doup_bindgen/README.md`, as plugin authors are its users. The
    archives are written to `dist/<binary>-<os>-<arch>.tar.gz` (or `.zip` for Windows) with the runner's `tar` & `zip`.
    Executable bits are set before archiving.
-3. Upload two artifacts, each kept for **30 days**:
+3. Attest the archives with `actions/attest` (`subject-path: dist/*`), so their provenance names this run & commit, the
+   ones that built them, as the `release/artifacts` spec requires. Every push's archives are attested, as any may become
+   a release. The job gets `id-token: write` & `attestations: write` for it.
+4. Upload two artifacts, each kept for **30 days**:
    - `archives`: `dist/*`, the 12 archives.
    - `images`: `projects/{doup_proxy,doup_platform_github,doup_ecosystem_go}/bin/*-linux-{amd64,arm64}`, keeping their
      paths, so the release job can use each project's `bin/` as its buildx context.
@@ -242,8 +245,8 @@ The job has `contents: write`, `packages: write`, `id-token: write`, `attestatio
    --provenance=false --push --metadata-file ...`. It uses the project's Dockerfile & downloaded `bin/` as the context,
    & OCI labels for the source, version, licence & a description. Tags are `<version>`, plus `latest` for the two
    plugins. Each image's digest is written to `$GITHUB_OUTPUT`.
-5. `actions/attest` once per image (`subject-name`, `subject-digest`, `push-to-registry: true`), then once for
-   `subject-path: dist/*`.
+5. `actions/attest` once per image (`subject-name`, `subject-digest`, `push-to-registry: true`). The images are built
+   here, so this run is their builder. The archives were attested by the `build` job that built them, see D3.
 6. `task release:github` (`scripts/release.ts github`): reads the PR body, strips the artifacts section & marker, & runs
    `gh release create v<version> --target <HEAD sha> --notes-file ... dist/*`.
 

@@ -88,6 +88,8 @@
       the host's architecture from the downloaded binaries & runs it with stdin closed, requiring exit `0`, & runs
       before `images` pushes anything. Make the Dockerfiles `COPY --chmod=0755`. Verify it fails on the `v0.1.0`
       Dockerfiles with `0644` binaries (exit `126`, permission denied), & passes on the new ones.
+- [ ] 7.5 Attest the archives in the `build` job rather than in `release` (design D3), so their provenance names the run
+      & commit that built them. Verify `gh attestation verify` of a released archive names the build run.
 
 ## 8. The workflow
 
