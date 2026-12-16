@@ -156,6 +156,12 @@ The Linux legs build the test images from source again inside `test:integration`
 artifact. This keeps `test:integration` identical locally & in CI. It costs a few seconds of Go builds. Reusing the
 artifact would mean teaching the Taskfile's `sources`/`generates` about downloaded binaries.
 
+So the Linux legs also **smoke test the images as they'd be published**, with `task release:smoke-images`
+(`scripts/release.ts smoke-images`). It downloads the `images` artifact, builds each image for the leg's architecture
+from the uploaded binaries with its Dockerfile, & runs it with stdin closed, which every image's binary exits `0` on.
+`v0.1.0` showed why: `actions/download-artifact` drops the execute bit, so its images couldn't start, though every test
+passed. The Dockerfiles now `COPY --chmod=0755`, so an image doesn't depend on its context's file modes.
+
 On Windows legs, `TMP` & `TEMP` point at `runner.temp`, on the checkout's drive (`D:`). The default temp dir is on `C:`,
 & no relative path crosses drives, which the `bindings/generator` spec's header needs. Generating bindings across
 Windows drives stays unsupported, as tier 2.
@@ -231,11 +237,11 @@ The job has `contents: write`, `packages: write`, `id-token: write`, `attestatio
    - The `linux-amd64` `doup` archive's `doup --version` prints `doup version <version>`.
    - `strings` on each image binary finds `<version>`.
 3. Set up buildx (`docker/setup-buildx-action`), & log in to ghcr.io with `GITHUB_TOKEN`.
-4. `task release:images` (`scripts/release.ts images`): for each of `proxy`, `platform-github` & `ecosystem-go`, runs
-   `docker buildx build --platform linux/amd64,linux/arm64 --provenance=false --push --metadata-file ...`. It uses the
-   project's Dockerfile & downloaded `bin/` as the context, & OCI labels for the source, version, licence & a
-   description. Tags are `<version>`, plus `latest` for the two plugins. Each image's digest is written to
-   `$GITHUB_OUTPUT`.
+4. `task release:images` (`scripts/release.ts images`): first runs the same smoke test as the test legs, see D4, then
+   for each of `proxy`, `platform-github` & `ecosystem-go`, runs `docker buildx build --platform linux/amd64,linux/arm64
+   --provenance=false --push --metadata-file ...`. It uses the project's Dockerfile & downloaded `bin/` as the context,
+   & OCI labels for the source, version, licence & a description. Tags are `<version>`, plus `latest` for the two
+   plugins. Each image's digest is written to `$GITHUB_OUTPUT`.
 5. `actions/attest` once per image (`subject-name`, `subject-digest`, `push-to-registry: true`), then once for
    `subject-path: dist/*`.
 6. `task release:github` (`scripts/release.ts github`): reads the PR body, strips the artifacts section & marker, & runs
@@ -268,8 +274,9 @@ other branches. A future `pr-checks` workflow must keep it that way.
   `linux-arm64` leg fails rather than silently skipping, which is the behaviour ADR-0032 wants.
 - **Artifacts expire after 30 days** → An old release PR's merge fails in `release` before anything is published. Rerun
   `ci-cd` on master (`workflow_dispatch`) to refresh the PR, then merge it.
-- **New ghcr.io packages start private** → After the first release, make `proxy`, `platform-github` & `ecosystem-go`
-  public & link them to the repo, once, by hand. The `org.opencontainers.image.source` label links them automatically.
+- **ghcr.io package visibility** → The packages were public from the first push, as the
+  `org.opencontainers.image.source` label links them to this public repo. If a new image ever starts private, make it
+  public by hand, once.
 - **The release PR is opened with `GITHUB_TOKEN`, so it triggers no workflows** → That's harmless while there are no PR
   workflows. It matters when `pr-checks` arrives.
 - **Every push to master runs six test legs**, including macOS minutes → That's acceptable on a public repo, & it's the

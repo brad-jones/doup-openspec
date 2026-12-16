@@ -84,6 +84,10 @@
       `release:images` & `release:github` tasks (design D8). Add unit tests for the image tag lists (plugins get
       `latest`, the proxy doesn't) & for the version checks. Verify `pixi run -- bun test scripts/` passes & `--help`
       works. Verify that `verify` fails on archives built with a different `VERSION`.
+- [x] 7.4 Add `scripts/release.ts smoke-images` & the `release:smoke-images` task (design D4). It builds each image for
+      the host's architecture from the downloaded binaries & runs it with stdin closed, requiring exit `0`, & runs
+      before `images` pushes anything. Make the Dockerfiles `COPY --chmod=0755`. Verify it fails on the `v0.1.0`
+      Dockerfiles with `0644` binaries (exit `126`, permission denied), & passes on the new ones.
 
 ## 8. The workflow
 
