@@ -11,6 +11,9 @@ node_modules/
 projects/*/bin/
 dist/
 
+# The GitHub Action at the root is a copy of projects/doup_action/action.yml, only committed (force-added) by release PRs.
+/action.yml
+
 # pixi environments
 .pixi/*
 !.pixi/config.toml

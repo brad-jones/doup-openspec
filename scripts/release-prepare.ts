@@ -2,10 +2,11 @@
 import { Crust } from "@crustjs/core";
 import { help, schema } from "@crustjs/extensions";
 import { $ } from "bun";
+import { copyFile } from "node:fs/promises";
 import * as path from "node:path";
 import semver from "semver";
 import { z } from "zod";
-import { archiveNames, images, imageTags } from "./release-artifacts";
+import { actionBundle, actionManifest, actionSource, archiveNames, images, imageTags } from "./release-artifacts";
 
 const root = path.join(import.meta.dir, "..");
 
@@ -51,6 +52,7 @@ export function formatArtifacts(repo: string, runId: string, version: string, ar
   const rows = [
     ...archiveNames().map((name) => [name, "GitHub release", link("archives")]),
     ...images.flatMap((image) => imageTags(image, version).map((tag) => [tag, "ghcr.io", link("images")])),
+    [actionBundle, "this PR (committed)", link("action")],
   ];
 
   return [
@@ -76,9 +78,20 @@ export async function listArtifacts(repo: string, runId: string): Promise<RunArt
     .artifacts;
 }
 
+// The action is git ignored at the root, so it can't be committed by accident. Its action.yml is copied from its source
+// & force-added with the bundle downloaded from this run, & create-pull-request commits them along with CHANGELOG.md.
+export async function stageAction(repoRoot: string): Promise<void> {
+  if (!(await Bun.file(path.join(repoRoot, actionBundle)).exists())) {
+    throw new Error(`The action bundle ${actionBundle} is missing, was the action artifact downloaded?`);
+  }
+  await copyFile(path.join(repoRoot, actionSource), path.join(repoRoot, actionManifest));
+  await $`git add --force ${actionManifest} ${actionBundle}`.cwd(repoRoot).quiet();
+}
+
 export async function prepareRelease(version: string, repo: string, runId: string, bodyFile: string): Promise<void> {
-  // The whole changelog is committed to the release PR, that is the PR's only change.
+  // The whole changelog & the action are committed to the release PR, they are the PR's only changes.
   await Bun.write(path.join(root, "CHANGELOG.md"), await $`convco changelog --no-wrap -u ${version}`.cwd(root).text());
+  await stageAction(root);
 
   // The notes of just this version start the PR body, & later become the GitHub release's notes.
   const notes = releaseNotes(await $`convco changelog --no-wrap -m 1 -u ${version}`.cwd(root).text());
@@ -92,7 +105,8 @@ export async function prepareRelease(version: string, repo: string, runId: strin
 // The CLI only runs when this file is executed directly, not when it is imported.
 if (import.meta.main) {
   await new Crust(import.meta.file, {
-    description: "Prepares the release PR: regenerates CHANGELOG.md & writes the PR body (notes, artifacts & marker).",
+    description:
+      "Prepares the release PR: regenerates CHANGELOG.md, stages the action & writes the PR body (notes, artifacts & marker).",
   })
     .extend(help(), schema())
     .flags({

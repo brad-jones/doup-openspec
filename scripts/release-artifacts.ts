@@ -45,3 +45,14 @@ export function digestOutput(image: Image): string {
 export function archiveNames(): string[] {
   return binaries.flatMap((binary) => platforms.map((platform) => archiveName(binary.name, platform)));
 }
+
+// The GitHub Action, relative to the repo's root. Release PRs copy its source action.yml to the root, where `uses:
+// owner/repo@ref` reads it, & commit it with the bundle it runs. Both are git ignored, see docs/releasing.md.
+export const actionSource = "projects/doup_action/action.yml";
+export const actionManifest = "action.yml";
+export const actionBundle = "projects/doup_action/dist/index.js";
+
+// The first line of an action bundle built with the version, see projects/doup_action/scripts/build.ts.
+export function actionBanner(version: string): string {
+  return `// doup action ${version}`;
+}

@@ -10,6 +10,10 @@ import { z } from "zod";
 import { archiveName, binaries, type Platform } from "./package";
 import { parseMarker, stripReleaseMetadata } from "./release-prepare";
 import {
+  actionBanner,
+  actionBundle,
+  actionManifest,
+  actionSource,
   archiveNames,
   digestOutput,
   type Image,
@@ -86,7 +90,27 @@ export async function verify(o: Options): Promise<void> {
   }
 
   await verifyArtifacts(o);
+  await verifyAction(root, o.version);
   console.log(`verified version ${o.version} of release PR #${pr}`);
+}
+
+// Checks the checked out commit, the release PR's merge, holds the GitHub Action built with the version, so its tag is
+// a usable action that runs this release's doup.
+export async function verifyAction(repoRoot: string, version: string): Promise<void> {
+  for (const file of [actionManifest, actionBundle]) {
+    if (!(await Bun.file(path.join(repoRoot, file)).exists())) {
+      throw new Error(`The checked out commit doesn't hold ${file}, was the action committed by the release PR?`);
+    }
+  }
+  const manifest = await Bun.file(path.join(repoRoot, actionManifest)).text();
+  if (manifest !== (await Bun.file(path.join(repoRoot, actionSource)).text())) {
+    throw new Error(`The checked out commit's ${actionManifest} isn't a copy of ${actionSource}.`);
+  }
+  const firstLine = (await Bun.file(path.join(repoRoot, actionBundle)).text()).split("\n", 1)[0]!.trim();
+  if (firstLine !== actionBanner(version)) {
+    throw new Error(`${actionBundle} starts "${firstLine}", it wasn't built with version ${version}.`);
+  }
+  console.log(`${actionManifest} & ${actionBundle} are the action of ${version}`);
 }
 
 // Checks the downloaded artifacts are all there & were built with the version.

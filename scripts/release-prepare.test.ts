@@ -1,7 +1,19 @@
-import { describe, expect, test } from "bun:test";
-import { formatArtifacts, formatMarker, parseMarker, releaseNotes, stripReleaseMetadata } from "./release-prepare";
+import { $ } from "bun";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import * as path from "node:path";
+import { actionBundle, actionManifest, actionSource } from "./release-artifacts";
+import {
+  formatArtifacts,
+  formatMarker,
+  parseMarker,
+  releaseNotes,
+  stageAction,
+  stripReleaseMetadata,
+} from "./release-prepare";
 
-const artifacts = [{ id: 11, name: "archives" }, { id: 22, name: "images" }];
+const artifacts = [{ id: 11, name: "archives" }, { id: 22, name: "images" }, { id: 33, name: "action" }];
 
 describe("marker", () => {
   test("round trips", () => {
@@ -37,8 +49,39 @@ describe("formatArtifacts", () => {
     expect(table.match(/GitHub release/g)).toHaveLength(12);
   });
 
+  test("lists the action's bundle as committed to the PR", () => {
+    expect(table).toContain(
+      "| `projects/doup_action/dist/index.js` | this PR (committed) | [action](https://github.com/o/r/actions/runs/123/artifacts/33) |",
+    );
+  });
+
   test("fails when the run lacks an artifact", () => {
     expect(() => formatArtifacts("o/r", "123", "0.2.0", [artifacts[0]!])).toThrow("no images artifact");
+    expect(() => formatArtifacts("o/r", "123", "0.2.0", artifacts.slice(0, 2))).toThrow("no action artifact");
+  });
+});
+
+describe("stageAction", () => {
+  let repo: string;
+  const source = "name: Doup\nruns:\n  using: node24\n";
+  beforeEach(async () => {
+    repo = await mkdtemp(path.join(tmpdir(), "doup-release-prepare-"));
+    await $`git init -q && git config user.email t@t && git config user.name t`.cwd(repo);
+    await Bun.write(path.join(repo, ".gitignore"), "dist/\n/action.yml\n");
+    await Bun.write(path.join(repo, actionSource), source);
+  });
+  afterEach(() => rm(repo, { recursive: true, force: true }));
+
+  test("copies action.yml to the root & stages it with the git ignored bundle", async () => {
+    await Bun.write(path.join(repo, actionBundle), "// doup action 0.2.0\n");
+    await stageAction(repo);
+    expect(await Bun.file(path.join(repo, actionManifest)).text()).toBe(source);
+    const staged = (await $`git diff --staged --name-only`.cwd(repo).text()).trim().split("\n").sort();
+    expect(staged).toEqual([actionManifest, actionBundle].sort());
+  });
+
+  test("fails naming the bundle when it wasn't downloaded", async () => {
+    await expect(stageAction(repo)).rejects.toThrow(`The action bundle ${actionBundle} is missing`);
   });
 });
 

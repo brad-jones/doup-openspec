@@ -1,9 +1,10 @@
 # Releasing doup
 
 Every artifact of doup is released under one version, set at build time & published by merging a release pull request
-([ADR-0033](decisions/0033-release-every-artifact-under-one-version-published-by-merging-a-release-pr.md)). This is for
-maintainers. It's all done by [`.github/workflows/ci-cd.yaml`](../.github/workflows/ci-cd.yaml) & the `release:*` tasks,
-which call the scripts in [`scripts/`](../scripts/).
+that also commits the GitHub Action
+([ADR-0035](decisions/0035-release-every-artifact-under-one-version-published-by-merging-a-release-pr-that-commits-the-action.md)).
+This is for maintainers. It's all done by [`.github/workflows/ci-cd.yaml`](../.github/workflows/ci-cd.yaml) & the
+`release:*` tasks, which call the scripts in [`scripts/`](../scripts/).
 
 ## How it works
 
@@ -16,12 +17,16 @@ merge the release PR --> context --> release --> images, tag & GitHub release
    version --bump`, configured by [`.convco`](../.convco)). A breaking change bumps the major, or the minor while the
    major is `0`. A `feat` bumps the minor, & every other type the patch. The release PR's own `release:` commit bumps
    nothing, & is left out of the changelog.
-2. **One Linux runner builds everything** with that version, & packages the `doup` & `doup_bindgen` archives.
+2. **One Linux runner builds everything** with that version, & packages the `doup` & `doup_bindgen` archives. It also
+   bundles the [GitHub Action](../projects/doup_action/README.md), with the version baked in & as the bundle's first
+   line (`// doup action <version>`), & uploads it as the `action` artifact.
 3. **The test matrix** smoke tests the archives of every platform on its own runner, & runs the integration tests where
    pixi can. Only the Linux legs run the Docker tests
    ([ADR-0032](decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)).
 4. **`release-prepare`** opens or updates the one release PR, `release: v<version>`, on the `release/next` branch. Its
-   only change is `CHANGELOG.md`. Its description has the release notes, a table of every artifact the merge will
+   only changes are `CHANGELOG.md` & the action: `action.yml`, copied to the root from `projects/doup_action/`, & the
+   bundle downloaded from the run, at `projects/doup_action/dist/index.js`. Both paths are git ignored, so
+   `release-prepare.ts` force-adds them. Its description has the release notes, a table of every artifact the merge will
    publish, & a hidden marker naming the workflow run that built them. A run that finishes after master has moved on
    leaves the PR alone.
 
@@ -33,13 +38,15 @@ merge the release PR --> context --> release --> images, tag & GitHub release
 3. Merge it.
 
 The merge's run skips straight to the `release` job. It downloads the artifacts of the run named by the marker, & checks
-the PR proposes this version, which isn't tagged yet, & that `doup --version` & the image binaries agree. Only then does
-it publish, in this order:
+the PR proposes this version, which isn't tagged yet, & that `doup --version` & the image binaries agree. It also checks
+the merge commit holds the action: the root `action.yml`, a copy of its source, & the bundle, built with this version.
+Only then does it publish, in this order:
 
 1. The images, for `linux/amd64` & `linux/arm64`: `ghcr.io/brad-jones/doup-openspec/proxy:<version>`, &
    `platform-github` & `ecosystem-go` tagged `<version>` & `latest`.
 2. Build provenance attestations for every image. The archives were already attested by the run that built them.
-3. The tag `v<version>`, on the merge commit, & a GitHub release with the 12 archives.
+3. The tag `v<version>`, on the merge commit, & a GitHub release with the 12 archives. As the merge commit holds the
+   action, the tag is a usable action: `uses: brad-jones/doup-openspec@v<version>` runs doup `<version>`.
 
 Nothing is rebuilt, so what's published is byte for byte what was tested.
 
@@ -74,5 +81,8 @@ docker buildx imagetools inspect ghcr.io/brad-jones/doup-openspec/ecosystem-go:<
 ## Locally
 
 The scripts run locally too, eg: `bun scripts/release-context.ts --repo brad-jones/doup-openspec HEAD` prints the
-current & next versions, & `VERSION=1.2.3 task build package` builds & packages the archives into `dist/`. The
-publishing steps (`release:images` & `release:github`) refuse to run outside CI.
+current & next versions, & `VERSION=1.2.3 task build package` builds & packages the archives into `dist/`. Local builds
+of the action go to the git ignored `projects/doup_action/bin/`, never to its `dist/`, which only the release PR writes.
+Edit the action's `action.yml` in `projects/doup_action/`, never at the root. Once a release PR is merged, master's root
+holds that release's `action.yml` & bundle until the next one. The publishing steps (`release:images` &
+`release:github`) refuse to run outside CI.
