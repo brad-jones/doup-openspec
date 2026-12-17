@@ -52,6 +52,8 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0035](0035-release-every-artifact-under-one-version-published-by-merging-a-release-pr-that-commits-the-action.md) | Release every artifact under one version, set at build time & published by merging a release PR that also commits the GitHub Action | accepted               |
 | [0036](0036-write-tool-versions-inline-in-github-actions-workflows.md)                                             | Write tool versions inline in GitHub Actions workflows                                                                              | accepted               |
 | [0037](0037-keep-doups-own-caches-under-one-cache-dir-and-leave-images-to-the-container-runtime.md)                | Keep doup's own caches under one cache dir & leave images to the container runtime                                                  | accepted               |
+| [0038](0038-verify-self-updates-against-their-build-provenance-natively-with-sigstore-go.md)                       | Verify self-updates against their build provenance natively, with sigstore-go                                                       | accepted               |
+| [0039](0039-self-update-replaces-doup-in-place-then-hands-over-to-the-new-doup-with-continue.md)                   | Self-update replaces doup in place, then hands over to the new doup with `--continue`                                               | accepted               |
 
 ## Open Questions
 
