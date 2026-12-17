@@ -5,7 +5,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-### [v0.1.2](https://github.com/brad-jones/doup-openspec/compare/v0.1.1...e3eb1b1e4a18c9f1e47544d2b69e897a4470436d) (2026-12-16)
+### [v0.1.3](https://github.com/brad-jones/doup-openspec/compare/v0.1.2...417d03fb8286e5359e3c567dc3e773108f30fe5b) (2026-12-17)
+
+#### Added
+
+* **cli:** add doup self-update ([2bb3f00](https://github.com/brad-jones/doup-openspec/commit/2bb3f00bf4433c72862d6b438c4bb64e7b3b173a))
+* **selfupdate:** add doup_selfupdate, which finds, verifies & installs releases ([9e170f9](https://github.com/brad-jones/doup-openspec/commit/9e170f926fd8ae7b1b9daa933250b9e72d544d87))
+* **core:** add PlanUpgrade, which upgrades a repo config's plugins ([b8199d6](https://github.com/brad-jones/doup-openspec/commit/b8199d641182a332861a4b97d9aef1f63b0d65d2))
+* **cli:** add doup cache ([a32458b](https://github.com/brad-jones/doup-openspec/commit/a32458bc17933c5ad47b4e7d080b50d5433da717))
+* **core:** add doup's cache dir, ReadCaches & ClearCaches ([832a86c](https://github.com/brad-jones/doup-openspec/commit/832a86c4630604066a8c4fc08e557c7570991ecc))
+* **proxy:** read & clear a cache dir without a running proxy ([3c68247](https://github.com/brad-jones/doup-openspec/commit/3c682478c1c411779c3a89034fa488a333938c0d))
+* **cli:** add doup remove ([79cf5cc](https://github.com/brad-jones/doup-openspec/commit/79cf5cc33f605b4262be7473a2f93d8e6d9bdaae))
+* **core:** add Remove, which removes ecosystem plugins from the repo config ([921f843](https://github.com/brad-jones/doup-openspec/commit/921f8430034535b496b66a1651eec36a61ada11c))
+* **cli:** add doup add ([a562e1d](https://github.com/brad-jones/doup-openspec/commit/a562e1dd2c220dcf2c9f90a36e304a90799badbe))
+* **core:** add Add, which adds ecosystem plugins to the repo config ([6986c5b](https://github.com/brad-jones/doup-openspec/commit/6986c5bc8bb4011a9b4fb7a3b002b99ee427b9b5))
+* **config:** record whether a plugin reference gave a version ([25e597e](https://github.com/brad-jones/doup-openspec/commit/25e597e1eaca57add69828545571f24e1c823a83))
+
+#### Fixed
+
+* **config:** keep each item's comments when saving removed sequence items ([45df242](https://github.com/brad-jones/doup-openspec/commit/45df242946135d9130b9ac22a552e259dcfb1f0e))
+
+#### Changed
+
+* **cli:** resolve symlinks in the temp repo path ([417d03f](https://github.com/brad-jones/doup-openspec/commit/417d03fb8286e5359e3c567dc3e773108f30fe5b))
+* **openspec:** archive add-doup-self-update-command and sync its specs ([cebb8c7](https://github.com/brad-jones/doup-openspec/commit/cebb8c745b416312a9671f3d03a2ca79e4a7d008))
+* give the integration tests a GitHub token ([56b235f](https://github.com/brad-jones/doup-openspec/commit/56b235f6b7344dabdb634582e6ef6108d6de1e23))
+* **adr:** record ADRs 0038 & 0039 for verifying & installing self-updates ([563ca8b](https://github.com/brad-jones/doup-openspec/commit/563ca8be367530879db21a42105a40a1c2ff7b69))
+* **openspec:** archive add-doup-cache-command and sync its specs ([4c5fcb1](https://github.com/brad-jones/doup-openspec/commit/4c5fcb136aeb0b0e3674969ca27aa2ac5c5f5cd5))
+* **adr:** record ADR 0037 for keeping doup's caches under one cache dir ([b832a95](https://github.com/brad-jones/doup-openspec/commit/b832a95b97e212b8842b511190aec2895416ca28))
+* **openspec:** archive add-doup-remove-command and sync its specs ([8b680cf](https://github.com/brad-jones/doup-openspec/commit/8b680cf2493604d882a57442194b781f290fe32a))
+* **openspec:** archive add-doup-add-command and sync its specs ([a4629bb](https://github.com/brad-jones/doup-openspec/commit/a4629bb0a38cbd382be421156509a4c447c778b9))
+* **cli:** split the lock report into its entries & last line ([33035b4](https://github.com/brad-jones/doup-openspec/commit/33035b4345d6a0f58d4641bbb031cfbaa802ca94))
+* **core:** split Lock into planning a lock & writing it ([302b6d1](https://github.com/brad-jones/doup-openspec/commit/302b6d1efcbd8484bdd557bb82062801e7e271a3))
+* write the pixi version inline in setup-pixi steps ([359f19f](https://github.com/brad-jones/doup-openspec/commit/359f19f117f45425155117d58a17aae80291cb17))
+* **adr:** name pr-checks.yaml in ADR-0032's confirmation ([3e5255f](https://github.com/brad-jones/doup-openspec/commit/3e5255fa710f90d4f6b4182eb265e6c7fad36708))
+* lint and test pull requests, gated by one required check ([ace8bfe](https://github.com/brad-jones/doup-openspec/commit/ace8bfea1c28b6ee0a8d44c19eebf7ee73038b06))
+* **action:** document the permissions the action's token needs ([ab6f662](https://github.com/brad-jones/doup-openspec/commit/ab6f662e0ba8e975da2f9407c70e474a35c6c601))
+* verify doup's provenance with the GitHub App's token ([0792d21](https://github.com/brad-jones/doup-openspec/commit/0792d2170c6cc50c0e9373754347ec53d2d535f0))
+* run doup daily with its own GitHub Action ([896e4ff](https://github.com/brad-jones/doup-openspec/commit/896e4ffaa3240db7cec0cfde4a8d935cfd01f112))
+* **openspec:** archive add-github-action and sync its specs ([0e1d9d7](https://github.com/brad-jones/doup-openspec/commit/0e1d9d7fdec1391fc4c09a514afe35af9c1034eb))
+
+### [v0.1.2](https://github.com/brad-jones/doup-openspec/compare/v0.1.1...v0.1.2) (2026-12-16)
 
 #### Added
 
