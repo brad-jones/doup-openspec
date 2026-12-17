@@ -197,6 +197,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     permissions:
+      # The self-update network tests read doup's releases & their attestations with the job's token.
+      attestations: read
       contents: read
     strategy:
       fail-fast: false
@@ -307,6 +309,8 @@ jobs:
           DOUP_TEST_DOCKER: ${{ matrix.docker }}
           DOUP_TEST_SSH_URL: ${{ vars.DOUP_TEST_SSH_URL }}
           DOUP_TEST_SSH_KEY: ${{ secrets.DOUP_TEST_SSH_KEY }}
+          # Lifts GitHub's rate limit for the self-update network tests, as runners share IPs.
+          GITHUB_TOKEN: ${{ github.token }}
 
   # Opens (or updates) the PR proposing the next release. The PR is kept on a fixed branch, so every later push to
   # master refreshes it until the day it is merged.
