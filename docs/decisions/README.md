@@ -54,6 +54,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0037](0037-keep-doups-own-caches-under-one-cache-dir-and-leave-images-to-the-container-runtime.md)                | Keep doup's own caches under one cache dir & leave images to the container runtime                                                  | accepted               |
 | [0038](0038-verify-self-updates-against-their-build-provenance-natively-with-sigstore-go.md)                       | Verify self-updates against their build provenance natively, with sigstore-go                                                       | accepted               |
 | [0039](0039-self-update-replaces-doup-in-place-then-hands-over-to-the-new-doup-with-continue.md)                   | Self-update replaces doup in place, then hands over to the new doup with `--continue`                                               | accepted               |
+| [0040](0040-ask-interactive-questions-with-huh.md)                                                                 | Ask interactive questions with huh                                                                                                  | accepted               |
 
 ## Open Questions
 
