@@ -65,11 +65,21 @@ type app struct {
 	probe          func(ctx context.Context, exe string, args []string) error
 	handOver       func(exe string, args []string) error
 	planUpgrade    func(context.Context, doupcore.UpgradeOptions) (upgradePlan, error)
+
+	// newPrompter, runDiscoverInit, runInit, latestRelease, machineTimeZone & ghAuthToken ask init's questions,
+	// discover & set up the repo, find doup's latest release, the machine's time zone & the GitHub CLI's token,
+	// swapped for fakes in tests.
+	newPrompter     func() prompter
+	runDiscoverInit func(context.Context, string) (*doupcore.InitDiscovery, error)
+	runInit         func(context.Context, doupcore.InitOptions) (*doupcore.InitReport, error)
+	latestRelease   func(context.Context) (string, error)
+	machineTimeZone func() string
+	ghAuthToken     func(ctx context.Context, host string) string
 }
 
 // newApp is doup writing to stdout & stderr, with environ (`KEY=value` pairs) in place of the process env.
 func newApp(stdout, stderr io.Writer, environ []string) *app {
-	return &app{
+	a := &app{
 		stdout:        stdout,
 		stderr:        &lockedWriter{w: stderr},
 		outProfile:    detectProfile(stdout, environ),
@@ -94,7 +104,16 @@ func newApp(stdout, stderr io.Writer, environ []string) *app {
 		probe:          probe,
 		handOver:       handOver,
 		planUpgrade:    planUpgrade,
+
+		runDiscoverInit: doupcore.DiscoverInit,
+		runInit:         doupcore.Init,
+		ghAuthToken:     ghAuthToken,
 	}
+	// Questions are drawn on the terminal itself, not through the lock log records & progress lines share.
+	a.newPrompter = func() prompter { return newHuhPrompter(a.stdin, stderr, a.errProfile) }
+	a.latestRelease = a.latestDoupRelease
+	a.machineTimeZone = func() string { return localTimeZone(a.getenv, os.Readlink) }
+	return a
 }
 
 func (a *app) command() *cobra.Command {
@@ -109,8 +128,8 @@ func (a *app) command() *cobra.Command {
 	flags.CountVarP(&a.verbose, "verbose", "v", "log more: -v info, -vv debug, -vvv trace (default: warnings & errors)")
 	flags.CountVarP(&a.quiet, "quiet", "q", "log less: -q errors only & no progress, -qq nothing")
 	flags.StringVar(&a.logFormat, "log-format", "human", "the format of logs on stderr: human or json")
-	root.AddCommand(a.updateCommand(), a.lockCommand(), a.addCommand(), a.removeCommand(), a.cacheCommand(),
-		a.selfUpdateCommand())
+	root.AddCommand(a.initCommand(), a.updateCommand(), a.lockCommand(), a.addCommand(), a.removeCommand(),
+		a.cacheCommand(), a.selfUpdateCommand())
 	return root
 }
 

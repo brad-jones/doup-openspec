@@ -11,8 +11,92 @@ It is an executable-only project: just [`cmd/`](cmd/), as nothing imports a CLI,
 > after its project, because `doup` is the command people type. `task build:doup_cli` writes `bin/doup-<os>-<arch>`
 > (`.exe` on Windows).
 
-It has six commands: `doup update`, `doup lock`, `doup add`, `doup remove`, `doup cache` & `doup self-update`. `init`
-comes later.
+It has seven commands: `doup init`, `doup update`, `doup lock`, `doup add`, `doup remove`, `doup cache` & `doup
+self-update`.
+
+## `doup init`
+
+```sh
+doup init [--dir DIR]
+```
+
+A guided onboarding that sets up the repo checked out at, or above, the current dir (or `DIR`) to have its dependencies
+updated by doup, through `doup_core`'s `DiscoverInit` & `Init`. It takes no arguments, & fails with the "not a repo"
+error outside a working tree. Its questions are asked with [huh](https://github.com/charmbracelet/huh)
+([ADR-0040](../../docs/decisions/0040-ask-interactive-questions-with-huh.md)), so it **needs a terminal on both stdin &
+stderr**, & otherwise fails before reading or asking anything, saying to write a `doup.yaml` by hand. There's no
+non-interactive mode.
+
+| Flag        | What it does                                                                     |
+| ----------- | -------------------------------------------------------------------------------- |
+| `--dir DIR` | Sets up the repo checked out at, or above, `DIR`, writing its files at its root. |
+
+**The questions**, each suggesting an answer from what it finds in the repo. Every typed answer is checked as it's
+given, ignoring leading & trailing spaces, & asked again with the reason until it's valid:
+
+1. When the repo already has a repo config (`doup.json`, `doup.yaml` or `doup.yml`): replace it? Defaults to no, which
+   writes nothing & ends successfully, saying `doup add` & `doup remove` change its plugins.
+2. Which platform hosts the repo: GitHub, the only one today, preselected when the origin is on `github.com`. It says
+   what it detected, or warns it couldn't tell, or that the repo has no origin.
+3. For GitHub: the `owner/name` repository pull requests are opened in, defaulting to the origin's path. For an origin
+   on another host, the REST API URL of the GitHub Enterprise Server, suggesting `https://<host>/api/v3`. Without an
+   origin, or with a local path one, whether the repo is on github.com (default yes), & if not, the API URL.
+4. Whether to run doup on a schedule with GitHub Actions (default yes). When `.github/workflows/doup.yaml` or `doup.yml`
+   exists, whether to replace it (default no, which keeps it & writes no workflow). Then how often: daily (the default),
+   weekly (on a day, Monday by default), hourly or a custom 5 field cron expression. Daily & weekly ask for the hour, 0
+   to 23, defaulting to 4: doup picks the minute from the repository's name, so repos don't all run at once. Then the
+   IANA time zone, defaulting to the machine's (`TZ`, else `/etc/localtime`, else `UTC`; checked with Go's time zone
+   database, embedded in doup); `UTC` & `Etc/UTC` write no time zone.
+5. Whether doup opens pull requests as a GitHub App, defaulting to yes only when an existing workflow already mints a
+   token with `actions/create-github-app-token`, which it says. Then the secret (or `vars.NAME` variable) holding its
+   client ID & the secret holding its private key, defaulting to that app's, else `secrets.DOUP_APP_CLIENT_ID` &
+   `secrets.DOUP_APP_PRIVATE_KEY`. Declining warns that pull requests opened with the workflow's own token don't run
+   their checks.
+6. Which ecosystems to keep up to date, at least one, preselecting those whose manifests git sees, eg: `Go (found
+   go.work & 2 more)`.
+7. A summary of the answers, the files to write & any to remove, & whether to write them (default yes). Declining writes
+   nothing & ends successfully.
+
+**The files**: while a spinner shows, every plugin is pinned to a caret range on its highest release (as `doup add`
+does) & the config is locked, all before anything is written, so a failure writes nothing. They're pinned to this doup's
+release, or the latest doup release for a development build (any version that isn't a release, eg: `0.0.0-dev` or
+`0.2.0-rc.1`, found on GitHub's API with `GITHUB_TOKEN`, else `GH_TOKEN`, when set). Then it writes `doup.yaml` (with
+comments, a `$schema` & the shared `github_token: ${secret:github_token}`), removes `doup.json` & `doup.yml` at the
+root, writes `.github/workflows/doup.yaml` (removing `.github/workflows/doup.yml`) when asked, & `doup.lock`. It lists
+the files written (`doup.lock` only when it changed) & removed, & the plugins.
+
+**The dry run**: when the repo has an origin, it offers (default yes) a dry run, the same as `doup update --local
+--dry-run`, with its progress & report on stderr. It uses the bot config's `github_token` secret when there is one.
+Otherwise it says why a token is needed & where it's sent, then offers in turn `GITHUB_TOKEN`, `GH_TOKEN` & the GitHub
+CLI's token (`gh auth token --hostname <host>`), then asks for one to be pasted, hidden; an empty answer skips the dry
+run. The token is only ever sent to GitHub's hosts (`api.github.com`, `github.com` & `*.githubusercontent.com`, or the
+Enterprise Server's API host) through the proxy, & is masked in every question, message, log & error. The clone uses
+your own git setup, as `doup update --local` does. A failing dry run is reported with the hint `doup update --local
+--dry-run -v`, & `init` still succeeds.
+
+**Next steps**, numbered: commit the files written; with a GitHub App, set its two references (eg: `gh secret set NAME`,
+or `gh variable set NAME`) unless they're the found app's, & give it Contents & Pull requests write & Attestations read;
+with the workflow's own token, allow Actions to create pull requests; on an Enterprise Server, set
+`GITHUB_DOT_COM_TOKEN` so the action can verify doup's provenance; run the workflow with `gh workflow run doup.yaml` (or
+a kept one by its file name); & read more about doup. Without GitHub Actions, it says to run doup somewhere, eg: with
+its GitHub Action.
+
+Everything, questions included, is written to stderr. stdout stays empty.
+
+### Init exit statuses
+
+| Status | When                                                                                                                                                |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`    | It finished, including when declining to replace a config or to write the files, & whatever came of the dry run.                                    |
+| `1`    | No terminal, not a repo, an argument, finding the latest release for a development build, resolving a plugin, an unreadable `doup.lock` or writing. |
+| `130`  | Cancelled before the files were written.                                                                                                            |
+
+A failure shows its whole chain of causes on stderr. **Cancelling**: Ctrl+C or Esc at a question, or Ctrl+C (an
+interrupt or termination signal) while resolving, before the files are written stops every registry request & ends
+`init` saying `Cancelled`, once resolving has stopped, writing nothing, with status `130`. Once writing has started a
+signal doesn't stop it: every file is written. After that, cancelling the dry run's questions, or a signal during the
+dry run, only skips (or stops) the dry run with a warning, & `init` still shows the next steps & exits with `0`. A
+second Ctrl+C ends doup straight away.
 
 ## `doup update`
 
@@ -502,6 +586,10 @@ changes its exit status.
 | [`cmd/cache.go`](cmd/cache.go)             | `doup cache`: `info` & `clear`, their arguments, sizes & reports.                         |
 | [`cmd/self_update.go`](cmd/self_update.go) | `doup self-update`: flags, updating doup, upgrading the plugins, the report.              |
 | [`cmd/prompt.go`](cmd/prompt.go)           | Asking yes or no questions on stderr, answered on stdin.                                  |
+| [`cmd/init.go`](cmd/init.go)               | `doup init`: the flow, the platform & ecosystems questions, writing & the next steps.     |
+| [`cmd/init_github.go`](cmd/init_github.go) | GitHub's questions, summary rows & next steps, & the machine's time zone.                 |
+| [`cmd/init_token.go`](cmd/init_token.go)   | `doup init`'s dry run & its token.                                                        |
+| [`cmd/prompter.go`](cmd/prompter.go)       | The `prompter` interface `init` asks through, its huh implementation & spinner.           |
 | [`cmd/handover.go`](cmd/handover.go)       | Checking the new doup accepts the hand over, & `handover_{unix,windows}.go` handing over. |
 | [`cmd/progress.go`](cmd/progress.go)       | Progress lines from `doup_core`'s events.                                                 |
 | [`cmd/report.go`](cmd/report.go)           | The report.                                                                               |
@@ -513,21 +601,24 @@ task build:doup_cli                 # bin/doup-<os>-<arch>, for linux, darwin & 
 VERSION=1.2.3 task build:doup_cli   # doup's version, also the tag of the proxy image it runs (default 0.0.0-dev)
 task test:unit                      # cmd/: flags, levels, redaction, telemetry, progress & report, with a fake pipeline
 task test:integration               # tests/: builds doup & runs `doup lock`, `doup add` & `doup remove` against ghcr.io,
-                                    # `doup cache` without a container runtime, & `doup self-update` against GitHub
+                                    # `doup cache` without a container runtime, `doup self-update` against GitHub &
+                                    # `doup init` without a terminal
 ```
 
 The unit tests need no Docker, git or network: the pipeline, locking, adding, removing, the caches & everything
 self-update reaches (GitHub, installing, the hand over, upgrading the plugins & the terminal) are swapped for fakes, &
-telemetry is exported to in-process OTLP collectors over HTTP & gRPC.
+telemetry is exported to in-process OTLP collectors over HTTP & gRPC. `doup init`'s questions are answered by a scripted
+fake `prompter`, & discovering & setting up the repo, the latest release, the machine's time zone & the GitHub CLI are
+faked too; its huh forms themselves are only exercised by hand.
 
 The [`tests/`](tests/) module builds `doup` & drives it as a subprocess. `doup lock`, `doup add` & `doup remove` need
 only the network, not Docker or a token, so they are tested end to end there: against the official plugin images on
 ghcr.io, reached anonymously with an empty docker config. Its assertions never name an exact release, so a new release
 doesn't break them. `doup cache` is tested there too, in a dir without any config & with no container runtime reachable.
 `doup self-update` is tested there too, sending `GITHUB_TOKEN` when it's set: without `--yes` & a terminal, with the
-development build in a repo, & replacing an old build of doup in a temp dir with the latest release. The tests are
-skipped by `go test -short`. `doup update` is checked end to end by `task run:update` instead, as it needs Docker,
-GitHub & a token.
+development build in a repo, & replacing an old build of doup in a temp dir with the latest release. `doup init` is
+tested there without a terminal, in a temp git repo. The tests are skipped by `go test -short`. `doup update` is checked
+end to end by `task run:update` instead, as it needs Docker, GitHub & a token.
 
 ### Running it against this repo
 
