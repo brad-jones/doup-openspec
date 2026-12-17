@@ -141,7 +141,7 @@ func Remove(ctx context.Context, opts RemoveOptions) (report *RemoveReport, err 
 		}
 	}
 	config.Ecosystems = kept
-	plan, err := planLock(ctx, config, LockOptions{Registry: opts.Registry, Logger: opts.Logger})
+	plan, err := planLock(ctx, config, config.LockPath(), LockOptions{Registry: opts.Registry, Logger: opts.Logger})
 	if err != nil {
 		return nil, err
 	}

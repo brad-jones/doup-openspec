@@ -419,7 +419,7 @@ func TestPlanLockOfAnEditedConfigWritesNothing(t *testing.T) {
 	config, err := loadRepoConfigFile(dir)
 	require.NoError(t, err)
 	config.Ecosystems = append(config.Ecosystems, doupconfig.DoupRepoPlugin{Use: r.image("acme/npm") + "@^1"})
-	plan, err := planLock(t.Context(), config, LockOptions{})
+	plan, err := planLock(t.Context(), config, config.LockPath(), LockOptions{})
 	require.NoError(t, err)
 
 	assert.True(t, plan.changed)

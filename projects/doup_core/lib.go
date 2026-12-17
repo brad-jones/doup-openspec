@@ -6,6 +6,8 @@ package doupcore
 import (
 	"context"
 
+	doupgit "github.com/brad-jones/doup-openspec/projects/doup_git"
+
 	"github.com/brad-jones/doup-openspec/projects/doup_core/src"
 )
 
@@ -339,3 +341,120 @@ type (
 
 // ErrNoCacheDir is returned when DOUP_CACHE_DIR isn't set & the OS has no per-user cache dir.
 var ErrNoCacheDir = src.ErrNoCacheDir
+
+// DiscoverInit finds the repo checked out at, or above, dir (the current dir when empty): its root, origin, platform,
+// ecosystems & existing config, without changing it. A repo without an origin is still discovered. It fails with a
+// doupgit.NotARepoError outside a working tree.
+func DiscoverInit(ctx context.Context, dir string) (*InitDiscovery, error) {
+	return src.DiscoverInit(ctx, dir)
+}
+
+// Init sets up the discovered repo as planned: it pins every plugin to its highest release, renders the repo config &
+// any CI files, & locks the config before writing anything. Then it writes `doup.yaml`, removes any other repo config
+// at the root, writes the CI files & writes `doup.lock`, in that order.
+func Init(ctx context.Context, opts InitOptions) (*InitReport, error) { return src.Init(ctx, opts) }
+
+// IsRelease reports whether version is a released doup version, eg: `0.2.0` but not `0.0.0-dev` or `0.2.0-rc.1`.
+func IsRelease(version string) bool { return src.IsRelease(version) }
+
+// DetectPlatform is the official platform whose hosts include location's host, nil for none or a nil location.
+func DetectPlatform(location *doupgit.RemoteLocation) *PlatformInfo {
+	return src.DetectPlatform(location)
+}
+
+// DetectEcosystems are the official ecosystems with a manifest among files (relative to the root, with `/`).
+func DetectEcosystems(files []string) []DetectedEcosystem { return src.DetectEcosystems(files) }
+
+// ValidateRepository checks repository is an `owner/name`, each of letters, digits, `-`, `_` & `.`.
+func ValidateRepository(repository string) error { return src.ValidateRepository(repository) }
+
+// ValidateAPIURL checks apiURL is an absolute `http` or `https` URL.
+func ValidateAPIURL(apiURL string) error { return src.ValidateAPIURL(apiURL) }
+
+// ValidateTimeZone checks timeZone is a known IANA time zone, from Go's time zone database.
+func ValidateTimeZone(timeZone string) error { return src.ValidateTimeZone(timeZone) }
+
+// ValidateCron checks cron is a standard 5 field cron expression.
+func ValidateCron(cron string) error { return src.ValidateCron(cron) }
+
+// SpreadMinute is a minute past the hour, 0 to 59, derived from repository (`owner/name`), stable & spread.
+func SpreadMinute(repository string) int { return src.SpreadMinute(repository) }
+
+// DefaultAPIURL is the REST API a GitHub Enterprise Server at host usually serves, `https://<host>/api/v3`.
+func DefaultAPIURL(host string) string { return src.DefaultAPIURL(host) }
+
+// ParseActionsRef reads a reference to a GitHub Actions secret or variable from `NAME`, `secrets.NAME` or
+// `vars.NAME`, any of them optionally as an expression `${{ ... }}`.
+func ParseActionsRef(text string) (ActionsRef, error) { return src.ParseActionsRef(text) }
+
+// FindGitHubApp is the GitHub App an existing workflow of the repo at root already mints tokens for, nil for none.
+func FindGitHubApp(root string) *GitHubApp { return src.FindGitHubApp(root) }
+
+// ExistingGitHubWorkflow is the workflow that runs doup already at the root, `.github/workflows/doup.yaml` or
+// `.github/workflows/doup.yml`, "" when there's neither.
+func ExistingGitHubWorkflow(root string) string { return src.ExistingGitHubWorkflow(root) }
+
+// Setting up a repo.
+type (
+	// InitDiscovery is what DiscoverInit found about a checked out repo.
+	InitDiscovery = src.InitDiscovery
+	// InitOptions configure setting up a repo.
+	InitOptions = src.InitOptions
+	// InitPlan is how a repo is set up.
+	InitPlan = src.InitPlan
+	// InitPlatform is a platform & the settings it was set up with, eg: GitHubSettings.
+	InitPlatform = src.InitPlatform
+	// InitReport is what setting up a repo did.
+	InitReport = src.InitReport
+	// PlatformInfo is an official platform plugin, & the hosts whose repos it is detected for.
+	PlatformInfo = src.PlatformInfo
+	// EcosystemInfo is an official ecosystem plugin, & the manifests that give it away.
+	EcosystemInfo = src.EcosystemInfo
+	// DetectedEcosystem is an ecosystem found in a repo, & the manifests that gave it away.
+	DetectedEcosystem = src.DetectedEcosystem
+	// LocalSecret is a bot secret a local run of doup needs, eg: the token to reach the platform's API.
+	LocalSecret = src.LocalSecret
+	// Schedule is how often doup runs in CI.
+	Schedule = src.Schedule
+	// ScheduleKind is how often a Schedule runs.
+	ScheduleKind = src.ScheduleKind
+	// GitHubSettings set up GitHub.
+	GitHubSettings = src.GitHubSettings
+	// GitHubActions is how a GitHub Actions workflow runs doup.
+	GitHubActions = src.GitHubActions
+	// GitHubApp is a GitHub App a workflow mints a token for.
+	GitHubApp = src.GitHubApp
+	// ActionsRef is a GitHub Actions secret or configuration variable.
+	ActionsRef = src.ActionsRef
+
+	UnknownEcosystemError = src.UnknownEcosystemError
+	NotAReleaseError      = src.NotAReleaseError
+	UnreadableLockError   = src.UnreadableLockError
+	InitWriteError        = src.InitWriteError
+)
+
+const (
+	ScheduleDaily  = src.ScheduleDaily
+	ScheduleWeekly = src.ScheduleWeekly
+	ScheduleHourly = src.ScheduleHourly
+	ScheduleCustom = src.ScheduleCustom
+
+	// InitConfigName is the repo config Init writes, `doup.yaml`.
+	InitConfigName = src.InitConfigName
+	// GitHubWorkflowPath is where the GitHub Actions workflow that runs doup is written, relative to the repo's root.
+	GitHubWorkflowPath = src.GitHubWorkflowPath
+)
+
+var (
+	// Platforms are the official platform plugins.
+	Platforms = src.Platforms
+	// Ecosystems are the official ecosystem plugins.
+	Ecosystems = src.Ecosystems
+
+	// ErrNoInitPlatform is returned by Init for a plan without a platform.
+	ErrNoInitPlatform = src.ErrNoInitPlatform
+	// ErrNoInitEcosystems is returned by Init for a plan without ecosystems.
+	ErrNoInitEcosystems = src.ErrNoInitEcosystems
+	// ErrNoInitDiscovery is returned by Init without a discovery.
+	ErrNoInitDiscovery = src.ErrNoInitDiscovery
+)

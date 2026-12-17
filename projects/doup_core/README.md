@@ -1,8 +1,8 @@
 # doup_core
 
 The programmatic interface of doup as a whole. It updates the dependencies of every repo the bot is configured for,
-opening, updating & closing pull requests as needed, & adds, removes & locks a repo config's plugins. doup's CLI
-(`doup_cli`) is a thin layer over it: flags in, a report & events out. It joins up:
+opening, updating & closing pull requests as needed, sets up a repo for doup, & adds, removes & locks a repo config's
+plugins. doup's CLI (`doup_cli`) is a thin layer over it: flags in, a report & events out. It joins up:
 
 - [`doup_config`](../doup_config/): the bot & repo configs & the lock file;
 - [`doup_host`](../doup_host/): running plugins, in containers, behind the proxy;
@@ -36,6 +36,10 @@ It is a port of the Rust version's [`core`](https://github.com/brad-jones/doup/t
 | `src/add.go`           | `Add`.                                                                           |
 | `src/remove.go`        | `Remove`.                                                                        |
 | `src/upgrade.go`       | `PlanUpgrade` & applying its `UpgradePlan`.                                      |
+| `src/init.go`          | `DiscoverInit`, `Init` & `IsRelease`, rendering the repo config.                 |
+| `src/init_catalog.go`  | The official platforms & ecosystems, & detecting them.                           |
+| `src/init_github.go`   | `GitHubSettings`, its checks, finding an existing app & rendering the workflow.  |
+| `src/init_schedule.go` | `Schedule`, its cron expression, `ValidateCron` & `SpreadMinute`.                |
 | `src/cache.go`         | doup's cache dir, its caches, `ReadCaches` & `ClearCaches`.                      |
 | `src/telemetry.go`     | Spans & a small semaphore.                                                       |
 | `tests/`               | The whole pipeline against git remotes on disk, with fake plugins.               |
@@ -370,6 +374,69 @@ or present, & `NoVersionTags`), whether the config was `Written`, `DryRun`, & th
 `RemoveReport` has the config's `ConfigPath`, every plugin asked for in order (`Requested`, `Name`, `Use` & `Status`:
 removed or not present), whether the config was `Written`, `DryRun`, & the `Lock` report of the edited config (nil when
 nothing was removed, & not `Written` in a dry run).
+
+## Setting up a repo
+
+`DiscoverInit(ctx, dir)` & `Init(ctx, opts)` are what `doup init` runs. The CLI asks the questions; core knows what to
+suggest, what to write & how.
+
+### Discovery
+
+`DiscoverInit` finds the repo checked out at, or above, `dir` (the current dir when empty), changing nothing. Its
+`*InitDiscovery` has the working tree's `Root`, & relative to it, with `/`:
+
+- `Origin`, the `origin` remote's URL without any password (`doupgit.RedactURL`), "" without one. A repo without an
+  origin is still discovered; outside a working tree it fails with a `*doupgit.NotARepoError`.
+- `Location`, the origin's host & path (`doupgit.ParseRemoteLocation`), nil without an origin or for one with no host,
+  eg: a local path.
+- `Platform`, the official platform whose hosts include the origin's host, ignoring case (`DetectPlatform`), nil for any
+  other host, eg: a GitHub Enterprise Server.
+- `Ecosystems`, the official ecosystems with a manifest among the files git sees (`doupgit.ListFiles`, so ignored files
+  never count), each with its manifests shallowest first, then by path (`DetectEcosystems`).
+- `ExistingConfig`, the repo config already at the root under any of its names, eg: `doup.json`, "" for none.
+
+### The catalogs
+
+`Platforms` & `Ecosystems` are the official plugins `init` knows: GitHub (`github`, detected for `github.com`) & Go
+(`go`, detected by a `go.mod` or `go.work`). Each entry is a short name, a label & how it is detected. Adding an
+official ecosystem is a new `EcosystemInfo` entry. Adding a platform is a new `PlatformInfo` entry & a new
+implementation of `InitPlatform`, whose unexported methods give its shared & own `with` entries & its CI files, so only
+core implements it. `GitHubSettings` is GitHub's: the `Repository`, the `APIURL` of an Enterprise Server ("" for
+github.com) & the `Actions` workflow (nil for none) with its `Schedule`, `TimeZone` ("" for UTC) & `App` (nil for the
+workflow's own token). Its `LocalSecret()` is the bot secret a local run needs, `github_token`, & the only hosts it may
+be sent to: `api.github.com`, `github.com` & `*.githubusercontent.com`, or the API URL's host & port.
+
+The checks the questions use are exported: `ValidateRepository`, `ValidateAPIURL`, `ValidateTimeZone` (with Go's time
+zone database, which a binary should embed with `time/tzdata`), `ValidateCron` & `ParseActionsRef` (`NAME`,
+`secrets.NAME` or `vars.NAME`, optionally as `${{ ... }}`). `DefaultAPIURL(host)` suggests an Enterprise Server's API,
+`FindGitHubApp(root)` the GitHub App an existing workflow already mints tokens with (the first
+`actions/create-github-app-token` step with a `client-id` & a `private-key` reference, by file name) &
+`ExistingGitHubWorkflow(root)` finds a `.github/workflows/doup.yaml` or `doup.yml`. A schedule runs at
+`SpreadMinute(repository)`, the first two bytes of the repository's SHA-256 modulo 60, so repos set up alike don't all
+run at once.
+
+### Writing
+
+`Init` takes the `Discovery`, an `InitPlan` (a `Platform` & the short names of its `Ecosystems`), the doup release to
+pin to (`Version`, which `IsRelease` must accept, eg: `0.2.0` but not `0.0.0-dev`) & optionally a `Registry` & `Logger`.
+**Everything is resolved before anything is written**, so a failure, or `ctx` being done by then, writes nothing:
+
+1. The plan is checked: a platform with valid settings (else `ErrNoInitPlatform`), at least one ecosystem
+   (`ErrNoInitEcosystems`), each in the catalog (`*UnknownEcosystemError`) & used once, & the version
+   (`*NotAReleaseError`). No registry is reached.
+2. An existing `doup.lock` that can't be read fails with an `*UnreadableLockError`, as it may hold pins worth seeing.
+3. Every plugin is pinned as `Add` pins one, eg: `go@^0.1.7`, or written by short name alone without a release. A
+   registry failure is a `*PluginLockError` naming the plugin.
+4. `doup.yaml` is rendered as text, with its comments, a `$schema` at the release & the shared `github_token: ${secret:
+   github_token}`, quoting only values YAML would misread, then loaded to check it. Any CI files are rendered, eg: the
+   GitHub Actions workflow running `brad-jones/doup-openspec@v<version>`.
+5. The config is locked in memory against any `doup.lock` already there, keeping the entries it still uses.
+
+Only then are the files written, in this order, without checking `ctx` again: `doup.yaml`, removing `doup.json` &
+`doup.yml` at the root, each CI file (removing `.github/workflows/doup.yml`), then `doup.lock` (only when it changed). A
+failure part way is an `*InitWriteError` listing what was already written & removed; when it's the lock, `doup lock`
+retries. The `*InitReport` has the `ConfigPath`, the files `Removed`, every plugin's `use` (`Plugins`, the platform
+first), the `CIFiles` written & the `Lock` report (its `Path` is `doup.lock`). Every path is relative to the root.
 
 ## Upgrading
 

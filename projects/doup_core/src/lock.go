@@ -140,7 +140,7 @@ func Lock(ctx context.Context, opts LockOptions) (report *LockReport, err error)
 	if err != nil {
 		return nil, err
 	}
-	plan, err := planLock(ctx, config, opts)
+	plan, err := planLock(ctx, config, config.LockPath(), opts)
 	if err != nil {
 		return nil, err
 	}
@@ -172,10 +172,12 @@ type lockPlan struct {
 	changed bool
 }
 
-// planLock works out the lock of config, which may only exist in memory, against the doup.lock beside its file: it
-// keeps, resolves & prunes entries as Lock does, but writes nothing.
-func planLock(ctx context.Context, config *doupconfig.DoupRepoConfigFile, opts LockOptions) (*lockPlan, error) {
-	lockPath := config.LockPath()
+// planLock works out the lock of config, which may only exist in memory, against the lock file at lockPath (usually
+// config.LockPath(), the doup.lock beside its file): it keeps, resolves & prunes entries as Lock does, but writes
+// nothing.
+func planLock(
+	ctx context.Context, config *doupconfig.DoupRepoConfigFile, lockPath string, opts LockOptions,
+) (*lockPlan, error) {
 	before, err := os.ReadFile(lockPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err

@@ -159,7 +159,12 @@ func PlanUpgrade(ctx context.Context, opts UpgradeOptions) (plan *UpgradePlan, e
 		raised[check.name] = true
 	}
 
-	lockPlan, err := planLock(ctx, config, LockOptions{UpgradeAll: true, Registry: registry, Logger: opts.Logger})
+	lockPlan, err := planLock(
+		ctx,
+		config,
+		config.LockPath(),
+		LockOptions{UpgradeAll: true, Registry: registry, Logger: opts.Logger},
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -219,34 +219,14 @@ func addPlugins(ctx context.Context, config *doupconfig.DoupRepoConfigFile, adde
 		registry = doupregistry.New(doupregistry.Options{Logger: discardLogger(opts.Logger)})
 	}
 
-	// A plugin given without a version is pinned to a caret range on its highest release, or else left as latest.
-	g, gctx := errgroup.WithContext(ctx)
-	g.SetLimit(lockConcurrency)
-	for _, entry := range added {
-		if !entry.ref.Image.DefaultTag {
-			continue
-		}
-		g.Go(func() error {
-			tags, err := registry.ListTags(gctx, entry.ref.Image.Repository)
-			if err != nil {
-				return &PluginLockError{Plugin: entry.name, Err: err}
-			}
-			if tag, ok := anyRelease.HighestMatchingTag(tags); ok {
-				entry.use = entry.ref.Use + "@^" + tag
-			} else {
-				entry.noVersionTags = true
-			}
-			return nil
-		})
-	}
-	if err := g.Wait(); err != nil {
+	if err := pinUnversioned(ctx, registry, added); err != nil {
 		return err
 	}
 
 	for _, entry := range added {
 		config.Ecosystems = append(config.Ecosystems, doupconfig.DoupRepoPlugin{Use: entry.use})
 	}
-	plan, err := planLock(ctx, config, LockOptions{Registry: registry, Logger: opts.Logger})
+	plan, err := planLock(ctx, config, config.LockPath(), LockOptions{Registry: registry, Logger: opts.Logger})
 	if err != nil {
 		return err
 	}
@@ -263,4 +243,30 @@ func addPlugins(ctx context.Context, config *doupconfig.DoupRepoConfigFile, adde
 		return &ConfigWrittenError{ConfigPath: report.ConfigPath, LockPath: plan.report.Path, Err: err}
 	}
 	return nil
+}
+
+// pinUnversioned pins each entry given without a tag, range or digest to a caret range on its image's highest released
+// version, eg: `go` becomes `go@^0.1.7`, setting its use. An image with no released version is left as it is, with
+// noVersionTags set. Entries with a version are left alone. A registry failure is a PluginLockError naming the plugin.
+func pinUnversioned(ctx context.Context, registry *doupregistry.Client, entries []*addEntry) error {
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(lockConcurrency)
+	for _, entry := range entries {
+		if !entry.ref.Image.DefaultTag {
+			continue
+		}
+		g.Go(func() error {
+			tags, err := registry.ListTags(gctx, entry.ref.Image.Repository)
+			if err != nil {
+				return &PluginLockError{Plugin: entry.name, Err: err}
+			}
+			if tag, ok := anyRelease.HighestMatchingTag(tags); ok {
+				entry.use = entry.ref.Use + "@^" + tag
+			} else {
+				entry.noVersionTags = true
+			}
+			return nil
+		})
+	}
+	return g.Wait()
 }
