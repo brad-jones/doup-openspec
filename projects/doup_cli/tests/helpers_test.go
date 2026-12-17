@@ -65,7 +65,9 @@ func needsNetwork(t *testing.T) {
 // newRepo is a temp dir that config searches stop at, holding doupYAML as its doup.yaml (none when empty).
 func newRepo(t *testing.T, doupYAML string) string {
 	t.Helper()
-	dir := t.TempDir()
+	// Resolved, as on macOS the temp dir is under the /var symlink while doup reports the /private/var it really is.
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
 	require.NoError(t, os.Mkdir(filepath.Join(dir, ".git"), 0o755))
 	if doupYAML != "" {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "doup.yaml"), []byte(doupYAML), 0o644))
