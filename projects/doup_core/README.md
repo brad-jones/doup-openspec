@@ -35,6 +35,7 @@ It is a port of the Rust version's [`core`](https://github.com/brad-jones/doup/t
 | `src/lock.go`          | `Lock`, planning a lock & writing it.                                            |
 | `src/add.go`           | `Add`.                                                                           |
 | `src/remove.go`        | `Remove`.                                                                        |
+| `src/upgrade.go`       | `PlanUpgrade` & applying its `UpgradePlan`.                                      |
 | `src/cache.go`         | doup's cache dir, its caches, `ReadCaches` & `ClearCaches`.                      |
 | `src/telemetry.go`     | Spans & a small semaphore.                                                       |
 | `tests/`               | The whole pipeline against git remotes on disk, with fake plugins.               |
@@ -369,6 +370,38 @@ or present, & `NoVersionTags`), whether the config was `Written`, `DryRun`, & th
 `RemoveReport` has the config's `ConfigPath`, every plugin asked for in order (`Requested`, `Name`, `Use` & `Status`:
 removed or not present), whether the config was `Written`, `DryRun`, & the `Lock` report of the edited config (nil when
 nothing was removed, & not `Written` in a dry run).
+
+## Upgrading
+
+`PlanUpgrade(ctx, opts)` is what `doup self-update` runs to upgrade the plugins, once doup itself is updated. It works
+out the upgrade without writing anything, & returns an `*UpgradePlan` whose `Report()` says exactly what `Apply()`
+writes:
+
+- The config is found & read as `Lock` finds & reads it. No config fails with a `*NoConfigError`.
+- **Every image plugin is re-resolved**, the platform's included, as `Lock` with `UpgradeAll` does: a range to its
+  highest matching tag, an exact tag (`latest` among them) to its digest now. Plugins pinned to a digest & scripts are
+  left out & reach no registry. Entries no plugin uses are removed.
+- **Newer releases outside a range**: for each plugin whose `use` has a range, its image's newest release (its highest
+  tag that is a version & not a pre-release) is newer when the range doesn't match it, & matches no tag or only lower
+  ones. Each is reported as the plugin's `NewerRelease`, & the range is left as it is. A range that matches no tag while
+  its image has a newer release fails with a `*NoMatchingTagError` whose `Newest` names that release, its message adding
+  that `--latest` upgrades to it (`Lock` leaves `Newest` empty).
+- **`Latest`** raises each such range in the config, in memory, to a caret range on the newest release, the rest of the
+  `use` kept as written (`go@^0.1` becomes `go@^0.2.0`, as `Add` writes it), before the config is locked. The old
+  range's entry is removed. Exact tags are never raised.
+- **Planning, then applying**: everything is resolved by `PlanUpgrade`, so any failure, eg: a `*PluginLockError` naming
+  the plugin whose registry failed, leaves both files as they were. `Apply` reaches no registry: it saves the config
+  only when a range was raised (a YAML file keeps its comments), then writes the lock only when it changed. Should the
+  lock's write alone fail after the config's, a `*ConfigWrittenError` says so. A plan that's never applied is a dry run.
+  So the CLI can show the plan, ask, & write exactly what it showed.
+
+`Lock` is unchanged by this: it still never changes the repo config, whatever is published.
+
+`UpgradeReport` has the `ConfigPath` & `LockPath`, every upgraded plugin in config order (`Name`, `Image`, `FromUse` &
+`Use`, which only differ when a range was raised, `FromTag`, the tag it was locked to before, if any, `Tag`, `Digest`,
+`Status`: kept, added or upgraded, a raised plugin that had an entry being upgraded, & `NewerRelease`), the `Removed`
+entries, whether `Apply` writes each file (`ConfigChanged`, `LockChanged`) & whether it wrote it (`ConfigWritten`,
+`LockWritten`).
 
 ## Caches
 

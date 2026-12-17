@@ -99,15 +99,22 @@ func (e *UnknownPluginError) Error() string {
 	return fmt.Sprintf("the repo config has no plugin named %s", strings.Join(quoted(e.Names), ", "))
 }
 
-// NoMatchingTagError is returned by Lock when no tag of a plugin's image is a version in its range.
+// NoMatchingTagError is returned by Lock & PlanUpgrade when no tag of a plugin's image is a version in its range.
 type NoMatchingTagError struct {
 	Plugin string
 	Image  string
 	Range  string
+	// Newest is the image's newest release, outside the range, which upgrading with latest raises it to. Only
+	// PlanUpgrade sets it.
+	Newest string
 }
 
 func (e *NoMatchingTagError) Error() string {
-	return fmt.Sprintf("plugin %q: no tag of %s is a version in %s", e.Plugin, e.Image, e.Range)
+	msg := fmt.Sprintf("plugin %q: no tag of %s is a version in %s", e.Plugin, e.Image, e.Range)
+	if e.Newest != "" {
+		msg += fmt.Sprintf(", but its newest release %s is outside it: --latest upgrades to it", e.Newest)
+	}
+	return msg
 }
 
 // PluginLockError is returned by Lock when a plugin's registry fails.

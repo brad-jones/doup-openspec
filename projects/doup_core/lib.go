@@ -27,6 +27,13 @@ func Lock(ctx context.Context, opts LockOptions) (*LockReport, error) { return s
 // highest release, then locks the edited config. Everything is resolved before either file is written.
 func Add(ctx context.Context, opts AddOptions) (*AddReport, error) { return src.Add(ctx, opts) }
 
+// PlanUpgrade works out upgrading every image plugin of the repo config: each is re-resolved as Lock's UpgradeAll does,
+// newer releases outside their ranges are found, & with Latest those ranges are raised. Nothing is written until the
+// plan is applied, which writes exactly what it reports.
+func PlanUpgrade(ctx context.Context, opts UpgradeOptions) (*UpgradePlan, error) {
+	return src.PlanUpgrade(ctx, opts)
+}
+
 // Remove removes ecosystem plugins from the repo config, matched by name, image or script path, then locks the edited
 // config. Everything is checked & resolved before either file is written.
 func Remove(ctx context.Context, opts RemoveOptions) (*RemoveReport, error) {
@@ -262,6 +269,18 @@ const (
 
 // ErrNoPluginsToAdd is returned by Add when it is given no plugins.
 var ErrNoPluginsToAdd = src.ErrNoPluginsToAdd
+
+// Upgrading.
+type (
+	// UpgradeOptions configure upgrading.
+	UpgradeOptions = src.UpgradeOptions
+	// UpgradePlan is an upgrade worked out but not yet written.
+	UpgradePlan = src.UpgradePlan
+	// UpgradeReport is what upgrading does, or did once applied.
+	UpgradeReport = src.UpgradeReport
+	// UpgradedPlugin is a plugin as upgraded.
+	UpgradedPlugin = src.UpgradedPlugin
+)
 
 // Removing.
 type (
