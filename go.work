@@ -28,4 +28,6 @@ use (
 	./projects/doup_registry/tests
 	./projects/doup_sandbox
 	./projects/doup_sandbox/tests
+	./projects/doup_selfupdate
+	./projects/doup_selfupdate/tests
 )
