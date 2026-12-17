@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"context"
+	"strings"
 	"testing"
 
 	doupcore "github.com/brad-jones/doup-openspec/projects/doup_core"
+	doupselfupdate "github.com/brad-jones/doup-openspec/projects/doup_selfupdate"
 )
 
 // run is how one execution of doup turned out.
@@ -44,6 +46,8 @@ type fakes struct {
 	cacheClear func(context.Context, doupcore.CacheOptions) ([]string, error)
 	// configure changes the app before it runs, eg: its flush timeout.
 	configure func(*app)
+	// ctx is the context doup runs with, a background one when nil.
+	ctx context.Context
 }
 
 // runDoup runs doup with args & env (in place of the process env), with the pipeline faked. It runs in a fresh temp
@@ -107,11 +111,38 @@ func runDoup(t *testing.T, env map[string]string, f fakes, args ...string) run {
 		}
 		return []string{"proxy"}, nil
 	}
+	// Nothing is read from the real stdin, & self-update reaches nothing real, unless a test fakes it.
+	a.stdin = strings.NewReader("")
+	a.terminal = func() bool { return false }
+	a.newSelfUpdater = func(doupselfupdate.Options) selfUpdater {
+		t.Error("self-update looked for a release")
+		return nil
+	}
+	a.executable = func() (string, error) {
+		t.Error("self-update looked for the running executable")
+		return "", context.Canceled
+	}
+	a.probe = func(context.Context, string, []string) error {
+		t.Error("self-update probed the new doup")
+		return context.Canceled
+	}
+	a.handOver = func(string, []string) error {
+		t.Error("self-update handed over")
+		return context.Canceled
+	}
+	a.planUpgrade = func(context.Context, doupcore.UpgradeOptions) (upgradePlan, error) {
+		t.Error("self-update planned upgrading the plugins")
+		return nil, context.Canceled
+	}
 	if f.configure != nil {
 		f.configure(a)
 	}
 	r.app = a
-	r.code = a.execute(context.Background(), args)
+	ctx := f.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	r.code = a.execute(ctx, args)
 	r.stdout, r.stderr = stdout.String(), stderr.String()
 	return r
 }

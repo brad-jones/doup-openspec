@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
+	"sync"
 	"time"
 
 	"charm.land/fang/v2"
@@ -17,6 +19,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	doupcore "github.com/brad-jones/doup-openspec/projects/doup_core"
+	doupselfupdate "github.com/brad-jones/doup-openspec/projects/doup_selfupdate"
 )
 
 // app is one execution of doup: its streams, its global flags & what they set up.
@@ -46,6 +49,22 @@ type app struct {
 	runRemove     func(context.Context, doupcore.RemoveOptions) (*doupcore.RemoveReport, error)
 	runCacheRead  func(context.Context, doupcore.CacheOptions) ([]doupcore.CacheStatus, error)
 	runCacheClear func(context.Context, doupcore.CacheOptions) ([]string, error)
+
+	// args are the arguments execute was given, which self-update hands over to the new doup.
+	args []string
+	// stdin is where answers to questions are read from, a line at a time by lines, & terminal is whether stdin &
+	// stderr are both terminals, so questions can be asked.
+	stdin     io.Reader
+	terminal  func() bool
+	linesOnce sync.Once
+	lines     <-chan line
+	// newSelfUpdater, executable, probe, handOver & planUpgrade find, verify & install doup's latest release, check the
+	// new doup accepts the hand over & hand over to it, & plan upgrading the plugins, swapped for fakes in tests.
+	newSelfUpdater func(doupselfupdate.Options) selfUpdater
+	executable     func() (string, error)
+	probe          func(ctx context.Context, exe string, args []string) error
+	handOver       func(exe string, args []string) error
+	planUpgrade    func(context.Context, doupcore.UpgradeOptions) (upgradePlan, error)
 }
 
 // newApp is doup writing to stdout & stderr, with environ (`KEY=value` pairs) in place of the process env.
@@ -67,6 +86,14 @@ func newApp(stdout, stderr io.Writer, environ []string) *app {
 		runRemove:     doupcore.Remove,
 		runCacheRead:  doupcore.ReadCaches,
 		runCacheClear: doupcore.ClearCaches,
+
+		stdin:          os.Stdin,
+		terminal:       stdinAndStderrAreTerminals,
+		newSelfUpdater: newSelfUpdater,
+		executable:     doupselfupdate.Executable,
+		probe:          probe,
+		handOver:       handOver,
+		planUpgrade:    planUpgrade,
 	}
 }
 
@@ -82,18 +109,23 @@ func (a *app) command() *cobra.Command {
 	flags.CountVarP(&a.verbose, "verbose", "v", "log more: -v info, -vv debug, -vvv trace (default: warnings & errors)")
 	flags.CountVarP(&a.quiet, "quiet", "q", "log less: -q errors only & no progress, -qq nothing")
 	flags.StringVar(&a.logFormat, "log-format", "human", "the format of logs on stderr: human or json")
-	root.AddCommand(a.updateCommand(), a.lockCommand(), a.addCommand(), a.removeCommand(), a.cacheCommand())
+	root.AddCommand(a.updateCommand(), a.lockCommand(), a.addCommand(), a.removeCommand(), a.cacheCommand(),
+		a.selfUpdateCommand())
 	return root
 }
 
-// execute runs doup with args & returns its exit status.
+// execute runs doup with args & returns its exit status: an exitError's code, else 1 for any other error.
 func (a *app) execute(ctx context.Context, args []string) int {
+	a.args = args
 	root := a.command()
 	root.SetArgs(args)
 	root.SetOut(a.stdout)
 	root.SetErr(a.stderr)
 	err := fang.Execute(ctx, root, fang.WithVersion(version), fang.WithErrorHandler(a.handleError))
 	a.teardown(err)
+	if exit := (*exitError)(nil); errors.As(err, &exit) {
+		return exit.code
+	}
 	if err != nil {
 		return 1
 	}
@@ -155,8 +187,12 @@ func (a *app) teardown(err error) {
 	}
 }
 
-// handleError shows the error a command failed with, masking every secret doup knows of.
+// handleError shows the error a command failed with, masking every secret doup knows of. An exitError isn't shown, as
+// the doup handed over to already showed its own.
 func (a *app) handleError(_ io.Writer, styles fang.Styles, err error) {
+	if exit := (*exitError)(nil); errors.As(err, &exit) {
+		return
+	}
 	err = errors.New(a.secrets.mask(err.Error()))
 	if a.errProfile == colorprofile.NoTTY {
 		_, _ = fmt.Fprintln(a.stderr, err.Error())

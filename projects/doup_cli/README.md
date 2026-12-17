@@ -11,8 +11,8 @@ It is an executable-only project: just [`cmd/`](cmd/), as nothing imports a CLI,
 > after its project, because `doup` is the command people type. `task build:doup_cli` writes `bin/doup-<os>-<arch>`
 > (`.exe` on Windows).
 
-It has five commands: `doup update`, `doup lock`, `doup add`, `doup remove` & `doup cache`. `init` & `self-update` come
-later.
+It has six commands: `doup update`, `doup lock`, `doup add`, `doup remove`, `doup cache` & `doup self-update`. `init`
+comes later.
 
 ## `doup update`
 
@@ -347,6 +347,99 @@ A failure writes nothing to stdout. Its error names the cache & why, eg: `failed
 remove …: permission denied`, & a cache that failed to clear may hold the files it hadn't reached yet: running it again
 removes them.
 
+## `doup self-update`
+
+```sh
+doup self-update [--yes] [--latest] [--dir DIR]
+```
+
+Updates doup to its latest release, then upgrades the plugins of the repo config found at, or above, the current dir (or
+`DIR`). The plugins are upgraded whether or not doup was updated. It takes no arguments.
+
+| Flag          | What it does                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| `--yes`, `-y` | Answers yes to every question, so nothing is asked. Needed when stdin or stderr isn't a terminal. |
+| `--latest`    | Raises each plugin range that doesn't reach its image's newest release to a caret range on it.    |
+| `--dir DIR`   | Looks for the repo config in `DIR` & its parents, up to the repo's root.                          |
+
+**Updating doup**, through [`doup_selfupdate`](../doup_selfupdate/):
+
+- The latest release is the one GitHub marks as the latest of `brad-jones/doup-openspec`, never a draft or pre-release.
+  GitHub's API is used anonymously, or with `GITHUB_TOKEN` (else `GH_TOKEN`) when set, to lift its rate limit (60
+  requests an hour per IP anonymously; a self-update makes two or three). The token is only ever sent to GitHub's API, &
+  is masked in every log, report & error.
+- Only a release newer than this doup is installed. A development build (`0.0.0-dev`, or a version that isn't semver) is
+  never replaced, & a release with no archive for this platform is reported, with its page's URL, & skipped.
+- doup first checks it can write to its executable's dir (through a symlink, the file linked to), before downloading
+  anything, failing with the release page to download it from by hand when it can't. An executable that looks installed
+  by a package manager (`go install`, Homebrew, Nix, Scoop, mise, aqua or pixi) is warned about, as that manager won't
+  know it changed.
+- **Verifying**: the archive must match GitHub's `sha256` digest of it, & its build provenance is always verified with
+  sigstore-go: an attestation from GitHub of that exact archive, a SLSA provenance signed for a GitHub Actions workflow
+  of doup's repo & recorded in Sigstore's public transparency log
+  ([ADR-0038](../../docs/decisions/0038-verify-self-updates-against-their-build-provenance-natively-with-sigstore-go.md)).
+  Anything that fails is never unpacked or run, & there's no way to skip it. Nothing is kept between runs.
+- **Replacing**: the new executable is written beside the old, run with `--version` to prove it's the release's version,
+  & only then swapped in atomically (on Windows the old one is moved aside to a `.doup-old-` file, which the next
+  self-update deletes), so a failure or Ctrl+C at any point leaves the old doup working
+  ([ADR-0039](../../docs/decisions/0039-self-update-replaces-doup-in-place-then-hands-over-to-the-new-doup-with-continue.md)).
+- **Handing over**: once replaced, the new doup is run with the same arguments plus a hidden `--continue`, which skips
+  updating doup & only upgrades the plugins, so they're upgraded with the new release's logic. On Linux & macOS it
+  replaces this process (`exec`); on Windows it runs as a child with the same streams, & its exit status is doup's.
+  First, doup checks the new doup accepts that, by running it with the same arguments plus `--continue --help`. When it
+  can't be started or exits non-zero, doup fails saying it was updated but the plugins weren't upgraded, & to run `doup
+  self-update` again. Every release from this one on accepts `--continue`.
+
+**Upgrading the plugins**, through `doup_core`'s `PlanUpgrade`: every image plugin of the repo config, the platform's
+included, is re-resolved as `doup lock --upgrade` does, the config read as written (env overrides ignored). A range that
+doesn't reach its image's newest release is reported, & with `--latest` raised to a caret range on it in `doup.yaml`
+(eg: `go@^0.1` becomes `go@^0.2.0`), its old entry removed from `doup.lock`. Without `--latest`, a range that matches no
+tag fails, naming the newer release & `--latest`. Pinned digests, exact tags & scripts are left as they are. No repo
+config is nothing to upgrade, which isn't an error.
+
+**Questions**: unless `--yes` is given, doup asks on stderr & reads the answer from stdin, before replacing itself
+(`Update doup 0.1.2 to 0.2.0 at <path>? [Y/n]`, defaulting to no for a package managed install) & before writing
+`doup.yaml` or `doup.lock`, after showing what would change (the plugins as the report shows them, & `would write
+<path>`). A yes writes exactly what was shown, as the upgrade is planned once & then applied. When nothing would be
+written, it doesn't ask. `y` or `yes` is yes & `n` or `no` is no, in any case, an empty answer is the default, any other
+asks again, & the end of stdin is no. Without `--yes`, & without a terminal on both stdin & stderr, it fails with a
+usage error naming `--yes` before contacting anything. Questions, & the package manager warning before the update
+question, are shown whatever the log level.
+
+**Progress** lines on stderr say when it checks for a newer doup, downloads an archive (naming it & its size in MB),
+verifies it & checks the plugins, hidden with `-q` like every progress line.
+
+### Self-update report
+
+stdout has a line about doup, unless under `--continue`: `updated` (from its old to its new version at its path), `up to
+date`, `kept` (when the answer was no), `dev build` or `no archive`. Then each upgraded plugin as `doup lock` reports
+it, with the tag it was upgraded from, a `use … → …` line under a raised range, & a `… is outside …, --latest upgrades
+to it` line under a newer release outside its range, then the removed entries, & last `wrote <path>` or `<path> is up to
+date` for `doup.yaml` & `doup.lock`. Declining to write them says `left the plugins as they were`, & no repo config says
+`no repo config at or above <dir>, so no plugins to upgrade`.
+
+```text
+  updated     doup 0.1.2 → 0.2.0 at /home/me/.local/bin/doup
+  upgraded    go  ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.2.0@sha256:… (from 0.1.3)
+                  use go@^0.1 → go@^0.2.0
+  removed         ghcr.io/brad-jones/doup-openspec/ecosystem-go@^0.1
+wrote /repo/doup.yaml
+wrote /repo/doup.lock
+```
+
+The first line is written by the doup that updated itself, the rest by the new doup it handed over to.
+
+### Self-update exit statuses
+
+| Status | When                                                                                                                                                                                                                                               |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`    | It finished, whatever was updated, kept or declined, including with no repo config.                                                                                                                                                                |
+| `1`    | Finding the release (eg: GitHub's rate limit, saying to set `GITHUB_TOKEN`), a dir that isn't writable, a corrupt or unverifiable archive, a new executable that doesn't work, a failed hand over, upgrading the plugins, Ctrl+C or a usage error. |
+| other  | After a hand over on Windows, the new doup's exit status.                                                                                                                                                                                          |
+
+A failure shows its whole chain of causes on stderr. Ctrl+C stops every request, & leaves doup as it was unless it was
+already replaced, & `doup.yaml` & `doup.lock` as they were.
+
 ## Logging
 
 Per [ADR-0031](../../docs/decisions/0031-log-with-slog-and-trace-with-opentelemetry-over-otlp-http-or-grpc.md), every
@@ -395,20 +488,23 @@ changes its exit status.
 
 ## Layout
 
-| File                                   | Holds                                                                       |
-| -------------------------------------- | --------------------------------------------------------------------------- |
-| [`cmd/main.go`](cmd/main.go)           | `version` (set by ldflags), signal handling & the exit status.              |
-| [`cmd/root.go`](cmd/root.go)           | The root command & its global flags, & setting up & tearing down telemetry. |
-| [`cmd/logging.go`](cmd/logging.go)     | Levels, `DOUP_LOG`, the human & JSON handlers & the locked stderr writer.   |
-| [`cmd/redact.go`](cmd/redact.go)       | The redacting slog handler & the known secrets.                             |
-| [`cmd/telemetry.go`](cmd/telemetry.go) | Detecting OTLP config, choosing exporters & the providers.                  |
-| [`cmd/update.go`](cmd/update.go)       | `doup update`: flags, loading the bot config, running, the exit status.     |
-| [`cmd/lock.go`](cmd/lock.go)           | `doup lock`: flags & names, running, the lock report.                       |
-| [`cmd/add.go`](cmd/add.go)             | `doup add`: flags & plugins, running, the add report.                       |
-| [`cmd/remove.go`](cmd/remove.go)       | `doup remove`: flags & plugins, running, the remove report.                 |
-| [`cmd/cache.go`](cmd/cache.go)         | `doup cache`: `info` & `clear`, their arguments, sizes & reports.           |
-| [`cmd/progress.go`](cmd/progress.go)   | Progress lines from `doup_core`'s events.                                   |
-| [`cmd/report.go`](cmd/report.go)       | The report.                                                                 |
+| File                                       | Holds                                                                                     |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| [`cmd/main.go`](cmd/main.go)               | `version` (set by ldflags), signal handling & the exit status.                            |
+| [`cmd/root.go`](cmd/root.go)               | The root command & its global flags, & setting up & tearing down telemetry.               |
+| [`cmd/logging.go`](cmd/logging.go)         | Levels, `DOUP_LOG`, the human & JSON handlers & the locked stderr writer.                 |
+| [`cmd/redact.go`](cmd/redact.go)           | The redacting slog handler & the known secrets.                                           |
+| [`cmd/telemetry.go`](cmd/telemetry.go)     | Detecting OTLP config, choosing exporters & the providers.                                |
+| [`cmd/update.go`](cmd/update.go)           | `doup update`: flags, loading the bot config, running, the exit status.                   |
+| [`cmd/lock.go`](cmd/lock.go)               | `doup lock`: flags & names, running, the lock report.                                     |
+| [`cmd/add.go`](cmd/add.go)                 | `doup add`: flags & plugins, running, the add report.                                     |
+| [`cmd/remove.go`](cmd/remove.go)           | `doup remove`: flags & plugins, running, the remove report.                               |
+| [`cmd/cache.go`](cmd/cache.go)             | `doup cache`: `info` & `clear`, their arguments, sizes & reports.                         |
+| [`cmd/self_update.go`](cmd/self_update.go) | `doup self-update`: flags, updating doup, upgrading the plugins, the report.              |
+| [`cmd/prompt.go`](cmd/prompt.go)           | Asking yes or no questions on stderr, answered on stdin.                                  |
+| [`cmd/handover.go`](cmd/handover.go)       | Checking the new doup accepts the hand over, & `handover_{unix,windows}.go` handing over. |
+| [`cmd/progress.go`](cmd/progress.go)       | Progress lines from `doup_core`'s events.                                                 |
+| [`cmd/report.go`](cmd/report.go)           | The report.                                                                               |
 
 ## Building & testing
 
@@ -417,18 +513,21 @@ task build:doup_cli                 # bin/doup-<os>-<arch>, for linux, darwin & 
 VERSION=1.2.3 task build:doup_cli   # doup's version, also the tag of the proxy image it runs (default 0.0.0-dev)
 task test:unit                      # cmd/: flags, levels, redaction, telemetry, progress & report, with a fake pipeline
 task test:integration               # tests/: builds doup & runs `doup lock`, `doup add` & `doup remove` against ghcr.io,
-                                    # & `doup cache` without a container runtime
+                                    # `doup cache` without a container runtime, & `doup self-update` against GitHub
 ```
 
-The unit tests need no Docker, git or network: the pipeline, locking, adding, removing & the caches are swapped for
-fakes, & telemetry is exported to in-process OTLP collectors over HTTP & gRPC.
+The unit tests need no Docker, git or network: the pipeline, locking, adding, removing, the caches & everything
+self-update reaches (GitHub, installing, the hand over, upgrading the plugins & the terminal) are swapped for fakes, &
+telemetry is exported to in-process OTLP collectors over HTTP & gRPC.
 
 The [`tests/`](tests/) module builds `doup` & drives it as a subprocess. `doup lock`, `doup add` & `doup remove` need
 only the network, not Docker or a token, so they are tested end to end there: against the official plugin images on
 ghcr.io, reached anonymously with an empty docker config. Its assertions never name an exact release, so a new release
 doesn't break them. `doup cache` is tested there too, in a dir without any config & with no container runtime reachable.
-The tests are skipped by `go test -short`. `doup update` is checked end to end by `task run:update` instead, as it needs
-Docker, GitHub & a token.
+`doup self-update` is tested there too, sending `GITHUB_TOKEN` when it's set: without `--yes` & a terminal, with the
+development build in a repo, & replacing an old build of doup in a temp dir with the latest release. The tests are
+skipped by `go test -short`. `doup update` is checked end to end by `task run:update` instead, as it needs Docker,
+GitHub & a token.
 
 ### Running it against this repo
 
