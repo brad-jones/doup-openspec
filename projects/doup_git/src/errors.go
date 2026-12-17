@@ -93,7 +93,7 @@ func (e *StaleLeaseError) Error() string {
 	return fmt.Sprintf("remote branch %q changed since it was last seen, so it was left alone", e.Branch)
 }
 
-// NotARepoError is returned by DiscoverLocal for a dir that is not inside a git working tree.
+// NotARepoError is returned by DiscoverLocal & ListFiles for a dir that is not inside a git working tree.
 type NotARepoError struct {
 	Path string
 }

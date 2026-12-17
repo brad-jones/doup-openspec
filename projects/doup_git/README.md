@@ -79,6 +79,12 @@ It works from a subdir or a linked worktree, fails with a `NotARepoError` outsid
 and with a `NoOriginError` when there's no `origin` remote. A relative local-path origin (eg: `../origin.git`) is made
 absolute against the root, so it can be cloned from anywhere.
 
+`ListFiles(ctx, root)` lists the files of a checked out repo the way git sees them, like `git ls-files --cached --others
+--exclude-standard`: tracked files, & untracked files that no `.gitignore`, `.git/info/exclude` or global excludes file
+ignores. Only regular files that exist are listed, so a tracked file deleted from the working tree, a symlink or a
+submodule isn't, & nothing under `.git` is. Paths are relative to `root`, use `/`, are sorted & listed once (even with
+merge conflicts). It changes nothing, & fails with a `NotARepoError` outside a working tree.
+
 `Clone` checks its options before running git: the URL must be one git accepts, `Depth` must not be negative (0 clones
 every commit), `Auth` must suit the URL's transport & `Destination` must not exist or be an empty dir. A relative
 `Destination` is made absolute, so the clone keeps working if the process changes dir.
@@ -246,7 +252,7 @@ No error message ever contains a password, token or key.
 | `*AuthenticationFailedError`, `*RepositoryNotFoundError`, `*RemoteUnreachableError` | Reaching `origin` failed.                                    |
 | `*BranchNotFoundError`, `*NoDefaultBranchError`                                     | `origin` has no such branch, or its `HEAD` isn't a branch.   |
 | `*StaleLeaseError`, `*PushRejectedError`, `*DeleteDefaultBranchError`               | A push or delete that was refused.                           |
-| `*NotARepoError`, `*NoOriginError`                                                  | `DiscoverLocal` found no usable repo.                        |
+| `*NotARepoError`, `*NoOriginError`                                                  | `DiscoverLocal` or `ListFiles` found no usable repo.         |
 | `*InvalidCommitError`                                                               | A commit object that couldn't be parsed.                     |
 | `*CommandError`                                                                     | Anything else git failed at.                                 |
 

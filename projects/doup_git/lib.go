@@ -65,6 +65,12 @@ func DiscoverLocal(ctx context.Context, dir string) (*LocalRepo, error) {
 	return src.DiscoverLocal(ctx, dir)
 }
 
+// ListFiles lists the regular files of the working tree at root that git sees: tracked, & untracked but not ignored.
+// Paths are relative to root, use `/` & are sorted. Fails with a NotARepoError outside a working tree.
+func ListFiles(ctx context.Context, root string) ([]string, error) {
+	return src.ListFiles(ctx, root)
+}
+
 // DefaultIdentity is `doup[bot] <doup[bot]@users.noreply.github.com>`, the identity every clone commits as.
 func DefaultIdentity() Identity {
 	return src.DefaultIdentity()
