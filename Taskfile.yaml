@@ -225,6 +225,12 @@ tasks:
         --tag ghcr.io/brad-jones/doup-openspec/ecosystem-go:{{.VERSION}}
         projects/doup_ecosystem_go/bin
 
+  build:doup_plugins:
+    desc: Build the local OCI image of every official plugin.
+    deps:
+      - build:doup_platform_github:image
+      - build:doup_ecosystem_go:image
+
   build:doup_cli:
     desc: Cross compile the doup CLI for every supported platform, into projects/doup_cli/bin/doup-<os>-<arch>.
     summary: |
@@ -233,7 +239,7 @@ tasks:
     deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy, version:stamp]
     vars:
       VERSION: '{{.VERSION | default "0.0.0-dev"}}'
-    sources:
+    sources: &doup_cli_sources
       - .task/version
       - projects/doup_cli/cmd/**/*.go
       - projects/*/lib.go
@@ -250,6 +256,24 @@ tasks:
           go build -trimpath -ldflags "-X main.version={{.VERSION}}"
           -o projects/doup_cli/bin/doup-{{.ITEM}}{{if hasPrefix "windows" .ITEM}}.exe{{end}}
           ./projects/doup_cli/cmd
+
+  build:doup_cli:host:
+    desc: Compile the doup CLI for the host platform only, into projects/doup_cli/bin/doup-<os>-<arch>.
+    summary: |
+      A faster build:doup_cli for local use, as scripts/doup does. It has its own fingerprint, so it never makes
+      build:doup_cli think the other platforms are built.
+    deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy, version:stamp]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    sources: *doup_cli_sources
+    generates:
+      - projects/doup_cli/bin/doup-{{OS}}-{{ARCH}}{{exeExt}}
+    cmds:
+      - >-
+        CGO_ENABLED=0
+        go build -trimpath -ldflags "-X main.version={{.VERSION}}"
+        -o projects/doup_cli/bin/doup-{{OS}}-{{ARCH}}{{exeExt}}
+        ./projects/doup_cli/cmd
 
   package:
     desc: Package the built doup & doup_bindgen binaries into the release archives, in dist/.
@@ -315,11 +339,6 @@ tasks:
       Really opens, updates & closes pull requests on brad-jones/doup-openspec, unless given `-- --dry-run`.
       Anything after `--` is passed to `doup update`. Needs a Docker daemon, & GITHUB_TOKEN or `gh`.
       The repo's doup.yaml names the official plugins; the env overrides below point them at the local 0.0.0-dev images.
-    deps:
-      - build:doup_cli
-      - build:doup_proxy:image
-      - build:doup_platform_github:image
-      - build:doup_ecosystem_go:image
     env:
       GITHUB_TOKEN:
         sh: echo "${GITHUB_TOKEN:-$(gh auth token -u brad-jones)}"
@@ -333,7 +352,7 @@ tasks:
       DOUP_REPO_PLATFORM__USE: github:0.0.0-dev
       DOUP_REPO_ECOSYSTEMS__0__USE: go:0.0.0-dev
     cmds:
-      - projects/doup_cli/bin/doup-{{OS}}-{{ARCH}}{{exeExt}} update --local --allow-unlocked {{.CLI_ARGS}}
+      - doup update --local --allow-unlocked {{.CLI_ARGS}}
 
   build:doup_bindgen:
     desc: Cross compile the doup_bindgen executable for every supported platform, into projects/doup_bindgen/bin/.
@@ -522,9 +541,7 @@ tasks:
       # doup_sandbox's end to end test runs the proxy's image, which needs a docker daemon to build & run.
       - task: build:doup_proxy:image
         if: '[ "$DOUP_TEST_DOCKER" != "false" ] && docker info >/dev/null 2>&1'
-      # doup_platform_github's image test runs the plugin's image through doup_host.
-      - task: build:doup_platform_github:image
-        if: '[ "$DOUP_TEST_DOCKER" != "false" ] && docker info >/dev/null 2>&1'
-      - task: build:doup_ecosystem_go:image
+      # The plugins' image tests run each plugin's image through doup_host.
+      - task: build:doup_plugins
         if: '[ "$DOUP_TEST_DOCKER" != "false" ] && docker info >/dev/null 2>&1'
       - bun scripts/go-workspace.ts test --kind integration
