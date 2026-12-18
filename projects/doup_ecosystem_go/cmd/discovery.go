@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"go/version"
 	"io/fs"
@@ -91,7 +92,15 @@ func discover(ctx context.Context, root fs.FS, proxy string) (*index, error) {
 		}
 		if f.mod != nil {
 			sumPath := path.Join(path.Dir(name), "go.sum")
-			if sum, err := fs.ReadFile(root, sumPath); err == nil {
+			info, err := fs.Lstat(root, sumPath)
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return sdk.NewError(sdk.ErrIo, "checking "+sumPath, err)
+			}
+			if err == nil && info.Mode().IsRegular() {
+				sum, err := fs.ReadFile(root, sumPath)
+				if err != nil {
+					return sdk.NewError(sdk.ErrIo, "reading "+sumPath, err)
+				}
 				f.sumPath, f.sums = sumPath, parseSums(sum)
 			}
 		}
