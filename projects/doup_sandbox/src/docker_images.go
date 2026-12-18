@@ -5,22 +5,24 @@ import (
 	"errors"
 
 	dockerconfig "github.com/docker/go-sdk/config"
-	"github.com/moby/moby/client"
 )
 
-// ensureImage pulls image unless the daemon already has it, by tag or digest as given. Concurrent pulls of the same
-// image are shared, & carry on (until the strategy is closed) when a caller gives up waiting.
+// ensureImage pulls image unless the daemon already has it, by tag or digest as given. Concurrent requests for the same
+// image share one inspection & pull, which carry on (until the strategy is closed) when a caller gives up waiting.
 func (s *dockerStrategy) ensureImage(ctx context.Context, image string) error {
-	if _, err := s.client.ImageInspect(ctx, image); err == nil {
-		return nil
-	} else if !isNotFound(err) {
-		return &ImagePullError{Image: image, Err: err}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-	pulled := s.pulls.DoChan(image, func() (any, error) {
+	shared := s.pulls.DoChan(image, func() (any, error) {
+		if _, err := s.client.ImageInspect(s.ctx, image); err == nil {
+			return nil, nil
+		} else if !isNotFound(err) {
+			return nil, &ImagePullError{Image: image, Err: &inspectError{err}}
+		}
 		return nil, s.pull(s.ctx, image)
 	})
 	select {
-	case result := <-pulled:
+	case result := <-shared:
 		return result.Err
 	case <-ctx.Done():
 		return ctx.Err()
@@ -37,18 +39,6 @@ func (s *dockerStrategy) localImage(ctx context.Context, ref string) (string, bo
 		return "", false, err
 	}
 	return inspected.ID, true, nil
-}
-
-func (s *dockerStrategy) pull(ctx context.Context, image string) error {
-	response, err := s.client.ImagePull(ctx, image, client.ImagePullOptions{RegistryAuth: s.registryAuth(ctx, image)})
-	if err != nil {
-		return &ImagePullError{Image: image, Err: err}
-	}
-	defer func() { _ = response.Close() }()
-	if err := response.Wait(ctx); err != nil {
-		return &ImagePullError{Image: image, Err: err}
-	}
-	return nil
 }
 
 // registryAuth is the encoded credentials for image's registry, as the docker CLI would use them

@@ -1,9 +1,12 @@
 package src
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
+
+	cerrdefs "github.com/containerd/errdefs"
 )
 
 // ErrClosed is returned by a Runtime, Sandbox or Process that has been closed, & by waiting on a process that was
@@ -51,6 +54,41 @@ func (e *ImagePullError) Error() string {
 }
 
 func (e *ImagePullError) Unwrap() error { return e.Err }
+
+var (
+	errInspectionFailed = errors.New("image inspection failed")
+	errPullNotFound     = errors.New("not found")
+	errPullDenied       = errors.New("access denied")
+	errPullFailed       = errors.New("registry request failed")
+)
+
+// inspectError marks a failure to find out whether the runtime has an image, which isn't a pull's failure.
+type inspectError struct{ err error }
+
+func (e *inspectError) Error() string { return e.err.Error() }
+func (e *inspectError) Unwrap() error { return e.err }
+
+// SafeCause is why the image couldn't be pulled, with nothing from the runtime's own diagnostics, which may hold
+// credentials: cancellation & deadlines are preserved, anything else is classified as not found, access denied, an
+// inspection failure, a missing local image or a failed registry request.
+func (e *ImagePullError) SafeCause() error {
+	switch {
+	case errors.Is(e.Err, errLocalImageMissing):
+		return errLocalImageMissing
+	case errors.Is(e.Err, context.Canceled):
+		return context.Canceled
+	case errors.Is(e.Err, context.DeadlineExceeded):
+		return context.DeadlineExceeded
+	case errors.As(e.Err, new(*inspectError)):
+		return errInspectionFailed
+	case cerrdefs.IsNotFound(e.Err):
+		return errPullNotFound
+	case cerrdefs.IsUnauthorized(e.Err) || cerrdefs.IsPermissionDenied(e.Err):
+		return errPullDenied
+	default:
+		return errPullFailed
+	}
+}
 
 // InvalidSpecError is returned when a description can't be run as is. Nothing is pulled or created.
 type InvalidSpecError struct {

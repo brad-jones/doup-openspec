@@ -29,6 +29,10 @@ type DockerOptions struct {
 	// nil.
 	Logger *slog.Logger
 
+	// PullProgress is told how each image pull is going, one call at a time for a pull, though pulls of different
+	// images may report at once. Nothing is reported for an image already present. Ignored when nil.
+	PullProgress func(PullEvent)
+
 	// Reaper configures the crash safety net, see ReaperOptions.
 	Reaper ReaperOptions
 }
@@ -43,9 +47,10 @@ type dockerStrategy struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	pulls      singleflight.Group
-	reaper     reaper
-	reaperOpts ReaperOptions
+	pulls        singleflight.Group
+	pullProgress func(PullEvent)
+	reaper       reaper
+	reaperOpts   ReaperOptions
 }
 
 // OpenDocker opens a runtime backed by the Docker daemon, found the way the docker CLI finds it (`DOCKER_HOST`,
@@ -86,12 +91,13 @@ func newDockerStrategy(ctx context.Context, cli *client.Client, options DockerOp
 	}
 	strategyCtx, cancel := context.WithCancel(context.Background())
 	return &dockerStrategy{
-		client:     cli,
-		logger:     logger,
-		sess:       randomHex(8),
-		ctx:        strategyCtx,
-		cancel:     cancel,
-		reaperOpts: options.Reaper,
+		client:       cli,
+		logger:       logger,
+		sess:         randomHex(8),
+		ctx:          strategyCtx,
+		cancel:       cancel,
+		pullProgress: options.PullProgress,
+		reaperOpts:   options.Reaper,
 	}, nil
 }
 

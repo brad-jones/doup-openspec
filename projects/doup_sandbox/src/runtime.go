@@ -129,7 +129,7 @@ func (r *Runtime) ensureImage(ctx context.Context, image string) (err error) {
 	}
 	_, ok, err := r.strategy.localImage(ctx, image)
 	if err != nil {
-		return &ImagePullError{Image: image, Err: err}
+		return &ImagePullError{Image: image, Err: &inspectError{err}}
 	}
 	if !ok {
 		return &ImagePullError{Image: image, Err: errLocalImageMissing}

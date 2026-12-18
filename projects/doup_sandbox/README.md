@@ -112,6 +112,18 @@ Images are pulled once, even when many calls want the same image at once. Creden
 the docker CLI's (`auths`, `credsStore` & `credHelpers`, ie: `docker login` & credential helpers), a registry without
 any is pulled from anonymously.
 
+**Pull progress.** `DockerOptions.PullProgress` is a listener told how each pull is going, with `PullEvent`s:
+`PullStarted`, then for each downloaded part (numbered within its pull in `Part`) `PullProgress` with the bytes `Done`
+of `Total` (0 while unknown) & one `PullPartDone`, then `PullEnded` with the pull's `Err` when it failed. Every
+`PullStarted` gets one `PullEnded`, even when the request is refused. Parts the daemon already had are not reported, nor
+is an image already present or a local image ID. The listener is called one event at a time for a pull, but pulls of
+different images (eg: a plugin's & a tool's) may report at once, so it must be safe for that. A caller giving up on a
+pull doesn't stop it, as others may wait on it: it is reported until it ends. Without a listener pulls behave the same.
+
+A failed pull's `*ImagePullError` keeps the daemon's own error for callers of the runtime, which may hold credentials.
+Its `SafeCause()` is a replacement with none of that text, fit to show or report: cancellation & deadlines as they are,
+"not found", "access denied", "registry request failed", "image inspection failed" or a missing local image.
+
 **Local images.** `Runtime.LocalImage(ctx, ref)` gives the local identity of the image the runtime has for `ref`, eg:
 one built with `docker build` & never pushed: a content digest (`sha256:` & 64 hex chars, the Docker strategy's image
 ID), with `ok` false when the runtime doesn't have it. It never pulls. A `Spec`'s `Image` may be such an ID
@@ -230,14 +242,15 @@ outside `src/` changes when it lands.
 
 ## Dependencies
 
-| Module                                                                                    | For                                                               |
-| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| [`github.com/moby/moby/client`](https://pkg.go.dev/github.com/moby/moby/client)           | The Docker Engine API (`github.com/docker/docker` is deprecated). |
-| [`github.com/moby/moby/api`](https://pkg.go.dev/github.com/moby/moby/api)                 | Its types, & `stdcopy` to split stdout from stderr.               |
-| [`github.com/docker/go-sdk/context`](https://pkg.go.dev/github.com/docker/go-sdk/context) | Docker CLI contexts, which moby's client doesn't read.            |
-| [`github.com/docker/go-sdk/config`](https://pkg.go.dev/github.com/docker/go-sdk/config)   | Registry credentials, credential helpers included.                |
-| [`golang.org/x/sync/singleflight`](https://pkg.go.dev/golang.org/x/sync/singleflight)     | Sharing concurrent pulls of an image.                             |
-| [`go.opentelemetry.io/otel`](https://pkg.go.dev/go.opentelemetry.io/otel)                 | Spans (the API only, nothing is exported from here).              |
+| Module                                                                                                      | For                                                               |
+| ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| [`github.com/moby/moby/client`](https://pkg.go.dev/github.com/moby/moby/client)                             | The Docker Engine API (`github.com/docker/docker` is deprecated). |
+| [`github.com/moby/moby/api`](https://pkg.go.dev/github.com/moby/moby/api)                                   | Its types, & `stdcopy` to split stdout from stderr.               |
+| [`github.com/docker/go-sdk/context`](https://pkg.go.dev/github.com/docker/go-sdk/context)                   | Docker CLI contexts, which moby's client doesn't read.            |
+| [`github.com/docker/go-sdk/config`](https://pkg.go.dev/github.com/docker/go-sdk/config)                     | Registry credentials, credential helpers included.                |
+| [`github.com/containerd/errdefs/pkg/errhttp`](https://pkg.go.dev/github.com/containerd/errdefs/pkg/errhttp) | Classifying the status codes a pull's stream reports.             |
+| [`golang.org/x/sync/singleflight`](https://pkg.go.dev/golang.org/x/sync/singleflight)                       | Sharing concurrent pulls of an image.                             |
+| [`go.opentelemetry.io/otel`](https://pkg.go.dev/go.opentelemetry.io/otel)                                   | Spans (the API only, nothing is exported from here).              |
 
 The moby client is `v0.x` & the go-sdk modules are alphas, so breaking changes are possible on upgrades: they're pinned
 & only this module needs to change with them.

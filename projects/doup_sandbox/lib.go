@@ -20,6 +20,12 @@ const (
 	// DefaultReaperImage is the Ryuk image run as the Docker strategy's reaper.
 	DefaultReaperImage = src.DefaultReaperImage
 
+	// PullStarted, PullProgress, PullPartDone & PullEnded are the kinds of PullEvent.
+	PullStarted  = src.PullStarted
+	PullProgress = src.PullProgress
+	PullPartDone = src.PullPartDone
+	PullEnded    = src.PullEnded
+
 	Stdout = src.Stdout
 	Stderr = src.Stderr
 )
@@ -35,6 +41,8 @@ var (
 type (
 	Runtime       = src.Runtime
 	DockerOptions = src.DockerOptions
+	PullEvent     = src.PullEvent
+	PullEventKind = src.PullEventKind
 	ReaperOptions = src.ReaperOptions
 	PruneReport   = src.PruneReport
 
