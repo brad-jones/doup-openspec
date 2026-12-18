@@ -38,6 +38,7 @@
   }
 
   $installDir = if ($env:DOUP_INSTALL_DIR) { $env:DOUP_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\doup' }
+  $installDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($installDir)
   $archive = "doup-windows-$arch.zip"
   $tmp = Join-Path ([IO.Path]::GetTempPath()) "doup-install-$([guid]::NewGuid().ToString('N'))"
   New-Item -ItemType Directory -Path $tmp | Out-Null
@@ -65,14 +66,19 @@
     if ($expected -ne $actual) { Fail "checksum mismatch for ${archive}: expected $expected, got $actual" }
     Write-Host 'Checksum verified'
 
+    # Native commands writing to stderr would stop the script, so gh runs with errors relaxed & its exit codes checked.
     $verified = $false
     if (Get-Command gh -ErrorAction SilentlyContinue) {
+      $ErrorActionPreference = 'Continue'
       & gh auth status *> $null
-      if ($LASTEXITCODE -eq 0) {
+      $loggedIn = $LASTEXITCODE -eq 0
+      if ($loggedIn) {
         & gh attestation verify (Join-Path $tmp $archive) --repo $repo *> $null
-        if ($LASTEXITCODE -ne 0) { Fail "the build provenance of $archive could not be verified" }
-        $verified = $true
+        $attested = $LASTEXITCODE -eq 0
       }
+      $ErrorActionPreference = 'Stop'
+      if ($loggedIn -and -not $attested) { Fail "the build provenance of $archive could not be verified" }
+      $verified = $loggedIn
     }
     if ($verified) {
       Write-Host 'Build provenance verified'
@@ -85,10 +91,19 @@
     $target = Join-Path $installDir 'doup.exe'
     $old = "$target.old"
 
-    # A running doup.exe can be renamed but not overwritten, so it is moved aside & removed once it isn't in use.
-    Remove-Item -Force -ErrorAction SilentlyContinue $old
+    # Stage the whole replacement first. A running doup.exe can be renamed but not overwritten, so the old one is moved
+    # aside, & put back if the new one can't be moved into place, & removed once it isn't in use.
+    $staged = "$target.new"
+    Remove-Item -Force -ErrorAction SilentlyContinue $old, $staged
+    Copy-Item -Force (Join-Path $tmp 'out\doup.exe') $staged
     if (Test-Path $target) { Move-Item -Force $target $old }
-    Copy-Item -Force (Join-Path $tmp 'out\doup.exe') $target
+    try {
+      Move-Item -Force $staged $target
+    } catch {
+      if (Test-Path $old) { Move-Item -Force $old $target }
+      Remove-Item -Force -ErrorAction SilentlyContinue $staged
+      throw
+    }
     Remove-Item -Force -ErrorAction SilentlyContinue $old
 
     $version = & $target --version 2>$null
