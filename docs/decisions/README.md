@@ -57,6 +57,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0040](0040-ask-interactive-questions-with-huh.md)                                                                 | Ask interactive questions with huh                                                                                                  | accepted               |
 | [0041](0041-respect-origin-cache-policy-by-default.md)                                                             | Respect origin cache policy by default                                                                                              | accepted               |
 | [0042](0042-report-slow-work-as-generic-task-events.md)                                                            | Report slow work as generic task events                                                                                             | accepted               |
+| [0043](0043-draw-progress-live-in-a-terminal-and-as-log-records-elsewhere.md)                                      | Draw progress live in a terminal & as log records elsewhere                                                                         | accepted               |
 
 ## Open Questions
 

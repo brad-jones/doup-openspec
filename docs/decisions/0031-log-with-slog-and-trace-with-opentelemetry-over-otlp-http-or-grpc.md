@@ -147,3 +147,5 @@ Supersedes [ADR-0011](0011-log-with-slog-and-trace-with-opentelemetry.md).
 - The cobra guide this builds on: <https://cobra.dev/docs/how-to-guides/context-and-tracing/>
 - The OpenTelemetry exporter env vars: <https://opentelemetry.io/docs/specs/otel/protocol/exporter/>
 - Decided while planning the `add-doup-cli` OpenSpec change.
+- [ADR-0043](0043-draw-progress-live-in-a-terminal-and-as-log-records-elsewhere.md) draws progress live in a terminal, &
+  timestamps human log records off a terminal.
