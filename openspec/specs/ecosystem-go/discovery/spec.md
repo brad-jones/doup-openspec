@@ -43,14 +43,21 @@ manifest, missing member, or local `use` or replacement resolving outside the ch
 
 The plugin SHALL group by full module path and source, retaining major suffixes. Registry SHALL be null for the default
 source and the normalised base URL otherwise. Each declaration SHALL retain its workspace-relative manifest path &
-declared version, with null `lockPath` & `lockedVersion`. The canonical version SHALL be the lowest declared version in
-Go's ordering, not a version inferred from checksums.
+declared version. For an occurrence in a `go.mod` whose sibling `go.sum` has a `h1:` checksum for that module version
+(of its content, or failing that of its `go.mod`), `lockPath` SHALL be that `go.sum` & `lockedVersion` the version. With
+no `go.sum` or no such entry, both SHALL be null. `go` & `toolchain` occurrences SHALL have no lock. The canonical
+version SHALL be the lowest declared version in Go's ordering, not a version inferred from checksums.
 
 #### Scenario: Different minimums
 
 - **WHEN** `a/go.mod` and `b/go.mod` require `example.org/lib/v2` at `v2.10.0` and `v2.9.0` respectively, with checksums
   also present for `v2.8.0`
 - **THEN** one dependency has two occurrences, current version `v2.9.0` & no lock fields with non-null values
+
+#### Scenario: Checksum recorded for the declared version
+
+- **WHEN** `a/go.mod` requires `example.org/lib` at `v1.2.0` & `a/go.sum` has an `h1:` line for `example.org/lib v1.2.0`
+- **THEN** that occurrence has `lockPath` `a/go.sum` & `lockedVersion` `v1.2.0`
 
 ### Requirement: Direct dependencies and tools
 

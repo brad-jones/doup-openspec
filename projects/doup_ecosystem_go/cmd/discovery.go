@@ -30,6 +30,8 @@ type manifest struct {
 	works         []*manifest
 	dependants    []*manifest
 	workspaceOnly bool
+	sums          map[string]bool
+	sumPath       string
 }
 
 type declaration struct {
@@ -87,6 +89,12 @@ func discover(ctx context.Context, root fs.FS, proxy string) (*index, error) {
 		if err != nil {
 			return err
 		}
+		if f.mod != nil {
+			sumPath := path.Join(path.Dir(name), "go.sum")
+			if sum, err := fs.ReadFile(root, sumPath); err == nil {
+				f.sumPath, f.sums = sumPath, parseSums(sum)
+			}
+		}
 		idx.files[name] = f
 		return nil
 	})
@@ -143,6 +151,18 @@ func parseManifest(name string, data []byte) (*manifest, error) {
 		f.mod, f.minimum, f.preference, f.replacements = m, m.Go, m.Toolchain, m.Replace
 	}
 	return f, nil
+}
+
+// Index every `module version` that go.sum records a hash for, whether of the module's content or only its go.mod.
+func parseSums(data []byte) map[string]bool {
+	sums := map[string]bool{}
+	for line := range strings.SplitSeq(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 3 && strings.HasPrefix(fields[2], "h1:") {
+			sums[fields[0]+" "+strings.TrimSuffix(fields[1], "/go.mod")] = true
+		}
+	}
+	return sums
 }
 
 // Only resolve against manifests reached by the physical walk, never through a symlink.
@@ -203,7 +223,12 @@ func (idx *index) collect(f *manifest, proxy string) error {
 		}
 		d.file = f
 		g.decls = append(g.decls, d)
-		g.Occurrences = append(g.Occurrences, sdk.Occurrence{ManifestPath: f.name, CurrentVersion: d.value})
+		occ := sdk.Occurrence{ManifestPath: f.name, CurrentVersion: d.value}
+		if f.sums[name+" "+d.value] && !language(name) {
+			lock, locked := f.sumPath, d.value
+			occ.LockPath, occ.LockedVersion = &lock, &locked
+		}
+		g.Occurrences = append(g.Occurrences, occ)
 	}
 	if f.minimum != nil {
 		add("go", declaration{line: f.minimum.Syntax, value: f.minimum.Version, direct: true})
@@ -306,7 +331,7 @@ func (p *plugin) find(ctx context.Context, dep sdk.Dependency) (*dependency, err
 		return nil, sdk.NewError(sdk.ErrInvalidInput, "incorrect registry", nil)
 	}
 	for i, o := range dep.Occurrences {
-		if i >= len(g.Occurrences) || o != g.Occurrences[i] {
+		if i >= len(g.Occurrences) || !reflect.DeepEqual(o, g.Occurrences[i]) {
 			return nil, sdk.NewError(sdk.ErrInvalidWorkspace, "stale declaration in "+o.ManifestPath, nil)
 		}
 	}

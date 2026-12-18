@@ -35,7 +35,8 @@ replace b => ../b
 tool x.org/tools/sub/cmd/foo
 `,
 		"b/go.mod": "module b\ntoolchain default\nrequire x.org/d v1.9.0 // indirect\n",
-		"b/go.sum": "x.org/d v1.8.0 h1:fake\n",
+		"b/go.sum": "x.org/d v1.8.0 h1:fake\nx.org/d v1.9.0/go.mod h1:fake\n",
+		"a/go.sum": "x.org/x v1.0.0 h1:fake\nx.org/d v1.9.0 h1:fake\n",
 	})
 	g := idx.groups
 	require.Len(t, g, 5)
@@ -46,8 +47,11 @@ tool x.org/tools/sub/cmd/foo
 	require.Equal(t, "v1.0.0", g["x.org/tools/sub"].CurrentVersion)
 	require.Equal(t, "v1.9.0", g["x.org/d"].CurrentVersion)
 	require.Len(t, g["x.org/d"].Occurrences, 2)
-	require.Nil(t, g["x.org/d"].Occurrences[1].LockPath)
-	require.Nil(t, g["x.org/d"].Occurrences[1].LockedVersion)
+	require.Equal(t, "b/go.sum", *g["x.org/d"].Occurrences[1].LockPath)
+	require.Equal(t, "v1.9.0", *g["x.org/d"].Occurrences[1].LockedVersion)
+	require.Nil(t, g["x.org/d"].Occurrences[0].LockPath)
+	require.Nil(t, g["x.org/d"].Occurrences[0].LockedVersion)
+	require.Nil(t, g["go"].Occurrences[0].LockPath)
 	require.Equal(t, "1.26.2", g["go"].CurrentVersion)
 	require.Equal(t, "1.27.3", g["toolchain"].CurrentVersion)
 	require.Equal(t, "go1.27.3", g["toolchain"].Occurrences[0].CurrentVersion)
