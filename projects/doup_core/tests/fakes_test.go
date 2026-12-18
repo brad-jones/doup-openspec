@@ -52,6 +52,8 @@ type world struct {
 	inspect func() (doupplugin.RemoteBranches, error)
 	// closeErr fails closing a pull request.
 	closeErr error
+	// updateErr fails updating a pull request.
+	updateErr error
 	// beforeCreate runs before a pull request is created.
 	beforeCreate func(branch string)
 
@@ -364,6 +366,9 @@ func (c *fakePlatformContainer) UpdatePr(_ context.Context, number int64, conten
 ) (doupplugin.PullRequest, error) {
 	c.w.mu.Lock()
 	defer c.w.mu.Unlock()
+	if c.w.updateErr != nil {
+		return doupplugin.PullRequest{}, c.w.updateErr
+	}
 	pr, err := c.find(number)
 	if err != nil {
 		return doupplugin.PullRequest{}, err
