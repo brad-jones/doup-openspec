@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { archiveEntries, archiveName, binaries, builtPath, platforms } from "./package";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import * as path from "node:path";
+import { archiveEntries, archiveName, binaries, builtPath, checksums, platforms } from "./package";
+import { releaseAssetNames } from "./release-artifacts";
 
 const [doup, bindgen] = binaries;
 
@@ -32,5 +36,28 @@ describe("builtPath", () => {
     expect(builtPath(bindgen, { os: "linux", arch: "arm64" })).toBe(
       "projects/doup_bindgen/bin/doup_bindgen-linux-arm64",
     );
+  });
+});
+
+describe("checksums", () => {
+  test("is sha256sum formatted & sorted by archive name", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "doup-checksums-"));
+    try {
+      await writeFile(path.join(dir, "b.tar.gz"), "b");
+      await writeFile(path.join(dir, "a.zip"), "a");
+      expect(await checksums([path.join(dir, "b.tar.gz"), path.join(dir, "a.zip")])).toBe(
+        "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb  a.zip\n" +
+          "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d  b.tar.gz\n",
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("releaseAssetNames", () => {
+  test("are the twelve archives, the checksums & the install scripts", () => {
+    expect(releaseAssetNames()).toHaveLength(15);
+    expect(releaseAssetNames().slice(-3)).toEqual(["checksums.txt", "install.sh", "install.ps1"]);
   });
 });

@@ -2,9 +2,11 @@
 import { Crust } from "@crustjs/core";
 import { help, schema } from "@crustjs/extensions";
 import { $ } from "bun";
+import { createHash } from "node:crypto";
 import { chmod, copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
+import { checksumsName, installScripts } from "./release-artifacts";
 
 const root = path.join(import.meta.dir, "..");
 
@@ -72,6 +74,17 @@ export async function packageArchive(binary: Binary, platform: Platform, outDir:
   }
 }
 
+// The sha256sum formatted lines of the archives, sorted by name.
+export async function checksums(archives: string[]): Promise<string> {
+  const lines = await Promise.all(
+    archives.map(async (archive) => {
+      const hash = createHash("sha256").update(new Uint8Array(await Bun.file(archive).arrayBuffer())).digest("hex");
+      return `${hash}  ${path.basename(archive)}`;
+    }),
+  );
+  return lines.sort((a, b) => a.split("  ")[1]!.localeCompare(b.split("  ")[1]!)).join("\n") + "\n";
+}
+
 export async function packageAll(outDir: string = path.join(root, "dist")): Promise<string[]> {
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
@@ -82,6 +95,15 @@ export async function packageAll(outDir: string = path.join(root, "dist")): Prom
       console.log(`packaged ${path.relative(root, archive)}`);
       archives.push(archive);
     }
+  }
+
+  // The checksums & the install scripts are published, & attested, alongside the archives.
+  await Bun.write(path.join(outDir, checksumsName), await checksums(archives));
+  console.log(`wrote ${checksumsName}`);
+  for (const script of installScripts) {
+    const out = path.join(outDir, script);
+    await copyFile(path.join(root, "scripts", "install", script), out);
+    console.log(`copied ${script}`);
   }
   return archives;
 }

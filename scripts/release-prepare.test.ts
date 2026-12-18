@@ -46,7 +46,9 @@ describe("formatArtifacts", () => {
     );
     expect(table).toContain("`ghcr.io/brad-jones/doup-openspec/ecosystem-go:latest`");
     expect(table).not.toContain("proxy:latest");
-    expect(table.match(/GitHub release/g)).toHaveLength(12);
+    expect(table.match(/GitHub release/g)).toHaveLength(15);
+    expect(table).toContain("`checksums.txt`");
+    expect(table).toContain("`install.sh`");
   });
 
   test("lists the action's bundle as committed to the PR", () => {

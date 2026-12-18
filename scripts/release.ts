@@ -14,12 +14,12 @@ import {
   actionBundle,
   actionManifest,
   actionSource,
-  archiveNames,
   digestOutput,
   type Image,
   images,
   imageTags,
   registry as defaultRegistry,
+  releaseAssetNames,
   source,
 } from "./release-artifacts";
 
@@ -116,7 +116,7 @@ export async function verifyAction(repoRoot: string, version: string): Promise<v
 // Checks the downloaded artifacts are all there & were built with the version.
 export async function verifyArtifacts(o: Pick<Options, "version" | "archives" | "images">): Promise<void> {
   // Every archive is there, & the doup of this machine's platform reports the version.
-  for (const name of archiveNames()) {
+  for (const name of releaseAssetNames()) {
     if (!(await Bun.file(path.join(o.archives, name)).exists())) {
       throw new Error(`${name} is missing in ${o.archives}.`);
     }
@@ -226,7 +226,7 @@ export async function publishGitHub(o: Options): Promise<void> {
   await Bun.write(notes, stripReleaseMetadata(await prBody(o.repo, pr)));
   const sha = (await $`git rev-parse HEAD`.cwd(root).text()).trim();
   const tag = `v${o.version}`;
-  const files = archiveNames().map((name) => path.join(o.archives, name));
+  const files = releaseAssetNames().map((name) => path.join(o.archives, name));
   await $`gh release create ${tag} --repo ${o.repo} --target ${sha} --title ${tag} --notes-file ${notes} ${files}`;
   console.log(`released ${tag}`);
 }

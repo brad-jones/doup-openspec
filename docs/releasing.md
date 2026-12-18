@@ -45,8 +45,11 @@ Only then does it publish, in this order:
 1. The images, for `linux/amd64` & `linux/arm64`: `ghcr.io/brad-jones/doup-openspec/proxy:<version>`, &
    `platform-github` & `ecosystem-go` tagged `<version>` & `latest`.
 2. Build provenance attestations for every image. The archives were already attested by the run that built them.
-3. The tag `v<version>`, on the merge commit, & a GitHub release with the 12 archives. As the merge commit holds the
-   action, the tag is a usable action: `uses: brad-jones/doup-openspec@v<version>` runs doup `<version>`.
+3. The tag `v<version>`, on the merge commit, & a GitHub release with the 12 archives, `checksums.txt` & the install
+   scripts `install.sh` & `install.ps1` (from [`scripts/install/`](../scripts/install/), see
+   [ADR-0045](decisions/0045-install-with-release-asset-scripts-verified-by-checksum-and-provenance.md)). As the merge
+   commit holds the action, the tag is a usable action: `uses: brad-jones/doup-openspec@v<version>` runs doup
+   `<version>`.
 
 Nothing is rebuilt, so what's published is byte for byte what was tested.
 
@@ -78,6 +81,8 @@ doup's interfaces stable`. That push's release PR proposes `v1.0.0`, & merging i
 ```sh
 gh release view v<version> --repo brad-jones/doup-openspec
 gh attestation verify doup-linux-amd64.tar.gz --repo brad-jones/doup-openspec
+gh attestation verify install.sh --repo brad-jones/doup-openspec
+sha256sum --check --ignore-missing checksums.txt
 gh attestation verify oci://ghcr.io/brad-jones/doup-openspec/proxy:<version> --repo brad-jones/doup-openspec
 docker buildx imagetools inspect ghcr.io/brad-jones/doup-openspec/ecosystem-go:<version>
 ```

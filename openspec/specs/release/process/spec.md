@@ -138,14 +138,16 @@ published first, so a downloadable `doup` never lacks its proxy image.
 
 ### Requirement: A release publishes exactly what was built for it
 
-A release SHALL publish the artifacts built & tested for its pull request, & SHALL NOT rebuild them. Before publishing
-anything, it SHALL check that those artifacts report the version being released, & that the merged commit holds the
-GitHub Action built with that version, & fail without publishing anything if they don't.
+A release SHALL publish the artifacts built & tested for its pull request (the archives, `checksums.txt` & the install
+scripts), & SHALL NOT rebuild them. Before publishing anything, it SHALL check that those artifacts exist & report the
+version being released, & that the merged commit holds the GitHub Action built with that version, & fail without
+publishing anything if they don't.
 
 #### Scenario: Published bytes are the tested bytes
 
 - **WHEN** the release pull request is merged
-- **THEN** each published archive is byte for byte the one its pull request's build produced & tested
+- **THEN** each published archive, `checksums.txt` & install script is byte for byte the one its pull request's build
+  produced & tested
 
 #### Scenario: Version mismatch
 
@@ -156,6 +158,12 @@ GitHub Action built with that version, & fail without publishing anything if the
 #### Scenario: Artifacts no longer available
 
 - **GIVEN** the artifacts built for the release pull request have expired
+- **WHEN** it is merged
+- **THEN** the release fails & nothing is published
+
+#### Scenario: An asset is missing
+
+- **GIVEN** the artifacts built for the release pull request lack `checksums.txt` or an install script
 - **WHEN** it is merged
 - **THEN** the release fails & nothing is published
 
