@@ -173,6 +173,8 @@ func reconcile(state *RepoState) []Action {
 		}
 	}
 
+	linkPairs(actions)
+
 	closing := map[string]int64{}
 	for i := range open {
 		pr := &open[i]
@@ -208,6 +210,48 @@ func reconcile(state *RepoState) []Action {
 		actions = append(actions, Action{Kind: ActionDeleteBranch, Branch: name, Lease: branch.Tip, Reason: reason})
 	}
 	return actions
+}
+
+// linkPairs links the pull requests of a dependency's next & latest updates to each other. Each update is given its
+// other's open pull request, if it has one. One that is otherwise up to date is rebuilt when what its body links to is
+// not what the other's pull request will be: it will be created, or it is a different one or none any more.
+func linkPairs(actions []Action) {
+	byBranch := map[string]*Action{}
+	for i := range actions {
+		if actions[i].Update != nil {
+			byBranch[actions[i].Branch] = &actions[i]
+		}
+	}
+	for i := range actions {
+		a := &actions[i]
+		if a.Update == nil {
+			continue
+		}
+		var other *Action
+		if a.Update.Other != "" {
+			kind := Next
+			if a.Update.Kind == Next {
+				kind = Latest
+			}
+			other = byBranch[branchOf(a.Update.Plugin, &a.Update.Dependency, kind)]
+		}
+		var linked int64
+		creating := other != nil && other.Kind == ActionCreatePr
+		if other != nil && !creating && other.PullRequest != nil {
+			if sk, ok := other.Reason.(SkipReason); !ok || sk.Kind != SkipClosed {
+				linked = other.PullRequest.Number
+				pr := *other.PullRequest
+				a.Update.OtherPR = &pr
+			}
+		}
+		if a.Kind == ActionSkip && a.PullRequest != nil && a.Reason.(SkipReason).Kind == SkipUpToDate &&
+			(creating || PairOf(a.PullRequest.Fingerprint) != linked) {
+			a.Kind = ActionUpdatePr
+			a.Reason = UpdateReason{
+				Kind: UpdatePairChanged, Number: a.PullRequest.Number, From: a.PullRequest.Version, To: a.Update.To,
+			}
+		}
+	}
 }
 
 // rebuildOrSkip decides what to do with an update's open pull request.

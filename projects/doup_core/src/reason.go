@@ -46,6 +46,9 @@ const (
 	UpdateDoupChanged
 	// UpdateBehind is a pull request whose branch is behind the default branch.
 	UpdateBehind
+	// UpdatePairChanged is a pull request whose dependency's other pull request was created, recreated or is gone,
+	// so the link to it is out of date.
+	UpdatePairChanged
 )
 
 // UpdateReason is why an open pull request is rebuilt.
@@ -72,6 +75,9 @@ func (r UpdateReason) String() string {
 		}
 		return fmt.Sprintf("Pull request #%d was built by a different doup (%s), so it is rebuilt to pick up "+
 			"doup's changes.", r.Number, strings.Join(changes, ", "))
+	case UpdatePairChanged:
+		return fmt.Sprintf("The dependency's other pull request changed, so pull request #%d is rebuilt to update "+
+			"its link to it.", r.Number)
 	default:
 		return fmt.Sprintf("Pull request #%d is behind the default branch, so it is rebuilt on the latest default "+
 			"branch to re-run its checks.", r.Number)

@@ -1,6 +1,7 @@
 package src
 
 import (
+	"strconv"
 	"testing"
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
@@ -12,7 +13,7 @@ import (
 func TestFingerprintParts(t *testing.T) {
 	f := NewFingerprint(digestA, map[string]any{"a": "b"}, digestB, nil)
 	assert.Regexp(t,
-		`^host=1,platform=aaaaaaaa,platform-with=[0-9a-f]{8},ecosystem=bbbbbbbb,ecosystem-with=[0-9a-f]{8}$`,
+		`^host=2,platform=aaaaaaaa,platform-with=[0-9a-f]{8},ecosystem=bbbbbbbb,ecosystem-with=[0-9a-f]{8}$`,
 		f.String())
 	assert.NotContains(t, f.String(), " ")
 	assert.NotEqual(t, f.PlatformWith, f.EcosystemWith)
@@ -57,6 +58,16 @@ func TestChangesSinceListsWhatChanged(t *testing.T) {
 	assert.Equal(t, []DoupChange{ChangeHost, ChangePlatformWith}, f.ChangesSince(old.String()))
 }
 
+func TestPairIsRecordedButNotCompared(t *testing.T) {
+	f := NewFingerprint(digestA, nil, digestB, nil)
+	assert.Equal(t, f.String(), f.WithPair(0).String())
+	paired := f.WithPair(12).String()
+	assert.Equal(t, f.String()+",pair=12", paired)
+	assert.Equal(t, int64(12), PairOf(paired))
+	assert.Equal(t, int64(0), PairOf(f.String()))
+	assert.Empty(t, f.ChangesSince(paired))
+}
+
 // Scenario: "Unknown part".
 func TestChangesSinceIgnoresUnknownParts(t *testing.T) {
 	f := NewFingerprint(digestA, nil, digestB, nil)
@@ -65,7 +76,9 @@ func TestChangesSinceIgnoresUnknownParts(t *testing.T) {
 
 func TestChangesSinceCountsAMissingPart(t *testing.T) {
 	f := NewFingerprint(digestA, nil, digestB, nil)
-	recorded := "host=1,platform=" + f.Platform + ",platform-with=" + f.PlatformWith + ",ecosystem=" + f.Ecosystem
+	recorded := "host=" + strconv.Itoa(
+		HostRevision,
+	) + ",platform=" + f.Platform + ",platform-with=" + f.PlatformWith + ",ecosystem=" + f.Ecosystem
 	assert.Equal(t, []DoupChange{ChangeEcosystemWith}, f.ChangesSince(recorded))
 }
 

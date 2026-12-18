@@ -38,6 +38,7 @@ func (p *repo) execute(ctx context.Context) error {
 		func(context.Context, ActionID, *Action) Outcome { return Outcome{Kind: OutcomeSkipped} })
 	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionCreatePr || a.Kind == ActionUpdatePr },
 		func(ctx context.Context, id ActionID, a *Action) Outcome { return p.applyUpdate(ctx, id, a, notes) })
+	p.linkPairs(ctx, results, notes)
 	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionClosePr }, p.closePr)
 	failedCloses := map[string]bool{}
 	for _, result := range results {
@@ -180,10 +181,7 @@ func (p *repo) applyUpdate(ctx context.Context, id ActionID, a *Action, notes ma
 	if a.Kind == ActionUpdatePr {
 		rebuilt = a.Reason
 	}
-	content := doupplugin.PullRequestContent{
-		BaseBranch: p.defaultBranch, Title: CommitMessage(u), Body: prBody(u, releaseNotes, notesErr, rebuilt),
-		Version: u.To, Fingerprint: p.ecosystem(u.Plugin).fingerprint.String(),
-	}
+	content := p.contentOf(u, releaseNotes, notesErr, rebuilt)
 	step(StepPullRequest)
 	var pr doupplugin.PullRequest
 	op = OpCreatePr
@@ -199,7 +197,74 @@ func (p *repo) applyUpdate(ctx context.Context, id ActionID, a *Action, notes ma
 	if err != nil {
 		return fail(op, err)
 	}
-	return Outcome{Kind: OutcomeDone, URL: pr.URL}
+	return Outcome{Kind: OutcomeDone, URL: pr.URL, PullRequest: &pr}
+}
+
+// contentOf is the content of an update's pull request, whose body links to u.OtherPR.
+func (p *repo) contentOf(u *PlannedUpdate, notes []doupplugin.ReleaseNote, notesErr error,
+	rebuilt Reason,
+) doupplugin.PullRequestContent {
+	pair := int64(0)
+	if u.OtherPR != nil {
+		pair = u.OtherPR.Number
+	}
+	return doupplugin.PullRequestContent{
+		BaseBranch: p.defaultBranch, Title: CommitMessage(u), Body: prBody(u, notes, notesErr, rebuilt),
+		Version: u.To, Fingerprint: p.ecosystem(u.Plugin).fingerprint.WithPair(pair).String(),
+	}
+}
+
+// linkPairs updates the pull requests that were just made without a link to their dependency's other pull request,
+// as that one didn't exist yet. A failure is only logged: the link is out of date in the fingerprint, so the next
+// run tries again.
+func (p *repo) linkPairs(ctx context.Context, results []ActionResult, notes map[string]*releaseNotes) {
+	made := map[string]*doupplugin.PullRequest{}
+	for _, r := range results {
+		switch {
+		case r.Outcome.PullRequest != nil:
+			made[r.Action.Branch] = r.Outcome.PullRequest
+		case r.Action.Update != nil && r.Action.PullRequest != nil && r.Action.Kind != ActionCreatePr &&
+			!isDeclined(&r.Action):
+			made[r.Action.Branch] = r.Action.PullRequest
+		}
+	}
+	var wg sync.WaitGroup
+	for _, r := range results {
+		a := r.Action
+		if r.Outcome.PullRequest == nil || a.Update.Other == "" {
+			continue
+		}
+		kind := Next
+		if a.Update.Kind == Next {
+			kind = Latest
+		}
+		other := made[branchOf(a.Update.Plugin, &a.Update.Dependency, kind)]
+		if other == nil || (a.Update.OtherPR != nil && a.Update.OtherPR.Number == other.Number) {
+			continue
+		}
+		wg.Go(func() {
+			u := *a.Update
+			linked := *other
+			u.OtherPR = &linked
+			var rebuilt Reason
+			if a.Kind == ActionUpdatePr {
+				rebuilt = a.Reason
+			}
+			releaseNotes, notesErr := notes[dependencyKey(&u)].fetch(ctx, p, &u)
+			content := p.contentOf(&u, releaseNotes, notesErr, rebuilt)
+			err := p.pluginCalls.with(ctx, func() error {
+				_, err := p.pc.UpdatePr(ctx, r.Outcome.PullRequest.Number, content)
+				return err
+			})
+			p.warnOn(ctx, err, "failed to link a pull request to its dependency's other one", u.Plugin)
+		})
+	}
+	wg.Wait()
+}
+
+func isDeclined(a *Action) bool {
+	sk, ok := a.Reason.(SkipReason)
+	return ok && sk.Kind == SkipClosed
 }
 
 // applyIn has the update's ecosystem apply it in a fresh writable container on the worktree, whose tools & plugin

@@ -373,3 +373,39 @@ func TestDescribe(t *testing.T) {
 	assert.Equal(t, "close PR #7: doup/x", (&Action{Kind: ActionClosePr, PullRequest: &pr, Branch: "doup/x"}).Describe())
 	assert.Equal(t, "delete branch: doup/x", (&Action{Kind: ActionDeleteBranch, Branch: "doup/x"}).Describe())
 }
+
+// Scenario: "Paired pull requests link to each other".
+func TestPairedPullRequestsLinkToEachOther(t *testing.T) {
+	d := serde("1.4.0", "2.0.0")
+	s := state(d)
+	s.Branches[nextBranch(d)] = BranchState{Tip: "a"}
+	s.Branches[latestBranch(d)] = BranchState{Tip: "b"}
+	s.OpenPRs = []doupplugin.PullRequest{
+		openPR(5, nextBranch(d), "1.4.0", currentFingerprint.WithPair(6)),
+		openPR(6, latestBranch(d), "2.0.0", currentFingerprint.WithPair(5)),
+	}
+	actions := reconcile(s)
+	require.Equal(t, []ActionKind{ActionSkip, ActionSkip}, kinds(actions))
+	assert.Equal(t, int64(6), actions[0].Update.OtherPR.Number)
+	assert.Equal(t, int64(5), actions[1].Update.OtherPR.Number)
+}
+
+func TestPullRequestIsRebuiltWhenItsPairIsCreated(t *testing.T) {
+	d := serde("1.4.0", "2.0.0")
+	s := state(d)
+	s.Branches[nextBranch(d)] = BranchState{Tip: "a"}
+	s.OpenPRs = []doupplugin.PullRequest{openPR(5, nextBranch(d), "1.4.0", currentFingerprint)}
+	actions := reconcile(s)
+	require.Equal(t, []ActionKind{ActionUpdatePr, ActionCreatePr}, kinds(actions))
+	assert.Equal(t, UpdatePairChanged, actions[0].Reason.(UpdateReason).Kind)
+}
+
+func TestPullRequestIsRebuiltWhenItsPairIsGone(t *testing.T) {
+	d := serde("1.4.0")
+	s := state(d)
+	s.Branches[nextBranch(d)] = BranchState{Tip: "a"}
+	s.OpenPRs = []doupplugin.PullRequest{openPR(5, nextBranch(d), "1.4.0", currentFingerprint.WithPair(6))}
+	actions := reconcile(s)
+	require.Equal(t, []ActionKind{ActionUpdatePr}, kinds(actions))
+	assert.Equal(t, UpdatePairChanged, actions[0].Reason.(UpdateReason).Kind)
+}

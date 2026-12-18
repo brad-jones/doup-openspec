@@ -168,3 +168,16 @@ func TestCloseComment(t *testing.T) {
 	comment := closeComment(CloseReason{Kind: CloseNoLongerUsed})
 	assert.Contains(t, comment, "no longer used")
 }
+
+// Scenario: "Paired pull requests link to each other".
+func TestPairedBodiesLinkToTheOtherPullRequest(t *testing.T) {
+	latest := serdeUpdate(Latest, "2.0.0", "1.4.0")
+	latest.OtherPR = &doupplugin.PullRequest{Number: 7, URL: "https://example.com/pull/7"}
+	assert.Contains(t, prBody(latest, nil, nil, nil), "in [pull request #7](https://example.com/pull/7)")
+
+	next := serdeUpdate(Next, "1.4.0", "2.0.0")
+	next.OtherPR = &doupplugin.PullRequest{Number: 8, URL: "https://example.com/pull/8"}
+	assert.Contains(t, prBody(next, nil, nil, nil), "in [pull request #8](https://example.com/pull/8)")
+
+	assert.Contains(t, prBody(serdeUpdate(Next, "1.4.0", "2.0.0"), nil, nil, nil), "in another pull request")
+}

@@ -37,6 +37,9 @@ type PlannedUpdate struct {
 	Branch string
 	// Other is the version of the dependency's other update, empty when it has none.
 	Other string
+	// OtherPR is the dependency's other update's open pull request, linked from the body. Nil when it has none, or
+	// it isn't known yet.
+	OtherPR *doupplugin.PullRequest
 }
 
 // From is the dependency's current version.

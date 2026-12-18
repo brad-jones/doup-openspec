@@ -1,5 +1,7 @@
 package src
 
+import doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
+
 // RepoID identifies a repo in reports & events: its index in the bot config's `repos` (-1 in local mode without a
 // matching bot repo) & its origin, with any password redacted.
 type RepoID struct {
@@ -43,6 +45,8 @@ type Outcome struct {
 	Kind OutcomeKind
 	// URL is the pull request's, for a create, update or close that was done.
 	URL string
+	// PullRequest is the pull request a create or update that was done made, nil otherwise.
+	PullRequest *doupplugin.PullRequest
 	// Err is why it failed, an *ActionError.
 	Err error
 }
