@@ -58,6 +58,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0041](0041-respect-origin-cache-policy-by-default.md)                                                             | Respect origin cache policy by default                                                                                              | accepted               |
 | [0042](0042-report-slow-work-as-generic-task-events.md)                                                            | Report slow work as generic task events                                                                                             | accepted               |
 | [0043](0043-draw-progress-live-in-a-terminal-and-as-log-records-elsewhere.md)                                      | Draw progress live in a terminal & as log records elsewhere                                                                         | accepted               |
+| [0044](0044-stream-tool-output-to-the-hosts-logs-and-to-progress-as-an-actions-latest-line.md)                     | Stream tool output to the host's logs & to progress as an action's latest line                                                      | accepted               |
 
 ## Open Questions
 
