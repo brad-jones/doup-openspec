@@ -1,4 +1,4 @@
-// doup action 0.1.3
+// doup action 0.1.4
 import { createRequire } from "node:module";
 var __create = Object.create;
 var __getProtoOf = Object.getPrototypeOf;
@@ -22122,7 +22122,7 @@ function resolveVersion(input, baked) {
 
 // projects/doup_action/src/main.ts
 var defaultDeps2 = () => ({
-  bakedVersion: "0.1.3",
+  bakedVersion: "0.1.4",
   env: process.env,
   cwd: process.cwd(),
   getInput: (name) => getInput(name),
