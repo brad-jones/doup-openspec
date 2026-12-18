@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { filterModules, lintArgs, taggedModules, testArgs } from "./go-workspace";
+import { filterModules, lintArgs, taggedModules, testArgs, unitTestEnv } from "./go-workspace";
 
 const dirs = ["./projects/doup_cli", "./projects/doup_git", "./projects/doup_git/tests", "./projects/tests_util"];
 
@@ -60,5 +60,13 @@ describe("the preview tagged passes", () => {
       "preview",
       "./projects/doup_cli/...",
     ]);
+  });
+});
+
+describe("unitTestEnv", () => {
+  test("drops the slow /mnt directories from PATH", () => {
+    expect(unitTestEnv({ PATH: "/mnt/c/Windows:/usr/bin:/mnt/c/Users/me/bin:/usr/local/bin" }).PATH).toBe(
+      "/usr/bin:/usr/local/bin",
+    );
   });
 });

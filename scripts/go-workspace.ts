@@ -2,8 +2,11 @@
 import { Crust } from "@crustjs/core";
 import { help, schema } from "@crustjs/extensions";
 import { $ } from "bun";
+import * as os from "node:os";
 import * as path from "node:path";
 import { z } from "zod";
+
+type ShellPromise = ReturnType<typeof $>;
 
 const root = path.join(import.meta.dir, "..");
 
@@ -35,8 +38,9 @@ export function taggedModules(dirs: string[]): string[] {
   return dirs.filter((dir) => dir.replace(/[\\/]+$/, "") === "./projects/doup_cli");
 }
 
+// A single run can cover many modules at once, the workspace lets go test take packages from several of them.
 export function testArgs(
-  dir: string,
+  dirs: string | string[],
   kind: Kind,
   platform: NodeJS.Platform = process.platform,
   tags: string[] = [],
@@ -48,12 +52,18 @@ export function testArgs(
     ...(kind === "integration" ? ["-count=1"] : []),
     ...raceFlags(platform),
     ...(tags.length > 0 ? ["-tags", tags.join(",")] : []),
-    `${dir}/...`,
+    ...[dirs].flat().map((dir) => `${dir}/...`),
   ];
 }
 
-export function lintArgs(dir: string, tags: string[] = []): string[] {
-  return ["run", ...(tags.length > 0 ? ["--build-tags", tags.join(",")] : []), `${dir}/...`];
+// Like go test, golangci-lint takes packages from several modules in one run. Parallel runs are refused outright, as
+// golangci-lint holds a lock, so that is the only way to cover every module at once.
+export function lintArgs(dirs: string | string[], tags: string[] = []): string[] {
+  return [
+    "run",
+    ...(tags.length > 0 ? ["--build-tags", tags.join(",")] : []),
+    ...[dirs].flat().map((dir) => `${dir}/...`),
+  ];
 }
 
 // Every module registered in go.work, as paths relative to the repo root.
@@ -62,14 +72,44 @@ export async function modules(kind?: Kind): Promise<string[]> {
   return filterModules(work.Use.map((_) => _.DiskPath), kind);
 }
 
-// Runs fn in every module in turn. A failing module doesn't stop the others, the failures are reported at the end.
-async function eachModule(label: string, dirs: string[], fn: (dir: string) => Promise<number>): Promise<void> {
+// Go's test cache re-stats every PATH directory for each exec lookup a test made, on every run, even when cached. On WSL
+// the Windows directories on PATH (under /mnt) sit on a slow filesystem, making a fully cached run take a minute. Unit
+// tests need none of them.
+export function unitTestEnv(env: Record<string, string | undefined> = process.env): Record<string, string | undefined> {
+  const sep = path.delimiter;
+  return { ...env, PATH: (env.PATH ?? "").split(sep).filter((dir) => !dir.startsWith("/mnt/")).join(sep) };
+}
+
+// Tidy is light enough to overlap, but cap how many run at once.
+const concurrency = Math.min(os.availableParallelism(), 4);
+
+// Runs fn in every module, up to limit at a time. A failing module doesn't stop the others, the failures are reported
+// at the end. With more than one at a time the output is buffered & printed as each module finishes, so it can't mix.
+async function eachModule(
+  label: string,
+  dirs: string[],
+  fn: (dir: string) => ShellPromise,
+  limit = 1,
+): Promise<void> {
   const failed: string[] = [];
-  for (const dir of dirs) {
-    console.log(`${label} ${dir}`);
-    if ((await fn(dir)) !== 0) failed.push(dir);
-    console.log();
-  }
+  const queue = [...dirs];
+  const worker = async () => {
+    for (let dir = queue.shift(); dir !== undefined; dir = queue.shift()) {
+      if (limit === 1) {
+        console.log(`${label} ${dir}`);
+        if ((await fn(dir).nothrow()).exitCode !== 0) failed.push(dir);
+        console.log();
+        continue;
+      }
+      const out = await fn(dir).quiet().nothrow();
+      console.log(`${label} ${dir}`);
+      process.stdout.write(out.stdout);
+      process.stderr.write(out.stderr);
+      console.log();
+      if (out.exitCode !== 0) failed.push(dir);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, dirs.length) }, worker));
   if (failed.length > 0) throw new Error(`${label} failed in ${failed.length} module(s): ${failed.join(", ")}`);
 }
 
@@ -80,7 +120,8 @@ export async function tidy(): Promise<void> {
   await eachModule(
     "Tidying",
     await modules(),
-    async (dir) => (await $`go mod tidy`.cwd(path.join(root, dir)).env(noWork).nothrow()).exitCode,
+    (dir) => $`go mod tidy`.cwd(path.join(root, dir)).env(noWork),
+    concurrency,
   );
 }
 
@@ -88,40 +129,38 @@ export async function tidyCheck(): Promise<void> {
   await eachModule(
     "Checking is tidy",
     await modules(),
-    async (dir) => (await $`go mod tidy -diff`.cwd(path.join(root, dir)).env(noWork).nothrow()).exitCode,
+    (dir) => $`go mod tidy -diff`.cwd(path.join(root, dir)).env(noWork),
+    concurrency,
   );
 }
 
 export async function lint(): Promise<void> {
   const dirs = await modules();
-  await eachModule(
-    "Linting",
-    dirs,
-    async (dir) => (await $`golangci-lint ${lintArgs(dir)}`.cwd(root).nothrow()).exitCode,
-  );
-  await eachModule(
-    `Linting with the ${previewTag} tag`,
-    taggedModules(dirs),
-    async (dir) => (await $`golangci-lint ${lintArgs(dir, [previewTag])}`.cwd(root).nothrow()).exitCode,
-  );
+  console.log("Linting every module");
+  const result = await $`golangci-lint ${lintArgs(dirs)}`.cwd(root).nothrow();
+  console.log();
+  const tagged = await $`golangci-lint ${lintArgs(taggedModules(dirs), [previewTag])}`.cwd(root).nothrow();
+  if (result.exitCode !== 0 || tagged.exitCode !== 0) throw new Error("Linting failed, see the output above");
 }
 
 export async function test(kind: Kind): Promise<void> {
-  const label = kind === "unit" ? "Unit testing" : "Integration testing";
   const dirs = await modules(kind);
-  await eachModule(
-    label,
-    dirs,
-    async (dir) => (await $`gotestsum ${testArgs(dir, kind)}`.cwd(root).nothrow()).exitCode,
-  );
-  if (kind === "unit") {
-    await eachModule(
-      `Unit testing with the ${previewTag} tag`,
-      taggedModules(dirs),
-      async (dir) =>
-        (await $`gotestsum ${testArgs(dir, kind, process.platform, [previewTag])}`.cwd(root).nothrow()).exitCode,
-    );
+  if (kind === "integration") {
+    // Integration tests use real resources, so the modules stay one at a time.
+    await eachModule("Integration testing", dirs, (dir) => $`gotestsum ${testArgs(dir, kind)}`.cwd(root));
+    return;
   }
+  // One run over every module lets go test schedule all the packages together & build them once.
+  console.log("Unit testing every module");
+  const result = await $`gotestsum ${testArgs(dirs, kind)}`.cwd(root).env(unitTestEnv()).nothrow();
+  const failed = result.exitCode !== 0;
+  console.log();
+  await eachModule(
+    `Unit testing with the ${previewTag} tag`,
+    taggedModules(dirs),
+    (dir) => $`gotestsum ${testArgs(dir, kind, process.platform, [previewTag])}`.cwd(root).env(unitTestEnv()),
+  );
+  if (failed) throw new Error("Unit testing failed, see the output above");
 }
 
 export async function goWorkspace(action: Action, kind: Kind): Promise<void> {
