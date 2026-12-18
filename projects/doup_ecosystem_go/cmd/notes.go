@@ -135,6 +135,7 @@ func (p *plugin) goNotes(ctx context.Context, from, to string) ([]sdk.ReleaseNot
 			}
 			break
 		}
+		note.Body = truncate(note.Body, note.URL, false)
 		notes = append(notes, note)
 	}
 	return notes, nil
@@ -264,6 +265,7 @@ func (p *plugin) moduleNote(
 	tag := path.Join(r.dir, strings.TrimSuffix(v, "+incompatible"))
 	if rel, ok := repos[key][tag]; ok {
 		rel.Version = v
+		rel.Body = truncate(rel.Body, rel.URL, false)
 		return rel, nil
 	}
 	ref := tag
@@ -291,8 +293,9 @@ func (p *plugin) moduleNote(
 			return note, sdk.NewError(sdk.ErrInvalidResponse, "invalid changelog", nil)
 		}
 		var text string
+		var incomplete bool
 		if content.GetEncoding() == "none" {
-			text, err = rawContents(ctx, c, r, file, ref)
+			text, incomplete, err = rawContents(ctx, c, r, file, ref)
 		} else {
 			text, err = content.GetContent()
 			if err != nil {
@@ -304,7 +307,7 @@ func (p *plugin) moduleNote(
 		}
 		if body, anchor := section(text, strings.TrimSuffix(v, "+incompatible")); body != "" {
 			note.URL = content.GetHTMLURL() + "#" + anchor
-			note.Body = truncate(body, note.URL)
+			note.Body = truncate(body, note.URL, incomplete)
 			break
 		}
 	}
@@ -318,7 +321,7 @@ const maxChangelog = 16 << 20
 const maxNoteBody = 16 << 10
 
 // rawContents fetches a file the contents API will not inline (over 1 MB) using the raw media type.
-func rawContents(ctx context.Context, c *github.Client, r repository, file, ref string) (string, error) {
+func rawContents(ctx context.Context, c *github.Client, r repository, file, ref string) (string, bool, error) {
 	req, err := c.NewRequest(
 		ctx,
 		http.MethodGet,
@@ -326,29 +329,36 @@ func rawContents(ctx context.Context, c *github.Client, r repository, file, ref 
 		nil,
 	)
 	if err != nil {
-		return "", sdk.NewError(sdk.ErrInvalidResponse, "invalid changelog request", nil)
+		return "", false, sdk.NewError(sdk.ErrInvalidResponse, "invalid changelog request", nil)
 	}
 	req.Header.Set("Accept", "application/vnd.github.raw+json")
 	resp, err := c.BareDo(req)
 	if err != nil {
 		if failure := ghFailure(resp, err); failure != nil {
-			return "", failure
+			return "", false, failure
 		}
-		return "", nil
+		return "", false, nil
 	}
 	defer func() { _ = resp.Body.Close() }()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxChangelog))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxChangelog+1))
 	if err != nil {
-		return "", sdk.NewError(sdk.ErrHTTP, "reading changelog", nil)
+		return "", false, sdk.NewError(sdk.ErrHTTP, "reading changelog", nil)
 	}
-	return string(data), nil
+	if len(data) > maxChangelog {
+		return string(data[:maxChangelog]), true, nil
+	}
+	return string(data), false, nil
 }
 
-func truncate(body, link string) string {
-	if len(body) <= maxNoteBody {
+// truncate shortens a body to maxNoteBody, or any body known to be incomplete, & links to the full notes.
+func truncate(body, link string, incomplete bool) string {
+	if len(body) <= maxNoteBody && !incomplete {
 		return body
 	}
-	cut := body[:maxNoteBody]
+	cut := body
+	if len(cut) > maxNoteBody {
+		cut = cut[:maxNoteBody]
+	}
 	if i := strings.LastIndex(cut, "\n"); i > 0 {
 		cut = cut[:i]
 	}
