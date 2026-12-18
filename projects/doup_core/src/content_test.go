@@ -181,3 +181,9 @@ func TestPairedBodiesLinkToTheOtherPullRequest(t *testing.T) {
 
 	assert.Contains(t, prBody(serdeUpdate(Next, "1.4.0", "2.0.0"), nil, nil, nil), "in another pull request")
 }
+
+func TestPullRequestLinkCantBeBrokenByItsURL(t *testing.T) {
+	u := serdeUpdate(Next, "1.4.0", "2.0.0")
+	u.OtherPR = &doupplugin.PullRequest{Number: 8, URL: "https://example.com/pull/8)\n\n---\n\n<b>\\"}
+	assert.Contains(t, prBody(u, nil, nil, nil), "(https://example.com/pull/8%29%0A%0A---%0A%0A%3Cb%3E%5C)")
+}

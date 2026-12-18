@@ -238,6 +238,9 @@ func TestPairedPullRequestsLinkToEachOther(t *testing.T) {
 	first := update(t, options(w, bot(r), tmp, nil))
 	requireSuccess(t, first)
 	requirePaired(t, w, r, first.Repos[0])
+	for _, result := range first.Repos[0].Actions {
+		assert.Contains(t, result.Outcome.PullRequest.Fingerprint, "pair=", "the report has the final metadata")
+	}
 
 	second := update(t, options(w, bot(r), tmp, nil))
 	requireSuccess(t, second)
