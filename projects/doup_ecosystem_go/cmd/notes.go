@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
@@ -289,17 +290,70 @@ func (p *plugin) moduleNote(
 		if content == nil || content.GetHTMLURL() == "" {
 			return note, sdk.NewError(sdk.ErrInvalidResponse, "invalid changelog", nil)
 		}
-		text, err := content.GetContent()
+		var text string
+		if content.GetEncoding() == "none" {
+			text, err = rawContents(ctx, c, r, file, ref)
+		} else {
+			text, err = content.GetContent()
+			if err != nil {
+				err = sdk.NewError(sdk.ErrInvalidResponse, "decoding changelog", err)
+			}
+		}
 		if err != nil {
-			return note, sdk.NewError(sdk.ErrInvalidResponse, "decoding changelog", err)
+			return note, err
 		}
 		if body, anchor := section(text, strings.TrimSuffix(v, "+incompatible")); body != "" {
 			note.URL = content.GetHTMLURL() + "#" + anchor
-			note.Body = body
+			note.Body = truncate(body, note.URL)
 			break
 		}
 	}
 	return note, nil
+}
+
+// maxChangelog bounds how much of an oversized changelog is read. Newest entries come first by convention.
+const maxChangelog = 16 << 20
+
+// maxNoteBody caps one version's notes, in bytes.
+const maxNoteBody = 16 << 10
+
+// rawContents fetches a file the contents API will not inline (over 1 MB) using the raw media type.
+func rawContents(ctx context.Context, c *github.Client, r repository, file, ref string) (string, error) {
+	req, err := c.NewRequest(
+		ctx,
+		http.MethodGet,
+		"repos/"+r.owner+"/"+r.name+"/contents/"+(&url.URL{Path: file}).EscapedPath()+"?ref="+url.QueryEscape(ref),
+		nil,
+	)
+	if err != nil {
+		return "", sdk.NewError(sdk.ErrInvalidResponse, "invalid changelog request", nil)
+	}
+	req.Header.Set("Accept", "application/vnd.github.raw+json")
+	resp, err := c.BareDo(req)
+	if err != nil {
+		if failure := ghFailure(resp, err); failure != nil {
+			return "", failure
+		}
+		return "", nil
+	}
+	defer func() { _ = resp.Body.Close() }()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxChangelog))
+	if err != nil {
+		return "", sdk.NewError(sdk.ErrHTTP, "reading changelog", nil)
+	}
+	return string(data), nil
+}
+
+func truncate(body, link string) string {
+	if len(body) <= maxNoteBody {
+		return body
+	}
+	cut := body[:maxNoteBody]
+	if i := strings.LastIndex(cut, "\n"); i > 0 {
+		cut = cut[:i]
+	}
+	cut = strings.ToValidUTF8(cut, "")
+	return strings.TrimSpace(cut) + "\n\n[See the full release notes](" + link + ")"
 }
 
 var (
