@@ -18,6 +18,7 @@ import (
 	doupcore "github.com/brad-jones/doup-openspec/projects/doup_core"
 	douphost "github.com/brad-jones/doup-openspec/projects/doup_host"
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
+	doupsandbox "github.com/brad-jones/doup-openspec/projects/doup_sandbox"
 )
 
 // world is what the fake plugins share, so a test can script them & see what they did. Every repo's ecosystem plugin
@@ -44,6 +45,9 @@ type world struct {
 	noChange bool
 	// beforeApply runs as an update is applied, before anything is written, & may fail or block it.
 	beforeApply func(ctx context.Context, dep, to string) error
+	// applyTools reports the tools an update's plugin runs to its container's observer. When nil, it runs one tool,
+	// `fake apply <dep>@<to>`, that writes `applying <dep>` & exits with code 0.
+	applyTools func(o doupcore.ContainerObserver, dep, to string)
 	// inspect answers branch inspection, nil for unsupported.
 	inspect func() (doupplugin.RemoteBranches, error)
 	// closeErr fails closing a pull request.
@@ -149,11 +153,11 @@ func (e *fakeEcosystem) Digest() string                 { return e.digest }
 func (e *fakeEcosystem) Close(context.Context) error    { return nil }
 func (c *fakeEcoContainer) Close(context.Context) error { return nil }
 
-func (e *fakeEcosystem) Start(_ context.Context, dir string, readOnly bool) (doupcore.EcosystemContainer, error) {
+func (e *fakeEcosystem) Start(_ context.Context, ws doupcore.Workspace) (doupcore.EcosystemContainer, error) {
 	e.w.mu.Lock()
 	defer e.w.mu.Unlock()
-	e.w.starts = append(e.w.starts, start{e.name, dir, readOnly})
-	return &fakeEcoContainer{w: e.w, plugin: e.name, dir: dir, readOnly: readOnly}, nil
+	e.w.starts = append(e.w.starts, start{e.name, ws.Dir, ws.ReadOnly})
+	return &fakeEcoContainer{w: e.w, plugin: e.name, dir: ws.Dir, readOnly: ws.ReadOnly, observer: ws.Observer}, nil
 }
 
 type fakeEcoContainer struct {
@@ -161,6 +165,7 @@ type fakeEcoContainer struct {
 	plugin   string
 	dir      string
 	readOnly bool
+	observer doupcore.ContainerObserver
 }
 
 // manifest is the plugin's manifest, relative to the workspace.
@@ -232,7 +237,7 @@ func (c *fakeEcoContainer) ApplyUpdates(ctx context.Context, dep doupplugin.Depe
 	c.w.mu.Lock()
 	c.w.applying++
 	c.w.maxApplying = max(c.w.maxApplying, c.w.applying)
-	hook, noChange := c.w.beforeApply, c.w.noChange
+	hook, noChange, tools := c.w.beforeApply, c.w.noChange, c.w.applyTools
 	c.w.mu.Unlock()
 	defer func() {
 		c.w.mu.Lock()
@@ -258,6 +263,12 @@ func (c *fakeEcoContainer) ApplyUpdates(ctx context.Context, dep doupplugin.Depe
 		case <-ctx.Done():
 			return ctx.Err()
 		}
+	}
+	if c.observer != nil {
+		if tools == nil {
+			tools = defaultTool
+		}
+		tools(c.observer, dep.Name, to)
 	}
 	if hook != nil {
 		if err := hook(ctx, dep.Name, to); err != nil {
@@ -459,4 +470,12 @@ func (w *world) set(fn func(w *world)) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	fn(w)
+}
+
+// defaultTool is the tool a fake update's plugin runs, unless the world says otherwise.
+func defaultTool(o doupcore.ContainerObserver, dep, to string) {
+	tool := o.ToolStarted("fake:1", "fake apply "+dep+"@"+to)
+	tool.Output(doupsandbox.Stdout, "applying "+dep)
+	zero := 0
+	tool.Finished(&zero, "")
 }

@@ -212,16 +212,40 @@ type (
 	BranchInspecting = src.BranchInspecting
 	BranchInspected  = src.BranchInspected
 	// TaskStarted, TaskProgress & TaskFinished report slow work, see ADR-0042.
-	TaskStarted    = src.TaskStarted
-	TaskProgress   = src.TaskProgress
-	TaskFinished   = src.TaskFinished
-	TaskID         = src.TaskID
-	TaskKind       = src.TaskKind
-	TaskUnit       = src.TaskUnit
+	TaskStarted  = src.TaskStarted
+	TaskProgress = src.TaskProgress
+	TaskFinished = src.TaskFinished
+	TaskID       = src.TaskID
+	TaskKind     = src.TaskKind
+	TaskUnit     = src.TaskUnit
+	// ActionPlanned, ActionStarted, ActionStep, ToolStarted, ActionOutput, ToolFinished & ActionFinished report an
+	// action, its steps & its tools, see ADR-0044.
 	ActionPlanned  = src.ActionPlanned
+	ActionStarted  = src.ActionStarted
+	ActionStep     = src.ActionStep
+	ToolStarted    = src.ToolStarted
+	ToolFinished   = src.ToolFinished
+	ActionOutput   = src.ActionOutput
 	ActionFinished = src.ActionFinished
+	ActionID       = src.ActionID
+	Step           = src.Step
+	OutputSource   = src.OutputSource
 	RepoFinished   = src.RepoFinished
 	RunFinished    = src.RunFinished
+)
+
+// An update's steps, & where an output line came from.
+const (
+	StepWorktree    = src.StepWorktree
+	StepStart       = src.StepStart
+	StepApply       = src.StepApply
+	StepCommit      = src.StepCommit
+	StepPush        = src.StepPush
+	StepNotes       = src.StepNotes
+	StepPullRequest = src.StepPullRequest
+
+	OutputTool   = src.OutputTool
+	OutputPlugin = src.OutputPlugin
 )
 
 // The kinds & units of tasks.
@@ -242,6 +266,10 @@ type (
 	Ecosystem          = src.Ecosystem
 	PlatformContainer  = src.PlatformContainer
 	EcosystemContainer = src.EcosystemContainer
+	// Workspace is what an ecosystem container works on, with the observer of a writable one's tools.
+	Workspace         = src.Workspace
+	ContainerObserver = src.ContainerObserver
+	ToolObserver      = src.ToolObserver
 )
 
 // Locking.

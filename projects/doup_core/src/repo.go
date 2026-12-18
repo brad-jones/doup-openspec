@@ -254,7 +254,7 @@ func (p *repo) loadPlugins(ctx context.Context) error {
 			}
 			e := &ecosystem{name: plugin.Name(), plugin: loaded}
 			p.ecosystems[i] = e
-			if e.container, err = loaded.Start(gctx, p.clone.Path(), true); err != nil {
+			if e.container, err = loaded.Start(gctx, Workspace{Dir: p.clone.Path(), ReadOnly: true}); err != nil {
 				return &RepoError{Stage: StagePlugins, Plugin: plugin.Name(), Err: p.r.safe.pullError(err)}
 			}
 			return nil
@@ -402,10 +402,10 @@ func (p *repo) ecosystem(name string) *ecosystem {
 // reconcile decides the repo's actions, & reports each as planned.
 func (p *repo) reconcile(ctx context.Context) error {
 	p.actions = reconcile(p.state)
-	for _, action := range p.actions {
+	for i, action := range p.actions {
 		p.logger.DebugContext(ctx, "planned "+action.Describe(), "action", action.Describe(),
 			"reason", action.Reason.String())
-		p.r.events.emit(ActionPlanned{Repo: p.job.id, Action: action})
+		p.r.events.emit(ActionPlanned{Repo: p.job.id, ID: ActionID(i), Action: action})
 	}
 	return nil
 }

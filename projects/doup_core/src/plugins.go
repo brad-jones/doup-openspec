@@ -29,12 +29,22 @@ type Platform interface {
 	Close(ctx context.Context) error
 }
 
+// Workspace is the dir an ecosystem container works on, & who is told of its tools, see doup_host.
+type Workspace = douphost.Workspace
+
+// ContainerObserver is told of a writable container's tool runs & plugin messages, see doup_host.
+type ContainerObserver = douphost.ContainerObserver
+
+// ToolObserver is told of one tool run's output & end, see doup_host.
+type ToolObserver = douphost.ToolObserver
+
 // Ecosystem is a loaded ecosystem plugin.
 type Ecosystem interface {
 	// Digest is the digest of the image it runs, eg: `sha256:...`, for fingerprints.
 	Digest() string
-	// Start starts a container of it on the workspace dir, read-only or writable.
-	Start(ctx context.Context, dir string, readOnly bool) (EcosystemContainer, error)
+	// Start starts a container of it on the workspace, read-only or writable. A writable one's tools & plugin messages
+	// are told to the workspace's observer, if it has one.
+	Start(ctx context.Context, ws Workspace) (EcosystemContainer, error)
 	// Close closes it & every container it started.
 	Close(ctx context.Context) error
 }
@@ -144,8 +154,8 @@ type hostEcosystem struct {
 
 func (e *hostEcosystem) Digest() string { return e.digest }
 
-func (e *hostEcosystem) Start(ctx context.Context, dir string, readOnly bool) (EcosystemContainer, error) {
-	c, err := e.e.Start(ctx, douphost.Workspace{Dir: dir, ReadOnly: readOnly})
+func (e *hostEcosystem) Start(ctx context.Context, ws Workspace) (EcosystemContainer, error) {
+	c, err := e.e.Start(ctx, ws)
 	if err != nil {
 		return nil, err
 	}

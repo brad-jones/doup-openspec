@@ -33,6 +33,16 @@ func repoOf(e doupcore.Event) (doupcore.RepoID, bool) {
 		return e.Repo, true
 	case doupcore.ActionPlanned:
 		return e.Repo, true
+	case doupcore.ActionStarted:
+		return e.Repo, true
+	case doupcore.ActionStep:
+		return e.Repo, true
+	case doupcore.ToolStarted:
+		return e.Repo, true
+	case doupcore.ActionOutput:
+		return e.Repo, true
+	case doupcore.ToolFinished:
+		return e.Repo, true
 	case doupcore.ActionFinished:
 		return e.Repo, true
 	case doupcore.RepoFinished:
@@ -90,21 +100,47 @@ func TestEventsOfOneUpdate(t *testing.T) {
 		"RunStarted", "RepoStarted",
 		"StageEntered", "StageEntered", "StageEntered", "StageEntered", "StageEntered",
 		"TaskStarted", "UpdateAvailable", "TaskProgress", "TaskFinished",
-		"StageEntered", "StageEntered", "ActionPlanned", "StageEntered", "ActionFinished",
+		"StageEntered", "StageEntered", "ActionPlanned", "StageEntered",
+		"ActionStarted", "ActionStep", "ActionStep", "ActionStep", "ToolStarted", "ActionOutput", "ToolFinished",
+		"ActionStep", "ActionStep", "ActionStep", "ActionStep", "ActionFinished",
 		"RepoFinished", "RunFinished",
 	}, typeNames(all))
+	repo := report.Repos[0].Repo
 	assert.Equal(t, doupcore.RunStarted{Repos: 1}, all[0])
 	assert.Equal(t, doupcore.UpdateAvailable{
-		Repo: report.Repos[0].Repo, Plugin: "cargo", Dependency: "serde", Current: "1.2.3", Next: "1.4.0",
+		Repo: repo, Plugin: "cargo", Dependency: "serde", Current: "1.2.3", Next: "1.4.0",
 	}, all[8])
 	planned := all[13].(doupcore.ActionPlanned)
 	assert.Equal(t, doupcore.ActionCreatePr, planned.Action.Kind)
 	assert.NotNil(t, planned.Action.Reason)
-	finished := all[15].(doupcore.ActionFinished)
+	assert.Equal(t, doupcore.ActionStarted{Repo: repo, ID: planned.ID, Action: planned.Action}, all[15])
+
+	// Scenario: "Applied update", & "Two tools" for one.
+	var steps []doupcore.Step
+	for _, e := range all {
+		if step, ok := e.(doupcore.ActionStep); ok {
+			assert.Equal(t, planned.ID, step.ID)
+			steps = append(steps, step.Step)
+		}
+	}
+	assert.Equal(t, []doupcore.Step{
+		doupcore.StepWorktree, doupcore.StepStart, doupcore.StepApply, doupcore.StepCommit, doupcore.StepPush,
+		doupcore.StepNotes, doupcore.StepPullRequest,
+	}, steps)
+	assert.Equal(t, doupcore.ToolStarted{
+		Repo: repo, Action: planned.ID, Tool: 1, Image: "fake:1", Command: "fake apply serde@1.4.0",
+	}, all[19])
+	assert.Equal(t, doupcore.ActionOutput{
+		Repo: repo, ID: planned.ID, Source: doupcore.OutputTool, Line: "applying serde",
+	}, all[20])
+	assert.Equal(t, doupcore.ToolFinished{Repo: repo, Action: planned.ID, Tool: 1, ExitCode: new(0)}, all[21])
+
+	finished := all[26].(doupcore.ActionFinished)
+	assert.Equal(t, planned.ID, finished.ID)
 	assert.Equal(t, doupcore.OutcomeDone, finished.Outcome.Kind)
 	assert.NotEmpty(t, finished.Outcome.URL)
-	assert.Same(t, report.Repos[0], all[16].(doupcore.RepoFinished).Report)
-	assert.Same(t, report, all[17].(doupcore.RunFinished).Report)
+	assert.Same(t, report.Repos[0], all[27].(doupcore.RepoFinished).Report)
+	assert.Same(t, report, all[28].(doupcore.RunFinished).Report)
 }
 
 // Scenarios: "Interleaved repos" & "Ordered stages".
@@ -188,6 +224,7 @@ func TestADryRunPlansButNeverFinishes(t *testing.T) {
 	names := typeNames(events.all())
 	assert.Contains(t, names, "ActionPlanned")
 	assert.NotContains(t, names, "ActionFinished")
+	assert.NotContains(t, names, "ActionStarted", `Scenario: "Dry run" (starting)`)
 	assert.Equal(t, doupcore.RunStarted{Repos: 1, DryRun: true}, events.all()[0])
 }
 
@@ -496,4 +533,127 @@ func TestADeniedPluginImageIsReportedSafely(t *testing.T) {
 			assert.NotContains(t, fmt.Sprintf("%#v", err.Err), "hunter2")
 		})
 	}
+}
+
+// actionOf is the action an event is about, false for other events.
+func actionOf(e doupcore.Event) (doupcore.ActionID, bool) {
+	switch e := e.(type) {
+	case doupcore.ActionPlanned:
+		return e.ID, true
+	case doupcore.ActionStarted:
+		return e.ID, true
+	case doupcore.ActionStep:
+		return e.ID, true
+	case doupcore.ToolStarted:
+		return e.Action, true
+	case doupcore.ActionOutput:
+		return e.ID, true
+	case doupcore.ToolFinished:
+		return e.Action, true
+	case doupcore.ActionFinished:
+		return e.ID, true
+	default:
+		return 0, false
+	}
+}
+
+// Scenario: "Apply limit": an update starts once it may be applied.
+func TestAnActionStartsWhenCarriedOut(t *testing.T) {
+	tmp := scratch(t)
+	r := newRemote(t, repoOptions{}, "serde 1.2.3", "tokio 1.0.0")
+	w := newWorld()
+	w.versions["serde"] = &doupplugin.Versions{Next: "1.4.0"}
+	w.versions["tokio"] = &doupplugin.Versions{Next: "1.1.0"}
+	config := bot(r)
+	config.Concurrency.ApplyUpdates = 1
+	events := &recorder{}
+
+	requireSuccess(t, update(t, options(w, config, tmp, events)))
+	var starts, applied []int
+	for i, e := range events.all() {
+		switch e.(type) {
+		case doupcore.ActionStarted:
+			starts = append(starts, i)
+		case doupcore.ToolFinished:
+			applied = append(applied, i)
+		}
+	}
+	require.Len(t, starts, 2)
+	require.Len(t, applied, 2)
+	assert.Greater(t, starts[1], applied[0], "the second update starts only after the first has been applied")
+}
+
+// Scenarios: "Two updates at once" & every action event between its start & its end.
+func TestEventsIdentifyTheirAction(t *testing.T) {
+	tmp := scratch(t)
+	r := newRemote(t, repoOptions{}, "serde 1.2.3", "tokio 1.0.0")
+	w := newWorld()
+	w.versions["serde"] = &doupplugin.Versions{Next: "1.4.0"}
+	w.versions["tokio"] = &doupplugin.Versions{Next: "1.1.0"}
+	w.overlap = 2
+	config := bot(r)
+	config.Concurrency.ApplyUpdates = 2
+	events := &recorder{}
+
+	requireSuccess(t, update(t, options(w, config, tmp, events)))
+	assert.Equal(t, 2, w.maxApplying)
+	byAction := map[doupcore.ActionID][]doupcore.Event{}
+	for _, e := range events.all() {
+		if id, ok := actionOf(e); ok {
+			byAction[id] = append(byAction[id], e)
+		}
+	}
+	require.Len(t, byAction, 2)
+	for id, all := range byAction {
+		planned := all[0].(doupcore.ActionPlanned)
+		assert.IsType(t, doupcore.ActionStarted{}, all[1], "action %d", id)
+		finished := all[len(all)-1].(doupcore.ActionFinished)
+		assert.Equal(t, planned.Action.Describe(), finished.Action.Describe(), "action %d", id)
+		tool := ""
+		for _, e := range all {
+			if started, ok := e.(doupcore.ToolStarted); ok {
+				tool = started.Command
+			}
+		}
+		assert.Contains(t, tool, planned.Action.Update.Dependency.Name, "its own tool, action %d", id)
+	}
+}
+
+// Scenario: "Apply fails".
+func TestApplyFailsLastStep(t *testing.T) {
+	tmp := scratch(t)
+	r := newRemote(t, repoOptions{}, "serde 1.2.3")
+	w := newWorld()
+	w.versions["serde"] = &doupplugin.Versions{Next: "1.4.0"}
+	w.beforeApply = func(context.Context, string, string) error { return errors.New("boom") }
+	events := &recorder{}
+
+	update(t, options(w, bot(r), tmp, events))
+	var last doupcore.Event
+	for _, e := range events.all() {
+		if _, ok := e.(doupcore.ActionFinished); ok {
+			break
+		}
+		if step, ok := e.(doupcore.ActionStep); ok {
+			last = step
+		}
+	}
+	assert.Equal(t, doupcore.StepApply, last.(doupcore.ActionStep).Step)
+}
+
+// Scenario: "Skipped".
+func TestASkipNeverStarts(t *testing.T) {
+	tmp := scratch(t)
+	r := newRemote(t, repoOptions{}, "serde 1.2.3")
+	w := newWorld()
+	w.versions["serde"] = &doupplugin.Versions{Next: "1.4.0"}
+	requireSuccess(t, update(t, options(w, bot(r), tmp, nil)))
+	events := &recorder{}
+
+	report := update(t, options(w, bot(r), tmp, events))
+	requireSuccess(t, report)
+	require.Equal(t, []doupcore.ActionKind{doupcore.ActionSkip}, kinds(report.Repos[0]))
+	names := typeNames(events.all())
+	assert.Contains(t, names, "ActionFinished")
+	assert.NotContains(t, names, "ActionStarted")
 }

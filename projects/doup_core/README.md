@@ -30,6 +30,7 @@ It is a port of the Rust version's [`core`](https://github.com/brad-jones/doup/t
 | `src/local.go`         | `UpdateLocal`.                                                                   |
 | `src/plugins.go`       | `PluginLoader` & friends, & the `doup_host` backed loader.                       |
 | `src/events.go`        | The progress events & the serialising observer.                                  |
+| `src/action_report.go` | An update's container observer: its tools & output lines as events, throttled.   |
 | `src/tasks.go`         | The task reporter: throttling, ending open tasks & turning pulls into tasks.     |
 | `src/safe.go`          | Masking secrets & replacing raw image pull errors with safe ones.                |
 | `src/report.go`        | `UpdateReport`, `RepoReport` & outcomes.                                         |
@@ -123,9 +124,10 @@ order of `repos`.
 must still be missing to be created. A branch someone pushed to since is never overwritten or deleted: the action fails
 with `doup_git`'s `*StaleLeaseError`.
 
-**Building an update.** A fresh worktree of its branch, started from the default branch, & a fresh writable container of
-its ecosystem on it. Whatever changed is committed as `doup[bot]` & pushed. An update that changes nothing fails with
-`ErrNothingChanged`, & nothing is pushed.
+**Building an update.** Once it holds its `concurrency.apply_updates` slot, a fresh worktree of its branch, started from
+the default branch, & a fresh writable container of its ecosystem on it. The slot is released once applied. Whatever
+changed is committed as `doup[bot]` & pushed. An update that changes nothing fails with `ErrNothingChanged`, & nothing
+is pushed.
 
 ### Concurrency
 
@@ -269,21 +271,26 @@ Per [ADR-0030](../../docs/decisions/0030-report-progress-as-typed-events-apart-f
 of a run's progress through typed events, so a UI never depends on log messages. It is never called concurrently, & a
 repo's events arrive in order. Every event about a repo names its `RepoID`. No event holds a secret.
 
-| Event              | When                                                                      |
-| ------------------ | ------------------------------------------------------------------------- |
-| `RunStarted`       | First, with how many repos & whether it's a dry run.                      |
-| `RepoStarted`      | A repo starts, its first event.                                           |
-| `StageEntered`     | A repo enters a stage, in pipeline order.                                 |
-| `UpdateAvailable`  | A dependency has new versions: its plugin, current, next & latest.        |
-| `BranchInspecting` | A branch starts being inspected with git.                                 |
-| `BranchInspected`  | It's done, `Done` of `Total`, with `Err` when it couldn't be compared.    |
-| `TaskStarted`      | A task starts: slow work, with an id, a parent, a kind, a label & a unit. |
-| `TaskProgress`     | A task's `Done` of `Total` (0 when unknown), throttled to one per 100ms.  |
-| `TaskFinished`     | A task ends, with `Err` when it failed, after its parts.                  |
-| `ActionPlanned`    | An action is decided, with its reason.                                    |
-| `ActionFinished`   | An action is carried out or skipped, with its outcome. Never in dry runs. |
-| `RepoFinished`     | A repo is done & cleaned up, its last event, with its report.             |
-| `RunFinished`      | Last, with the report.                                                    |
+| Event              | When                                                                           |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `RunStarted`       | First, with how many repos & whether it's a dry run.                           |
+| `RepoStarted`      | A repo starts, its first event.                                                |
+| `StageEntered`     | A repo enters a stage, in pipeline order.                                      |
+| `UpdateAvailable`  | A dependency has new versions: its plugin, current, next & latest.             |
+| `BranchInspecting` | A branch starts being inspected with git.                                      |
+| `BranchInspected`  | It's done, `Done` of `Total`, with `Err` when it couldn't be compared.         |
+| `TaskStarted`      | A task starts: slow work, with an id, a parent, a kind, a label & a unit.      |
+| `TaskProgress`     | A task's `Done` of `Total` (0 when unknown), throttled to one per 100ms.       |
+| `TaskFinished`     | A task ends, with `Err` when it failed, after its parts.                       |
+| `ActionPlanned`    | An action is decided, with its reason.                                         |
+| `ActionStarted`    | An action starts being carried out, once it no longer waits its turn.          |
+| `ActionStep`       | An update enters a `Step`: worktree, start, apply, commit, push, notes, pr.    |
+| `ToolStarted`      | A tool the update's plugin runs starts, with its image & command.              |
+| `ActionOutput`     | The latest line of an applying update's tools or plugin, throttled.            |
+| `ToolFinished`     | A tool ends, with its `ExitCode`, or `Err` when it couldn't run or was killed. |
+| `ActionFinished`   | An action is carried out or skipped, with its outcome. Never in dry runs.      |
+| `RepoFinished`     | A repo is done & cleaned up, its last event, with its report.                  |
+| `RunFinished`      | Last, with the report.                                                         |
 
 Tasks (see [ADR-0042](../../docs/decisions/0042-report-slow-work-as-generic-task-events.md)) report slow work. The run
 reports two kinds: an image pull, by `doup_sandbox`'s pull listener, as a `TaskPull` with a `TaskPullPart` child, in
@@ -295,6 +302,18 @@ a task's start comes before its updates & its parts' ends before its own, & ever
 pull still going when the run ends is ended as failed with `context.Canceled`). Labels & failure reasons hold no secret
 & no raw runtime diagnostic: a failed image pull's error is replaced with one naming the image & its
 `ImagePullError.SafeCause()`, in the report too.
+
+Actions (see
+[ADR-0044](../../docs/decisions/0044-stream-tool-output-to-the-hosts-logs-and-to-progress-as-an-actions-latest-line.md))
+are identified within their repo by an `ActionID`, their index in the plan, the same in every event about them. An
+update starts once it holds its `concurrency.apply_updates` slot, before its worktree is added, so an action that has
+started is never just waiting; a close or a deletion starts when its turn comes, & a skip, an action not attempted or
+any in a dry run never starts. An update's steps, tools & output lines come between its start & its end. Its writable
+container is started with an observer, so the host's reports of its tools & plugin messages become `ToolStarted`,
+`ActionOutput` & `ToolFinished`, masked like every event. Output lines are plain text, at most 500 runes, throttled to
+one per 100ms per action, a held back line being emitted before its tool's `ToolFinished` or when the apply ends. They
+are raw diagnostics, so never a label or a failure reason. The host logs every line at debug, tagged with the `repo` &
+`action`.
 
 Branches inspected by the platform aren't reported one by one. An observer should only update state & render elsewhere,
 as a slow one slows the run.
@@ -523,9 +542,10 @@ image prune`, see
 ## Plugins & testing
 
 The pipeline uses plugins only through `PluginLoader`, `Platform`, `Ecosystem`, `PlatformContainer` &
-`EcosystemContainer`, the typed calls of `doup_host`'s containers. The default loader resolves each plugin with
-`douphost.Resolve` (or `Host.ResolveUnlocked` with `AllowUnlocked`) & loads it through one `douphost.Host`.
-`Options.Plugins` swaps it out, eg: for fakes.
+`EcosystemContainer`, the typed calls of `doup_host`'s containers, & `Workspace`, `doup_host`'s, whose `Observer` a
+writable container tells of its tools. The default loader resolves each plugin with `douphost.Resolve` (or
+`Host.ResolveUnlocked` with `AllowUnlocked`) & loads it through one `douphost.Host`. `Options.Plugins` swaps it out, eg:
+for fakes.
 
 ```sh
 task test:unit        # src/: reconciliation, content, fingerprints, release notes, events, & locking against an

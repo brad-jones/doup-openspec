@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 
 	doupgit "github.com/brad-jones/doup-openspec/projects/doup_git"
@@ -33,11 +34,10 @@ func (p *repo) execute(ctx context.Context) error {
 	}
 
 	notes := p.releaseNotesOf()
-	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionSkip }, func(context.Context, *Action) Outcome {
-		return Outcome{Kind: OutcomeSkipped}
-	})
+	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionSkip },
+		func(context.Context, ActionID, *Action) Outcome { return Outcome{Kind: OutcomeSkipped} })
 	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionCreatePr || a.Kind == ActionUpdatePr },
-		func(ctx context.Context, a *Action) Outcome { return p.applyUpdate(ctx, a, notes) })
+		func(ctx context.Context, id ActionID, a *Action) Outcome { return p.applyUpdate(ctx, id, a, notes) })
 	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionClosePr }, p.closePr)
 	failedCloses := map[string]bool{}
 	for _, result := range results {
@@ -46,18 +46,19 @@ func (p *repo) execute(ctx context.Context) error {
 		}
 	}
 	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionDeleteBranch },
-		func(ctx context.Context, a *Action) Outcome {
+		func(ctx context.Context, id ActionID, a *Action) Outcome {
 			if failedCloses[a.Branch] {
 				return Outcome{Kind: OutcomeNotAttempted}
 			}
-			return p.deleteBranch(ctx, a)
+			return p.deleteBranch(ctx, id, a)
 		})
 	return nil
 }
 
-// each carries out the actions picked, concurrently, recording & reporting each outcome as it finishes.
+// each carries out the actions picked, concurrently, recording & reporting each outcome as it finishes. An action's id
+// is its index in the plan.
 func (p *repo) each(ctx context.Context, results []ActionResult, pick func(*Action) bool,
-	do func(context.Context, *Action) Outcome,
+	do func(context.Context, ActionID, *Action) Outcome,
 ) {
 	var wg sync.WaitGroup
 	for i := range results {
@@ -67,7 +68,7 @@ func (p *repo) each(ctx context.Context, results []ActionResult, pick func(*Acti
 		}
 		wg.Go(func() {
 			actionCtx, end := startSpan(ctx, "action", attrAction.String(action.Describe()))
-			outcome := do(actionCtx, action)
+			outcome := do(actionCtx, ActionID(i), action)
 			end(&outcome.Err)
 			results[i].Outcome = outcome
 			switch outcome.Kind {
@@ -77,7 +78,7 @@ func (p *repo) each(ctx context.Context, results []ActionResult, pick func(*Acti
 			case OutcomeDone:
 				p.logger.DebugContext(ctx, "done "+action.Describe(), "action", action.Describe(), "url", outcome.URL)
 			}
-			p.r.events.emit(ActionFinished{Repo: p.job.id, Action: *action, Outcome: outcome})
+			p.r.events.emit(ActionFinished{Repo: p.job.id, ID: ActionID(i), Action: *action, Outcome: outcome})
 		})
 	}
 	wg.Wait()
@@ -122,30 +123,42 @@ func (n *releaseNotes) fetch(ctx context.Context, p *repo, u *PlannedUpdate) ([]
 	return n.notes, n.err
 }
 
-// applyUpdate builds an update in a fresh worktree of its branch, leased at the tip it was observed at, with a fresh
-// writable container of its ecosystem, commits & pushes it, then creates or updates its pull request.
-func (p *repo) applyUpdate(ctx context.Context, a *Action, notes map[string]*releaseNotes) Outcome {
+// applyUpdate builds an update, once it holds its `concurrency.apply_updates` slot: in a fresh worktree of its branch,
+// leased at the tip it was observed at, with a fresh writable container of its ecosystem. Then, without the slot, it
+// commits & pushes it, & creates or updates its pull request. It reports its start & each step (ADR-0044).
+func (p *repo) applyUpdate(ctx context.Context, id ActionID, a *Action, notes map[string]*releaseNotes) Outcome {
 	u := a.Update
 	fail := func(op ActionOp, err error) Outcome {
 		return Outcome{Kind: OutcomeFailed, Err: &ActionError{Action: a.Describe(), Op: op, Err: err}}
 	}
+	step := func(s Step) { p.r.events.emit(ActionStep{Repo: p.job.id, ID: id, Step: s}) }
 
 	var worktree *doupgit.Worktree
-	err := p.withClone(func() (err error) {
-		worktree, err = p.clone.WorktreeAddAt(ctx, u.Branch, a.Lease)
-		return err
+	defer func() {
+		if worktree != nil {
+			err := p.withClone(func() error { return worktree.Remove(context.WithoutCancel(ctx)) })
+			p.warnOn(ctx, err, "failed to remove a worktree", u.Plugin)
+		}
+	}()
+	op := OpApply
+	err := p.r.apply.with(ctx, func() error {
+		p.r.events.emit(ActionStarted{Repo: p.job.id, ID: id, Action: *a})
+		step(StepWorktree)
+		err := p.withClone(func() (err error) {
+			worktree, err = p.clone.WorktreeAddAt(ctx, u.Branch, a.Lease)
+			return err
+		})
+		if err != nil {
+			op = OpWorktree
+			return err
+		}
+		return p.applyIn(ctx, id, a, worktree)
 	})
 	if err != nil {
-		return fail(OpWorktree, err)
+		return fail(op, err)
 	}
-	defer func() {
-		err := p.withClone(func() error { return worktree.Remove(context.WithoutCancel(ctx)) })
-		p.warnOn(ctx, err, "failed to remove a worktree", u.Plugin)
-	}()
 
-	if err := p.applyIn(ctx, worktree, u); err != nil {
-		return fail(OpApply, err)
-	}
+	step(StepCommit)
 	err = p.withClone(func() error {
 		_, err := worktree.Commit(ctx, CommitMessage(u))
 		return err
@@ -156,10 +169,12 @@ func (p *repo) applyUpdate(ctx context.Context, a *Action, notes map[string]*rel
 	if err != nil {
 		return fail(OpCommit, err)
 	}
+	step(StepPush)
 	if err := p.gitOps.with(ctx, func() error { return worktree.PushForce(ctx) }); err != nil {
 		return fail(OpPush, err)
 	}
 
+	step(StepNotes)
 	releaseNotes, notesErr := notes[dependencyKey(u)].fetch(ctx, p, u)
 	var rebuilt Reason
 	if a.Kind == ActionUpdatePr {
@@ -169,8 +184,9 @@ func (p *repo) applyUpdate(ctx context.Context, a *Action, notes map[string]*rel
 		BaseBranch: p.defaultBranch, Title: CommitMessage(u), Body: prBody(u, releaseNotes, notesErr, rebuilt),
 		Version: u.To, Fingerprint: p.ecosystem(u.Plugin).fingerprint.String(),
 	}
+	step(StepPullRequest)
 	var pr doupplugin.PullRequest
-	op := OpCreatePr
+	op = OpCreatePr
 	err = p.pluginCalls.with(ctx, func() (err error) {
 		if a.Kind == ActionUpdatePr {
 			op = OpUpdatePr
@@ -186,27 +202,35 @@ func (p *repo) applyUpdate(ctx context.Context, a *Action, notes map[string]*rel
 	return Outcome{Kind: OutcomeDone, URL: pr.URL}
 }
 
-// applyIn has the update's ecosystem apply it in a fresh writable container on the worktree, at most
-// `concurrency.apply_updates` at once across every repo.
-func (p *repo) applyIn(ctx context.Context, worktree *doupgit.Worktree, u *PlannedUpdate) error {
+// applyIn has the update's ecosystem apply it in a fresh writable container on the worktree, whose tools & plugin
+// messages are reported as the action's, & tagged with its repo & action in the host's logs.
+func (p *repo) applyIn(ctx context.Context, id ActionID, a *Action, worktree *doupgit.Worktree) error {
+	u := a.Update
 	e := p.ecosystem(u.Plugin)
 	if e == nil {
 		return fmt.Errorf("no ecosystem plugin is named %q", u.Plugin)
 	}
-	return p.r.apply.with(ctx, func() error {
-		container, err := e.plugin.Start(ctx, worktree.Path(), false)
-		if err != nil {
-			return p.r.safe.pullError(err)
-		}
-		defer func() {
-			p.warnOn(ctx, container.Close(context.WithoutCancel(ctx)), "failed to close a container", e.name)
-		}()
-		return container.ApplyUpdates(ctx, u.Dependency, u.To)
+	p.r.events.emit(ActionStep{Repo: p.job.id, ID: id, Step: StepStart})
+	report := newActionReport(p.r.events, p.r.safe, p.job.id, id)
+	container, err := e.plugin.Start(ctx, Workspace{
+		Dir: worktree.Path(), Observer: report,
+		LogAttrs: []slog.Attr{slog.String("repo", p.job.id.Origin), slog.String("action", a.Describe())},
 	})
+	if err != nil {
+		return p.r.safe.pullError(err)
+	}
+	defer func() {
+		p.warnOn(ctx, container.Close(context.WithoutCancel(ctx)), "failed to close a container", e.name)
+	}()
+	p.r.events.emit(ActionStep{Repo: p.job.id, ID: id, Step: StepApply})
+	err = container.ApplyUpdates(ctx, u.Dependency, u.To)
+	report.flush()
+	return err
 }
 
 // closePr closes a pull request, posting why as a comment.
-func (p *repo) closePr(ctx context.Context, a *Action) Outcome {
+func (p *repo) closePr(ctx context.Context, id ActionID, a *Action) Outcome {
+	p.r.events.emit(ActionStarted{Repo: p.job.id, ID: id, Action: *a})
 	comment := closeComment(a.Reason)
 	var pr doupplugin.PullRequest
 	err := p.pluginCalls.with(ctx, func() (err error) {
@@ -220,7 +244,8 @@ func (p *repo) closePr(ctx context.Context, a *Action) Outcome {
 }
 
 // deleteBranch deletes a branch on the remote, leased at the tip it was observed at.
-func (p *repo) deleteBranch(ctx context.Context, a *Action) Outcome {
+func (p *repo) deleteBranch(ctx context.Context, id ActionID, a *Action) Outcome {
+	p.r.events.emit(ActionStarted{Repo: p.job.id, ID: id, Action: *a})
 	err := p.gitOps.with(ctx, func() error { return p.clone.DeleteRemoteBranchAt(ctx, a.Branch, a.Lease) })
 	if err != nil {
 		return Outcome{Kind: OutcomeFailed, Err: &ActionError{Action: a.Describe(), Op: OpDeleteBranch, Err: err}}

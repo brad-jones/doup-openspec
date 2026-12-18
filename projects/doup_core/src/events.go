@@ -1,10 +1,14 @@
 package src
 
-import "sync"
+import (
+	"strconv"
+	"sync"
+)
 
 // Event is the progress of a run, see ADR-0030. It is one of RunStarted, RepoStarted, StageEntered, UpdateAvailable,
-// BranchInspecting, BranchInspected, TaskStarted, TaskProgress, TaskFinished, ActionPlanned, ActionFinished,
-// RepoFinished or RunFinished. No event holds a secret.
+// BranchInspecting, BranchInspected, TaskStarted, TaskProgress, TaskFinished, ActionPlanned, ActionStarted,
+// ActionStep, ToolStarted, ActionOutput, ToolFinished, ActionFinished, RepoFinished or RunFinished. No event holds a
+// secret.
 type Event interface {
 	isEvent()
 }
@@ -113,15 +117,122 @@ type TaskFinished struct {
 	Err error
 }
 
+// ActionID identifies an action within its repo, the same in every event about it: its index in the repo's plan.
+type ActionID int
+
 // ActionPlanned is an action decided on, with its reason.
 type ActionPlanned struct {
 	Repo   RepoID
+	ID     ActionID
 	Action Action
+}
+
+// ActionStarted is an action starting to be carried out, once it no longer waits its turn: an update once it holds
+// its `concurrency.apply_updates` slot, before its worktree is added. An action skipped or not attempted, or any in a
+// dry run, never starts. See ADR-0044.
+type ActionStarted struct {
+	Repo   RepoID
+	ID     ActionID
+	Action Action
+}
+
+// Step is a step of carrying out an update.
+type Step int
+
+const (
+	// StepWorktree is adding the update's worktree.
+	StepWorktree Step = iota + 1
+	// StepStart is starting the plugin's writable container, which may pull its image.
+	StepStart
+	// StepApply is the plugin applying the update, running its tools.
+	StepApply
+	StepCommit
+	StepPush
+	// StepNotes is fetching the dependency's release notes.
+	StepNotes
+	// StepPullRequest is creating or updating the pull request.
+	StepPullRequest
+)
+
+func (s Step) String() string {
+	switch s {
+	case StepWorktree:
+		return "worktree"
+	case StepStart:
+		return "start"
+	case StepApply:
+		return "apply"
+	case StepCommit:
+		return "commit"
+	case StepPush:
+		return "push"
+	case StepNotes:
+		return "notes"
+	case StepPullRequest:
+		return "pr"
+	default:
+		return "step(" + strconv.Itoa(int(s)) + ")"
+	}
+}
+
+// ActionStep is an update entering a step, in order. A close or a deletion has none.
+type ActionStep struct {
+	Repo RepoID
+	ID   ActionID
+	Step Step
+}
+
+// ToolStarted is a tool its plugin runs while applying an update, starting. Tool numbers the action's tools from 1.
+type ToolStarted struct {
+	Repo    RepoID
+	Action  ActionID
+	Tool    int
+	Image   string
+	Command string
+}
+
+// ToolFinished is the end of a tool, after the action's output lines of it.
+type ToolFinished struct {
+	Repo   RepoID
+	Action ActionID
+	Tool   int
+	// ExitCode is the tool's exit code, nil when it couldn't be run or was killed.
+	ExitCode *int
+	// Err is why it couldn't be run or was killed, nil when it exited.
+	Err error
+}
+
+// OutputSource says where an output line came from.
+type OutputSource int
+
+const (
+	// OutputTool is a line a tool wrote, to its standard output or error.
+	OutputTool OutputSource = iota + 1
+	// OutputPlugin is a message the plugin logged.
+	OutputPlugin
+)
+
+func (s OutputSource) String() string {
+	if s == OutputPlugin {
+		return "plugin"
+	}
+	return "tool"
+}
+
+// ActionOutput is the latest line of an applying update's tools or plugin: plain text, never blank, at most
+// maxOutputLine runes. Lines are throttled, so some are skipped for a newer one, but a tool's last line comes before
+// its ToolFinished. It is a raw diagnostic, so never a label or a failure reason (ADR-0044).
+type ActionOutput struct {
+	Repo   RepoID
+	ID     ActionID
+	Source OutputSource
+	Line   string
 }
 
 // ActionFinished is an action carried out, or skipped. A dry run never finishes actions.
 type ActionFinished struct {
 	Repo    RepoID
+	ID      ActionID
 	Action  Action
 	Outcome Outcome
 }
@@ -147,6 +258,11 @@ func (TaskStarted) isEvent()      {}
 func (TaskProgress) isEvent()     {}
 func (TaskFinished) isEvent()     {}
 func (ActionPlanned) isEvent()    {}
+func (ActionStarted) isEvent()    {}
+func (ActionStep) isEvent()       {}
+func (ToolStarted) isEvent()      {}
+func (ToolFinished) isEvent()     {}
+func (ActionOutput) isEvent()     {}
 func (ActionFinished) isEvent()   {}
 func (RepoFinished) isEvent()     {}
 func (RunFinished) isEvent()      {}
