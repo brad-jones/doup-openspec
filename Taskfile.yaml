@@ -279,7 +279,8 @@ tasks:
     desc: Package the built doup & doup_bindgen binaries into the release archives, in dist/.
     summary: |
       dist/<binary>-<os>-<arch>.tar.gz (.zip on windows), each holding the binary, LICENSE & a README.md: the repo's
-      root README for doup, & projects/doup_bindgen/README.md for doup_bindgen. See scripts/package.ts.
+      root README for doup, & projects/doup_bindgen/README.md for doup_bindgen. It also writes dist/checksums.txt & copies
+      the install scripts of scripts/install/ there. See scripts/package.ts.
       Set VERSION to package a versioned build.
     deps: [init:bun, build:doup_cli, build:doup_bindgen]
     cmds:
@@ -514,6 +515,8 @@ tasks:
       - dprint check
       # Every workflow, with jactionlint's default profile & shellcheck on its scripts, see .github/jactionlint.yaml.
       - jactionlint
+      # The install script, install.ps1 is only exercised by scripts/install.test.ts, which needs Windows & pwsh.
+      - shellcheck scripts/install/*.sh
       # Builds & tests in the workspace can't tell when a module's go.mod is missing something, see `task tidy`.
       - bun scripts/go-workspace.ts tidy-check
       - bun scripts/go-workspace.ts lint

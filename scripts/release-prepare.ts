@@ -6,7 +6,7 @@ import { copyFile } from "node:fs/promises";
 import * as path from "node:path";
 import semver from "semver";
 import { z } from "zod";
-import { actionBundle, actionManifest, actionSource, archiveNames, images, imageTags } from "./release-artifacts";
+import { actionBundle, actionManifest, actionSource, images, imageTags, releaseAssetNames } from "./release-artifacts";
 
 const root = path.join(import.meta.dir, "..");
 
@@ -50,7 +50,7 @@ export function formatArtifacts(repo: string, runId: string, version: string, ar
   };
 
   const rows = [
-    ...archiveNames().map((name) => [name, "GitHub release", link("archives")]),
+    ...releaseAssetNames().map((name) => [name, "GitHub release", link("archives")]),
     ...images.flatMap((image) => imageTags(image, version).map((tag) => [tag, "ghcr.io", link("images")])),
     [actionBundle, "this PR (committed)", link("action")],
   ];

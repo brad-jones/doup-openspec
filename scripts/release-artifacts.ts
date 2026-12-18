@@ -46,6 +46,16 @@ export function archiveNames(): string[] {
   return binaries.flatMap((binary) => platforms.map((platform) => archiveName(binary.name, platform)));
 }
 
+// The install scripts, in scripts/install/, & the checksums of the archives, all published with their archives under
+// these names, see openspec/specs/release/install.
+export const installScripts = ["install.sh", "install.ps1"] as const;
+export const checksumsName = "checksums.txt";
+
+// Everything a release publishes as GitHub release assets.
+export function releaseAssetNames(): string[] {
+  return [...archiveNames(), checksumsName, ...installScripts];
+}
+
 // The GitHub Action, relative to the repo's root. Release PRs copy its source action.yml to the root, where `uses:
 // owner/repo@ref` reads it, & commit it with the bundle it runs. Both are git ignored, see docs/releasing.md.
 export const actionSource = "projects/doup_action/action.yml";
