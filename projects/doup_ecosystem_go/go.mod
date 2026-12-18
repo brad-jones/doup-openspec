@@ -12,7 +12,7 @@ require (
 	github.com/distribution/reference v0.6.0
 	github.com/google/go-github/v93 v93.0.0
 	github.com/stretchr/testify v1.12.1
-	golang.org/x/crypto/x509roots/fallback v0.0.0-20261211175646-6ecee1051c3c
+	golang.org/x/crypto/x509roots/fallback v0.0.0-20261216131220-24b868333c62
 	golang.org/x/mod v0.44.0
 	golang.org/x/net v0.65.0
 )
