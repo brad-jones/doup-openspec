@@ -128,3 +128,5 @@ jobs:
           DOUP_TEST_DOCKER: ${{ matrix.docker }}
           DOUP_TEST_SSH_URL: ${{ vars.DOUP_TEST_SSH_URL }}
           DOUP_TEST_SSH_KEY: ${{ secrets.DOUP_TEST_SSH_KEY }}
+          # Lifts GitHub's rate limit for the self-update network tests, as runners share IPs.
+          GITHUB_TOKEN: ${{ github.token }}
