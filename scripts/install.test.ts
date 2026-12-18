@@ -146,7 +146,8 @@ async function leftovers(dir: string) {
   return (await readdir(dir)).filter((name) => name.startsWith("tmp."));
 }
 
-describe("install.sh", () => {
+// install.sh needs a Unix, so these are skipped on Windows, where only install.ps1 runs.
+describe.skipIf(process.platform === "win32")("install.sh", () => {
   test("installs the latest release into the default directory", async () => {
     const run = await install();
     expect(run.code).toBe(0);
