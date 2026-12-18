@@ -152,6 +152,8 @@ origin, its password redacted:
 doup 0.0.0-dev: updating 1 repo (local, dry run)
 https://github.com/acme/app.git: started
 https://github.com/acme/app.git: clone
+ghcr.io/acme/go:1: started
+ghcr.io/acme/go:1: finished
 https://github.com/acme/app.git: update available: go golang.org/x/sync 0.7.0 -> next 0.8.0 -> latest 0.9.0
 https://github.com/acme/app.git: inspected doup/go/a (3/5)
 https://github.com/acme/app.git: planned: create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next)
@@ -160,8 +162,30 @@ https://github.com/acme/app.git: finished: 1 done, 1 skipped
 doup: finished 1 repo, 0 not successful
 ```
 
-A branch inspected with git gets one line, once it's inspected. Progress is silenced, along with logs, by `-q`, `-qq` &
-`DOUP_LOG=error|off`.
+A branch inspected with git gets one line, once it's inspected. A top level task done for no one repo, eg: pulling an
+image ([ADR-0042](../../docs/decisions/0042-report-slow-work-as-generic-task-events.md)), gets a line when it starts &
+one when it finishes, naming it in place of a repo (`<image>: failed: <why>` when it fails, with only a safe reason:
+never the runtime's raw diagnostic). Its parts & updates, & a repo's own tasks (looking up versions, which has its
+stage's line), get none. Progress is silenced, along with logs, by `-q`, `-qq` & `DOUP_LOG=error|off`.
+
+### Previewing the progress
+
+To work on how progress looks without a real run, a build with the `preview` build tag has a hidden `doup
+preview-progress [scenario]` command, which plays a scripted, mocked scenario of the events a run reports through the
+real renderer, to stderr, then writes a mocked report to stdout. It needs no Docker, network, config or token, & changes
+no file. A release build doesn't have it.
+
+```sh
+task run:preview-progress                          # the default scenario, typical
+task run:preview-progress -- many-repos --speed 4  # twice as fast would be 2; 0 plays it instantly
+task run:preview-progress -- --list                # the scenarios
+```
+
+The scenarios are `typical`, `many-repos`, `pulls`, `long-lookup`, `failed-pull`, `failed-repo`, `nothing-to-do` &
+`unknown-total` (`--list` says what each shows). They are fixed data in
+[`cmd/preview_scenarios.go`](cmd/preview_scenarios.go), the same every time they're played, & a test checks each is a
+valid stream of events. `-q` & the colour detection apply as they do to `doup update`. `task test:unit` & `task lint`
+also run the CLI with the tag, besides without it.
 
 ### Report
 
@@ -593,6 +617,7 @@ changes its exit status.
 | [`cmd/handover.go`](cmd/handover.go)       | Checking the new doup accepts the hand over, & `handover_{unix,windows}.go` handing over. |
 | [`cmd/progress.go`](cmd/progress.go)       | Progress lines from `doup_core`'s events.                                                 |
 | [`cmd/report.go`](cmd/report.go)           | The report.                                                                               |
+| [`cmd/preview.go`](cmd/preview.go)         | `doup preview-progress`, with the `preview` build tag only, & its scenarios.              |
 
 ## Building & testing
 

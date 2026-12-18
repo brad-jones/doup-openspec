@@ -24,6 +24,8 @@ type progress struct {
 	w       io.Writer
 	secrets *secrets
 	local   bool
+	// tasks are the labels of the tasks that have a line, by id, until they finish.
+	tasks map[doupcore.TaskID]string
 }
 
 func newProgress(w io.Writer, profile colorprofile.Profile, s *secrets, local bool) *progress {
@@ -74,6 +76,26 @@ func (p *progress) line(event doupcore.Event) string {
 			line += ": " + styled(styleFailed, e.Err.Error())
 		}
 		return repoLine(e.Repo, line)
+	case doupcore.TaskStarted:
+		// Only a top level task of no one repo gets lines: a repo's tasks have their stage's, & parts have their parent's.
+		if e.Parent != "" || e.Repo != nil {
+			return ""
+		}
+		if p.tasks == nil {
+			p.tasks = map[doupcore.TaskID]string{}
+		}
+		p.tasks[e.ID] = e.Label
+		return taskLine(e.Label, styleFaint.Render("started"))
+	case doupcore.TaskFinished:
+		label, ok := p.tasks[e.ID]
+		if !ok {
+			return ""
+		}
+		delete(p.tasks, e.ID)
+		if e.Err != nil {
+			return taskLine(label, styled(styleFailed, "failed: "+e.Err.Error()))
+		}
+		return taskLine(label, styleDone.Render("finished"))
 	case doupcore.ActionPlanned:
 		return repoLine(e.Repo, "planned: "+e.Action.Describe())
 	case doupcore.ActionFinished:
@@ -90,6 +112,11 @@ func (p *progress) line(event doupcore.Event) string {
 
 func repoLine(repo doupcore.RepoID, text string) string {
 	return styleRepo.Render(repo.Origin) + ": " + text
+}
+
+// taskLine is a line about a task of no one repo, naming it in place of an origin.
+func taskLine(label, text string) string {
+	return styleRepo.Render(label) + ": " + text
 }
 
 func outcomeLine(action doupcore.Action, outcome doupcore.Outcome) string {

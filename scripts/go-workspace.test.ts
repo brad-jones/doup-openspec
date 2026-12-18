@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { filterModules, testArgs } from "./go-workspace";
+import { filterModules, lintArgs, taggedModules, testArgs } from "./go-workspace";
 
 const dirs = ["./projects/doup_cli", "./projects/doup_git", "./projects/doup_git/tests", "./projects/tests_util"];
 
@@ -33,5 +33,32 @@ describe("testArgs", () => {
       ["-f", "testname", "--", "-count=1", "-race", "./projects/doup_git/tests/..."],
     );
     expect(testArgs("./projects/doup_git", "unit", "linux")).not.toContain("-count=1");
+  });
+});
+
+describe("the preview tagged passes", () => {
+  test("only the CLI module has one", () => {
+    expect(taggedModules(filterModules(dirs, "unit"))).toEqual(["./projects/doup_cli"]);
+    expect(taggedModules(["./projects/doup_cli/tests", "./projects/doup_git"])).toEqual([]);
+  });
+
+  test("the tagged pass keeps the platform's race flags", () => {
+    expect(testArgs("./projects/doup_cli", "unit", "linux", ["preview"])).toEqual(
+      ["-f", "testname", "--", "-race", "-tags", "preview", "./projects/doup_cli/..."],
+    );
+    expect(testArgs("./projects/doup_cli", "unit", "win32", ["preview"])).toEqual(
+      ["-f", "testname", "--", "-tags", "preview", "./projects/doup_cli/..."],
+    );
+  });
+
+  test("the untagged passes are unchanged", () => {
+    expect(testArgs("./projects/doup_cli", "unit", "linux")).not.toContain("-tags");
+    expect(lintArgs("./projects/doup_cli")).toEqual(["run", "./projects/doup_cli/..."]);
+    expect(lintArgs("./projects/doup_cli", ["preview"])).toEqual([
+      "run",
+      "--build-tags",
+      "preview",
+      "./projects/doup_cli/...",
+    ]);
   });
 });

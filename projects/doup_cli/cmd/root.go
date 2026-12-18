@@ -116,6 +116,9 @@ func newApp(stdout, stderr io.Writer, environ []string) *app {
 	return a
 }
 
+// extraCommands are the subcommands builds with other tags add, eg: preview-progress. None in a release build.
+var extraCommands []func(*app) *cobra.Command
+
 func (a *app) command() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "doup",
@@ -130,6 +133,9 @@ func (a *app) command() *cobra.Command {
 	flags.StringVar(&a.logFormat, "log-format", "human", "the format of logs on stderr: human or json")
 	root.AddCommand(a.initCommand(), a.updateCommand(), a.lockCommand(), a.addCommand(), a.removeCommand(),
 		a.cacheCommand(), a.selfUpdateCommand())
+	for _, extra := range extraCommands {
+		root.AddCommand(extra(a))
+	}
 	return root
 }
 

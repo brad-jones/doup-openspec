@@ -26,15 +26,34 @@ export function raceFlags(platform: NodeJS.Platform = process.platform): string[
   return platform === "linux" ? ["-race"] : [];
 }
 
-export function testArgs(dir: string, kind: Kind, platform: NodeJS.Platform = process.platform): string[] {
+// The build tag of development only code, eg: the CLI's preview-progress command.
+export const previewTag = "preview";
+
+// The modules with code behind the preview tag, which get an extra tagged pass of unit tests & lint, as the untagged
+// passes can't see it. Integration tests, tidy & release builds stay untagged.
+export function taggedModules(dirs: string[]): string[] {
+  return dirs.filter((dir) => dir.replace(/[\\/]+$/, "") === "./projects/doup_cli");
+}
+
+export function testArgs(
+  dir: string,
+  kind: Kind,
+  platform: NodeJS.Platform = process.platform,
+  tags: string[] = [],
+): string[] {
   return [
     "-f",
     "testname",
     "--",
     ...(kind === "integration" ? ["-count=1"] : []),
     ...raceFlags(platform),
+    ...(tags.length > 0 ? ["-tags", tags.join(",")] : []),
     `${dir}/...`,
   ];
+}
+
+export function lintArgs(dir: string, tags: string[] = []): string[] {
+  return ["run", ...(tags.length > 0 ? ["--build-tags", tags.join(",")] : []), `${dir}/...`];
 }
 
 // Every module registered in go.work, as paths relative to the repo root.
@@ -74,20 +93,35 @@ export async function tidyCheck(): Promise<void> {
 }
 
 export async function lint(): Promise<void> {
+  const dirs = await modules();
   await eachModule(
     "Linting",
-    await modules(),
-    async (dir) => (await $`golangci-lint run ${`${dir}/...`}`.cwd(root).nothrow()).exitCode,
+    dirs,
+    async (dir) => (await $`golangci-lint ${lintArgs(dir)}`.cwd(root).nothrow()).exitCode,
+  );
+  await eachModule(
+    `Linting with the ${previewTag} tag`,
+    taggedModules(dirs),
+    async (dir) => (await $`golangci-lint ${lintArgs(dir, [previewTag])}`.cwd(root).nothrow()).exitCode,
   );
 }
 
 export async function test(kind: Kind): Promise<void> {
   const label = kind === "unit" ? "Unit testing" : "Integration testing";
+  const dirs = await modules(kind);
   await eachModule(
     label,
-    await modules(kind),
+    dirs,
     async (dir) => (await $`gotestsum ${testArgs(dir, kind)}`.cwd(root).nothrow()).exitCode,
   );
+  if (kind === "unit") {
+    await eachModule(
+      `Unit testing with the ${previewTag} tag`,
+      taggedModules(dirs),
+      async (dir) =>
+        (await $`gotestsum ${testArgs(dir, kind, process.platform, [previewTag])}`.cwd(root).nothrow()).exitCode,
+    );
+  }
 }
 
 export async function goWorkspace(action: Action, kind: Kind): Promise<void> {

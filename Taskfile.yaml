@@ -354,6 +354,19 @@ tasks:
     cmds:
       - doup update --local --allow-unlocked {{.CLI_ARGS}}
 
+  run:preview-progress:
+    desc: Plays a mocked update through doup's real progress rendering, to develop it without a real run.
+    summary: |
+      Builds doup with the `preview` build tag to a temp path & runs its `preview-progress` command, which needs no
+      Docker, network, GitHub token or `gh`. Anything after `--` is passed to it: a scenario name (`typical` by
+      default), `--list` to list them & `--speed N` (0 is instant). The release build has no such command.
+    deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy]
+    cmds:
+      - >-
+        exe="$(mktemp -d)/doup-preview{{exeExt}}" &&
+        CGO_ENABLED=0 go build -tags preview -o "$exe" ./projects/doup_cli/cmd &&
+        { "$exe" preview-progress {{.CLI_ARGS}}; status=$?; rm -rf "$(dirname "$exe")"; exit $status; }
+
   build:doup_bindgen:
     desc: Cross compile the doup_bindgen executable for every supported platform, into projects/doup_bindgen/bin/.
     deps: [generate:doup_openrpc]
