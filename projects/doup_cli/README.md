@@ -144,29 +144,59 @@ image ID. A range, or a tag the runtime doesn't have, still fails the repo as no
 
 ### Progress
 
-While it runs, `doup update` writes a line per progress event to **stderr**
-([ADR-0030](../../docs/decisions/0030-report-progress-as-typed-events-apart-from-logs.md)), naming the repo by its
-origin, its password redacted:
+While it runs, `doup update` shows its progress on **stderr**, from the events `doup_core` reports
+([ADR-0030](../../docs/decisions/0030-report-progress-as-typed-events-apart-from-logs.md),
+[ADR-0042](../../docs/decisions/0042-report-slow-work-as-generic-task-events.md)), **live** or **plain**
+([ADR-0043](../../docs/decisions/0043-draw-progress-live-in-a-terminal-and-as-log-records-elsewhere.md)), as the global
+`--progress` flag says:
+
+| `--progress`     | Progress                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| `auto` (default) | Live when stderr is a terminal that can redraw (not `TERM=dumb`) & logs are human, else plain. |
+| `tty`            | Live, even into a file.                                                                        |
+| `plain`          | Plain, even on a terminal.                                                                     |
+
+**Live**, only results become permanent lines: the run's start, each update available, each branch that couldn't be
+compared, each pull finished, each action planned (dry runs only) & finished, each repo finished & the run's end. Below
+them, a region is redrawn in place as the run goes, & cleared before the report. For a run of up to 5 repos it has a row
+per pull in progress, with a bar per part downloading (a bouncing bar when the part's size is unknown), a row per repo
+in progress (its stage, its lookup count, branches inspected or the action being carried out, & how long it's taken), &
+a summary line. For 6 repos or more it is a single line summing the run up. Rows are cut to the terminal's width & the
+region to its height. Log records (eg: with `-v`) are written whole above the region. After a first Ctrl+C, the region
+says the run is stopping until it's cleaned up.
 
 ```text
-doup 0.0.0-dev: updating 1 repo (local, dry run)
-https://github.com/acme/app.git: started
-https://github.com/acme/app.git: clone
-ghcr.io/acme/go:1: started
-ghcr.io/acme/go:1: finished
-https://github.com/acme/app.git: update available: go golang.org/x/sync 0.7.0 -> next 0.8.0 -> latest 0.9.0
-https://github.com/acme/app.git: inspected doup/go/a (3/5)
-https://github.com/acme/app.git: planned: create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next)
-https://github.com/acme/app.git: done: create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next) https://github.com/acme/app/pull/12
-https://github.com/acme/app.git: finished: 1 done, 1 skipped
-doup: finished 1 repo, 0 not successful
+doup 0.0.0-dev: updating 2 repos
+◆ ghcr.io/acme/go:1 pulled 38.0 MiB in 1.9s
+▲ https://github.com/acme/app.git go golang.org/x/sync 0.7.0 -> 0.8.0
+◆ https://github.com/acme/app.git done: create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next) https://github.com/acme/app/pull/12
+⠋ github.com/acme/api  lookup    ▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌░░░░░░░░ 23/40  1 update  3.8s
+1/2 repos done · 4.0s
 ```
 
-A branch inspected with git gets one line, once it's inspected. A top level task done for no one repo, eg: pulling an
-image ([ADR-0042](../../docs/decisions/0042-report-slow-work-as-generic-task-events.md)), gets a line when it starts &
-one when it finishes, naming it in place of a repo (`<image>: failed: <why>` when it fails, with only a safe reason:
-never the runtime's raw diagnostic). Its parts & updates, & a repo's own tasks (looking up versions, which has its
-stage's line), get none. Progress is silenced, along with logs, by `-q`, `-qq` & `DOUP_LOG=error|off`.
+**Plain**, eg: in CI, each event is a record in the log format, timestamped, as human log records are there too, so
+stderr is one stream of records. With `--log-format json`, each is a JSON object with an `event` attribute naming the
+event (eg: `update_available`), so it can be told from a log record. Durations are `took_ms` & sizes `bytes`. Failures
+are `ERROR` records, & a branch that couldn't be compared a `WARN`.
+
+```text
+2026-12-18T14:19:40.781+11:00 INFO  run started version=0.0.0-dev repos=1 dry_run=false local=true
+2026-12-18T14:19:40.782+11:00 INFO  stage repo=https://github.com/acme/app.git stage=clone
+2026-12-18T14:19:41.684+11:00 INFO  pull started image=ghcr.io/acme/go:1
+2026-12-18T14:19:43.546+11:00 INFO  pull finished image=ghcr.io/acme/go:1 bytes=39845888 took_ms=1862
+2026-12-18T14:19:43.998+11:00 INFO  update available repo=https://github.com/acme/app.git plugin=go dependency=golang.org/x/sync current=0.7.0 next=0.8.0
+2026-12-18T14:19:48.311+11:00 INFO  action finished repo=https://github.com/acme/app.git action="create PR: ..." outcome=done url=https://github.com/acme/app/pull/12
+2026-12-18T14:19:49.113+11:00 INFO  repo finished repo=https://github.com/acme/app.git took_ms=8332 outcome="1 done"
+2026-12-18T14:19:49.164+11:00 INFO  run finished repos=1 not_successful=0 took_ms=8383
+```
+
+Plain progress has no record for a branch starting to be inspected, for a task's updates or parts, or for a repo's own
+tasks (looking up versions, which has its stage's record). A pull gets a record when it starts & one when it finishes,
+with only a safe reason when it fails: never the runtime's raw diagnostic.
+
+Either way, every repo is named by its origin, its password redacted, & progress is silenced, along with logs, by `-q`,
+`-qq` & `DOUP_LOG=error|off`. Progress records follow those rules, not the log level, so they show by default though
+they're `INFO`. `doup init`'s dry run shows its progress the same way.
 
 ### Previewing the progress
 
@@ -176,16 +206,19 @@ real renderer, to stderr, then writes a mocked report to stdout. It needs no Doc
 no file. A release build doesn't have it.
 
 ```sh
-task run:preview-progress                          # the default scenario, typical
-task run:preview-progress -- many-repos --speed 4  # twice as fast would be 2; 0 plays it instantly
-task run:preview-progress -- --list                # the scenarios
+task run:preview-progress                            # the default scenario, typical
+task run:preview-progress -- many-repos --speed 4    # twice as fast would be 2; 0 plays it instantly
+task run:preview-progress -- --progress plain        # the records CI gets, rather than the live region
+task run:preview-progress -- many-repos 2>&1 | cat   # the same, as stderr isn't a terminal
+task run:preview-progress -- --list                  # the scenarios
 ```
 
-The scenarios are `typical`, `many-repos`, `pulls`, `long-lookup`, `failed-pull`, `failed-repo`, `nothing-to-do` &
-`unknown-total` (`--list` says what each shows). They are fixed data in
+The scenarios are `typical`, `many-repos` (8 repos, so the live region is a single line), `pulls`, `long-lookup`,
+`failed-pull`, `failed-repo`, `nothing-to-do`, `unknown-total` & `interrupted` (interrupted part way, as a first Ctrl+C
+would, so the live region says the run is stopping) (`--list` says what each shows). They are fixed data in
 [`cmd/preview_scenarios.go`](cmd/preview_scenarios.go), the same every time they're played, & a test checks each is a
-valid stream of events. `-q` & the colour detection apply as they do to `doup update`. `task test:unit` & `task lint`
-also run the CLI with the tag, besides without it.
+valid stream of events. `--progress`, `--log-format`, `-q` & the terminal & colour detection apply as they do to `doup
+update`. `task test:unit` & `task lint` also run the CLI with the tag, besides without it.
 
 ### Report
 
@@ -554,24 +587,27 @@ Per [ADR-0031](../../docs/decisions/0031-log-with-slog-and-trace-with-openteleme
 command logs to **stderr**, & stdout only ever holds the command's own output, so `doup update > report.txt` captures
 only the report.
 
-| Flags  | Level           | Progress lines |
-| ------ | --------------- | -------------- |
-| `-vvv` | `trace` & above | shown          |
-| `-vv`  | `debug` & above | shown          |
-| `-v`   | `info` & above  | shown          |
-| _none_ | `warn` & above  | shown          |
-| `-q`   | `error` only    | hidden         |
-| `-qq`  | nothing         | hidden         |
+| Flags  | Level           | Progress |
+| ------ | --------------- | -------- |
+| `-vvv` | `trace` & above | shown    |
+| `-vv`  | `debug` & above | shown    |
+| `-v`   | `info` & above  | shown    |
+| _none_ | `warn` & above  | shown    |
+| `-q`   | `error` only    | hidden   |
+| `-qq`  | nothing         | hidden   |
 
 - `-v` & `-q` can't be given together, unless `DOUP_LOG` is set.
 - `DOUP_LOG=trace|debug|info|warn|error|off` (any case) overrides the flags, whatever they are. Anything else is a usage
   error.
 - `--log-format human` (the default) writes a level, message & attributes per line, styled only when stderr is a
-  terminal & `NO_COLOR` is unset. `--log-format json` writes one JSON object per record per line, with `time`, `level`,
-  `msg` & the attributes. The trace level shows as `TRAC` & `TRACE`.
+  terminal & `NO_COLOR` is unset, & starting with its time (RFC 3339, to the millisecond) when stderr isn't a terminal
+  or progress is plain. `--log-format json` writes one JSON object per record per line, with `time`, `level`, `msg` &
+  the attributes. The trace level shows as `TRAC` & `TRACE`.
+- The moments progress shows (an update available, an action planned or done) are only logged at `debug`, so `-v` shows
+  each once. Failures keep their `warn` & `error` records, so `-q` still shows them as they happen.
 - **Masking**: every secret value & credential in the bot config (`secrets.*.value`, & the HTTPS `pass` & inline SSH
   `key` of the shared & each repo's `auth`), by file or env var, is replaced with `<redacted>` in every log record,
-  progress line, report & error, before it is written or exported. Plugins' secrets are masked by `doup_host`.
+  progress line or record, report & error, before it is written or exported. Plugins' secrets are masked by `doup_host`.
 
 ## Telemetry
 
@@ -596,28 +632,32 @@ changes its exit status.
 
 ## Layout
 
-| File                                       | Holds                                                                                     |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| [`cmd/main.go`](cmd/main.go)               | `version` (set by ldflags), signal handling & the exit status.                            |
-| [`cmd/root.go`](cmd/root.go)               | The root command & its global flags, & setting up & tearing down telemetry.               |
-| [`cmd/logging.go`](cmd/logging.go)         | Levels, `DOUP_LOG`, the human & JSON handlers & the locked stderr writer.                 |
-| [`cmd/redact.go`](cmd/redact.go)           | The redacting slog handler & the known secrets.                                           |
-| [`cmd/telemetry.go`](cmd/telemetry.go)     | Detecting OTLP config, choosing exporters & the providers.                                |
-| [`cmd/update.go`](cmd/update.go)           | `doup update`: flags, loading the bot config, running, the exit status.                   |
-| [`cmd/lock.go`](cmd/lock.go)               | `doup lock`: flags & names, running, the lock report.                                     |
-| [`cmd/add.go`](cmd/add.go)                 | `doup add`: flags & plugins, running, the add report.                                     |
-| [`cmd/remove.go`](cmd/remove.go)           | `doup remove`: flags & plugins, running, the remove report.                               |
-| [`cmd/cache.go`](cmd/cache.go)             | `doup cache`: `info` & `clear`, their arguments, sizes & reports.                         |
-| [`cmd/self_update.go`](cmd/self_update.go) | `doup self-update`: flags, updating doup, upgrading the plugins, the report.              |
-| [`cmd/prompt.go`](cmd/prompt.go)           | Asking yes or no questions on stderr, answered on stdin.                                  |
-| [`cmd/init.go`](cmd/init.go)               | `doup init`: the flow, the platform & ecosystems questions, writing & the next steps.     |
-| [`cmd/init_github.go`](cmd/init_github.go) | GitHub's questions, summary rows & next steps, & the machine's time zone.                 |
-| [`cmd/init_token.go`](cmd/init_token.go)   | `doup init`'s dry run & its token.                                                        |
-| [`cmd/prompter.go`](cmd/prompter.go)       | The `prompter` interface `init` asks through, its huh implementation & spinner.           |
-| [`cmd/handover.go`](cmd/handover.go)       | Checking the new doup accepts the hand over, & `handover_{unix,windows}.go` handing over. |
-| [`cmd/progress.go`](cmd/progress.go)       | Progress lines from `doup_core`'s events.                                                 |
-| [`cmd/report.go`](cmd/report.go)           | The report.                                                                               |
-| [`cmd/preview.go`](cmd/preview.go)         | `doup preview-progress`, with the `preview` build tag only, & its scenarios.              |
+| File                                             | Holds                                                                                     |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| [`cmd/main.go`](cmd/main.go)                     | `version` (set by ldflags), signal handling & the exit status.                            |
+| [`cmd/root.go`](cmd/root.go)                     | The root command & its global flags, & setting up & tearing down telemetry.               |
+| [`cmd/logging.go`](cmd/logging.go)               | Levels, `DOUP_LOG` & the human & JSON handlers.                                           |
+| [`cmd/stderr.go`](cmd/stderr.go)                 | The stderr writer logs & progress share, & the live region it redraws.                    |
+| [`cmd/redact.go`](cmd/redact.go)                 | The redacting slog handler & the known secrets.                                           |
+| [`cmd/telemetry.go`](cmd/telemetry.go)           | Detecting OTLP config, choosing exporters & the providers.                                |
+| [`cmd/update.go`](cmd/update.go)                 | `doup update`: flags, loading the bot config, running, the exit status.                   |
+| [`cmd/lock.go`](cmd/lock.go)                     | `doup lock`: flags & names, running, the lock report.                                     |
+| [`cmd/add.go`](cmd/add.go)                       | `doup add`: flags & plugins, running, the add report.                                     |
+| [`cmd/remove.go`](cmd/remove.go)                 | `doup remove`: flags & plugins, running, the remove report.                               |
+| [`cmd/cache.go`](cmd/cache.go)                   | `doup cache`: `info` & `clear`, their arguments, sizes & reports.                         |
+| [`cmd/self_update.go`](cmd/self_update.go)       | `doup self-update`: flags, updating doup, upgrading the plugins, the report.              |
+| [`cmd/prompt.go`](cmd/prompt.go)                 | Asking yes or no questions on stderr, answered on stdin.                                  |
+| [`cmd/init.go`](cmd/init.go)                     | `doup init`: the flow, the platform & ecosystems questions, writing & the next steps.     |
+| [`cmd/init_github.go`](cmd/init_github.go)       | GitHub's questions, summary rows & next steps, & the machine's time zone.                 |
+| [`cmd/init_token.go`](cmd/init_token.go)         | `doup init`'s dry run & its token.                                                        |
+| [`cmd/prompter.go`](cmd/prompter.go)             | The `prompter` interface `init` asks through, its huh implementation & spinner.           |
+| [`cmd/handover.go`](cmd/handover.go)             | Checking the new doup accepts the hand over, & `handover_{unix,windows}.go` handing over. |
+| [`cmd/progress.go`](cmd/progress.go)             | Showing a run's progress, live or plain, from `doup_core`'s events.                       |
+| [`cmd/progress_mode.go`](cmd/progress_mode.go)   | `--progress`, & `vt_{other,windows}.go` letting a Windows console redraw.                 |
+| [`cmd/progress_plain.go`](cmd/progress_plain.go) | Plain progress: a record per event.                                                       |
+| [`cmd/progress_live.go`](cmd/progress_live.go)   | Live progress: its state, permanent lines, frames & ticker.                               |
+| [`cmd/report.go`](cmd/report.go)                 | The report.                                                                               |
+| [`cmd/preview.go`](cmd/preview.go)               | `doup preview-progress`, with the `preview` build tag only, & its scenarios.              |
 
 ## Building & testing
 

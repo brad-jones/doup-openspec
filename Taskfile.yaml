@@ -359,7 +359,8 @@ tasks:
     summary: |
       Builds doup with the `preview` build tag to a temp path & runs its `preview-progress` command, which needs no
       Docker, network, GitHub token or `gh`. Anything after `--` is passed to it: a scenario name (`typical` by
-      default), `--list` to list them & `--speed N` (0 is instant). The release build has no such command.
+      default), `--list` to list them, `--speed N` (0 is instant) & the global flags, eg: `--progress plain` to see
+      the records CI gets instead of the live region. The release build has no such command.
     deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy]
     cmds:
       - >-

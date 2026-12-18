@@ -5,7 +5,6 @@ import (
 	"io"
 	"log/slog"
 	"strings"
-	"sync"
 
 	"charm.land/log/v2"
 	"github.com/charmbracelet/colorprofile"
@@ -77,7 +76,9 @@ func (a *app) showProgress() bool { return a.level <= slog.LevelWarn }
 func (a *app) consoleHandler() (slog.Handler, error) {
 	switch a.logFormat {
 	case "human":
-		logger := log.NewWithOptions(a.stderr, log.Options{Level: log.Level(levelTrace)})
+		logger := log.NewWithOptions(a.stderr, log.Options{
+			Level: log.Level(levelTrace), ReportTimestamp: a.logTimestamps(), TimeFormat: logTimeFormat,
+		})
 		logger.SetColorProfile(a.errProfile)
 		styles := log.DefaultStyles()
 		styles.Levels[log.Level(levelTrace)] = styles.Levels[log.DebugLevel].SetString("TRAC")
@@ -115,16 +116,4 @@ func lookupEnv(environ []string) func(string) string {
 		}
 	}
 	return func(key string) string { return env[key] }
-}
-
-// lockedWriter serialises writes, so lines written from different goroutines never interleave.
-type lockedWriter struct {
-	mu sync.Mutex
-	w  io.Writer
-}
-
-func (l *lockedWriter) Write(p []byte) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.w.Write(p)
 }

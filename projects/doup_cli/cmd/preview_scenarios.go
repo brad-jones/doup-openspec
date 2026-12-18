@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -32,18 +33,58 @@ type scenario struct {
 	name        string
 	description string
 	build       func() ([]step, *doupcore.UpdateReport)
+	// interruptAt, when set, is when the run is interrupted, as a first Ctrl+C would, from the start of the scenario.
+	interruptAt time.Duration
 }
 
 // scenarios are the scripts preview-progress can play, the first being the default.
 var scenarios = []scenario{
-	{"typical", "One repo with a few updates: a plugin image pulled, 14 lookups, 3 pull requests.", previewTypical},
-	{"many-repos", "Eight repos at once with interleaved events, sharing two image pulls.", previewManyRepos},
-	{"pulls", "Images with many parts shared by three repos, & a tool image pulled while a repo runs.", previewPulls},
-	{"long-lookup", "One repo looking up 150 dependencies.", previewLongLookup},
-	{"failed-pull", "Two repos waiting on a pull that is denied part way.", previewFailedPull},
-	{"failed-repo", "One repo failing to clone while another succeeds.", previewFailedRepo},
-	{"nothing-to-do", "A repo whose dependencies are all up to date.", previewNothingToDo},
-	{"unknown-total", "Pull parts of unknown size.", previewUnknownTotal},
+	{
+		name:        "typical",
+		description: "One repo with a few updates: a plugin image pulled, 14 lookups, 3 pull requests.",
+		build:       previewTypical,
+	},
+	{
+		name:        "many-repos",
+		description: "Eight repos at once with interleaved events, sharing two image pulls.",
+		build:       previewManyRepos,
+	},
+	{
+		name:        "pulls",
+		description: "Images with many parts shared by three repos, & a tool image pulled while a repo runs.",
+		build:       previewPulls,
+	},
+	{
+		name:        "long-lookup",
+		description: "One repo looking up 150 dependencies.",
+		build:       previewLongLookup,
+	},
+	{
+		name:        "failed-pull",
+		description: "Two repos waiting on a pull that is denied part way.",
+		build:       previewFailedPull,
+	},
+	{
+		name:        "failed-repo",
+		description: "One repo failing to clone while another succeeds.",
+		build:       previewFailedRepo,
+	},
+	{
+		name:        "nothing-to-do",
+		description: "A repo whose dependencies are all up to date.",
+		build:       previewNothingToDo,
+	},
+	{
+		name:        "unknown-total",
+		description: "Pull parts of unknown size.",
+		build:       previewUnknownTotal,
+	},
+	{
+		name:        "interrupted",
+		description: "Three repos interrupted part way through their lookups, stopping & ending cancelled.",
+		build:       previewInterrupted,
+		interruptAt: previewInterruptAt * time.Millisecond,
+	},
 }
 
 // timeline collects events as they are scripted, & puts them in time order.
@@ -350,4 +391,53 @@ func previewUnknownTotal() ([]step, *doupcore.UpdateReport) {
 		pluginsUntil: pulled, deps: 6, lookupMs: 250, updates: previewUpdates[:1], branches: 1,
 	})
 	return t.finish([]int{end}, []*doupcore.RepoReport{report})
+}
+
+// previewInterruptAt is when, in ms, the interrupted scenario is interrupted.
+const previewInterruptAt = 5000
+
+func previewInterrupted() ([]step, *doupcore.UpdateReport) {
+	t := &timeline{}
+	t.emit(0, doupcore.RunStarted{Repos: 3})
+	pulled := t.pull("1", previewGoImage, 800, previewGoParts, nil)
+	var ends []int
+	var reports []*doupcore.RepoReport
+	for i, name := range []string{"app", "api", "web"} {
+		id := repoID(i, name)
+		ms := 100 * i
+		t.emit(ms, doupcore.RepoStarted{Repo: id})
+		for _, stage := range []struct {
+			stage doupcore.Stage
+			until int
+		}{
+			{doupcore.StageClone, ms + 700},
+			{doupcore.StageConfig, ms + 800},
+			{doupcore.StagePlugins, pulled + 10*i},
+			{doupcore.StageDiscover, pulled + 10*i + 200},
+		} {
+			t.emit(ms, doupcore.StageEntered{Repo: id, Stage: stage.stage})
+			ms = stage.until
+		}
+		t.emit(ms, doupcore.StageEntered{Repo: id, Stage: doupcore.StageLookup})
+		task := doupcore.TaskID(fmt.Sprintf("lookup:%d", i))
+		const deps = 60
+		t.emit(ms, doupcore.TaskStarted{
+			ID: task, Repo: &id, Kind: doupcore.TaskLookup, Label: "lookup", Unit: doupcore.UnitCount, Total: deps,
+		})
+		done := 0
+		for ms+previewTick < previewInterruptAt {
+			ms += previewTick
+			done++
+			t.emit(ms, doupcore.TaskProgress{ID: task, Repo: &id, Done: int64(done), Total: deps})
+		}
+		// Cancelled: the lookups waiting to start never do, & cleaning up the repo takes a while.
+		t.emit(previewInterruptAt+50, doupcore.TaskFinished{ID: task, Repo: &id, Err: context.Canceled})
+		end := previewInterruptAt + 1200 + 300*i
+		report := &doupcore.RepoReport{
+			Repo: id, Err: &doupcore.RepoError{Stage: doupcore.StageLookup, Err: context.Canceled},
+		}
+		t.emit(end, doupcore.RepoFinished{Repo: id, Report: report})
+		reports, ends = append(reports, report), append(ends, end)
+	}
+	return t.finish(ends, reports)
 }

@@ -57,11 +57,11 @@ func (s *initSession) tryDryRun(ctx context.Context, platform doupcore.InitPlatf
 	opts := doupcore.Options{
 		Bot: bot, Version: version, DryRun: true, Logger: a.logger, CacheDir: cacheDir,
 	}
-	if a.showProgress() {
-		opts.Observer = newProgress(a.stderr, a.errProfile, a.secrets, true).observe
-	}
+	progress := a.newProgress(ctx, true)
+	opts.Observer = progress.observer()
 	s.p.info("Doing a dry run, the same as `doup update --local --dry-run`")
 	report, err := a.runLocal(ctx, s.d.Root, opts)
+	progress.close()
 	if err != nil {
 		return err
 	}

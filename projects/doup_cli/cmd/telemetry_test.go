@@ -201,9 +201,13 @@ func TestCommandIsExportedAsOneTraceWithItsLogs(t *testing.T) {
 				ctx, span := otel.Tracer("test").Start(ctx, "repo")
 				defer span.End()
 				opts.Logger.WarnContext(ctx, "bridged record")
+				// Progress is written as records too, but as progress, never exported as logs.
+				opts.Observer(doupcore.RunStarted{Repos: 1})
+				opts.Observer(doupcore.RunFinished{Report: &doupcore.UpdateReport{}})
 				return &doupcore.UpdateReport{}, nil
 			}}, "update", "--local")
 			require.Equal(t, 0, r.code, r.stderr)
+			require.Contains(t, r.stderr, "run started")
 
 			c.mu.Lock()
 			defer c.mu.Unlock()

@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -27,84 +29,184 @@ var createSync = doupcore.Action{
 	Reason: doupcore.CreateReason{},
 }
 
-func renderLines(profile colorprofile.Profile, local bool, events ...doupcore.Event) string {
-	var buf bytes.Buffer
-	p := newProgress(&buf, profile, &secrets{}, local)
-	for _, e := range events {
-		p.observe(e)
-	}
-	return buf.String()
+// emit is a local run reporting events, then report.
+func emit(report *doupcore.UpdateReport, events ...doupcore.Event) fakes {
+	return fakes{local: func(_ context.Context, _ string, opts doupcore.Options) (*doupcore.UpdateReport, error) {
+		if opts.Observer != nil {
+			for _, e := range events {
+				opts.Observer(e)
+			}
+		}
+		return report, nil
+	}}
 }
 
-// Scenario: "Branch inspection".
-func TestEveryEventIsRenderedAsALine(t *testing.T) {
+var (
+	leadingTime = regexp.MustCompile(`(?m)^\S+ `)
+	tookMS      = regexp.MustCompile(`took_ms=\d+`)
+)
+
+// untimed is stderr's records without their times & durations, which change from run to run.
+func untimed(stderr string) string {
+	return tookMS.ReplaceAllString(leadingTime.ReplaceAllString(stderr, ""), "took_ms=N")
+}
+
+const pulledImage = "ghcr.io/acme/go:1"
+
+// everyEvent is a local dry run reporting one of every event, & its report.
+func everyEvent() (*doupcore.UpdateReport, []doupcore.Event) {
 	done := doupcore.Outcome{Kind: doupcore.OutcomeDone, URL: "https://github.com/acme/app/pull/12"}
-	report := &doupcore.RepoReport{Repo: testRepo, Actions: []doupcore.ActionResult{
+	repo := &doupcore.RepoReport{Repo: testRepo, Actions: []doupcore.ActionResult{
 		{Action: createSync, Outcome: done},
 		{
 			Action:  doupcore.Action{Kind: doupcore.ActionSkip, Update: createSync.Update},
 			Outcome: doupcore.Outcome{Kind: doupcore.OutcomeSkipped},
 		},
 	}}
-	got := renderLines(colorprofile.NoTTY, true,
+	report := &doupcore.UpdateReport{Repos: []*doupcore.RepoReport{repo}}
+	return report, []doupcore.Event{
 		doupcore.RunStarted{Repos: 1, DryRun: true},
 		doupcore.RepoStarted{Repo: testRepo},
 		doupcore.StageEntered{Repo: testRepo, Stage: doupcore.StageClone},
-		doupcore.TaskStarted{ID: "pull:1", Kind: doupcore.TaskPull, Label: "ghcr.io/acme/go:1"},
+		doupcore.TaskStarted{ID: "pull:1", Kind: doupcore.TaskPull, Label: pulledImage},
+		doupcore.TaskStarted{
+			ID: "pull:1:1", Parent: "pull:1", Kind: doupcore.TaskPullPart, Label: "1", Unit: doupcore.UnitBytes,
+			Total: 2048,
+		},
+		doupcore.TaskProgress{ID: "pull:1:1", Done: 1024, Total: 2048},
+		doupcore.TaskFinished{ID: "pull:1:1"},
 		doupcore.TaskFinished{ID: "pull:1"},
 		doupcore.UpdateAvailable{
 			Repo: testRepo, Plugin: "go", Dependency: "golang.org/x/sync", Current: "0.7.0",
 			Next: "0.8.0", Latest: "0.9.0",
 		},
 		doupcore.BranchInspecting{Repo: testRepo, Branch: "doup/go/a"},
-		doupcore.BranchInspected{Repo: testRepo, Branch: "doup/go/a", Done: 3, Total: 5},
-		doupcore.BranchInspected{Repo: testRepo, Branch: "doup/go/b", Done: 4, Total: 5, Err: errors.New("no merge base")},
+		doupcore.BranchInspected{Repo: testRepo, Branch: "doup/go/a", Done: 1, Total: 2},
+		doupcore.BranchInspected{Repo: testRepo, Branch: "doup/go/b", Done: 2, Total: 2, Err: errors.New("no merge base")},
 		doupcore.ActionPlanned{Repo: testRepo, Action: createSync},
 		doupcore.ActionFinished{Repo: testRepo, Action: createSync, Outcome: done},
 		doupcore.ActionFinished{
 			Repo: testRepo, Action: createSync,
 			Outcome: doupcore.Outcome{Kind: doupcore.OutcomeFailed, Err: errors.New("push rejected")},
 		},
-		doupcore.RepoFinished{Repo: testRepo, Report: report},
-		doupcore.RepoFinished{Repo: testRepo, Report: &doupcore.RepoReport{}},
-		doupcore.RunFinished{Report: &doupcore.UpdateReport{Repos: []*doupcore.RepoReport{report}}},
-	)
-	origin := testRepo.Origin
-	assert.Equal(t, strings.Join([]string{
-		"doup " + version + ": updating 1 repo (local, dry run)",
-		origin + ": started",
-		origin + ": clone",
-		"ghcr.io/acme/go:1: started",
-		"ghcr.io/acme/go:1: finished",
-		origin + ": update available: go golang.org/x/sync 0.7.0 -> next 0.8.0 -> latest 0.9.0",
-		origin + ": inspected doup/go/a (3/5)",
-		origin + ": inspected doup/go/b (4/5): no merge base",
-		origin + ": planned: create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next)",
-		origin + ": done: create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next) https://github.com/acme/app/pull/12",
-		origin + ": failed: create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next): push rejected",
-		origin + ": finished: 1 done, 1 skipped",
-		origin + ": finished: nothing to do",
-		"doup: finished 1 repo, 0 not successful",
-	}, "\n")+"\n", got)
+		doupcore.RepoFinished{Repo: testRepo, Report: repo},
+		doupcore.RunFinished{Report: report},
+	}
 }
 
-func TestARepoFailureIsShownWhenItFinishes(t *testing.T) {
-	got := renderLines(colorprofile.NoTTY, false, doupcore.RepoFinished{Repo: testRepo, Report: &doupcore.RepoReport{
-		Err:              &doupcore.RepoError{Stage: doupcore.StageClone, Err: errors.New("not found")},
-		DependencyErrors: []*doupcore.DependencyError{{}},
-	}})
-	assert.Equal(t, testRepo.Origin+": failed: failed to clone the repo: not found\n", got)
+// Scenarios: "CI", "Failed action" & "Branch inspection".
+func TestEveryEventIsAPlainRecord(t *testing.T) {
+	report, events := everyEvent()
+	r := runDoup(t, nil, emit(report, events...), "update", "--local")
+	require.Equal(t, 0, r.code, r.stderr)
+	origin := testRepo.Origin
+	create := `action="create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next)"`
+	assert.Equal(t, strings.Join([]string{
+		"INFO  run started version=" + version + " repos=1 dry_run=true local=true",
+		"INFO  repo started repo=" + origin,
+		"INFO  stage repo=" + origin + " stage=clone",
+		"INFO  pull started image=" + pulledImage,
+		"INFO  pull finished image=" + pulledImage + " bytes=2048 took_ms=N",
+		"INFO  update available repo=" + origin + " plugin=go dependency=golang.org/x/sync current=0.7.0 next=0.8.0 " +
+			"latest=0.9.0",
+		"INFO  branch inspected repo=" + origin + " branch=doup/go/a done=1 total=2",
+		"WARN  branch inspected repo=" + origin + ` branch=doup/go/b done=2 total=2 error="no merge base"`,
+		"INFO  action planned repo=" + origin + " " + create,
+		"INFO  action finished repo=" + origin + " " + create + " outcome=done url=https://github.com/acme/app/pull/12",
+		"ERROR action finished repo=" + origin + " " + create + ` outcome=failed error="push rejected"`,
+		"INFO  repo finished repo=" + origin + ` took_ms=N outcome="1 done, 1 skipped"`,
+		"INFO  run finished repos=1 not_successful=0 took_ms=N",
+	}, "\n")+"\n", untimed(r.stderr))
+	assert.Regexp(t, startsWithTime, r.stderr, "every record is timestamped")
+}
 
-	got = renderLines(colorprofile.NoTTY, false, doupcore.RepoFinished{Repo: testRepo, Report: &doupcore.RepoReport{
-		DependencyErrors: []*doupcore.DependencyError{{}, {}},
-	}})
-	assert.Equal(t, testRepo.Origin+": finished: 2 dependency errors\n", got)
+// Scenario: "JSON".
+func TestPlainRecordsAreJSONWithJSONLogs(t *testing.T) {
+	report, events := everyEvent()
+	r := runDoup(t, nil, emit(report, events...), "update", "--local", "--log-format", "json")
+	require.Equal(t, 0, r.code, r.stderr)
+	records := map[string][]map[string]any{}
+	for line := range strings.Lines(r.stderr) {
+		var record map[string]any
+		require.NoError(t, json.Unmarshal([]byte(line), &record), line)
+		assert.Contains(t, record, "time")
+		event, ok := record["event"].(string)
+		require.True(t, ok, "every progress record names its event: %s", line)
+		records[event] = append(records[event], record)
+	}
+	assert.Len(t, records, 11)
+	update := records["update_available"][0]
+	assert.Equal(t, "INFO", update["level"])
+	assert.Equal(t, "update available", update["msg"])
+	assert.Equal(t, testRepo.Origin, update["repo"])
+	assert.Equal(t, "0.8.0", update["next"])
+	pull := records["pull_finished"][0]
+	assert.InDelta(t, 2048, pull["bytes"], 0, "sizes are integer bytes")
+	assert.IsType(t, float64(0), pull["took_ms"], "durations are integer milliseconds")
+	failed := records["action_finished"][1]
+	assert.Equal(t, "ERROR", failed["level"])
+	assert.Equal(t, "push rejected", failed["error"])
+}
+
+// Scenarios: "Image pulled", "Pull fails" & "Lookup task".
+func TestPlainProgressSkipsTheNoise(t *testing.T) {
+	repo := testRepo
+	failure := errors.New("failed to pull " + pulledImage + ": access denied")
+	r := runDoup(t, nil, emit(&doupcore.UpdateReport{},
+		doupcore.TaskStarted{ID: "pull:1", Kind: doupcore.TaskPull, Label: pulledImage},
+		doupcore.TaskStarted{
+			ID: "pull:1:1", Parent: "pull:1", Kind: doupcore.TaskPullPart, Label: "1", Unit: doupcore.UnitBytes,
+			Total: 10,
+		},
+		doupcore.TaskProgress{ID: "pull:1:1", Done: 5, Total: 10},
+		doupcore.TaskStarted{
+			ID: "lookup:0", Repo: &repo, Kind: doupcore.TaskLookup, Label: "lookup", Unit: doupcore.UnitCount, Total: 3,
+		},
+		doupcore.TaskProgress{ID: "lookup:0", Repo: &repo, Done: 1, Total: 3},
+		doupcore.TaskFinished{ID: "lookup:0", Repo: &repo},
+		doupcore.TaskFinished{ID: "pull:1:1", Err: failure},
+		doupcore.TaskFinished{ID: "pull:1", Err: failure},
+		doupcore.TaskFinished{ID: "unknown"},
+		doupcore.BranchInspecting{Repo: testRepo, Branch: "doup/go/a"},
+	), "update", "--local")
+	assert.Equal(t, strings.Join([]string{
+		"INFO  pull started image=" + pulledImage,
+		"ERROR pull finished image=" + pulledImage + ` bytes=5 took_ms=N error="failed to pull ` + pulledImage +
+			`: access denied"`,
+	}, "\n")+"\n", untimed(r.stderr))
+}
+
+func TestARepoFailureIsAnErrorRecord(t *testing.T) {
+	r := runDoup(t, nil, emit(&doupcore.UpdateReport{},
+		doupcore.RepoFinished{Repo: testRepo, Report: &doupcore.RepoReport{
+			Err: &doupcore.RepoError{Stage: doupcore.StageClone, Err: errors.New("not found")},
+		}},
+		doupcore.RepoFinished{Repo: testRepo, Report: &doupcore.RepoReport{
+			DependencyErrors: []*doupcore.DependencyError{{}, {}},
+		}},
+	), "update", "--local")
+	assert.Equal(t, strings.Join([]string{
+		"ERROR repo finished repo=" + testRepo.Origin + ` outcome=failed error="failed to clone the repo: not found"`,
+		"ERROR repo finished repo=" + testRepo.Origin + ` outcome="2 dependency errors"`,
+	}, "\n")+"\n", untimed(r.stderr))
+}
+
+// Scenario: "Token in origin" of cli/progress.
+func TestPlainRecordsAreMasked(t *testing.T) {
+	f := emit(&doupcore.UpdateReport{},
+		doupcore.RepoStarted{Repo: doupcore.RepoID{Origin: "https://x-access-token@github.com/acme/hunter2"}},
+		doupcore.TaskStarted{ID: "pull:1", Kind: doupcore.TaskPull, Label: "image"},
+		doupcore.TaskFinished{ID: "pull:1", Err: errors.New("password=hunter2")},
+	)
+	f.configure = func(a *app) { a.secrets.add("hunter2") }
+	for _, format := range []string{"human", "json"} {
+		r := runDoup(t, nil, f, "update", "--local", "--log-format", format)
+		assert.NotContains(t, r.stderr, "hunter2")
+		assert.Contains(t, r.stderr, "password=<redacted>")
+	}
 }
 
 func TestProgressIsStyledOnlyForATerminal(t *testing.T) {
-	event := doupcore.StageEntered{Repo: testRepo, Stage: doupcore.StageClone}
-	assert.NotContains(t, renderLines(colorprofile.NoTTY, false, event), "\x1b[")
-	assert.Contains(t, renderLines(colorprofile.TrueColor, false, event), "\x1b[")
 	assert.Equal(t, colorprofile.NoTTY, detectProfile(&bytes.Buffer{}, nil))
 	assert.Equal(t, colorprofile.NoTTY, detectProfile(&bytes.Buffer{}, []string{"NO_COLOR=1"}))
 	// Only the env given is read, so forcing colour in it is enough, whatever the process env.
@@ -113,39 +215,33 @@ func TestProgressIsStyledOnlyForATerminal(t *testing.T) {
 }
 
 // emitUpdate is a local run reporting an update opened.
-var emitUpdate = fakes{local: func(_ context.Context, _ string, opts doupcore.Options) (*doupcore.UpdateReport, error) {
+var emitUpdate = func() fakes {
 	done := doupcore.Outcome{Kind: doupcore.OutcomeDone, URL: "https://github.com/acme/app/pull/12"}
 	report := &doupcore.RepoReport{Repo: testRepo, Actions: []doupcore.ActionResult{{Action: createSync, Outcome: done}}}
 	run := &doupcore.UpdateReport{Repos: []*doupcore.RepoReport{report}}
-	if opts.Observer != nil {
-		for _, e := range []doupcore.Event{
-			doupcore.RunStarted{Repos: 1},
-			doupcore.RepoStarted{Repo: testRepo},
-			doupcore.StageEntered{Repo: testRepo, Stage: doupcore.StageClone},
-			doupcore.UpdateAvailable{
-				Repo: testRepo, Plugin: "go", Dependency: "golang.org/x/sync", Current: "0.7.0",
-				Next: "0.8.0", Latest: "0.8.0",
-			},
-			doupcore.ActionPlanned{Repo: testRepo, Action: createSync},
-			doupcore.ActionFinished{Repo: testRepo, Action: createSync, Outcome: done},
-			doupcore.RepoFinished{Repo: testRepo, Report: report},
-			doupcore.RunFinished{Report: run},
-		} {
-			opts.Observer(e)
-		}
-	}
-	return run, nil
-}}
+	return emit(run,
+		doupcore.RunStarted{Repos: 1},
+		doupcore.RepoStarted{Repo: testRepo},
+		doupcore.StageEntered{Repo: testRepo, Stage: doupcore.StageClone},
+		doupcore.UpdateAvailable{
+			Repo: testRepo, Plugin: "go", Dependency: "golang.org/x/sync", Current: "0.7.0", Next: "0.8.0",
+			Latest: "0.8.0",
+		},
+		doupcore.ActionPlanned{Repo: testRepo, Action: createSync},
+		doupcore.ActionFinished{Repo: testRepo, Action: createSync, Outcome: done},
+		doupcore.RepoFinished{Repo: testRepo, Report: report},
+		doupcore.RunFinished{Report: run},
+	)
+}()
 
-// Scenario: "Update found & opened".
+// Scenarios: "Update found & opened" & "Piped report".
 func TestProgressIsWrittenToStandardErrorAsItHappens(t *testing.T) {
 	r := runDoup(t, nil, emitUpdate, "update", "--local")
 	require.Equal(t, 0, r.code, r.stderr)
-	assert.Contains(t, r.stderr, testRepo.Origin+": clone\n")
-	assert.Contains(t, r.stderr, testRepo.Origin+": update available: go golang.org/x/sync 0.7.0 -> next 0.8.0\n")
-	assert.Contains(t, r.stderr, testRepo.Origin+": planned: create PR: go golang.org/x/sync")
-	assert.Contains(t, r.stderr, "https://github.com/acme/app/pull/12\n")
-	assert.NotContains(t, r.stdout, ": clone", "progress never goes to stdout")
+	assert.Contains(t, r.stderr, "update available repo="+testRepo.Origin+" plugin=go dependency=golang.org/x/sync "+
+		"current=0.7.0 next=0.8.0 latest=0.8.0\n")
+	assert.Contains(t, r.stderr, "url=https://github.com/acme/app/pull/12\n")
+	assert.NotContains(t, r.stdout, "update available", "progress never goes to stdout")
 }
 
 // Scenarios: "Quiet" & "DOUP_LOG silences progress".
@@ -169,82 +265,20 @@ func TestQuietLevelsSilenceProgress(t *testing.T) {
 	}
 }
 
-// Scenarios: "Image pulled", "Pull fails" & "Lookup task".
-func TestTopLevelTasksOfNoRepoGetAStartAndAFinishLine(t *testing.T) {
-	repo := testRepo
-	const image = "ghcr.io/acme/go:1"
-	got := renderLines(
-		colorprofile.NoTTY,
-		false,
-		doupcore.TaskStarted{ID: "pull:1", Kind: doupcore.TaskPull, Label: image},
-		doupcore.TaskStarted{
-			ID:     "pull:1:1",
-			Parent: "pull:1",
-			Kind:   doupcore.TaskPullPart,
-			Label:  "part 1",
-			Unit:   doupcore.UnitBytes,
-			Total:  10,
-		},
-		doupcore.TaskProgress{ID: "pull:1:1", Done: 5, Total: 10},
-		doupcore.TaskFinished{ID: "pull:1:1"},
-		doupcore.TaskStarted{
-			ID:    "lookup:0",
-			Repo:  &repo,
-			Kind:  doupcore.TaskLookup,
-			Label: "lookup",
-			Unit:  doupcore.UnitCount,
-			Total: 3,
-		},
-		doupcore.TaskProgress{ID: "lookup:0", Repo: &repo, Done: 1, Total: 3},
-		doupcore.TaskFinished{ID: "lookup:0", Repo: &repo},
-		doupcore.TaskFinished{ID: "pull:1"},
-		doupcore.TaskStarted{ID: "pull:2", Kind: doupcore.TaskPull, Label: image},
-		doupcore.TaskFinished{ID: "pull:2", Err: errors.New("failed to pull " + image + ": access denied")},
-		doupcore.TaskFinished{ID: "unknown"},
-	)
-
-	assert.Equal(t, strings.Join([]string{
-		image + ": started",
-		image + ": finished",
-		image + ": started",
-		image + ": failed: failed to pull " + image + ": access denied",
-	}, "\n")+"\n", got)
-}
-
-func TestTaskLinesAreMaskedAndQuietable(t *testing.T) {
-	var buf bytes.Buffer
-	s := &secrets{}
-	s.add("hunter2")
-	p := newProgress(&buf, colorprofile.NoTTY, s, false)
-	p.observe(doupcore.TaskStarted{ID: "pull:1", Label: "image"})
-	p.observe(doupcore.TaskFinished{ID: "pull:1", Err: errors.New("password=hunter2")})
-	assert.NotContains(t, buf.String(), "hunter2")
-	assert.Contains(t, buf.String(), "failed: password=<redacted>")
-}
-
 // Scenario: "Denied pull".
-func TestADeniedPullIsShownSafelyInTheLineAndTheReport(t *testing.T) {
-	const image = "ghcr.io/acme/go:1"
-	failure := errors.New("failed to pull " + image + ": access denied")
-	r := runDoup(
-		t,
-		nil,
-		fakes{local: func(_ context.Context, _ string, opts doupcore.Options) (*doupcore.UpdateReport, error) {
-			report := &doupcore.RepoReport{
-				Repo: testRepo, Err: &doupcore.RepoError{Stage: doupcore.StagePlugins, Plugin: "go", Err: failure},
-			}
-			run := &doupcore.UpdateReport{Repos: []*doupcore.RepoReport{report}}
-			opts.Observer(doupcore.TaskStarted{ID: "pull:1", Kind: doupcore.TaskPull, Label: image})
-			opts.Observer(doupcore.TaskFinished{ID: "pull:1", Err: failure})
-			opts.Observer(doupcore.RepoFinished{Repo: testRepo, Report: report})
-			return run, nil
-		}},
-		"update",
-		"--local",
-	)
+func TestADeniedPullIsShownSafelyInTheProgressAndTheReport(t *testing.T) {
+	failure := errors.New("failed to pull " + pulledImage + ": access denied")
+	report := &doupcore.RepoReport{
+		Repo: testRepo, Err: &doupcore.RepoError{Stage: doupcore.StagePlugins, Plugin: "go", Err: failure},
+	}
+	r := runDoup(t, nil, emit(&doupcore.UpdateReport{Repos: []*doupcore.RepoReport{report}},
+		doupcore.TaskStarted{ID: "pull:1", Kind: doupcore.TaskPull, Label: pulledImage},
+		doupcore.TaskFinished{ID: "pull:1", Err: failure},
+		doupcore.RepoFinished{Repo: testRepo, Report: report},
+	), "update", "--local")
 
-	assert.Contains(t, r.stderr, image+": failed: failed to pull "+image+": access denied")
+	assert.Contains(t, r.stderr, "pull finished image="+pulledImage)
+	assert.Contains(t, r.stderr, `error="failed to pull `+pulledImage+`: access denied"`)
 	assert.Contains(t, r.stderr, "failed to load the repo's plugins")
-	assert.Contains(t, r.stdout+r.stderr, "access denied")
-	assert.NotContains(t, r.stdout+r.stderr, "hunter2")
+	assert.Contains(t, r.stdout, "access denied")
 }

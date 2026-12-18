@@ -69,11 +69,11 @@ func checkScenario(t *testing.T, steps []step) {
 	}
 }
 
-// Scenario: "Scenarios cover the cases a renderer must handle".
+// Scenarios: "Scenarios cover the cases a renderer must handle" & "Scenarios cover a large run & an interrupted run".
 func TestEveryScenarioIsAValidEventStream(t *testing.T) {
 	require.Equal(t, []string{
 		"typical", "many-repos", "pulls", "long-lookup", "failed-pull", "failed-repo", "nothing-to-do",
-		"unknown-total",
+		"unknown-total", "interrupted",
 	}, scenarioNames())
 	for _, s := range scenarios {
 		t.Run(s.name, func(t *testing.T) {
@@ -93,8 +93,8 @@ func TestPlayingEveryScenarioChangesNothing(t *testing.T) {
 			r := runDoup(t, nil, fakes{}, "preview-progress", s.name, "--speed", "0")
 
 			require.Equal(t, 0, r.code, r.stderr)
-			assert.Contains(t, r.stderr, "doup "+version+": updating ")
-			assert.Contains(t, r.stderr, "doup: finished ")
+			assert.Contains(t, r.stderr, "run started version="+version)
+			assert.Contains(t, r.stderr, "run finished repos=")
 			assert.Contains(t, r.stdout, "not successful", "the mocked report is written")
 			assert.Nil(t, r.update, "the real pipeline never runs")
 			assert.Nil(t, r.local)
@@ -109,10 +109,9 @@ func TestTheDefaultScenarioIsTypical(t *testing.T) {
 	r := runDoup(t, nil, fakes{}, "preview-progress", "--speed", "0")
 
 	require.Equal(t, 0, r.code, r.stderr)
-	assert.Contains(t, r.stderr, "updating 1 repo")
-	assert.Contains(t, r.stderr, "ghcr.io/brad-jones/doup-openspec/go:1.0.0: started")
-	assert.Contains(t, r.stderr, "ghcr.io/brad-jones/doup-openspec/go:1.0.0: finished")
-	assert.Equal(t, 1, strings.Count(r.stderr, "go:1.0.0: finished"))
+	assert.Contains(t, r.stderr, "run started version="+version+" repos=1")
+	assert.Contains(t, r.stderr, "pull started image=ghcr.io/brad-jones/doup-openspec/go:1.0.0")
+	assert.Equal(t, 1, strings.Count(r.stderr, "pull finished image=ghcr.io/brad-jones/doup-openspec/go:1.0.0"))
 }
 
 // Scenario: "List".
@@ -150,4 +149,41 @@ func TestASpeedCantBeNegative(t *testing.T) {
 
 	assert.Equal(t, 1, r.code)
 	assert.Contains(t, r.stderr, "--speed")
+}
+
+// Every scenario plays live too, fast enough for a test but slow enough for frames to be drawn while events arrive.
+func TestPlayingEveryScenarioLive(t *testing.T) {
+	for _, s := range scenarios {
+		t.Run(s.name, func(t *testing.T) {
+			r := runDoup(t, nil, fakes{configure: onTerminal}, "preview-progress", s.name, "--speed", "40")
+
+			require.Equal(t, 0, r.code, r.stderr)
+			assert.True(t, r.app.liveProgress)
+			assert.Contains(t, r.stderr, "doup "+version+": updating ")
+			assert.True(t, strings.HasSuffix(r.stderr, "not successful\n") || strings.HasSuffix(r.stderr, "\x1b[J"),
+				"the region is gone by the end: %q", r.stderr[max(len(r.stderr)-80, 0):])
+		})
+	}
+}
+
+// Scenario: "Plain in a terminal".
+func TestPlainProgressPlaysAsRecordsInATerminal(t *testing.T) {
+	r := runDoup(t, nil, fakes{configure: onTerminal}, "preview-progress", "--progress", "plain", "--speed", "0")
+
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.False(t, r.app.liveProgress)
+	assert.Regexp(t, startsWithTime, r.stderr)
+	assert.Contains(t, r.stderr, "INFO  run started version="+version)
+	assert.NotContains(t, r.stderr, "\x1b[")
+}
+
+// Scenario: "Interrupted".
+func TestTheInterruptedScenarioShowsTheRunStopping(t *testing.T) {
+	r := runDoup(t, nil, fakes{configure: onTerminal}, "preview-progress", "interrupted", "--speed", "4")
+
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Contains(t, r.stderr, "stopping, cleaning up…")
+	assert.Contains(t, r.stderr, "doup: finished 3 repos in ")
+	assert.Equal(t, 3, strings.Count(r.stderr, "failed: failed to look up the repo's versions: context canceled"),
+		"every repo ends cancelled")
 }

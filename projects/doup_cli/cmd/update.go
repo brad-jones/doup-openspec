@@ -74,17 +74,18 @@ func (a *app) update(cmd *cobra.Command, flags updateFlags, dir string) error {
 		Logger:        a.logger,
 		CacheDir:      cacheDir,
 	}
-	if a.showProgress() {
-		opts.Observer = newProgress(a.stderr, a.errProfile, a.secrets, flags.local).observe
-	}
+	progress := a.newProgress(ctx, flags.local)
+	opts.Observer = progress.observer()
 
 	var report *doupcore.UpdateReport
 	if flags.local {
-		if report, err = a.runLocal(ctx, dir, opts); err != nil {
-			return err
-		}
+		report, err = a.runLocal(ctx, dir, opts)
 	} else {
 		report = a.runUpdate(ctx, opts)
+	}
+	progress.close()
+	if err != nil {
+		return err
 	}
 
 	writeReport(a.stdout, a.outProfile, a.secrets, report)

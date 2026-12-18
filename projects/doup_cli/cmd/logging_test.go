@@ -133,9 +133,9 @@ func TestHumanLogsAreUnstyledWhenNotATerminal(t *testing.T) {
 	assert.Contains(t, r.stderr, "WARN  warn record")
 }
 
-func TestLockedWriterKeepsLinesWhole(t *testing.T) {
+func TestStderrWriterKeepsLinesWhole(t *testing.T) {
 	var buf bytes.Buffer
-	w := &lockedWriter{w: &buf}
+	w := &stderrWriter{w: &buf}
 	logger := slog.New(slog.NewTextHandler(w, nil))
 	done := make(chan struct{})
 	for range 8 {

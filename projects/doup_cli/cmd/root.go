@@ -25,16 +25,23 @@ import (
 // app is one execution of doup: its streams, its global flags & what they set up.
 type app struct {
 	stdout io.Writer
-	// stderr is shared by log records & progress lines, so neither ever splits a line of the other.
-	stderr                 *lockedWriter
+	// stderr is shared by log records & progress, so neither ever splits a line of the other.
+	stderr                 *stderrWriter
 	outProfile, errProfile colorprofile.Profile
 	getenv                 func(string) string
 
 	verbose, quiet int
 	logFormat      string
+	// progressMode is --progress, & liveProgress whether it resolved to drawing progress live, see ADR-0043.
+	progressMode string
+	liveProgress bool
+	// errTerminal is whether stderr is a terminal, swapped for a fake in tests.
+	errTerminal func() bool
 
-	level        slog.Level
-	secrets      *secrets
+	level   slog.Level
+	secrets *secrets
+	// console is the handler writing records to stderr, which plain progress writes its records through too.
+	console      slog.Handler
 	logger       *slog.Logger
 	telemetry    *telemetry
 	span         trace.Span
@@ -81,7 +88,7 @@ type app struct {
 func newApp(stdout, stderr io.Writer, environ []string) *app {
 	a := &app{
 		stdout:        stdout,
-		stderr:        &lockedWriter{w: stderr},
+		stderr:        &stderrWriter{w: stderr},
 		outProfile:    detectProfile(stdout, environ),
 		errProfile:    detectProfile(stderr, environ),
 		getenv:        lookupEnv(environ),
@@ -99,6 +106,7 @@ func newApp(stdout, stderr io.Writer, environ []string) *app {
 
 		stdin:          os.Stdin,
 		terminal:       stdinAndStderrAreTerminals,
+		errTerminal:    func() bool { return isTerminal(stderr) },
 		newSelfUpdater: newSelfUpdater,
 		executable:     doupselfupdate.Executable,
 		probe:          probe,
@@ -131,6 +139,9 @@ func (a *app) command() *cobra.Command {
 	flags.CountVarP(&a.verbose, "verbose", "v", "log more: -v info, -vv debug, -vvv trace (default: warnings & errors)")
 	flags.CountVarP(&a.quiet, "quiet", "q", "log less: -q errors only & no progress, -qq nothing")
 	flags.StringVar(&a.logFormat, "log-format", "human", "the format of logs on stderr: human or json")
+	flags.StringVar(&a.progressMode, "progress", "auto",
+		"how progress is shown on stderr: tty draws it live, plain writes a record per event like the logs, "+
+			"auto is tty on a terminal with human logs, else plain")
 	root.AddCommand(a.initCommand(), a.updateCommand(), a.lockCommand(), a.addCommand(), a.removeCommand(),
 		a.cacheCommand(), a.selfUpdateCommand())
 	for _, extra := range extraCommands {
@@ -163,6 +174,9 @@ func (a *app) setup(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+	if a.liveProgress, err = a.pickLiveProgress(); err != nil {
+		return err
+	}
 	console, err := a.consoleHandler()
 	if err != nil {
 		return err
@@ -171,7 +185,7 @@ func (a *app) setup(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	a.level = level
+	a.level, a.console = level, console
 
 	handlers := []slog.Handler{console}
 	if config.on() {

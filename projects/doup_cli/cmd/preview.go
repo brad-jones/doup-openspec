@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-
-	doupcore "github.com/brad-jones/doup-openspec/projects/doup_core"
 )
 
 func init() {
@@ -72,10 +70,11 @@ func (a *app) preview(ctx context.Context, name string, speed float64) error {
 		return fmt.Errorf("unknown scenario %q: the scenarios are %s", name, strings.Join(scenarioNames(), ", "))
 	}
 	steps, report := chosen.build()
-	var observe func(doupcore.Event)
-	if a.showProgress() {
-		observe = newProgress(a.stderr, a.errProfile, a.secrets, false).observe
-	}
+	// The renderer gets its own context, so a scripted interrupt shows the run stopping while the playback goes on.
+	renderCtx, interrupt := context.WithCancel(ctx)
+	defer interrupt()
+	progress := a.newProgress(renderCtx, false)
+	observe := progress.observer()
 	var previous time.Duration
 	for _, s := range steps {
 		if speed > 0 {
@@ -84,14 +83,19 @@ func (a *app) preview(ctx context.Context, name string, speed float64) error {
 			case <-timer.C:
 			case <-ctx.Done():
 				timer.Stop()
+				progress.close()
 				return ctx.Err()
 			}
 		}
 		previous = s.at
+		if chosen.interruptAt > 0 && s.at >= chosen.interruptAt {
+			interrupt()
+		}
 		if observe != nil {
 			observe(s.event)
 		}
 	}
+	progress.close()
 	writeReport(a.stdout, a.outProfile, a.secrets, report)
 	return nil
 }
