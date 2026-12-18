@@ -314,6 +314,9 @@ func (p *repo) lookup(ctx context.Context) error {
 		wg.Go(func() {
 			errs[i] = p.pluginCalls.with(ctx, func() (err error) {
 				d.Versions, err = e.container.LookupVersions(ctx, d.Dependency)
+				if err == nil {
+					p.reportUpdate(ctx, d)
+				}
 				return err
 			})
 		})
@@ -336,26 +339,32 @@ func (p *repo) lookup(ctx context.Context) error {
 			continue
 		}
 		looked = append(looked, d)
-		if updates := updatesOf(&d); len(updates) > 0 {
-			event := UpdateAvailable{
-				Repo: p.job.id, Plugin: d.Plugin, Dependency: d.Dependency.Name, Registry: registryOf(&d.Dependency),
-				Current: d.Dependency.CurrentVersion,
-			}
-			for _, u := range updates {
-				if u.Kind == Latest {
-					event.Latest = u.To
-				} else {
-					event.Next = u.To
-				}
-			}
-			p.logger.InfoContext(ctx, fmt.Sprintf("update available: %s %s -> %s", d.Dependency.Name,
-				d.Dependency.CurrentVersion, d.Versions.Next), "plugin", d.Plugin, "dependency", d.Dependency.Name,
-				"next", event.Next, "latest", event.Latest)
-			p.r.events.emit(event)
-		}
 	}
 	p.dependencies = looked
 	return nil
+}
+
+// reportUpdate reports d's new versions, if it has any, as soon as they are looked up, so a long lookup shows progress.
+func (p *repo) reportUpdate(ctx context.Context, d *DependencyState) {
+	updates := updatesOf(d)
+	if len(updates) == 0 {
+		return
+	}
+	event := UpdateAvailable{
+		Repo: p.job.id, Plugin: d.Plugin, Dependency: d.Dependency.Name, Registry: registryOf(&d.Dependency),
+		Current: d.Dependency.CurrentVersion,
+	}
+	for _, u := range updates {
+		if u.Kind == Latest {
+			event.Latest = u.To
+		} else {
+			event.Next = u.To
+		}
+	}
+	p.logger.InfoContext(ctx, fmt.Sprintf("update available: %s %s -> %s", d.Dependency.Name,
+		d.Dependency.CurrentVersion, d.Versions.Next), "plugin", d.Plugin, "dependency", d.Dependency.Name,
+		"next", event.Next, "latest", event.Latest)
+	p.r.events.emit(event)
 }
 
 // ecosystem is the loaded ecosystem plugin named name.
