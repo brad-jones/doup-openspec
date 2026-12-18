@@ -17,7 +17,7 @@ require (
 	github.com/brad-jones/doup-openspec/projects/doup_openrpc v0.0.0 // indirect
 	github.com/elazarl/goproxy v1.9.5 // indirect
 	github.com/hashicorp/golang-lru/v2 v2.0.7 // indirect
-	github.com/klauspost/compress v1.20.5 // indirect
+	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/pquerna/cachecontrol v0.2.0 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	github.com/sourcegraph/jsonrpc2 v0.2.5 // indirect
