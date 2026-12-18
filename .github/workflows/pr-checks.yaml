@@ -65,8 +65,8 @@ jobs:
         env:
           COMMIT_RANGE: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
 
-      - name: 🧪 Run Unit Tests
-        run: task test:unit
+      - name: 🧪 Run Unit & Integration Tests
+        run: task test:unit test:integration
 
   # The rows of ci-cd's test matrix that have a pixi env, see
   # docs/decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md. Only the Linux legs can run Linux
@@ -122,8 +122,8 @@ jobs:
           echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
       # PRs from forks get no secrets, so the SSH test fails on them, as it must not silently skip under CI.
-      - name: 🧪 Run Integration Tests
-        run: task test:integration
+      - name: 🧪 Run End to End Tests
+        run: task test:e2e
         env:
           DOUP_TEST_DOCKER: ${{ matrix.docker }}
           DOUP_TEST_SSH_URL: ${{ vars.DOUP_TEST_SSH_URL }}

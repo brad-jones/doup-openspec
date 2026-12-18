@@ -2,6 +2,7 @@
 import { Crust } from "@crustjs/core";
 import { help, schema } from "@crustjs/extensions";
 import { $ } from "bun";
+import { existsSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { z } from "zod";
@@ -13,7 +14,7 @@ const root = path.join(import.meta.dir, "..");
 export const actions = ["tidy", "tidy-check", "lint", "test"] as const;
 export type Action = (typeof actions)[number];
 
-export const kinds = ["unit", "integration"] as const;
+export const kinds = ["unit", "integration", "e2e"] as const;
 export type Kind = (typeof kinds)[number];
 
 const goWork = z.object({ Use: z.array(z.object({ DiskPath: z.string() })).default([]) });
@@ -21,7 +22,29 @@ const goWork = z.object({ Use: z.array(z.object({ DiskPath: z.string() })).defau
 // Integration & end to end test modules are the ones whose path ends in /tests, see the go-modules instructions.
 export function filterModules(dirs: string[], kind?: Kind): string[] {
   if (!kind) return dirs;
-  return dirs.filter((dir) => (kind === "integration") === dir.replace(/[\\/]+$/, "").endsWith("/tests"));
+  return dirs.filter((dir) => (kind === "unit") !== dir.replace(/[\\/]+$/, "").endsWith("/tests"));
+}
+
+// The subdirectory of a tests module holding its end to end tests: the ones that need docker, the network or a binary
+// built from the source tree, none of which Go's test cache can see. Everything else in tests/ is integration.
+export const e2eDir = "e2e";
+
+// The package patterns to test. Unit & e2e take whole directory trees, but integration is every package of a tests
+// module except those in its e2e directory, which go test patterns can't express, so they are listed.
+export function testPackages(kind: Kind, dirs: string[], listed: string[] = []): string[] {
+  switch (kind) {
+    case "unit":
+      return dirs.map((dir) => `${dir}/...`);
+    case "e2e":
+      return dirs.map((dir) => `${dir}/${e2eDir}/...`);
+    case "integration":
+      return listed.filter((pkg) => !isE2EPackage(pkg));
+  }
+}
+
+// Whether an import path is in the e2e directory of a tests module, eg: .../doup_git/tests/e2e or .../tests/e2e/fixture.
+export function isE2EPackage(pkg: string): boolean {
+  return /\/tests\/e2e(\/|$)/.test(pkg);
 }
 
 // The race detector needs cgo, which only the tier 1 platform is guaranteed to have, see ADR-0032.
@@ -38,9 +61,10 @@ export function taggedModules(dirs: string[]): string[] {
   return dirs.filter((dir) => dir.replace(/[\\/]+$/, "") === "./projects/doup_cli");
 }
 
-// A single run can cover many modules at once, the workspace lets go test take packages from several of them.
+// A single run can cover many modules at once, the workspace lets go test take packages from several of them. Only
+// e2e tests are never cached, as they use things the cache can't see. Unit & integration tests are pure.
 export function testArgs(
-  dirs: string | string[],
+  packages: string[],
   kind: Kind,
   platform: NodeJS.Platform = process.platform,
   tags: string[] = [],
@@ -49,10 +73,10 @@ export function testArgs(
     "-f",
     "testname",
     "--",
-    ...(kind === "integration" ? ["-count=1"] : []),
+    ...(kind === "e2e" ? ["-count=1"] : []),
     ...raceFlags(platform),
     ...(tags.length > 0 ? ["-tags", tags.join(",")] : []),
-    ...[dirs].flat().map((dir) => `${dir}/...`),
+    ...packages,
   ];
 }
 
@@ -73,9 +97,9 @@ export async function modules(kind?: Kind): Promise<string[]> {
 }
 
 // Go's test cache re-stats every PATH directory for each exec lookup a test made, on every run, even when cached. On WSL
-// the Windows directories on PATH (under /mnt) sit on a slow filesystem, making a fully cached run take a minute. Unit
-// tests need none of them.
-export function unitTestEnv(env: Record<string, string | undefined> = process.env): Record<string, string | undefined> {
+// the Windows directories on PATH (under /mnt) sit on a slow filesystem, making a fully cached run take a minute. Tests
+// need none of them.
+export function testEnv(env: Record<string, string | undefined> = process.env): Record<string, string | undefined> {
   const sep = path.delimiter;
   return { ...env, PATH: (env.PATH ?? "").split(sep).filter((dir) => !dir.startsWith("/mnt/")).join(sep) };
 }
@@ -143,24 +167,52 @@ export async function lint(): Promise<void> {
   if (result.exitCode !== 0 || tagged.exitCode !== 0) throw new Error("Linting failed, see the output above");
 }
 
+// The import paths of every package in dirs, as go test would see them.
+async function listPackages(dirs: string[]): Promise<string[]> {
+  const out = await $`go list ${dirs.map((dir) => `${dir}/...`)}`.cwd(root).text();
+  return out.split("\n").filter((line) => line !== "");
+}
+
+// The tests modules that have an e2e directory.
+async function withE2E(dirs: string[]): Promise<string[]> {
+  return dirs.filter((dir) => existsSync(path.join(root, dir, e2eDir)));
+}
+
+const kindLabels: Record<Kind, string> = { unit: "Unit", integration: "Integration", e2e: "End to end" };
+
 export async function test(kind: Kind): Promise<void> {
   const dirs = await modules(kind);
-  if (kind === "integration") {
-    // Integration tests use real resources, so the modules stay one at a time.
-    await eachModule("Integration testing", dirs, (dir) => $`gotestsum ${testArgs(dir, kind)}`.cwd(root));
-    return;
+  const label = kindLabels[kind];
+  let packages: string[];
+  switch (kind) {
+    case "unit":
+      packages = testPackages(kind, dirs);
+      break;
+    case "e2e":
+      packages = testPackages(kind, await withE2E(dirs));
+      break;
+    case "integration":
+      packages = testPackages(kind, dirs, await listPackages(dirs));
+      break;
   }
   // One run over every module lets go test schedule all the packages together & build them once.
-  console.log("Unit testing every module");
-  const result = await $`gotestsum ${testArgs(dirs, kind)}`.cwd(root).env(unitTestEnv()).nothrow();
-  const failed = result.exitCode !== 0;
+  console.log(`${label} testing every module`);
+  const result = await $`gotestsum ${testArgs(packages, kind)}`.cwd(root).env(testEnv()).nothrow();
+  let failed = result.exitCode !== 0;
   console.log();
-  await eachModule(
-    `Unit testing with the ${previewTag} tag`,
-    taggedModules(dirs),
-    (dir) => $`gotestsum ${testArgs(dir, kind, process.platform, [previewTag])}`.cwd(root).env(unitTestEnv()),
-  );
-  if (failed) throw new Error("Unit testing failed, see the output above");
+  if (kind === "unit") {
+    try {
+      await eachModule(
+        `Unit testing with the ${previewTag} tag`,
+        taggedModules(dirs),
+        (dir) =>
+          $`gotestsum ${testArgs([`${dir}/...`], kind, process.platform, [previewTag])}`.cwd(root).env(testEnv()),
+      );
+    } catch {
+      failed = true;
+    }
+  }
+  if (failed) throw new Error(`${label} testing failed, see the output above`);
 }
 
 export async function goWorkspace(action: Action, kind: Kind): Promise<void> {
@@ -195,7 +247,8 @@ if (import.meta.main) {
         type: "string",
         choices: kinds,
         default: "unit",
-        description: "For test: unit tests every module not ending in /tests, integration only those that do.",
+        description:
+          "For test: unit tests every module not ending in /tests, integration the packages of those that do except their e2e directory, e2e only that directory.",
       },
     })
     .action(async ({ args: { action }, flags: { kind } }) => {

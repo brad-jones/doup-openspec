@@ -100,8 +100,8 @@ jobs:
       - name: 👮 Lint Code Base
         run: task lint
 
-      - name: 🧪 Run Unit Tests
-        run: task test:unit
+      - name: 🧪 Run Unit & Integration Tests
+        run: task test:unit test:integration
 
   # Go cross-compiles everything with CGO_ENABLED=0, so one runner builds every platform. Every artifact is built with
   # the next version, so if this run becomes a release nothing needs building again.
@@ -302,9 +302,9 @@ jobs:
           echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
           echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
-      - name: 🧪 Run Integration Tests
+      - name: 🧪 Run End to End Tests
         if: matrix.pixi
-        run: task test:integration
+        run: task test:e2e
         env:
           DOUP_TEST_DOCKER: ${{ matrix.docker }}
           DOUP_TEST_SSH_URL: ${{ vars.DOUP_TEST_SSH_URL }}

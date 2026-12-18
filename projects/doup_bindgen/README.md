@@ -218,7 +218,9 @@ Internally it works in three steps: `doupopenrpc.Load`, then a target-neutral mo
 - `pixi run -- task build:doup_bindgen` (also run by `task build`) cross compiles `cmd/` with `CGO_ENABLED=0` into
   `bin/doup_bindgen-<os>-<arch>[.exe]`, for linux, darwin & windows on amd64 & arm64.
 - `pixi run -- task test:unit` runs the unit tests in `src/`: identifiers, the model, the emitter & `Generate`.
-- `tests/` is the end to end tests module. Its `gen/` holds bindings generated from fixture documents & committed:
-  `tests/testdata/types.openrpc.yaml`, `tests/testdata/calls.openrpc.yaml` & the standard's
+- `tests/` is the tests module. Its tests of the generated bindings run in process & are cached by `task
+  test:integration`; `tests/e2e/` builds & runs binaries (the CLI, a fixture plugin process & a component that doesn't
+  build), so `task test:e2e` runs it, never cached. Its `gen/` holds bindings generated from fixture documents &
+  committed: `tests/testdata/types.openrpc.yaml`, `tests/testdata/calls.openrpc.yaml` & the standard's
   `examples/plugin.openrpc.yaml`. `pixi run -- task generate:doup_bindgen` regenerates them, whenever the generator, the
   loader or a fixture changes. A freshness test fails, with a hint to run it, when they are stale.

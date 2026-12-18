@@ -678,7 +678,7 @@ changes its exit status.
 task build:doup_cli                 # bin/doup-<os>-<arch>, for linux, darwin & windows on amd64 & arm64
 VERSION=1.2.3 task build:doup_cli   # doup's version, also the tag of the proxy image it runs (default 0.0.0-dev)
 task test:unit                      # cmd/: flags, levels, redaction, telemetry, progress & report, with a fake pipeline
-task test:integration               # tests/: builds doup & runs `doup lock`, `doup add` & `doup remove` against ghcr.io,
+task test:e2e                       # tests/e2e/: builds doup & runs `doup lock`, `doup add` & `doup remove` against ghcr.io,
                                     # `doup cache` without a container runtime, `doup self-update` against GitHub &
                                     # `doup init` without a terminal
 ```
@@ -689,14 +689,15 @@ telemetry is exported to in-process OTLP collectors over HTTP & gRPC. `doup init
 fake `prompter`, & discovering & setting up the repo, the latest release, the machine's time zone & the GitHub CLI are
 faked too; its huh forms themselves are only exercised by hand.
 
-The [`tests/`](tests/) module builds `doup` & drives it as a subprocess. `doup lock`, `doup add` & `doup remove` need
-only the network, not Docker or a token, so they are tested end to end there: against the official plugin images on
-ghcr.io, reached anonymously with an empty docker config. Its assertions never name an exact release, so a new release
-doesn't break them. `doup cache` is tested there too, in a dir without any config & with no container runtime reachable.
-`doup self-update` is tested there too, sending `GITHUB_TOKEN` when it's set: without `--yes` & a terminal, with the
-development build in a repo, & replacing an old build of doup in a temp dir with the latest release. `doup init` is
-tested there without a terminal, in a temp git repo. The tests are skipped by `go test -short`. `doup update` is checked
-end to end by `task run:update` instead, as it needs Docker, GitHub & a token.
+The [`tests/e2e/`](tests/e2e/) package builds `doup` & drives it as a subprocess. `doup lock`, `doup add` & `doup
+remove` need only the network, not Docker or a token, so they are tested end to end there: against the official plugin
+images on ghcr.io, reached anonymously with an empty docker config. Its assertions never name an exact release, so a new
+release doesn't break them. `doup cache` is tested there too, in a dir without any config & with no container runtime
+reachable. `doup self-update` is tested there too, sending `GITHUB_TOKEN` when it's set: without `--yes` & a terminal,
+with the development build in a repo, & replacing an old build of doup in a temp dir with the latest release. `doup
+init` is tested there without a terminal, in a temp git repo. They are all end to end tests, so run by `task test:e2e` &
+never cached, as the binary is built from source. `doup update` is checked end to end by `task run:update` instead, as
+it needs Docker, GitHub & a token.
 
 ### Running it against this repo
 

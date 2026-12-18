@@ -24,7 +24,9 @@ projects/<project_name>/
 │   └── <project_name>-<os>-<arch>
 └── tests/          # OPTIONAL
     ├── go.mod      # module <git_origin>/projects/<project_name>/tests
-    └── *_test.go   # integration & end to end tests
+    ├── *_test.go   # integration tests, pure & cached
+    └── e2e/        # OPTIONAL, end to end tests, impure & never cached
+        └── *_test.go
 ```
 
 _Where `<git_origin>` is something like github.com/owner/repo._
@@ -52,8 +54,15 @@ There are three kinds of project. All of them follow the rules below unless a ru
 - **Unit tests** go in `src/<thing>_test.go`, alongside the file they test, in `package src`. They must not need
   external resources.
 - **Integration & end to end tests** go in `tests/`, which is its own module with its own `go.mod`
-  (`.../projects/<project_name>/tests`) and `package tests`. Use it for anything needing real resources: the file
-  system, network, docker, databases, etc. Tests here consume the module through its public API (`lib.go`) only.
+  (`.../projects/<project_name>/tests`). Tests here consume the module through its public API (`lib.go`) only. They come
+  in two kinds, told apart by where they live:
+  - **Integration tests** are the `package tests` files at the root of `tests/` (& any package outside `e2e/`). They are
+    black box but pure: in process, temp dirs, local `httptest` servers, a `git` CLI against local repos. Go caches
+    their results like unit tests (`task test:integration`).
+  - **End to end tests** are the `package e2e` files in `tests/e2e/`. A test goes here if it needs a docker daemon, the
+    public network (or live credentials), or a binary built from the source tree with `go build` & run, as Go's test
+    cache can't see any of those & would serve stale passes. They always run with `-count=1` (`task test:e2e`), & are
+    slow, so they run at the end of a big change rather than on every save.
 - **`tests/` is optional.** Only add it when a project actually has integration or end to end tests. Do not create an
   empty one.
 - **`README.md` is the docs.** One per project, written for humans and agents alike: what the module is for, how to use
@@ -86,8 +95,9 @@ project's module, **not** a separate module (no `cmd/go.mod`). It is installable
 - **Unit tests** for an executable-only project go in `cmd/<thing>_test.go`, in `package main`, alongside the file they
   test. They must not need external resources.
 - **Integration & end to end tests** for an executable are still in `tests/`, in its own module. Since a `main` package
-  can't be imported, build the binary (eg: `go build -o <tmp> ../cmd`) or `go run` it and drive it as a subprocess.
-  Library projects with an executable should still test the library through its public API.
+  can't be imported, build the binary (eg: `go build -o <tmp> ../../cmd`) or `go run` it and drive it as a subprocess.
+  That makes them end to end tests, so they live in `tests/e2e/`. Library projects with an executable should still test
+  the library through its public API.
 - **Naming.** The binary is named after the project (`<project_name>`). Name the output explicitly when building (`go
   build -o <name> ./cmd`) as `go build` would otherwise name it `cmd`.
 - **Every executable project MUST have a `build:<project_name>` task** (eg: `task build:<project_name>`) that produces
@@ -148,8 +158,8 @@ project root, and nowhere else. Generated code is never mixed into `src/`, `cmd/
 
 The Taskfile discovers modules by reading `go.work` (`go work edit -json`). `task lint` lints every registered module (&
 checks each is tidy), `task tidy` tidies them all, `task test:unit` tests every module whose path does _not_ end in
-`/tests`, and `task test:integration` tests only those that do. An unregistered module is silently skipped by all of
-them.
+`/tests`, and `task test:integration` & `task test:e2e` test only those that do (the latter only their `e2e/` directory,
+the former everything else). An unregistered module is silently skipped by all of them.
 
 #### Creating a new module
 

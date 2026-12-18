@@ -526,6 +526,7 @@ tasks:
     cmds:
       - task: test:unit
       - task: test:integration
+      - task: test:e2e
 
   test:unit:
     desc: Run unit tests for the project (pure and very fast).
@@ -546,8 +547,21 @@ tasks:
       - bun projects/doup_openrpc/scripts/check.ts
 
   test:integration:
-    desc: Run integration tests for the project (impure, often slower & require external dependencies).
+    desc: Run integration tests for the project (black box, in process & cached like unit tests).
     summary: |
+      The `tests/` module of each project, bar its `tests/e2e/` directory. These need no docker daemon, network or built
+      binary, so Go caches their results. Anything that does is an end to end test, see `task test:e2e`.
+    silent: true
+    deps: [init:bun]
+    cmds:
+      - bun scripts/go-workspace.ts test --kind integration
+
+  test:e2e:
+    desc: Run end to end tests for the project (slow, impure, never cached & require external dependencies).
+    summary: |
+      The `tests/e2e/` directory of each project: tests that need a docker daemon, the network or a binary built from the
+      source tree, which Go's test cache can't see. Run them at the end of a big feature or refactor, not on every save.
+
       The images the Docker tests run are built first, when a daemon is reachable. Set DOUP_TEST_DOCKER=false on a
       machine that can't run Linux containers (eg: GitHub's Windows & macOS runners) to build no images & skip the Docker
       tests, which otherwise fail under CI without a daemon. Only Linux is tested with Docker & -race, see
@@ -561,4 +575,4 @@ tasks:
       # The plugins' image tests run each plugin's image through doup_host.
       - task: build:doup_plugins
         if: '[ "$DOUP_TEST_DOCKER" != "false" ] && docker info >/dev/null 2>&1'
-      - bun scripts/go-workspace.ts test --kind integration
+      - bun scripts/go-workspace.ts test --kind e2e

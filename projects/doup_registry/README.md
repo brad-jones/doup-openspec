@@ -12,16 +12,16 @@ It is a host-side leaf library: it imports no other doup module, & plugins never
 
 ## Layout
 
-| Path               | What it holds                                                            |
-| ------------------ | ------------------------------------------------------------------------ |
-| `lib.go`           | The public API, re-exported from `src`.                                  |
-| `src/client.go`    | `Options`, `New`, `Client`, `ListTags` & `Resolve`.                      |
-| `src/reference.go` | Reading repositories & tags.                                             |
-| `src/keychain.go`  | Credentials from the docker config.                                      |
-| `src/transport.go` | Refusing plain HTTP to anything but loopback registries.                 |
-| `src/errors.go`    | The errors, & mapping the registry's answers onto them.                  |
-| `src/telemetry.go` | Spans & debug logs.                                                      |
-| `tests/`           | Credentials end to end against local registries, & ghcr.io & Docker Hub. |
+| Path               | What it holds                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| `lib.go`           | The public API, re-exported from `src`.                                                     |
+| `src/client.go`    | `Options`, `New`, `Client`, `ListTags` & `Resolve`.                                         |
+| `src/reference.go` | Reading repositories & tags.                                                                |
+| `src/keychain.go`  | Credentials from the docker config.                                                         |
+| `src/transport.go` | Refusing plain HTTP to anything but loopback registries.                                    |
+| `src/errors.go`    | The errors, & mapping the registry's answers onto them.                                     |
+| `src/telemetry.go` | Spans & debug logs.                                                                         |
+| `tests/`           | Credentials end to end against local registries; `tests/e2e/` reaches ghcr.io & Docker Hub. |
 
 ## Usage
 
@@ -145,12 +145,13 @@ traced one by one.
 
 ```sh
 task test:unit        # src/: an in-memory registry on 127.0.0.1, no network
-task test:integration # tests/: credentials end to end, & ghcr.io & Docker Hub over the network
+task test:integration # tests/: credentials end to end against local registries
+task test:e2e         # tests/e2e/: ghcr.io & Docker Hub over the network
 ```
 
 - `src/` drives the client against go-containerregistry's in-memory registry under `httptest`, wrapped to page with a
   `Link` header, drop `Docker-Content-Digest`, fail once, or sit behind a bearer token service that counts its tokens.
   The keychain is tested over in-memory docker configs, & the plain HTTP guard over a recording transport.
 - `tests/` points `DOCKER_CONFIG` at temp dirs, with a fake `docker-credential-*` script on `PATH`, against local
-  registries requiring basic auth. It also lists & resolves `ghcr.io/oras-project/oras` & `docker.io/library/busybox`
-  anonymously, which `go test -short` skips.
+  registries requiring basic auth.
+- `tests/e2e/` lists & resolves `ghcr.io/oras-project/oras` & `docker.io/library/busybox` anonymously.

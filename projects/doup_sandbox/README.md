@@ -226,19 +226,19 @@ outside `src/` changes when it lands.
 
 ## Layout
 
-| File                                          | Is                                                                                  |
-| --------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [`lib.go`](./lib.go)                          | The public API, re-exported from `src`.                                             |
-| `src/runtime.go`                              | `Runtime`: the front end every strategy shares (validation, tracking, `Close`).     |
-| `src/strategy.go`                             | The internal interface a strategy implements: images, networks & containers.        |
-| `src/spec.go`                                 | `Spec`, its validation, env de-duplication & the capability policy.                 |
-| `src/process.go`, `src/run.go`                | `Process` (a started container) & `Run` (to completion), built on a strategy start. |
-| `src/gateway.go`, `src/sandbox.go`            | `Gateway` & `Sandbox`.                                                              |
-| `src/output.go`                               | Splitting output into lines for `Spec.Output`.                                      |
-| `src/errors.go`, `src/span.go`                | The errors; spans & warnings.                                                       |
-| `src/owner_*.go`                              | `OwnerOf`, unix & otherwise.                                                        |
-| `src/docker*.go`                              | The Docker strategy.                                                                |
-| [`tests/`](./tests), [`tests/probe`](./tests) | Integration & end to end tests against a real Docker daemon, & their probe program. |
+| File                                            | Is                                                                                                        |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [`lib.go`](./lib.go)                            | The public API, re-exported from `src`.                                                                   |
+| `src/runtime.go`                                | `Runtime`: the front end every strategy shares (validation, tracking, `Close`).                           |
+| `src/strategy.go`                               | The internal interface a strategy implements: images, networks & containers.                              |
+| `src/spec.go`                                   | `Spec`, its validation, env de-duplication & the capability policy.                                       |
+| `src/process.go`, `src/run.go`                  | `Process` (a started container) & `Run` (to completion), built on a strategy start.                       |
+| `src/gateway.go`, `src/sandbox.go`              | `Gateway` & `Sandbox`.                                                                                    |
+| `src/output.go`                                 | Splitting output into lines for `Spec.Output`.                                                            |
+| `src/errors.go`, `src/span.go`                  | The errors; spans & warnings.                                                                             |
+| `src/owner_*.go`                                | `OwnerOf`, unix & otherwise.                                                                              |
+| `src/docker*.go`                                | The Docker strategy.                                                                                      |
+| [`tests/`](./tests), [`tests/e2e`](./tests/e2e) | Integration tests (no Docker), & end to end tests against a real Docker daemon, with their probe program. |
 
 ## Dependencies
 
@@ -260,21 +260,22 @@ The moby client is `v0.x` & the go-sdk modules are alphas, so breaking changes a
 ```sh
 task test:unit         # src/: descriptions, the front end over a fake strategy, Docker translations, docker contexts,
                        # pulls & the reaper (a fake daemon)
-task test:integration  # tests/: against the local Docker daemon, with busybox:stable & the probe
+task test:integration  # tests/: pure, so Go's test cache applies (an unreachable daemon is reported)
+task test:e2e          # tests/e2e/: against the local Docker daemon, with busybox:stable & the probe (never cached)
 ```
 
-The integration tests skip without a reachable daemon, unless `CI` is set (then they fail). `DOUP_TEST_DOCKER=false`
-always skips them: CI sets it on runners that can't run Linux containers, as only Linux is tested with Docker
+The e2e tests skip without a reachable daemon, unless `CI` is set (then they fail). `DOUP_TEST_DOCKER=false` always
+skips them: CI sets it on runners that can't run Linux containers, as only Linux is tested with Docker
 ([ADR-0032](../../docs/decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)). They need Docker
 Engine 28+, pull `busybox:stable` & the reaper's image, & check every test leaves nothing behind. `TestMain` builds
-[`tests/probe`](./tests/probe/main.go), a static program put into containers as a `File`, which reports its uid &
-capabilities & whether a raw socket, adding an address or route & TCP connections work. The reaper's test SIGKILLs a
+[`tests/e2e/probe`](./tests/e2e/probe/main.go), a static program put into containers as a `File`, which reports its uid
+& capabilities & whether a raw socket, adding an address or route & TCP connections work. The reaper's test SIGKILLs a
 helper process (the test binary, see `TestMain`) & waits for Ryuk to remove what it left. The isolation tests run an
 HTTP server on every interface of the host, to prove the gateway & direct sandboxes can reach it & other sandboxes
 can't.
 
-`tests/proxy_e2e_test.go` is [ADR-0006](../../docs/decisions/0006-share-one-proxy-across-plugins.md)'s end to end test:
-the real proxy image (`task build:doup_proxy:image`, which `task test:integration` runs first) as the gateway, with a
+`tests/e2e/proxy_e2e_test.go` is [ADR-0006](../../docs/decisions/0006-share-one-proxy-across-plugins.md)'s end to end
+test: the real proxy image (`task build:doup_proxy:image`, which `task test:e2e` runs first) as the gateway, with a
 session for each of two sandboxes. A plugin in one can't open a raw socket, take the other's address, add a route to it,
 or reach the proxy's address there, & its own requests are attributed to its own session. It skips without the image,
 unless `CI` is set.

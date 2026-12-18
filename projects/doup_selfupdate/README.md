@@ -10,19 +10,19 @@ It's a host-side leaf library: it imports no other doup module, & is the only mo
 
 ## Layout
 
-| Path                      | What it holds                                                                                |
-| ------------------------- | -------------------------------------------------------------------------------------------- |
-| `lib.go`                  | The public API, re-exported from `src`.                                                      |
-| `src/release.go`          | `Options`, `New`, `Client`, `Release`, `Asset`, `Latest` & `Download`.                       |
-| `src/provenance.go`       | `Verifier`, the sigstore-go verifier & `Verify`.                                             |
-| `src/unpack.go`           | `Unpack`.                                                                                    |
-| `src/install*.go`         | `Executable`, `CheckWritable`, `Install`, `CleanUp` & `IsDevelopment`, with Windows' rename. |
-| `src/managed.go`          | `ManagedBy`.                                                                                 |
-| `src/errors.go`           | The errors.                                                                                  |
-| `src/testdata/`           | A real attestation & trusted root, so provenance is verified offline (see its README).       |
-| `tests/install_test.go`   | Installing over a copy of a built fake doup. Needs no network.                               |
-| `tests/network_test.go`   | The latest release found, downloaded & verified for real. Skipped with `-short`.             |
-| `tests/testdata/fakedoup` | The fake doup the install tests build, which prints `doup version <v>` for `--version`.      |
+| Path                          | What it holds                                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------------- |
+| `lib.go`                      | The public API, re-exported from `src`.                                                      |
+| `src/release.go`              | `Options`, `New`, `Client`, `Release`, `Asset`, `Latest` & `Download`.                       |
+| `src/provenance.go`           | `Verifier`, the sigstore-go verifier & `Verify`.                                             |
+| `src/unpack.go`               | `Unpack`.                                                                                    |
+| `src/install*.go`             | `Executable`, `CheckWritable`, `Install`, `CleanUp` & `IsDevelopment`, with Windows' rename. |
+| `src/managed.go`              | `ManagedBy`.                                                                                 |
+| `src/errors.go`               | The errors.                                                                                  |
+| `src/testdata/`               | A real attestation & trusted root, so provenance is verified offline (see its README).       |
+| `tests/e2e/install_test.go`   | Installing over a copy of a built fake doup. Needs no network.                               |
+| `tests/e2e/network_test.go`   | The latest release found, downloaded & verified for real.                                    |
+| `tests/e2e/testdata/fakedoup` | The fake doup the install tests build, which prints `doup version <v>` for `--version`.      |
 
 ## Usage
 
@@ -141,6 +141,7 @@ Unit tests (`src/`) need no network: GitHub is an `httptest` server, & provenanc
 committed bundle of `v0.1.2`'s `doup-linux-amd64.tar.gz` & a `trusted_root.json`
 ([src/testdata/README.md](./src/testdata/README.md) says where they came from & how to refresh them).
 
-`tests/` installs over real files, building a fake doup from `tests/testdata/fakedoup`, with no network, so it also runs
-on Windows & macOS in CI. Its network tests, skipped with `-short`, reach GitHub & Sigstore's TUF CDN to find, download
-& verify the latest release for real, sending `GITHUB_TOKEN` when it's set.
+`tests/e2e/` installs over real files, building a fake doup from `tests/e2e/testdata/fakedoup`, with no network, so it
+also runs on Windows & macOS in CI. It is all end to end (`task test:e2e`, never cached), as it builds & runs a binary
+from source. Its network test reaches GitHub & Sigstore's TUF CDN to find, download & verify the latest release for
+real, sending `GITHUB_TOKEN` when it's set.

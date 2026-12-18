@@ -76,10 +76,11 @@ The executable ships only inside Linux containers. `pixi run -- task build:doup_
 Linux amd64 and arm64 binaries into `bin/`. `pixi run -- task build:doup_ecosystem_go:image` builds the local
 `ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.0.0-dev` image for the host architecture by default.
 
-Run `pixi run -- task test` with Go and Docker available. The subprocess tests use local fixture services and a
-disposable module cache. The image test also needs the doup proxy image, Docker's bridge and the official Go tool image
-(pulled on demand). Image checks skip locally without Docker or a built plugin; CI requires them.
-`DOUP_TEST_DOCKER=false` always skips them, as CI does on runners that can't run Linux containers
+The tests all live in `tests/e2e/` & run with `pixi run -- task test:e2e` (never cached), as they build & run this
+plugin's binary, with Go and Docker available. The subprocess tests use local fixture services and a disposable module
+cache. The image test also needs the doup proxy image, Docker's bridge and the official Go tool image (pulled on
+demand). Image checks skip locally without Docker or a built plugin; CI requires them. `DOUP_TEST_DOCKER=false` always
+skips them, as CI does on runners that can't run Linux containers
 ([ADR-0032](../../docs/decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)).
 
 `TestDoupWorkspace` exercises a temporary copy of this repo's workspace. Each case rolls back one of the checkout's

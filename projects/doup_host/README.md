@@ -22,23 +22,23 @@ It is a library. The update flow & the CLI use it, & deal in typed calls only.
 
 ## Layout
 
-| Path               | What it holds                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------- |
-| `lib.go`           | The public API, re-exported from `src`.                                                                 |
-| `src/host.go`      | `Host`, `Options`, `New` & `Close`, & the host's private dir.                                           |
-| `src/resolve.go`   | `PluginSpec`, `Resolve` & `ResolveUnlocked`: a plugin & the lock file become an image pinned by digest. |
-| `src/proxy.go`     | Starting the proxy on demand as the gateway, driving it, & the imports it calls.                        |
-| `src/idtoken.go`   | GitHub Actions' OIDC ID tokens, the default `Options.IDToken`.                                          |
-| `src/network.go`   | A plugin's sandbox kind, proxy session, secrets & placeholders, config env vars, proxy env & CA.        |
-| `src/plugin.go`    | `Ecosystem` & `Platform`, loaded plugins, & `Workspace` with its observers.                             |
-| `src/container.go` | Starting a plugin's container, its stderr, its end & closing it, & the host's imports it calls.         |
-| `src/calls.go`     | The typed methods of `EcosystemContainer` & `PlatformContainer`, answers checked & errors mapped.       |
-| `src/run.go`       | `host.run`: the update slot, request checks & running a tool, reporting & logging its output.           |
-| `src/lines.go`     | Cleaning a tool's output lines of terminal control sequences.                                           |
-| `src/telemetry.go` | Spans, trace context in `_meta`, plugins' logs & stderr, & masking secrets.                             |
-| `src/errors.go`    | The errors.                                                                                             |
-| `tests/`           | Integration tests against a real Docker daemon & the real proxy image.                                  |
-| `tests/fixture/`   | The plugin the integration tests run, built into one image per role.                                    |
+| Path                 | What it holds                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| `lib.go`             | The public API, re-exported from `src`.                                                                 |
+| `src/host.go`        | `Host`, `Options`, `New` & `Close`, & the host's private dir.                                           |
+| `src/resolve.go`     | `PluginSpec`, `Resolve` & `ResolveUnlocked`: a plugin & the lock file become an image pinned by digest. |
+| `src/proxy.go`       | Starting the proxy on demand as the gateway, driving it, & the imports it calls.                        |
+| `src/idtoken.go`     | GitHub Actions' OIDC ID tokens, the default `Options.IDToken`.                                          |
+| `src/network.go`     | A plugin's sandbox kind, proxy session, secrets & placeholders, config env vars, proxy env & CA.        |
+| `src/plugin.go`      | `Ecosystem` & `Platform`, loaded plugins, & `Workspace` with its observers.                             |
+| `src/container.go`   | Starting a plugin's container, its stderr, its end & closing it, & the host's imports it calls.         |
+| `src/calls.go`       | The typed methods of `EcosystemContainer` & `PlatformContainer`, answers checked & errors mapped.       |
+| `src/run.go`         | `host.run`: the update slot, request checks & running a tool, reporting & logging its output.           |
+| `src/lines.go`       | Cleaning a tool's output lines of terminal control sequences.                                           |
+| `src/telemetry.go`   | Spans, trace context in `_meta`, plugins' logs & stderr, & masking secrets.                             |
+| `src/errors.go`      | The errors.                                                                                             |
+| `tests/e2e/`         | End to end tests against a real Docker daemon & the real proxy image.                                   |
+| `tests/e2e/fixture/` | The plugin the e2e tests run, built into one image per role.                                            |
 
 ## Usage
 
@@ -277,17 +277,17 @@ Logs go through `log/slog` & spans through OpenTelemetry's global tracer provide
   vars, the proxy env, dir modes, the update slot & request checks (under `-race`), every row of the call error mapping
   against a fake plugin over `net.Pipe`, the masker, telemetry with an in-memory span exporter & a capturing slog
   handler, the ID token client against `httptest`, & driving an in-process proxy over `net.Pipe`.
-- `tests/` (integration): one test per `host/*` scenario, against a real Docker daemon & the real proxy image. Without a
-  daemon they are skipped, unless `CI` is set. `DOUP_TEST_DOCKER=false` always skips them, as CI does on runners that
-  can't run Linux containers
+- `tests/e2e/` (end to end, `task test:e2e`, never cached): one test per `host/*` scenario, against a real Docker daemon
+  & the real proxy image. Without a daemon they are skipped, unless `CI` is set. `DOUP_TEST_DOCKER=false` always skips
+  them, as CI does on runners that can't run Linux containers
   ([ADR-0032](../../docs/decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)). `TestMain` builds
-  `tests/fixture/main.go` (`CGO_ENABLED=0`, linux, the host's arch) into `doup-host-fixture-ecosystem:test` &
+  `tests/e2e/fixture/main.go` (`CGO_ENABLED=0`, linux, the host's arch) into `doup-host-fixture-ecosystem:test` &
   `doup-host-fixture-platform:test`, `FROM scratch`. The proxy image comes from `task build:doup_proxy:image`, which
-  `task test:integration` runs first. Tools run `busybox:stable`. An HTTP server on the host's addresses stands in for
+  `task test:e2e` runs first. Tools run `busybox:stable`. An HTTP server on the host's addresses stands in for
   upstreams, allowed by IP, as the proxy denies addresses that aren't public otherwise. Each test checks nothing of its
   runtime's session is left behind.
 
 ```sh
 pixi run -- task build:doup_proxy:image
-cd projects/doup_host/tests && pixi run -- go test -race -count=1 ./...
+cd projects/doup_host/tests && pixi run -- go test -race -count=1 ./e2e/...
 ```

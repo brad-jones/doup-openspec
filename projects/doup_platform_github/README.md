@@ -144,22 +144,23 @@ pixi run -- task build:doup_platform_github:image  # ghcr.io/brad-jones/doup-ope
 - `cmd/*_test.go` (unit): config, markers, content checks & truncation, error mapping & masking, the transport (cache
   directives, the in-flight limit, the user agent, logs), the secondary rate limit retries, & folding comparisons, with
   small `httptest` handlers standing in for GitHub.
-- `tests/` (integration): `TestMain` builds the binary, & each test runs it with its env pointed at an in-memory fake of
-  the GitHub endpoints it uses ([`fake_test.go`](tests/fake_test.go)), driving it over its stdio as the host does
-  ([`harness_test.go`](tests/harness_test.go)). There is a test per scenario of the `platform-github/*` specs.
-- `tests/image_test.go`: runs the image through [`doup_host`](../doup_host/), offline, to prove it starts, reads its
-  env, speaks JSON-RPC & maps errors. It needs a docker daemon & the image, which `task test:integration` builds first,
-  & is skipped without them, unless `CI` is set. `DOUP_TEST_DOCKER=false` always skips it, as CI does on runners that
-  can't run Linux containers
+- `tests/e2e/` (e2e, as it runs a binary built from the source tree): `TestMain` builds the binary, & each test runs it
+  with its env pointed at an in-memory fake of the GitHub endpoints it uses ([`fake_test.go`](tests/e2e/fake_test.go)),
+  driving it over its stdio as the host does ([`harness_test.go`](tests/e2e/harness_test.go)). There is a test per
+  scenario of the `platform-github/*` specs.
+- `tests/e2e/image_test.go`: runs the image through [`doup_host`](../doup_host/), offline, to prove it starts, reads its
+  env, speaks JSON-RPC & maps errors. It needs a docker daemon & the image, which `task test:e2e` builds first, & is
+  skipped without them, unless `CI` is set. `DOUP_TEST_DOCKER=false` always skips it, as CI does on runners that can't
+  run Linux containers
   ([ADR-0032](../../docs/decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)).
 
 ```sh
-pixi run -- task test:integration
+pixi run -- task test:e2e
 ```
 
 ### The live test
 
-`tests/live_test.go` runs every method against a real repository, to check what the fake can only assume: GitHub's
+`tests/e2e/live_test.go` runs every method against a real repository, to check what the fake can only assume: GitHub's
 matching-refs prefix rule, paging through a comparison's commits, its `404` for unrelated histories, the merged &
 unmerged split, & that a maximal multi-byte body is accepted. It is skipped unless `DOUP_TEST_GITHUB_TOKEN` is set:
 
@@ -181,7 +182,7 @@ The token needs:
   & write. GitHub doesn't report these, so they can't be checked up front.
 
 ```sh
-DOUP_TEST_GITHUB_TOKEN=$(gh auth token) pixi run -- go test -run TestLive -v ./projects/doup_platform_github/tests
+DOUP_TEST_GITHUB_TOKEN=$(gh auth token) pixi run -- go test -run TestLive -v ./projects/doup_platform_github/tests/e2e
 ```
 
 Run it before a release & after upgrading go-github.

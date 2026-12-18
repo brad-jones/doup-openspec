@@ -284,14 +284,15 @@ Only add operations doup actually needs:
 
 ```sh
 task test:unit        # src/, no git & no disk
-task test:integration # tests/, runs git against file:// & local smart HTTP remotes, & GitHub over the network
+task test:integration # tests/, runs git against file:// & local smart HTTP remotes (cacheable, no network)
+task test:e2e         # tests/e2e/, clones from GitHub over HTTPS & SSH (always re-run)
 ```
 
 The integration tests isolate git from your own config (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`) & need
-`git-http-backend` (shipped with git) & `ssh`. `go test -short` skips the one that clones from GitHub over HTTPS.
+`git-http-backend` (shipped with git) & `ssh`. The e2e test that clones from GitHub over HTTPS needs the network.
 
-The SSH test against GitHub needs a repo & a read-only deploy key for it. It is skipped unless both are set (eg: in the
-gitignored `.env` at the repo's root, which `task` loads), & fails in CI (`CI` set) if they are missing:
+The SSH e2e test against GitHub needs a repo & a read-only deploy key for it. It is skipped unless both are set (eg: in
+the gitignored `.env` at the repo's root, which `task` loads), & fails in CI (`CI` set) if they are missing:
 
 ```sh
 DOUP_TEST_SSH_URL=git@github.com:owner/repo.git

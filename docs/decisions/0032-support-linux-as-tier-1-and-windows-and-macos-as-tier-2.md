@@ -49,8 +49,8 @@ We chose "Tier 1 Linux, tier 2 Windows & macOS, with Docker tests only on Linux"
   expected to work wherever a Linux container daemon is available (eg: Docker Desktop), but CI doesn't test it there.
 
 A runner says it has no usable Docker by setting `DOUP_TEST_DOCKER=false`. Then the Docker dependent tests skip & `task
-test:integration` builds no images. When unset, those tests keep failing under `CI` if there's no daemon, so they can't
-silently skip on Linux.
+test:e2e` builds no images. When unset, those tests keep failing under `CI` if there's no daemon, so they can't silently
+skip on Linux.
 
 We rejected "Equal support on every platform", because standard GitHub runners can't run Linux containers on Windows or
 macOS. Faking it with remote daemons or paid runners would cost money & complexity, for a job that mostly runs on Linux.

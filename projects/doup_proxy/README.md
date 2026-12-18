@@ -223,7 +223,7 @@ gen/management/      generated bindings
 src/                 proxy.go & management.go (the interface), server.go & registry.go (connections & sessions),
                      session.go (each request), policy.go, secrets.go, stream.go & bodies.go, oidc.go, cache*.go
 Dockerfile           the image
-tests/               integration tests, through lib.go only
+tests/               integration tests, through lib.go only (tests/e2e/ holds the 1 GiB one)
 ```
 
 ## Testing
@@ -235,5 +235,5 @@ OIDC, the cache & the management interface over `net.Pipe`.
 
 `pixi run -- task test:integration` runs `tests/`, through `lib.go` only: two sessions on `127.0.1.1/24` &
 `127.0.2.1/24`, clients bound to addresses in them, destinations on `127.0.9.x`, ADR-0006's Confirmation, an end to end
-HTTPS request with secrets in a header, query & body, & the 1 GiB bounded memory test (skipped with `-short`). They need
-Linux, where every `127.0.0.0/8` address is local.
+HTTPS request with secrets in a header, query & body. `pixi run -- task test:e2e` runs `tests/e2e/`, the 1 GiB bounded
+memory test. Both need Linux, where every `127.0.0.0/8` address is local.
