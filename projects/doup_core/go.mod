@@ -49,7 +49,7 @@ require (
 	github.com/brad-jones/doup-openspec/projects/doup_netrule v0.0.0 // indirect
 	github.com/brad-jones/doup-openspec/projects/doup_openrpc v0.0.0-00010101000000-000000000000 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/charmbracelet/x/ansi v0.12.0 // indirect
+	github.com/charmbracelet/x/ansi v0.12.1 // indirect
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/containerd/errdefs v1.0.0 // indirect
