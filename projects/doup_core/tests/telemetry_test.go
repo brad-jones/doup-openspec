@@ -81,9 +81,13 @@ func TestSpansAndLogs(t *testing.T) {
 	assert.NotEmpty(t, spans["git.clone"], "doup_git's spans sit beneath")
 
 	text := logs.String()
-	assert.Contains(t, text, "update available: serde 1.2.3 -> 1.4.0")
-	assert.Contains(t, text, "planned create PR: cargo serde 1.2.3 -> 1.4.0 (next)")
-	assert.Contains(t, text, "done create PR")
+	// Moments shown as progress are only logged at debug, so -v shows them once; failures keep their error record.
+	assert.Contains(t, text, "level=DEBUG msg=\"update available: serde 1.2.3 -> 1.4.0")
+	assert.Contains(t, text, "level=DEBUG msg=\"planned create PR: cargo serde 1.2.3 -> 1.4.0 (next)")
+	assert.Contains(t, text, "level=DEBUG msg=\"done create PR")
+	assert.NotContains(t, text, "level=INFO msg=\"update available")
+	assert.NotContains(t, text, "level=INFO msg=\"planned")
+	assert.NotContains(t, text, "level=INFO msg=\"done")
 	assert.Contains(t, text, "level=ERROR msg=\"failed create PR: cargo tokio")
 	assert.NotContains(t, text, "sekrit-config", "a plugin's config is never logged")
 }

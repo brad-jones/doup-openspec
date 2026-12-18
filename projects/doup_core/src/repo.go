@@ -383,7 +383,7 @@ func (p *repo) reportUpdate(ctx context.Context, d *DependencyState) {
 			event.Next = u.To
 		}
 	}
-	p.logger.InfoContext(ctx, fmt.Sprintf("update available: %s %s -> %s", d.Dependency.Name,
+	p.logger.DebugContext(ctx, fmt.Sprintf("update available: %s %s -> %s", d.Dependency.Name,
 		d.Dependency.CurrentVersion, d.Versions.Next), "plugin", d.Plugin, "dependency", d.Dependency.Name,
 		"next", event.Next, "latest", event.Latest)
 	p.r.events.emit(event)
@@ -403,7 +403,7 @@ func (p *repo) ecosystem(name string) *ecosystem {
 func (p *repo) reconcile(ctx context.Context) error {
 	p.actions = reconcile(p.state)
 	for _, action := range p.actions {
-		p.logger.InfoContext(ctx, "planned "+action.Describe(), "action", action.Describe(),
+		p.logger.DebugContext(ctx, "planned "+action.Describe(), "action", action.Describe(),
 			"reason", action.Reason.String())
 		p.r.events.emit(ActionPlanned{Repo: p.job.id, Action: action})
 	}

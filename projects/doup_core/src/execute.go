@@ -75,7 +75,7 @@ func (p *repo) each(ctx context.Context, results []ActionResult, pick func(*Acti
 				p.logger.ErrorContext(ctx, "failed "+action.Describe(), "action", action.Describe(),
 					"error", outcome.Err)
 			case OutcomeDone:
-				p.logger.InfoContext(ctx, "done "+action.Describe(), "action", action.Describe(), "url", outcome.URL)
+				p.logger.DebugContext(ctx, "done "+action.Describe(), "action", action.Describe(), "url", outcome.URL)
 			}
 			p.r.events.emit(ActionFinished{Repo: p.job.id, Action: *action, Outcome: outcome})
 		})
