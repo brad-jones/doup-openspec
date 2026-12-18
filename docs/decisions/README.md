@@ -56,6 +56,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0039](0039-self-update-replaces-doup-in-place-then-hands-over-to-the-new-doup-with-continue.md)                   | Self-update replaces doup in place, then hands over to the new doup with `--continue`                                               | accepted               |
 | [0040](0040-ask-interactive-questions-with-huh.md)                                                                 | Ask interactive questions with huh                                                                                                  | accepted               |
 | [0041](0041-respect-origin-cache-policy-by-default.md)                                                             | Respect origin cache policy by default                                                                                              | accepted               |
+| [0042](0042-report-slow-work-as-generic-task-events.md)                                                            | Report slow work as generic task events                                                                                             | accepted               |
 
 ## Open Questions
 

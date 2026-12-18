@@ -70,3 +70,5 @@ What the Rust version (`tracing` spans driving spinners) & doup-bun (LogTape rec
 
 Decided while planning the `add-doup-core` OpenSpec change. Its `core/progress` spec defines the events' behaviour & its
 design the Go types.
+
+[ADR-0042](0042-report-slow-work-as-generic-task-events.md) extends the events with generic tasks for slow work.
