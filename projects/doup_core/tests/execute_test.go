@@ -3,6 +3,7 @@ package tests
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	doupcore "github.com/brad-jones/doup-openspec/projects/doup_core"
@@ -210,6 +211,60 @@ func TestReleaseNotesAreFetchedOnce(t *testing.T) {
 	assert.Contains(t, latest.Body, "Notes of 2.0.0")
 	assert.Contains(t, latest.Body, "Notes of 1.3.0")
 	assert.Contains(t, latest.Body, "[!WARNING]")
+}
+
+func pairWorld() *world {
+	w := newWorld()
+	w.versions["serde"] = &doupplugin.Versions{Next: "1.4.0", Latest: new("2.0.0")}
+	return w
+}
+
+func requirePaired(t *testing.T, w *world, r *remote, report *doupcore.RepoReport) {
+	t.Helper()
+	next := w.pr(r.bare, branchOf(t, report, "serde", doupcore.Next))
+	latest := w.pr(r.bare, branchOf(t, report, "serde", doupcore.Latest))
+	assert.Contains(t, next.Body, fmt.Sprintf("in [pull request #%d]", latest.Number))
+	assert.Contains(t, latest.Body, fmt.Sprintf("in [pull request #%d]", next.Number))
+	assert.Contains(t, next.Fingerprint, fmt.Sprintf("pair=%d", latest.Number))
+	assert.Contains(t, latest.Fingerprint, fmt.Sprintf("pair=%d", next.Number))
+}
+
+// Scenario: "Both created": each body links to the other, & a further run changes nothing.
+func TestPairedPullRequestsLinkToEachOther(t *testing.T) {
+	tmp := scratch(t)
+	r := newRemote(t, repoOptions{}, "serde 1.2.3")
+	w := pairWorld()
+
+	first := update(t, options(w, bot(r), tmp, nil))
+	requireSuccess(t, first)
+	requirePaired(t, w, r, first.Repos[0])
+
+	second := update(t, options(w, bot(r), tmp, nil))
+	requireSuccess(t, second)
+	for _, result := range second.Repos[0].Actions {
+		assert.Equal(t, doupcore.ActionSkip, result.Action.Kind)
+	}
+	requirePaired(t, w, r, second.Repos[0])
+}
+
+func TestPairedPullRequestsAreLinkedAfterAFailedLink(t *testing.T) {
+	tmp := scratch(t)
+	r := newRemote(t, repoOptions{}, "serde 1.2.3")
+	w := pairWorld()
+	w.set(func(w *world) { w.updateErr = errors.New("update failed") })
+
+	first := update(t, options(w, bot(r), tmp, nil))
+	requireSuccess(t, first)
+	next := w.pr(r.bare, branchOf(t, first.Repos[0], "serde", doupcore.Next))
+	assert.NotContains(t, next.Fingerprint, "pair=")
+
+	w.set(func(w *world) { w.updateErr = nil })
+	second := update(t, options(w, bot(r), tmp, nil))
+	requireSuccess(t, second)
+	for _, result := range second.Repos[0].Actions {
+		assert.Equal(t, doupcore.UpdatePairChanged, result.Action.Reason.(doupcore.UpdateReason).Kind)
+	}
+	requirePaired(t, w, r, second.Repos[0])
 }
 
 func TestABehindPullRequestIsRebuilt(t *testing.T) {

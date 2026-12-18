@@ -145,6 +145,7 @@ const (
 	UpdateNewVersion  = src.UpdateNewVersion
 	UpdateDoupChanged = src.UpdateDoupChanged
 	UpdateBehind      = src.UpdateBehind
+	UpdatePairChanged = src.UpdatePairChanged
 
 	SkipForeign  = src.SkipForeign
 	SkipClosed   = src.SkipClosed
