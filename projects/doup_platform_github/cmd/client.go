@@ -26,7 +26,7 @@ func newGitHub(cfg config, version string, logger *slog.Logger, next http.RoundT
 	)
 }
 
-// transport limits the requests in flight, asks caches to revalidate reads & logs each request.
+// transport limits the requests in flight & logs each request.
 type transport struct {
 	next   http.RoundTripper
 	slots  chan struct{}
@@ -45,13 +45,6 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, ctx.Err()
 	}
 	release := sync.OnceFunc(func() { <-t.slots })
-
-	// A cache between, eg: the proxy's, must check with GitHub before answering from a stored response. An unchanged
-	// answer then comes back as a 304, which GitHub doesn't count against the rate limit.
-	if req.Method == http.MethodGet {
-		req = req.Clone(ctx)
-		req.Header.Set("Cache-Control", "no-cache")
-	}
 
 	start := time.Now()
 	resp, err := t.next.RoundTrip(req)

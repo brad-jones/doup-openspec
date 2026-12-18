@@ -40,7 +40,6 @@ func (l *limitedTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		return nil, r.Context().Err()
 	}
 	r = r.Clone(r.Context())
-	r.Header.Set("Cache-Control", "no-cache")
 	if l.userAgent != "" {
 		r.Header.Set("User-Agent", l.userAgent)
 	}

@@ -109,10 +109,8 @@ touches the branch, when:
 
 ## Behaviour towards GitHub
 
-- **Fresh reads**: every `GET` carries `Cache-Control: no-cache`, so a cache between, eg: the proxy's, checks with
-  GitHub before answering from a stored response. A method always reflects GitHub's state when it was called. An
-  unchanged answer comes back from GitHub as a `304`, which doesn't count against its rate limit, so the proxy's
-  persistent cache still saves most of the cost of repeated reads.
+- **Caching**: the plugin leaves GitHub's cache policy to the proxy. A fresh cached response may be used without a round
+  trip; once stale, it may be revalidated or fetched again.
 - **At most 4 requests in flight**, across every call the plugin is handling. Branches are looked up 4 at a time.
 - **Secondary rate limits** are waited out: the request is sent again after GitHub's `Retry-After`, or a minute when it
   doesn't say, up to 3 times, each retry logged at `warn`. A wait over a minute, a 4th limit, or the call being
@@ -143,8 +141,8 @@ pixi run -- task build:doup_platform_github:image  # ghcr.io/brad-jones/doup-ope
 
 ## Tests
 
-- `cmd/*_test.go` (unit): config, markers, content checks & truncation, error mapping & masking, the transport
-  (no-cache, the in-flight limit, the user agent, logs), the secondary rate limit retries, & folding comparisons, with
+- `cmd/*_test.go` (unit): config, markers, content checks & truncation, error mapping & masking, the transport (cache
+  directives, the in-flight limit, the user agent, logs), the secondary rate limit retries, & folding comparisons, with
   small `httptest` handlers standing in for GitHub.
 - `tests/` (integration): `TestMain` builds the binary, & each test runs it with its env pointed at an in-memory fake of
   the GitHub endpoints it uses ([`fake_test.go`](tests/fake_test.go)), driving it over its stdio as the host does

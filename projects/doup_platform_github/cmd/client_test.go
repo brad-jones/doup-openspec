@@ -103,8 +103,24 @@ func TestClientHeaders(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Len(t, requests, 2)
-	assert.Equal(t, seen{"GET", "no-cache", "doup-platform-github/0.0.0-dev", "Bearer tok3n", ""}, requests[0])
+	assert.Equal(t, seen{"GET", "", "doup-platform-github/0.0.0-dev", "Bearer tok3n", ""}, requests[0])
 	assert.Equal(t, seen{"PATCH", "", "doup-platform-github/0.0.0-dev", "Bearer tok3n", ""}, requests[1])
+}
+
+func TestTransportPreservesCacheControl(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "max-age=42", r.Header.Get("Cache-Control"))
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	client := &http.Client{Transport: newTransport(http.DefaultTransport, slog.New(&records{}))}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL, nil)
+	require.NoError(t, err)
+	req.Header.Set("Cache-Control", "max-age=42")
+	resp, err := client.Do(req)
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
 }
 
 func TestClientLimitsRequestsInFlight(t *testing.T) {

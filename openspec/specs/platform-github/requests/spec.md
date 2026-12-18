@@ -2,22 +2,20 @@
 
 ## Purpose
 
-Defines how doup's official GitHub platform plugin behaves towards GitHub's API: keeping answers fresh, limiting its
-load, handling rate limits, identifying itself & never leaking its token.
+Defines how doup's official GitHub platform plugin behaves towards GitHub's API: respecting caching, limiting its load,
+handling rate limits, identifying itself & never leaking its token.
 
 ## Requirements
 
-### Requirement: Reads are never answered stale
+### Requirement: Reads respect GitHub's cache policy
 
-Every read the plugin sends SHALL require any cache between it & GitHub, eg: the proxy's, to check with GitHub before
-answering from a stored response. So a method always reflects GitHub's state when it was called, while an unchanged
-answer can still be revalidated rather than sent again.
+The plugin SHALL NOT add cache-control directives to its reads. A cache between the plugin & GitHub, eg: the proxy's,
+may serve a stored response according to GitHub's cache policy.
 
-#### Scenario: Pull request opened since the last listing
+#### Scenario: Listing pull requests
 
-- **GIVEN** the proxy cached a fresh listing of open pull requests, & a pull request was opened since
-- **WHEN** `listOpenPrs` is called again through the proxy
-- **THEN** the new pull request is returned, & the proxy revalidated or refetched the listing rather than serving it
+- **WHEN** `listOpenPrs` requests a listing from GitHub
+- **THEN** the request carries no plugin-added cache-control directive
 
 ### Requirement: Requests in flight are bounded
 

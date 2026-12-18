@@ -51,7 +51,8 @@ What GraphQL would save, per repo run, with B branches whose closed pull request
 - **Revalidation narrows the gap.** Every read asks caches to revalidate, so through the proxy's persistent cache
   ([ADR-0006](0006-share-one-proxy-across-plugins.md)) an unchanged answer comes back as a `304`, which GitHub doesn't
   count against the primary rate limit. Comparisons change whenever the default branch moves, so inspecting stays about
-  D requests.
+  D requests. This was an assumption at the time; [ADR-0041](0041-respect-origin-cache-policy-by-default.md) later
+  changed the caching policy.
 - **Bounded concurrency hides latency.** 4 requests in flight turn about 95 requests into about 24 round trips.
 - **githubv4 makes accuracy harder.** It can build aliased queries with `reflect.StructOf`, but its errors are opaque:
   only the first message, with no `type` or `path`. A branch deleted mid-query can't be told from a real failure & fails

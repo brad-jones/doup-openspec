@@ -17,11 +17,8 @@ import (
 
 const secondaryLimitDocs = "https://docs.github.com/rest/overview/rate-limits-for-the-rest-api#about-secondary-rate-limits"
 
-// Scenario: Pull request opened since the last listing.
-//
-// Every read asks caches to revalidate, which is all the plugin can do: that the proxy then revalidates rather than
-// serves its stored copy is doup_proxy's "no-cache" scenario, see TestStaleResponsesAreRevalidated.
-func TestPullRequestOpenedSinceTheLastListing(t *testing.T) {
+// Scenario: Listing pull requests.
+func TestRequestsDoNotOverrideCachePolicy(t *testing.T) {
 	fake := newFakeGitHub(t, "")
 	fake.addBranch("doup/cargo/serde", &fakeComparison{Emails: []string{"bot@doup.dev"}})
 	plugin := start(t, fake.env())
@@ -36,11 +33,7 @@ func TestPullRequestOpenedSinceTheLastListing(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, request := range fake.recorded() {
-		want := ""
-		if request.Method == http.MethodGet {
-			want = "no-cache"
-		}
-		assert.Equal(t, want, request.Header.Get("Cache-Control"), "%s %s", request.Method, request.URL.Path)
+		assert.Empty(t, request.Header.Get("Cache-Control"), "%s %s", request.Method, request.URL.Path)
 	}
 }
 
