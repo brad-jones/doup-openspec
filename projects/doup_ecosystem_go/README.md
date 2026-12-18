@@ -29,9 +29,10 @@ Discovery reads all `go.mod` and `go.work` files offline, including standalone a
 Local dependencies aren't remote updates. Versioned replacements track the right-hand module on its current path.
 
 If `a/go.mod` requires `example.org/m` at `v1.2.0` and `b/go.mod` requires it indirectly at `v1.1.0`, the plugin reports
-one dependency at `v1.1.0` with both occurrences. Checksum files are not locks. Indirect-only dependencies aren't
-independent targets unless they supply an explicit tool. Existing `go` and versioned `toolchain` directives each form
-their own repository-wide dependency; `toolchain default` is left alone.
+one dependency at `v1.1.0` with both occurrences. A sibling `go.sum` is reported as the lock file, with the declared
+version as locked, when it holds a checksum for that version; otherwise the occurrence has no lock. Indirect-only
+dependencies aren't independent targets unless they supply an explicit tool. Existing `go` and versioned `toolchain`
+directives each form their own repository-wide dependency; `toolchain default` is left alone.
 
 ## Versions and release notes
 
