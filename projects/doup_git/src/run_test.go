@@ -87,9 +87,20 @@ func TestSpansRecordAFailedOperationAsAnError(t *testing.T) {
 }
 
 func TestIsTransient(t *testing.T) {
-	unreachable := func(reason string) error { return &RemoteUnreachableError{URL: "x", Reason: reason} }
-	assert.True(t, isTransient(unreachable("unable to access 'x': SSL connection timeout")))
-	assert.True(t, isTransient(unreachable("fatal: the remote end hung up unexpectedly")))
-	assert.False(t, isTransient(unreachable("unable to access 'x': Could not resolve host: x")))
-	assert.False(t, isTransient(&AuthenticationFailedError{URL: "x"}))
+	transient := func(stderr string) bool {
+		err := classifyFailure("https://x", stderr)
+		if err == nil {
+			err = &CommandError{ExitCode: 128, Stderr: stderr}
+		}
+		return isTransient(err, stderr)
+	}
+	assert.True(t, transient("fatal: unable to access 'x': SSL connection timeout\n"))
+	assert.True(t, transient("error: RPC failed; curl 56 GnuTLS recv error\nfatal: early EOF\n"))
+	assert.True(t, transient("fatal: the remote end hung up unexpectedly\n"))
+	assert.True(
+		t,
+		transient("ssh: connect to host x port 22: Connection timed out\nfatal: Could not read from remote repository.\n"),
+	)
+	assert.False(t, transient("fatal: unable to access 'x': Could not resolve host: x\n"))
+	assert.False(t, transient("fatal: Authentication failed for 'x'\n"))
 }

@@ -125,8 +125,15 @@ func exitedWith(err error, code int) bool {
 func runNetwork(ctx context.Context, inv invocation, classify classifier) ([]byte, error) {
 	delay := retryDelay
 	for attempt := 1; ; attempt++ {
-		stdout, err := run(ctx, inv, classify)
-		if err == nil || attempt == networkAttempts || !isTransient(err) {
+		var stderr string
+		stdout, err := run(ctx, inv, func(s string) error {
+			stderr = s
+			if classify == nil {
+				return nil
+			}
+			return classify(s)
+		})
+		if err == nil || attempt == networkAttempts || !isTransient(err, stderr) {
 			return stdout, err
 		}
 		slog.DebugContext(ctx, "retrying git after a transient failure",
@@ -140,19 +147,21 @@ func runNetwork(ctx context.Context, inv invocation, classify classifier) ([]byt
 	}
 }
 
-// isTransient reports whether err is an unreachable remote whose reason is one that usually passes on its own.
-// "Could not resolve host" & "connection refused" are not, as they are rarely fixed by waiting a moment.
-func isTransient(err error) bool {
+// isTransient reports whether err, a failed git's classified error and its raw stderr, is a network failure that
+// usually passes on its own. Authentication, a missing repository, "could not resolve host" & "connection refused"
+// are not, as waiting a moment rarely fixes them.
+func isTransient(err error, stderr string) bool {
 	var unreachable *RemoteUnreachableError
-	if !errors.As(err, &unreachable) {
+	var command *CommandError
+	if !errors.As(err, &unreachable) && !errors.As(err, &command) {
 		return false
 	}
-	reason := strings.ToLower(unreachable.Reason)
+	lower := strings.ToLower(stderr)
 	for _, needle := range []string{
 		"timeout", "timed out", "connection reset", "early eof", "the remote end hung up",
 		"ssl_read", "ssl_connect", "gnutls_handshake", "returned error: 5", "http/2 stream", "failed to connect",
 	} {
-		if strings.Contains(reason, needle) {
+		if strings.Contains(lower, needle) {
 			return true
 		}
 	}
