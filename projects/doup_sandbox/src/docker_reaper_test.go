@@ -28,14 +28,18 @@ func TestReaperHandshake(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			client, server := net.Pipe()
 			defer func() { _ = client.Close() }()
+			// net.Pipe fails SetDeadline once the far end is closed, so the server end must outlive the handshake
+			// (except when the test is simulating a hang up).
+			defer func() { _ = server.Close() }()
 			received := make(chan string, 1)
 			go func() {
-				defer func() { _ = server.Close() }()
 				line, _ := bufio.NewReader(server).ReadString('\n')
 				received <- line
-				if answer != "" {
-					_, _ = server.Write([]byte(answer))
+				if answer == "" {
+					_ = server.Close()
+					return
 				}
+				_, _ = server.Write([]byte(answer))
 			}()
 			err := reaperHandshake(t.Context(), client, "label=x\n")
 			assert.Equal(t, "label=x\n", <-received)
