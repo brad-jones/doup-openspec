@@ -85,3 +85,11 @@ func TestSpansRecordAFailedOperationAsAnError(t *testing.T) {
 	require.Len(t, spans[1].Events(), 1)
 	assert.Equal(t, "exception", spans[1].Events()[0].Name)
 }
+
+func TestIsTransient(t *testing.T) {
+	unreachable := func(reason string) error { return &RemoteUnreachableError{URL: "x", Reason: reason} }
+	assert.True(t, isTransient(unreachable("unable to access 'x': SSL connection timeout")))
+	assert.True(t, isTransient(unreachable("fatal: the remote end hung up unexpectedly")))
+	assert.False(t, isTransient(unreachable("unable to access 'x': Could not resolve host: x")))
+	assert.False(t, isTransient(&AuthenticationFailedError{URL: "x"}))
+}

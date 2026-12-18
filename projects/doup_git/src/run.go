@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -21,6 +22,13 @@ var baseEnv = []string{"GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "SSH_ASKPASS_REQ
 
 // waitDelay bounds how long a cancelled git is waited on, eg: when an ssh it spawned still holds its pipes.
 const waitDelay = 5 * time.Second
+
+// networkAttempts is how many times a command reaching a remote is run before giving up on a transient failure, and
+// retryDelay the pause before the first retry, doubling after each.
+const (
+	networkAttempts = 3
+	retryDelay      = 500 * time.Millisecond
+)
 
 // invocation is one run of git.
 type invocation struct {
@@ -110,4 +118,43 @@ func logInvocation(
 func exitedWith(err error, code int) bool {
 	var commandErr *CommandError
 	return errors.As(err, &commandErr) && commandErr.ExitCode == code
+}
+
+// runNetwork is run, but retries failures that are transient on a flaky network, eg: a dropped connection or a 5xx,
+// as they say nothing about the remote or the credentials. Only for commands that are safe to repeat.
+func runNetwork(ctx context.Context, inv invocation, classify classifier) ([]byte, error) {
+	delay := retryDelay
+	for attempt := 1; ; attempt++ {
+		stdout, err := run(ctx, inv, classify)
+		if err == nil || attempt == networkAttempts || !isTransient(err) {
+			return stdout, err
+		}
+		slog.DebugContext(ctx, "retrying git after a transient failure",
+			slog.String("subcommand", subcommand(inv.args)), slog.Int("attempt", attempt), slog.Any("error", err))
+		select {
+		case <-ctx.Done():
+			return nil, fmt.Errorf("git %s: %w", subcommand(inv.args), ctx.Err())
+		case <-time.After(delay):
+		}
+		delay *= 2
+	}
+}
+
+// isTransient reports whether err is an unreachable remote whose reason is one that usually passes on its own.
+// "Could not resolve host" & "connection refused" are not, as they are rarely fixed by waiting a moment.
+func isTransient(err error) bool {
+	var unreachable *RemoteUnreachableError
+	if !errors.As(err, &unreachable) {
+		return false
+	}
+	reason := strings.ToLower(unreachable.Reason)
+	for _, needle := range []string{
+		"timeout", "timed out", "connection reset", "early eof", "the remote end hung up",
+		"ssl_read", "ssl_connect", "gnutls_handshake", "returned error: 5", "http/2 stream", "failed to connect",
+	} {
+		if strings.Contains(reason, needle) {
+			return true
+		}
+	}
+	return false
 }
