@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"os"
 	"sync"
+
+	doupsandbox "github.com/brad-jones/doup-openspec/projects/doup_sandbox"
 )
 
 // Workspace is the dir an ecosystem container works on, mounted at `/workspace`.
@@ -14,6 +16,30 @@ type Workspace struct {
 	Dir string
 	// ReadOnly stops the plugin writing to it, eg: for discovery. A read-only container can't apply updates.
 	ReadOnly bool
+	// Observer, when set, is told of the container's tool runs & its plugin's `host.log` messages, masked.
+	Observer ContainerObserver
+	// LogAttrs tag the host's records of the container's tool runs, eg: the repo & action it is applying an update for.
+	LogAttrs []slog.Attr
+}
+
+// ContainerObserver is told of a container's tool runs & plugin messages, as they happen. Every string it is given has
+// every secret value the host holds for the plugin masked.
+type ContainerObserver interface {
+	// ToolStarted is a tool starting, with its image & command, returning what to tell of that run. It may be called
+	// again before an earlier run has finished, when the plugin runs tools at once.
+	ToolStarted(image, command string) ToolObserver
+	// PluginLogged is a message the plugin logged with `host.log`, at its level, on one line & cleaned like a tool's
+	// output, unless it is left blank.
+	PluginLogged(level, message string)
+}
+
+// ToolObserver is told of one tool run. Its methods are never called concurrently.
+type ToolObserver interface {
+	// Output is a line the tool wrote, cleaned of terminal control sequences (what a terminal would show last of it),
+	// never blank.
+	Output(stream doupsandbox.Stream, line string)
+	// Finished is the end of the run, after all its output: its exit code, or nil & why it couldn't run or was killed.
+	Finished(exitCode *int, reason string)
 }
 
 // plugin is what both roles of loaded plugin share: its sandbox & session, & its containers.

@@ -22,6 +22,10 @@ type (
 	PluginSpec = src.PluginSpec
 	// Workspace is the dir an ecosystem container works on.
 	Workspace = src.Workspace
+	// ContainerObserver is told of a container's tool runs & plugin messages, see Workspace.Observer.
+	ContainerObserver = src.ContainerObserver
+	// ToolObserver is told of one tool run's output & end.
+	ToolObserver = src.ToolObserver
 	// Ecosystem is a loaded ecosystem plugin.
 	Ecosystem = src.Ecosystem
 	// EcosystemContainer is a running ecosystem plugin, on one workspace.

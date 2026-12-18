@@ -2,9 +2,12 @@ package tests
 
 import (
 	"encoding/json"
+	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,6 +15,7 @@ import (
 	douphost "github.com/brad-jones/doup-openspec/projects/doup_host"
 	doupjsonrpc "github.com/brad-jones/doup-openspec/projects/doup_jsonrpc"
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
+	doupsandbox "github.com/brad-jones/doup-openspec/projects/doup_sandbox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -263,4 +267,96 @@ func TestUpdateEndsFirst(t *testing.T) {
 	images := running(t, w.rt)
 	assert.Equal(t, 0, countImage(images, toolImage), "the tool is gone once applyUpdates has returned: %v", images)
 	assert.Equal(t, 1, countImage(images, ecosystemImage))
+}
+
+// toolEvent is something an observer was told, & when.
+type toolEvent struct {
+	at   time.Time
+	text string
+}
+
+// toolEvents is a ContainerObserver recording what it is told.
+type toolEvents struct {
+	mu     sync.Mutex
+	events []toolEvent
+}
+
+func (e *toolEvents) add(text string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.events = append(e.events, toolEvent{time.Now(), text})
+}
+
+func (e *toolEvents) all() []toolEvent {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return append([]toolEvent{}, e.events...)
+}
+
+func (e *toolEvents) texts() []string {
+	var texts []string
+	for _, ev := range e.all() {
+		texts = append(texts, ev.text)
+	}
+	return texts
+}
+
+func (e *toolEvents) ToolStarted(image, command string) douphost.ToolObserver {
+	e.add("started " + command)
+	return toolRun{e}
+}
+
+func (e *toolEvents) PluginLogged(level, message string) { e.add("logged " + message) }
+
+type toolRun struct{ e *toolEvents }
+
+func (r toolRun) Output(stream doupsandbox.Stream, line string) {
+	r.e.add(stream.String() + " " + line)
+}
+
+func (r toolRun) Finished(exitCode *int, reason string) {
+	if exitCode != nil {
+		r.e.add(fmt.Sprintf("finished %d", *exitCode))
+		return
+	}
+	r.e.add("finished: " + reason)
+}
+
+// Scenario: Lines as they are written.
+func TestToolLinesAsTheyAreWritten(t *testing.T) {
+	w := newWorld(t, nil)
+	events := &toolEvents{}
+	ws := workspace(t)
+	c := startEco(t, w.ecosystem(t, douphost.PluginSpec{Name: "p", Network: offline}),
+		douphost.Workspace{Dir: ws, Observer: events})
+	o := runTool(t, c, ws, tool("echo first; sleep 2; echo second"))
+	require.Nil(t, o.Error)
+	assert.Equal(t, "first\nsecond\n", o.Output.Stdout, "the plugin gets both lines")
+
+	assert.Equal(t, []string{
+		`started sh -c "echo first; sleep 2; echo second"`, "stdout first", "stdout second", "finished 0",
+	}, events.texts())
+	all := events.all()
+	assert.Greater(t, all[2].at.Sub(all[1].at), 1500*time.Millisecond, "the first line arrives as it is written")
+}
+
+// Scenario: Secret in output, & Secret echoed by a tool.
+func TestSecretPrintedByATool(t *testing.T) {
+	recorder := spans(t)
+	events := &toolEvents{}
+	w, c, ws, secret := directWorldObserved(t, events)
+	request := tool(`echo "token $T"`)
+	request["env"] = map[string]string{"T": secret}
+	o := runTool(t, c, ws, request)
+	require.Nil(t, o.Error)
+	assert.Equal(t, "token "+secret+"\n", o.Output.Stdout, "the plugin gets the line unchanged")
+
+	assert.Contains(t, events.texts(), "stdout token <redacted>")
+	assert.NotContains(t, strings.Join(events.texts(), "\n"), secret)
+	line := w.logs.wait(t, func(r record) bool { return r.Message == "tool output" })
+	assert.Equal(t, slog.LevelDebug, line.Level)
+	assert.Equal(t, "token <redacted>", line.Attrs["line"])
+	assert.Equal(t, "stdout", line.Attrs["stream"])
+	assert.NotContains(t, w.logs.text(), secret)
+	assert.NotContains(t, spanText(recorder), "token")
 }

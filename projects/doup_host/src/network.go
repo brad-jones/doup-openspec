@@ -189,6 +189,8 @@ type pluginNetwork struct {
 	proxyEnv []string
 	files    []doupsandbox.File
 	masker   *masker
+	// runSandbox, when set, runs tools instead of the sandbox, for unit tests.
+	runSandbox func(context.Context, doupsandbox.Spec) (*doupsandbox.Result, error)
 }
 
 // openNetwork gives a plugin its sandbox, & its session when it has one, & resolves its config, per design D7.

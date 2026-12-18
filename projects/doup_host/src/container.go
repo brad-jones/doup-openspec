@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -68,7 +69,7 @@ func (p *plugin) start(ctx context.Context, ws *Workspace) (_ *container, err er
 		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 			return nil, fmt.Errorf("doup host: the workspace %q isn't a dir", ws.Dir)
 		}
-		c.ws = &Workspace{Dir: dir, ReadOnly: ws.ReadOnly}
+		c.ws = &Workspace{Dir: dir, ReadOnly: ws.ReadOnly, Observer: ws.Observer, LogAttrs: ws.LogAttrs}
 		spec.User = doupsandbox.OwnerOf(dir)
 		spec.Mounts = []doupsandbox.Mount{{Source: dir, Target: "/workspace", ReadOnly: ws.ReadOnly}}
 		if !ws.ReadOnly {
@@ -177,6 +178,13 @@ func (i *platformImports) HostLog(ctx context.Context, params doupplugin.Platfor
 	return nil
 }
 
+// log logs a plugin's `host.log` record, & tells the workspace's observer of its message, if it has one.
 func (c *container) log(ctx context.Context, level, message string, attributes map[string]any) {
 	pluginLog(ctx, c.p.h.logger, c.p.net.masker, c.p.spec.Name, level, message, attributes)
+	if c.ws != nil && c.ws.Observer != nil {
+		m := c.p.net.masker
+		if message := cleanLine(strings.ReplaceAll(message, "\n", " ")); message != "" {
+			c.ws.Observer.PluginLogged(m.mask(level), m.mask(message))
+		}
+	}
 }

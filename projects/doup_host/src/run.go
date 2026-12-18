@@ -4,14 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
-	doupjsonrpc "github.com/brad-jones/doup-openspec/projects/doup_jsonrpc"
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
 	doupsandbox "github.com/brad-jones/doup-openspec/projects/doup_sandbox"
 	"go.opentelemetry.io/otel/trace"
@@ -112,7 +114,8 @@ func (c *container) hostRun(ctx context.Context, request doupplugin.RunRequest) 
 	return c.runTool(ctx, updateCtx, request)
 }
 
-// runTool runs a tool to completion in the plugin's sandbox, killed when the call, the update or ToolTimeout ends.
+// runTool runs a tool to completion in the plugin's sandbox, killed when the call, the update or ToolTimeout ends. Its
+// output is logged at debug & reported to the workspace's observer as it is written, masked (ADR-0044).
 func (c *container) runTool(callCtx, updateCtx context.Context, request doupplugin.RunRequest,
 ) (_ doupplugin.RunOutput, err error) {
 	_, span := tracer().Start(fromTraceMeta(callCtx), "plugin.run", trace.WithAttributes(
@@ -129,9 +132,29 @@ func (c *container) runTool(callCtx, updateCtx context.Context, request doupplug
 	defer stop()
 	runCtx = trace.ContextWithSpan(runCtx, span)
 
+	report := c.startReport(runCtx, request)
+	output, code, reason, err := c.runSandboxed(callCtx, updateCtx, runCtx, request, report.output)
+	if code != nil {
+		exitCode = *code
+	}
+	report.finished(code, reason)
+	return output, err
+}
+
+// runSandboxed runs the tool, giving each line it writes to output, & maps its outcome to what the plugin gets: its
+// output & exit code, a `host.run` error with its exit code when it exited non-zero, or one with the reason it gives
+// when it couldn't be run or was killed.
+func (c *container) runSandboxed(callCtx, updateCtx, runCtx context.Context, request doupplugin.RunRequest,
+	output func(doupsandbox.Stream, string),
+) (_ doupplugin.RunOutput, exitCode *int, reason string, _ error) {
+	fail := func(format string, args ...any) (doupplugin.RunOutput, *int, string, error) {
+		reason := fmt.Sprintf(format, args...)
+		return doupplugin.RunOutput{}, nil, reason,
+			doupplugin.ErrRunFailed.WithData(doupplugin.RunFailedData{Reason: reason})
+	}
 	cache, err := c.p.toolCacheDir()
 	if err != nil {
-		return doupplugin.RunOutput{}, runFailed("the tool %s couldn't be given its cache dir", request.Image)
+		return fail("the tool %s couldn't be given its cache dir", request.Image)
 	}
 	workingDir := "/workspace"
 	if request.WorkingDir != nil {
@@ -148,41 +171,119 @@ func (c *container) runTool(callCtx, updateCtx context.Context, request doupplug
 			{Source: c.scratch, Target: "/container-init", ReadOnly: true},
 			{Source: cache, Target: "/container-cache"},
 		},
-		Env:   toolEnv(request.Env, c.p.net.proxyEnv),
-		Files: c.p.net.files,
-		// Output is left nil: a tool's output goes back to its plugin only, never to the host's logs.
+		Env:    toolEnv(request.Env, c.p.net.proxyEnv),
+		Files:  c.p.net.files,
+		Output: output,
 	}
-	result, err := c.p.net.sandbox.Run(runCtx, spec)
+	run := c.p.net.sandbox.Run
+	if c.p.net.runSandbox != nil {
+		run = c.p.net.runSandbox
+	}
+	result, err := run(runCtx, spec)
 	var exitErr *doupsandbox.ExitError
 	var pullErr *doupsandbox.ImagePullError
 	switch {
 	case err == nil:
-		exitCode = 0
-		return doupplugin.RunOutput{Stdout: string(result.Stdout), Stderr: string(result.Stderr)}, nil
+		zero := 0
+		return doupplugin.RunOutput{Stdout: string(result.Stdout), Stderr: string(result.Stderr)}, &zero, "", nil
 	case errors.As(err, &exitErr):
-		exitCode = exitErr.ExitCode
 		code := int64(exitErr.ExitCode)
-		return doupplugin.RunOutput{}, doupplugin.ErrRunExited.WithData(doupplugin.RunExitedData{
-			Code: &code, Stdout: string(exitErr.Stdout), Stderr: lastBytes(exitErr.Stderr, tailSize),
-		})
+		return doupplugin.RunOutput{}, &exitErr.ExitCode, "", doupplugin.ErrRunExited.WithData(
+			doupplugin.RunExitedData{
+				Code: &code, Stdout: string(exitErr.Stdout), Stderr: lastBytes(exitErr.Stderr, tailSize),
+			})
 	case errors.As(err, &pullErr):
-		return doupplugin.RunOutput{}, runFailed("the image %s couldn't be pulled", request.Image)
+		return fail("the image %s couldn't be pulled", request.Image)
 	case updateCtx.Err() != nil:
-		return doupplugin.RunOutput{}, runFailed("the tool %s was killed as its update ended", request.Image)
+		return fail("the tool %s was killed as its update ended", request.Image)
 	case callCtx.Err() != nil:
-		return doupplugin.RunOutput{}, runFailed("the tool %s was killed as its call was cancelled", request.Image)
+		return fail("the tool %s was killed as its call was cancelled", request.Image)
 	case errors.Is(runCtx.Err(), context.DeadlineExceeded):
-		return doupplugin.RunOutput{}, runFailed("the tool %s was killed after running for %s", request.Image,
-			ToolTimeout)
+		return fail("the tool %s was killed after running for %s", request.Image, ToolTimeout)
 	default:
 		c.p.h.logger.Warn("a tool couldn't be run", "plugin", c.p.spec.Name, "image", request.Image,
 			"error", c.p.net.masker.mask(err.Error()))
-		return doupplugin.RunOutput{}, runFailed("the tool %s couldn't be run", request.Image)
+		return fail("the tool %s couldn't be run", request.Image)
 	}
 }
 
-func runFailed(format string, args ...any) *doupjsonrpc.Error {
-	return doupplugin.ErrRunFailed.WithData(doupplugin.RunFailedData{Reason: fmt.Sprintf(format, args...)})
+// toolReport logs a tool run at debug & tells the workspace's observer of it, if any, masked.
+type toolReport struct {
+	ctx     context.Context
+	logger  *slog.Logger
+	masker  *masker
+	started time.Time
+	// mu keeps the observer from being called concurrently, as stdout & stderr are read at once.
+	mu       sync.Mutex
+	observer ToolObserver
+}
+
+// startReport logs the tool's start & tells the observer, tagging the logger with the plugin, image, command & the
+// workspace's LogAttrs.
+func (c *container) startReport(ctx context.Context, request doupplugin.RunRequest) *toolReport {
+	m := c.p.net.masker
+	command := m.mask(commandText(request))
+	image := m.mask(request.Image)
+	args := []any{slog.String("plugin", c.p.spec.Name), slog.String("image", image), slog.String("command", command)}
+	for _, a := range c.ws.LogAttrs {
+		args = append(args, a)
+	}
+	r := &toolReport{ctx: ctx, logger: c.p.h.logger.With(args...), masker: m, started: time.Now()}
+	r.logger.DebugContext(ctx, "tool started")
+	if c.ws.Observer != nil {
+		r.observer = c.ws.Observer.ToolStarted(image, command)
+	}
+	return r
+}
+
+// output is the sandbox's Output: each line is cleaned & masked, logged unless blank, & told to the observer.
+func (r *toolReport) output(stream doupsandbox.Stream, raw string) {
+	enabled := r.logger.Enabled(r.ctx, slog.LevelDebug)
+	if !enabled && r.observer == nil {
+		return
+	}
+	line := cleanLine(raw)
+	if line == "" {
+		return
+	}
+	line = r.masker.mask(line)
+	if enabled {
+		r.logger.DebugContext(r.ctx, "tool output", slog.String("stream", stream.String()), slog.String("line", line))
+	}
+	if r.observer != nil {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.observer.Output(stream, line)
+	}
+}
+
+// finished logs the tool's end & tells the observer, with its exit code or why it couldn't run.
+func (r *toolReport) finished(exitCode *int, reason string) {
+	args := []any{slog.Int64("took_ms", time.Since(r.started).Milliseconds())}
+	if exitCode != nil {
+		args = append(args, slog.Int("exit_code", *exitCode))
+	}
+	if reason != "" {
+		args = append(args, slog.String("reason", reason))
+	}
+	r.logger.DebugContext(r.ctx, "tool finished", args...)
+	if r.observer != nil {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.observer.Finished(exitCode, reason)
+	}
+}
+
+// commandText is a tool's entrypoint & command as one line, an argument that is empty or holds a blank quoted.
+func commandText(request doupplugin.RunRequest) string {
+	parts := make([]string, 0, len(request.Entrypoint)+len(request.Command))
+	for _, arg := range slices.Concat(request.Entrypoint, request.Command) {
+		if arg == "" || strings.ContainsFunc(arg, unicode.IsSpace) || strings.ContainsAny(arg, `"'\`) {
+			arg = strconv.Quote(arg)
+		}
+		parts = append(parts, arg)
+	}
+	return strings.Join(parts, " ")
 }
 
 // lastBytes is the last n bytes of b, as a string.

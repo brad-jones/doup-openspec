@@ -30,10 +30,11 @@ It is a library. The update flow & the CLI use it, & deal in typed calls only.
 | `src/proxy.go`     | Starting the proxy on demand as the gateway, driving it, & the imports it calls.                        |
 | `src/idtoken.go`   | GitHub Actions' OIDC ID tokens, the default `Options.IDToken`.                                          |
 | `src/network.go`   | A plugin's sandbox kind, proxy session, secrets & placeholders, config env vars, proxy env & CA.        |
-| `src/plugin.go`    | `Ecosystem` & `Platform`, loaded plugins, & `Workspace`.                                                |
+| `src/plugin.go`    | `Ecosystem` & `Platform`, loaded plugins, & `Workspace` with its observers.                             |
 | `src/container.go` | Starting a plugin's container, its stderr, its end & closing it, & the host's imports it calls.         |
 | `src/calls.go`     | The typed methods of `EcosystemContainer` & `PlatformContainer`, answers checked & errors mapped.       |
-| `src/run.go`       | `host.run`: the update slot, request checks & running a tool.                                           |
+| `src/run.go`       | `host.run`: the update slot, request checks & running a tool, reporting & logging its output.           |
+| `src/lines.go`     | Cleaning a tool's output lines of terminal control sequences.                                           |
 | `src/telemetry.go` | Spans, trace context in `_meta`, plugins' logs & stderr, & masking secrets.                             |
 | `src/errors.go`    | The errors.                                                                                             |
 | `tests/`           | Integration tests against a real Docker daemon & the real proxy image.                                  |
@@ -59,7 +60,8 @@ deps, err := c.DiscoverDeps(ctx)
 versions, err := c.LookupVersions(ctx, deps[0])
 c.Close(ctx)
 
-u, err := eco.Start(ctx, douphost.Workspace{Dir: worktree}) // a fresh, writable container per update
+// A fresh, writable container per update. Observer & LogAttrs are optional, see `host.run`.
+u, err := eco.Start(ctx, douphost.Workspace{Dir: worktree, Observer: observer, LogAttrs: attrs})
 err = u.ApplyUpdates(ctx, deps[0], versions.Next)
 
 plat, err := host.LoadPlatform(ctx, platformSpec)
@@ -234,7 +236,16 @@ returning.
   included).
 - **Outcome**: success gives its stdout & stderr. A non-zero exit fails with `RunExited`: its code, stdout & the last 4
   KiB of its stderr. Anything else, eg: an image that can't be pulled, fails with `RunFailed`, whose reason names the
-  image. A tool's output goes back to its plugin only, never to the host's logs.
+  image. The plugin gets its output unchanged.
+- **Reporting**: each line the tool writes is cleaned of terminal control sequences (what a terminal would show last of
+  it, so `\r` progress keeps its last state), masked, & logged at debug as `tool output`, with `tool started` & `tool
+  finished` (exit code & `took_ms`) around it, tagged with the plugin, image, command, stream & the workspace's
+  `LogAttrs`
+  ([ADR-0044](../../docs/decisions/0044-stream-tool-output-to-the-hosts-logs-and-to-progress-as-an-actions-latest-line.md)).
+  When the container's `Workspace.Observer` is set, it is told of the run's start (`ToolStarted`, returning a
+  `ToolObserver`), each line that isn't blank (`Output`) & its end (`Finished`, with the exit code, or nil & the same
+  reason the plugin gets), never concurrently for one run, & of the plugin's `host.log` messages (`PluginLogged`). No
+  span holds a line.
 
 The handler only ever answers with the interface's errors, so no host error text reaches a plugin.
 
@@ -253,10 +264,12 @@ Logs go through `log/slog` & spans through OpenTelemetry's global tracer provide
 - **Request reports**: logged as `plugin request`, tagged with the plugin, with the method, URL (placeholders only),
   status, decision, reason, cache & duration: at warn when denied or failed, otherwise at debug.
 - **Masking**: each loaded plugin has a masker of every secret value the host holds for it. Everything a plugin sends is
-  masked, as `<redacted>`, before it is logged, recorded on a span or returned in an error: `host.log` messages &
-  attributes at any depth, stderr lines & tails, & plugin error messages & causes. With the proxy on, a plugin only has
-  placeholders, so this is defence in depth. With it off, it is the only protection.
-- **Never logged**: a plugin's config & a tool's output.
+  masked, as `<redacted>`, before it is logged, recorded on a span, returned in an error or given to an observer:
+  `host.log` messages & attributes at any depth, stderr lines & tails, its tools' commands & output lines, & plugin
+  error messages & causes. With the proxy on, a plugin only has placeholders, so this is defence in depth. With it off,
+  it is the only protection.
+- **Tools**: a tool's start, end & every output line are logged at debug, masked, as `host.run` says.
+- **Never logged**: a plugin's config. No span holds a tool's output.
 
 ## Tests
 

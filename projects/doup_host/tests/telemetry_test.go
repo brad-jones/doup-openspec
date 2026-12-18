@@ -106,6 +106,14 @@ func TestDeniedRequestLogged(t *testing.T) {
 // directWorld is a world with the proxy disabled & a plugin configured with a real secret.
 func directWorld(t *testing.T) (*world, *douphost.EcosystemContainer, string) {
 	t.Helper()
+	w, c, _, secret := directWorldObserved(t, nil)
+	return w, c, secret
+}
+
+// directWorldObserved is directWorld with observer on the container, & its workspace.
+func directWorldObserved(t *testing.T, observer douphost.ContainerObserver,
+) (*world, *douphost.EcosystemContainer, string, string) {
+	t.Helper()
 	const secret = "s3cret-value-for-telemetry"
 	bot := &doupconfig.DoupBotConfigFile{Secrets: doupconfig.BotSecrets{
 		"token": {Value: secret, Hosts: []string{"example.com"}},
@@ -115,11 +123,11 @@ func directWorld(t *testing.T) (*world, *douphost.EcosystemContainer, string) {
 	ws := workspace(t)
 	c := startEco(t, w.ecosystem(t, douphost.PluginSpec{Name: "p", With: map[string]any{
 		"token": "${secret:token}", "marker": "config-marker-value",
-	}}), douphost.Workspace{Dir: ws})
-	return w, c, secret
+	}}), douphost.Workspace{Dir: ws, Observer: observer})
+	return w, c, ws, secret
 }
 
-// Scenario: Direct plugin's config, & no record or span holds a plugin's config or a tool's output.
+// Scenario: Direct plugin's config, & no record holds a plugin's config, nor a span a tool's output.
 func TestDirectPluginsConfig(t *testing.T) {
 	recorder := spans(t)
 	w, c, secret := directWorld(t)
@@ -131,9 +139,13 @@ func TestDirectPluginsConfig(t *testing.T) {
 	}), ""))
 
 	logs, traces := w.logs.text(), spanText(recorder)
-	for _, never := range []string{secret, "config-marker-value", "tool-output-marker", "tool-stderr-marker"} {
+	for _, never := range []string{secret, "config-marker-value"} {
 		assert.NotContains(t, logs, never)
 		assert.NotContains(t, traces, never)
+	}
+	for _, line := range []string{"tool-output-marker", "tool-stderr-marker"} {
+		assert.Contains(t, logs, line, "a tool's output is logged at debug")
+		assert.NotContains(t, traces, line, "no span holds a tool's output")
 	}
 	assert.Contains(t, logs, "hello", "the plugin's own records are logged")
 }
