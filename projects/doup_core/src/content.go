@@ -177,9 +177,24 @@ func noteHeading(note doupplugin.ReleaseNote) string {
 func pullLink(pr *doupplugin.PullRequest) string {
 	text := fmt.Sprintf("pull request #%d", pr.Number)
 	if strings.HasPrefix(pr.URL, "https://") || strings.HasPrefix(pr.URL, "http://") {
-		return "[" + text + "](" + strings.NewReplacer("(", "%28", ")", "%29", " ", "%20").Replace(pr.URL) + ")"
+		return "[" + text + "](" + escapeURL(pr.URL) + ")"
 	}
 	return text
+}
+
+// escapeURL percent-encodes whatever in a URL could end a markdown link or start other markup: control characters,
+// whitespace, non-ASCII bytes & any of `<>()[]\"'` + "`" + `.
+func escapeURL(u string) string {
+	var b strings.Builder
+	for i := 0; i < len(u); i++ {
+		c := u[i]
+		if c <= ' ' || c >= 0x7f || strings.IndexByte("<>()[]\\\"'`", c) >= 0 {
+			fmt.Fprintf(&b, "%%%02X", c)
+		} else {
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
 }
 
 // code is value as markdown inline code that shows it as written, whatever backticks it holds.

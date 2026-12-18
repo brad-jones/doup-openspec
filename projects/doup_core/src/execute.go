@@ -229,7 +229,7 @@ func (p *repo) linkPairs(ctx context.Context, results []ActionResult, notes map[
 		}
 	}
 	var wg sync.WaitGroup
-	for _, r := range results {
+	for i, r := range results {
 		a := r.Action
 		if r.Outcome.PullRequest == nil || a.Update.Other == "" {
 			continue
@@ -252,11 +252,16 @@ func (p *repo) linkPairs(ctx context.Context, results []ActionResult, notes map[
 			}
 			releaseNotes, notesErr := notes[dependencyKey(&u)].fetch(ctx, p, &u)
 			content := p.contentOf(&u, releaseNotes, notesErr, rebuilt)
-			err := p.pluginCalls.with(ctx, func() error {
-				_, err := p.pc.UpdatePr(ctx, r.Outcome.PullRequest.Number, content)
+			var updated doupplugin.PullRequest
+			err := p.pluginCalls.with(ctx, func() (err error) {
+				updated, err = p.pc.UpdatePr(ctx, r.Outcome.PullRequest.Number, content)
 				return err
 			})
 			p.warnOn(ctx, err, "failed to link a pull request to its dependency's other one", u.Plugin)
+			if err == nil {
+				// The pointer is replaced, not the pull request changed: the other pull request's goroutine reads it.
+				results[i].Outcome.PullRequest = &updated
+			}
 		})
 	}
 	wg.Wait()
