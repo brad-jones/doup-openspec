@@ -124,3 +124,13 @@ func TestCommandErrorNamesTheSubcommand(t *testing.T) {
 	err := &CommandError{Args: []string{"-c", "core.hooksPath=/h", "commit", "--quiet"}, ExitCode: 1, Stderr: "boom"}
 	assert.Equal(t, "git commit failed (exit code 1): boom", err.Error())
 }
+
+func TestClassifiesDroppedTransfersAsUnreachable(t *testing.T) {
+	for _, stderr := range []string{
+		"error: RPC failed; curl 56 GnuTLS recv error\nfatal: early EOF\n",
+		"fatal: the remote end hung up unexpectedly\n",
+	} {
+		var unreachable *RemoteUnreachableError
+		require.ErrorAs(t, classifyFailure("https://x", stderr), &unreachable, stderr)
+	}
+}
