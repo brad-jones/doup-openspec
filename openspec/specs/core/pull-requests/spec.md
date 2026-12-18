@@ -20,15 +20,34 @@ An update's commit message & its pull request's title SHALL both be `chore(doup)
 ### Requirement: The body describes the update
 
 A pull request's body SHALL be markdown with: a summary of the update; for a `latest` update, a warning that it may hold
-breaking changes; a note pointing at the dependency's other update, when it has one; a table of the dependency, its
-plugin, registry & versions; a table of every manifest & lock file it occurs in; its release notes; & a footer saying
-how doup manages the pull request.
+breaking changes; a note pointing at the dependency's other update, when it has one, linking to its pull request when
+that exists; a table of the dependency, its plugin, registry & versions; a table of every manifest & lock file it occurs
+in; its release notes; & a footer saying how doup manages the pull request.
 
 #### Scenario: Latest update
 
 - **GIVEN** `serde` with a `next` update to `1.4.0` & a `latest` update to `2.0.0`
 - **WHEN** the `latest` pull request's body is built
 - **THEN** it warns of breaking changes, points at the `1.4.0` update, & has the dependency & occurrence tables
+
+### Requirement: Paired pull requests link to each other
+
+When a dependency has both a `next` & a `latest` update, each one's pull request body SHALL link to the other's pull
+request. The link SHALL be added once both exist, & kept right on later runs: a pull request whose link is out of date,
+because the other was created, recreated, or is gone (merged or closed), SHALL be rebuilt, saying why. The pull request
+a body links to SHALL be recorded in its fingerprint, & SHALL NOT count as a change of doup.
+
+#### Scenario: Both created
+
+- **GIVEN** `serde` with a `next` & a `latest` update & no open pull request
+- **WHEN** both pull requests are created
+- **THEN** each body links to the other's pull request
+
+#### Scenario: Other merged
+
+- **GIVEN** open `next` & `latest` pull requests that link to each other
+- **WHEN** the `next` one is merged & so `serde` has no `next` update
+- **THEN** the `latest` pull request is rebuilt without a link, saying that its other pull request changed
 
 ### Requirement: Values are shown safely
 

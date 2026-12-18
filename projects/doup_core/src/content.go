@@ -82,12 +82,16 @@ func bodyHead(u *PlannedUpdate, rebuilt Reason, occurrences []doupplugin.Occurre
 			code(u.Dependency.Name), code(u.From()), code(u.To))
 	}
 	if u.Other != "" {
+		another := "another pull request"
+		if u.OtherPR != nil {
+			another = pullLink(u.OtherPR)
+		}
 		if u.Kind == Latest {
-			fmt.Fprintf(&b, "\ndoup also proposes %s, the newest version within its declared constraints, in "+
-				"another pull request.\n", code(u.Other))
+			fmt.Fprintf(&b, "\ndoup also proposes %s, the newest version within its declared constraints, in %s. "+
+				"Merge that one instead if you're not ready for breaking changes.\n", code(u.Other), another)
 		} else {
-			fmt.Fprintf(&b, "\ndoup also proposes %s, its latest version, in another pull request, which may "+
-				"contain breaking changes.\n", code(u.Other))
+			fmt.Fprintf(&b, "\ndoup also proposes %s, its latest version, in %s, which may contain breaking "+
+				"changes.\n", code(u.Other), another)
 		}
 	}
 	if rebuilt != nil {
@@ -167,6 +171,15 @@ func noteHeading(note doupplugin.ReleaseNote) string {
 		return `<a href="` + html.EscapeString(note.URL) + `">` + version + "</a>"
 	}
 	return version
+}
+
+// pullLink is a markdown link to a pull request, by its number.
+func pullLink(pr *doupplugin.PullRequest) string {
+	text := fmt.Sprintf("pull request #%d", pr.Number)
+	if strings.HasPrefix(pr.URL, "https://") || strings.HasPrefix(pr.URL, "http://") {
+		return "[" + text + "](" + strings.NewReplacer("(", "%28", ")", "%29", " ", "%20").Replace(pr.URL) + ")"
+	}
+	return text
 }
 
 // code is value as markdown inline code that shows it as written, whatever backticks it holds.

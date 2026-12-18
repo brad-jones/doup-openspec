@@ -15,7 +15,7 @@ import (
 // HostRevision is the revision of core's own part in building a pull request. Bump it whenever a change to core should
 // rebuild every open pull request, eg: a change to the pull request body or commit message, or to how updates are
 // applied. It isn't doup's version, so a release that changes nothing here rebuilds nothing.
-const HostRevision = 1
+const HostRevision = 2
 
 // hashLen is how many hex chars each part of a fingerprint is cut to.
 const hashLen = 8
@@ -27,16 +27,22 @@ const (
 	partPlatformWith  = "platform-with"
 	partEcosystem     = "ecosystem"
 	partEcosystemWith = "ecosystem-with"
+	// partPair is only rendered when the update has another pull request linked from its body.
+	partPair = "pair"
 )
 
 // Fingerprint records what built a pull request, so it can be rebuilt when that changes. It renders as
-// `host=<rev>,platform=<hash>,platform-with=<hash>,ecosystem=<hash>,ecosystem-with=<hash>`.
+// `host=<rev>,platform=<hash>,platform-with=<hash>,ecosystem=<hash>,ecosystem-with=<hash>`, then `,pair=<number>` when
+// the pull request's body links to the dependency's other pull request. The pair isn't part of what ChangesSince
+// compares, as it is only known once every pull request of a dependency exists: see PairOf.
 type Fingerprint struct {
 	Host          int
 	Platform      string
 	PlatformWith  string
 	Ecosystem     string
 	EcosystemWith string
+	// Pair is the number of the dependency's other pull request linked from the body, 0 for none.
+	Pair int64
 }
 
 // NewFingerprint is the fingerprint of the current host revision, with a platform & an ecosystem plugin running the
@@ -54,8 +60,29 @@ func NewFingerprint(platformDigest string, platformWith map[string]any, ecosyste
 }
 
 func (f Fingerprint) String() string {
-	return fmt.Sprintf("%s=%d,%s=%s,%s=%s,%s=%s,%s=%s", partHost, f.Host, partPlatform, f.Platform,
+	out := fmt.Sprintf("%s=%d,%s=%s,%s=%s,%s=%s,%s=%s", partHost, f.Host, partPlatform, f.Platform,
 		partPlatformWith, f.PlatformWith, partEcosystem, f.Ecosystem, partEcosystemWith, f.EcosystemWith)
+	if f.Pair > 0 {
+		out += fmt.Sprintf(",%s=%d", partPair, f.Pair)
+	}
+	return out
+}
+
+// WithPair is the fingerprint with the number of the other pull request its body links to.
+func (f Fingerprint) WithPair(number int64) Fingerprint {
+	f.Pair = number
+	return f
+}
+
+// PairOf is the number of the other pull request a rendered fingerprint says the body links to, 0 for none.
+func PairOf(recorded string) int64 {
+	for pair := range strings.SplitSeq(recorded, ",") {
+		if key, value, ok := strings.Cut(strings.TrimSpace(pair), "="); ok && key == partPair {
+			number, _ := strconv.ParseInt(value, 10, 64)
+			return max(number, 0)
+		}
+	}
+	return 0
 }
 
 // DoupChange is something that changed in what builds a pull request.
