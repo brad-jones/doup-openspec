@@ -5,7 +5,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-### [v0.1.3](https://github.com/brad-jones/doup-openspec/compare/v0.1.2...417d03fb8286e5359e3c567dc3e773108f30fe5b) (2026-12-17)
+### [v0.1.4](https://github.com/brad-jones/doup-openspec/compare/v0.1.3...ea86d36e7f3f697ff52b04044c4da6b3131d4f40) (2026-12-18)
+
+#### Added
+
+* **core:** link a dependency's next & latest pull requests to each other ([e2a878f](https://github.com/brad-jones/doup-openspec/commit/e2a878f9c0cbe5d5bd05f101a71537d8aa06b25b)), closes [#25](https://github.com/brad-jones/doup-openspec/issues/25)
+* **ecosystem-go:** report go.sum as the lock file ([4b4655e](https://github.com/brad-jones/doup-openspec/commit/4b4655efa7077a4aa1e64cab44ba3a27c02b7ff1)), closes [#21](https://github.com/brad-jones/doup-openspec/issues/21)
+* **cli:** show each action being carried out, with its tool's output ([5af6c05](https://github.com/brad-jones/doup-openspec/commit/5af6c05bdcb4ed78c92b1b4d76ea5e2c82d844cf))
+* **core:** report actions' steps, tools & output as events ([8080d96](https://github.com/brad-jones/doup-openspec/commit/8080d96a3cd24df3f3dc000a85447fe2e87f207b))
+* **host:** report & log tool output as it is written ([0ee5df6](https://github.com/brad-jones/doup-openspec/commit/0ee5df61d5c9165f252678b6424d8a99d8e2b5dc))
+* **cli:** draw progress live in a terminal & as records elsewhere ([b273a0d](https://github.com/brad-jones/doup-openspec/commit/b273a0da88f4f5adb6e89795c611235c14b72232)), closes [#19](https://github.com/brad-jones/doup-openspec/issues/19)
+* **core:** log the moments progress shows at debug ([bbd1a32](https://github.com/brad-jones/doup-openspec/commit/bbd1a32767859badff6225146799f3d8dd88769f))
+* **cli:** show task lines & add preview-progress dev command ([56761fc](https://github.com/brad-jones/doup-openspec/commit/56761fcbdac90cb30ba2f24b48212476ce0ca69e))
+* **core:** report slow work as task events ([fd9f38d](https://github.com/brad-jones/doup-openspec/commit/fd9f38df8a6c58a9457311ef639f11956d591f87))
+* **sandbox:** report image pull progress to a listener ([7a0f3c7](https://github.com/brad-jones/doup-openspec/commit/7a0f3c77b12e6f45197cfebddde606a2e3fc2c4a))
+* **cli:** add doup init, a guided onboarding for the repo checked out ([5b9c6f5](https://github.com/brad-jones/doup-openspec/commit/5b9c6f5dfb5862c71cd9d135242f4d24c8d655d2))
+* **core:** add DiscoverInit & Init, which set a repo up for doup ([8598b02](https://github.com/brad-jones/doup-openspec/commit/8598b02357300af98fb2294bff45018302846e73))
+* **git:** add ListFiles, which lists a checkout's files as git sees them ([0330e0e](https://github.com/brad-jones/doup-openspec/commit/0330e0e97fe37080ba9e44c0179940deba51a0b8))
+
+#### Fixed
+
+* **core:** escape a linked pull request's URL & return its final metadata ([ea86d36](https://github.com/brad-jones/doup-openspec/commit/ea86d36e7f3f697ff52b04044c4da6b3131d4f40))
+* **ecosystem-go:** don't follow or swallow errors reading go.sum ([7ec8536](https://github.com/brad-jones/doup-openspec/commit/7ec8536970aa836131f80fb85121d5de210e6ccf))
+* **ecosystem-go:** cap every note source and flag cut-off changelogs ([249e4d4](https://github.com/brad-jones/doup-openspec/commit/249e4d4e01b84e307604acbf00bc1251567ebe9d))
+* **ecosystem-go:** read changelogs over 1 MB and cap note bodies ([da48865](https://github.com/brad-jones/doup-openspec/commit/da48865c3f5257d7cf3660d5439a0a17579777aa)), closes [#10](https://github.com/brad-jones/doup-openspec/issues/10)
+* **git:** keep Windows paths unescaped in the not-a-repo error ([e8fb6e5](https://github.com/brad-jones/doup-openspec/commit/e8fb6e5e718a69aca24f6a7254e361e7f130442c))
+* **core:** report updates as each lookup completes ([246943f](https://github.com/brad-jones/doup-openspec/commit/246943f1518029a5d6fefde3ec85f22bf47a0e05))
+* **plugins:** stop forcing cache revalidation on reads ([c603081](https://github.com/brad-jones/doup-openspec/commit/c603081abf3bca89cd978f250e05143c723d5790))
+
+#### Changed
+
+* send GITHUB_TOKEN to the PR integration tests ([a605921](https://github.com/brad-jones/doup-openspec/commit/a605921203051892a9cfe8fc68bfb8703691da51))
+* **core:** cover linking paired pull requests end to end ([e3bf978](https://github.com/brad-jones/doup-openspec/commit/e3bf97829ed678fddff9e6d70b33161ba56f7bee))
+* **openspec:** archive add-execute-progress and sync its specs ([fe35f23](https://github.com/brad-jones/doup-openspec/commit/fe35f23ca14ffb287cb2172be800a5db1ee25321))
+* **openspec:** archive add-live-progress and sync its specs ([00dd5c7](https://github.com/brad-jones/doup-openspec/commit/00dd5c70686b4f2047368f5fa473ee1aead83254))
+* **openspec:** archive add-task-progress and sync its specs ([13d08d1](https://github.com/brad-jones/doup-openspec/commit/13d08d16105090709c7db017228e9f5994d1435c))
+* **doup:** bump doup lockfile ([e6c23da](https://github.com/brad-jones/doup-openspec/commit/e6c23daf94bca760e7f99e0b763dfb9782c1bf79))
+* **openspec:** archive add-doup-init-command and sync its specs ([47e3c67](https://github.com/brad-jones/doup-openspec/commit/47e3c67ef0a9b67e4106dfd1481c7f75dbdfe63a))
+* **decisions:** add ADR-0040, ask interactive questions with huh ([d518a49](https://github.com/brad-jones/doup-openspec/commit/d518a49a3f86d765b6d08f130eb435f91d91546d))
+* add the scripts/doup dev launcher & build:doup_plugins task ([80a4ac8](https://github.com/brad-jones/doup-openspec/commit/80a4ac82dcb17927286a89e5ff88d63a52695639))
+
+### [v0.1.3](https://github.com/brad-jones/doup-openspec/compare/v0.1.2...v0.1.3) (2026-12-17)
 
 #### Added
 
