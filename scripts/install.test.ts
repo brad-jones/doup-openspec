@@ -82,6 +82,7 @@ async function install(
     noDownloader?: boolean;
     existing?: boolean;
     onPath?: boolean;
+    cwd?: boolean;
   } = {},
 ): Promise<Run> {
   const dir = await mkdtemp(path.join(work, "run-"));
@@ -130,6 +131,7 @@ async function install(
       DOUP_DOWNLOAD_URL: `http://127.0.0.1:${server.port}`,
       ...opts.env,
     },
+    cwd: opts.cwd ? dir : undefined,
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -169,6 +171,13 @@ describe.skipIf(process.platform === "win32")("install.sh", () => {
     const run = await install({ env: { DOUP_INSTALL_DIR: target }, existing: true });
     expect(run.code).toBe(0);
     expect(await Bun.$`${path.join(target, "doup")} --version`.text()).toContain("0.1.4");
+  });
+
+  test("resolves a relative DOUP_INSTALL_DIR for the PATH advice", async () => {
+    const run = await install({ env: { DOUP_INSTALL_DIR: "tools" }, cwd: true });
+    expect(run.code).toBe(0);
+    expect(run.output).toContain(`export PATH="${path.join(run.dir, "tools")}:`);
+    expect(await Bun.file(path.join(run.dir, "tools", "doup")).exists()).toBe(true);
   });
 
   test("says how to add the directory to PATH, & edits no profile", async () => {

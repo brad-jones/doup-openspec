@@ -40,6 +40,7 @@
   $installDir = if ($env:DOUP_INSTALL_DIR) { $env:DOUP_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\doup' }
   $installDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($installDir)
   $archive = "doup-windows-$arch.zip"
+  $staged = Join-Path $installDir 'doup.exe.new'
   $tmp = Join-Path ([IO.Path]::GetTempPath()) "doup-install-$([guid]::NewGuid().ToString('N'))"
   New-Item -ItemType Directory -Path $tmp | Out-Null
 
@@ -93,7 +94,6 @@
 
     # Stage the whole replacement first. A running doup.exe can be renamed but not overwritten, so the old one is moved
     # aside, & put back if the new one can't be moved into place, & removed once it isn't in use.
-    $staged = "$target.new"
     Remove-Item -Force -ErrorAction SilentlyContinue $old, $staged
     Copy-Item -Force (Join-Path $tmp 'out\doup.exe') $staged
     if (Test-Path $target) { Move-Item -Force $target $old }
@@ -122,6 +122,6 @@
 
     Write-Host "Installed $version to $target"
   } finally {
-    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $tmp
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $tmp, $staged
   }
 }
