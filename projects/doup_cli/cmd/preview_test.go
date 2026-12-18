@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -22,6 +23,16 @@ func checkScenario(t *testing.T, steps []step) {
 	started := map[doupcore.TaskID]doupcore.TaskStarted{}
 	finished := map[doupcore.TaskID]bool{}
 	repos := map[doupcore.RepoID]string{}
+	type actionKey struct {
+		repo doupcore.RepoID
+		id   doupcore.ActionID
+	}
+	actions := map[actionKey]string{}
+	tools := map[actionKey]int{}
+	// carriedOut is that an action's step, tool or output comes between its start & its end.
+	carriedOut := func(repo doupcore.RepoID, id doupcore.ActionID) {
+		assert.Equal(t, "started", actions[actionKey{repo, id}], "action %d of %s is being carried out", id, repo.Origin)
+	}
 	for i, s := range steps {
 		if i > 0 {
 			assert.GreaterOrEqual(t, s.at, steps[i-1].at, "events are in time order")
@@ -39,6 +50,33 @@ func checkScenario(t *testing.T, steps []step) {
 		case doupcore.RepoFinished:
 			assert.Equal(t, "started", repos[e.Repo])
 			repos[e.Repo] = "finished"
+			for key, state := range actions {
+				if key.repo == e.Repo {
+					assert.NotEqual(t, "started", state, "action %d ended before its repo", key.id)
+				}
+			}
+		case doupcore.ActionPlanned:
+			assert.NotContains(t, actions, actionKey{e.Repo, e.ID}, "action ids are unique")
+			actions[actionKey{e.Repo, e.ID}] = "planned"
+		case doupcore.ActionStarted:
+			assert.Equal(t, "planned", actions[actionKey{e.Repo, e.ID}], "an action starts once, after it is planned")
+			actions[actionKey{e.Repo, e.ID}] = "started"
+		case doupcore.ActionStep:
+			carriedOut(e.Repo, e.ID)
+		case doupcore.ActionOutput:
+			carriedOut(e.Repo, e.ID)
+			assert.NotEmpty(t, e.Line)
+		case doupcore.ToolStarted:
+			carriedOut(e.Repo, e.Action)
+			assert.Zero(t, tools[actionKey{e.Repo, e.Action}], "a tool at a time")
+			tools[actionKey{e.Repo, e.Action}] = e.Tool
+		case doupcore.ToolFinished:
+			carriedOut(e.Repo, e.Action)
+			assert.Equal(t, e.Tool, tools[actionKey{e.Repo, e.Action}], "a tool ends after it starts")
+			tools[actionKey{e.Repo, e.Action}] = 0
+		case doupcore.ActionFinished:
+			assert.Contains(t, []string{"planned", "started"}, actions[actionKey{e.Repo, e.ID}], "an action ends once")
+			actions[actionKey{e.Repo, e.ID}] = "finished"
 		case doupcore.StageEntered:
 			assert.Equal(t, "started", repos[e.Repo], "stages come between a repo's start & end")
 		case doupcore.TaskStarted:
@@ -73,7 +111,7 @@ func checkScenario(t *testing.T, steps []step) {
 func TestEveryScenarioIsAValidEventStream(t *testing.T) {
 	require.Equal(t, []string{
 		"typical", "many-repos", "pulls", "long-lookup", "failed-pull", "failed-repo", "nothing-to-do",
-		"unknown-total", "interrupted",
+		"unknown-total", "execute", "interrupted",
 	}, scenarioNames())
 	for _, s := range scenarios {
 		t.Run(s.name, func(t *testing.T) {
@@ -186,4 +224,28 @@ func TestTheInterruptedScenarioShowsTheRunStopping(t *testing.T) {
 	assert.Contains(t, r.stderr, "doup: finished 3 repos in ")
 	assert.Equal(t, 3, strings.Count(r.stderr, "failed: failed to look up the repo's versions: context canceled"),
 		"every repo ends cancelled")
+}
+
+// Scenario: "Execute".
+func TestTheExecuteScenarioShowsEachAction(t *testing.T) {
+	r := runDoup(t, nil, fakes{configure: onTerminal}, "preview-progress", "execute", "--speed", "20")
+
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Regexp(t, `execute +\d+/16 actions · \d+ queued`, ansi.Strip(r.stderr), "the repo's row counts the queued")
+	assert.Regexp(t, `╰ go (get \S+|mod tidy) go: `, ansi.Strip(r.stderr), "a row below with the tool & its latest line")
+	assert.Contains(t, ansi.Strip(r.stderr), "failed: update PR #7: go "+previewFailingDependency+
+		" v1.49.1 -> v1.51.1 (next): failed to apply the update (update PR #7: go "+previewFailingDependency+
+		" v1.49.1 -> v1.51.1 (next)): go mod tidy in /workspace: exit 1: go: ", "the failed update's line, with the error")
+}
+
+// Scenario: "Execute plain".
+func TestTheExecuteScenarioPlaysAsRecords(t *testing.T) {
+	r := runDoup(t, nil, fakes{}, "preview-progress", "execute", "--progress", "plain", "--speed", "0")
+
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Equal(t, 16, strings.Count(r.stderr, "INFO  action started "), "each update, the close & the delete")
+	assert.Equal(t, 3*14, strings.Count(r.stderr, " tool finished "), "each tool")
+	assert.Equal(t, 1, strings.Count(r.stderr, "WARN  tool finished "))
+	assert.Contains(t, r.stderr, `command="go mod tidy" exit_code=1 took_ms=`)
+	assert.NotContains(t, r.stderr, "go: downloading", "no record per output line")
 }

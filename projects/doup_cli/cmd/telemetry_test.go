@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -226,6 +227,42 @@ func TestCommandIsExportedAsOneTraceWithItsLogs(t *testing.T) {
 			assert.Equal(t, "bridged record", c.logs[0].GetBody().GetStringValue())
 			assert.Equal(t, root.GetTraceId(), c.logs[0].GetTraceId(), "the log carries the command's trace")
 			assert.Equal(t, child.GetSpanId(), c.logs[0].GetSpanId(), "& the span it was made in")
+		})
+	}
+}
+
+// Scenarios: "Default level" & "Debug" of cli/logging: a tool's output, logged at debug, is only exported when debug
+// was asked for.
+func TestExportedLogsFollowTheLogLevel(t *testing.T) {
+	for _, tc := range []struct {
+		args     []string
+		exported []string
+	}{
+		{nil, []string{"a warning"}},
+		{[]string{"-vv"}, []string{"tool output", "a warning"}},
+	} {
+		t.Run(strings.Join(append([]string{"default"}, tc.args...), " "), func(t *testing.T) {
+			c := &collector{}
+			env := map[string]string{"OTEL_EXPORTER_OTLP_ENDPOINT": c.serveHTTP(t)}
+			for k, v := range env {
+				t.Setenv(k, v)
+			}
+			r := runDoup(t, env, fakes{local: func(ctx context.Context, _ string, opts doupcore.Options) (
+				*doupcore.UpdateReport, error,
+			) {
+				opts.Logger.DebugContext(ctx, "tool output", "line", "go: downloading x")
+				opts.Logger.WarnContext(ctx, "a warning")
+				return &doupcore.UpdateReport{}, nil
+			}}, append([]string{"update", "--local"}, tc.args...)...)
+			require.Equal(t, 0, r.code, r.stderr)
+
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			var bodies []string
+			for _, record := range c.logs {
+				bodies = append(bodies, record.GetBody().GetStringValue())
+			}
+			assert.Equal(t, tc.exported, bodies)
 		})
 	}
 }

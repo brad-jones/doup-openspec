@@ -22,6 +22,24 @@ type plainProgress struct {
 	// pulls are the top level tasks of no one repo in progress, parts the bytes of their parts, by part.
 	pulls map[doupcore.TaskID]*plainPull
 	parts map[doupcore.TaskID]*plainPart
+	// actions are the descriptions of actions planned, & tools the tools running, as their ends don't carry them.
+	actions map[plainActionKey]string
+	tools   map[plainToolKey]*plainTool
+}
+
+type plainActionKey struct {
+	repo int
+	id   doupcore.ActionID
+}
+
+type plainToolKey struct {
+	action plainActionKey
+	tool   int
+}
+
+type plainTool struct {
+	image, command string
+	started        time.Time
 }
 
 type plainPull struct {
@@ -36,13 +54,15 @@ type plainPart struct {
 
 func (a *app) newPlainProgress(local bool) *plainProgress {
 	return &plainProgress{
-		logger: slog.New(newRedactHandler(a.secrets, levelTrace, a.console)),
-		json:   a.logFormat == "json",
-		local:  local,
-		now:    time.Now,
-		repos:  map[int]time.Time{},
-		pulls:  map[doupcore.TaskID]*plainPull{},
-		parts:  map[doupcore.TaskID]*plainPart{},
+		logger:  slog.New(newRedactHandler(a.secrets, levelTrace, a.console)),
+		json:    a.logFormat == "json",
+		local:   local,
+		now:     time.Now,
+		repos:   map[int]time.Time{},
+		pulls:   map[doupcore.TaskID]*plainPull{},
+		parts:   map[doupcore.TaskID]*plainPart{},
+		actions: map[plainActionKey]string{},
+		tools:   map[plainToolKey]*plainTool{},
 	}
 }
 
@@ -82,9 +102,19 @@ func (p *plainProgress) observe(event doupcore.Event) {
 	case doupcore.TaskFinished:
 		p.taskFinished(e)
 	case doupcore.ActionPlanned:
+		p.actions[plainActionKey{e.Repo.Index, e.ID}] = e.Action.Describe()
 		p.record(slog.LevelInfo, "action_planned", "action planned", "repo", e.Repo.Origin,
 			"action", e.Action.Describe())
+	case doupcore.ActionStarted:
+		p.record(slog.LevelInfo, "action_started", "action started", "repo", e.Repo.Origin,
+			"action", e.Action.Describe())
+	case doupcore.ToolStarted:
+		key := plainToolKey{plainActionKey{e.Repo.Index, e.Action}, e.Tool}
+		p.tools[key] = &plainTool{image: e.Image, command: e.Command, started: p.now()}
+	case doupcore.ToolFinished:
+		p.toolFinished(e)
 	case doupcore.ActionFinished:
+		delete(p.actions, plainActionKey{e.Repo.Index, e.ID})
 		args := []any{"repo", e.Repo.Origin, "action", e.Action.Describe(), "outcome", e.Outcome.Kind.String()}
 		switch {
 		case e.Outcome.Err != nil:
@@ -158,6 +188,30 @@ func (p *plainProgress) taskFinished(e doupcore.TaskFinished) {
 		return
 	}
 	p.record(slog.LevelInfo, "pull_finished", "pull finished", args...)
+}
+
+// toolFinished records a tool's end, at warn unless it exited with code 0. Its start, steps & output lines have none.
+func (p *plainProgress) toolFinished(e doupcore.ToolFinished) {
+	action := plainActionKey{e.Repo.Index, e.Action}
+	key := plainToolKey{action, e.Tool}
+	tool := p.tools[key]
+	if tool == nil {
+		return
+	}
+	delete(p.tools, key)
+	args := []any{"repo", e.Repo.Origin, "action", p.actions[action], "image", tool.image, "command", tool.command}
+	if e.ExitCode != nil {
+		args = append(args, "exit_code", *e.ExitCode)
+	}
+	args = append(args, "took_ms", p.since(tool.started))
+	if e.Err != nil {
+		args = append(args, "error", e.Err)
+	}
+	level := slog.LevelInfo
+	if e.ExitCode == nil || *e.ExitCode != 0 {
+		level = slog.LevelWarn
+	}
+	p.record(level, "tool_finished", "tool finished", args...)
 }
 
 // record writes one record, naming its event for JSON readers, so they can tell progress from logs.

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -281,4 +282,60 @@ func TestADeniedPullIsShownSafelyInTheProgressAndTheReport(t *testing.T) {
 	assert.Contains(t, r.stderr, `error="failed to pull `+pulledImage+`: access denied"`)
 	assert.Contains(t, r.stderr, "failed to load the repo's plugins")
 	assert.Contains(t, r.stdout, "access denied")
+}
+
+// actionWithTools are an update started, applying with two tools: one writing 50 lines & exiting 1, one whose image
+// can't be pulled.
+func actionWithTools() []doupcore.Event {
+	events := []doupcore.Event{
+		doupcore.ActionPlanned{Repo: testRepo, ID: 0, Action: createSync},
+		doupcore.ActionStarted{Repo: testRepo, ID: 0, Action: createSync},
+		doupcore.ActionStep{Repo: testRepo, ID: 0, Step: doupcore.StepApply},
+		doupcore.ToolStarted{Repo: testRepo, Action: 0, Tool: 1, Image: "golang:1.27", Command: "go mod tidy"},
+	}
+	for i := range 50 {
+		events = append(events, doupcore.ActionOutput{
+			Repo: testRepo, ID: 0, Source: doupcore.OutputTool, Line: fmt.Sprintf("line %d", i),
+		})
+	}
+	return append(events,
+		doupcore.ToolFinished{Repo: testRepo, Action: 0, Tool: 1, ExitCode: new(1)},
+		doupcore.ToolStarted{Repo: testRepo, Action: 0, Tool: 2, Image: "nope", Command: "true"},
+		doupcore.ToolFinished{Repo: testRepo, Action: 0, Tool: 2, Err: errors.New("the image nope couldn't be pulled")},
+	)
+}
+
+// Scenarios: "Tool finished", "Action started" & "Tool output".
+func TestPlainRecordsOfActionsAndTools(t *testing.T) {
+	r := runDoup(t, nil, emit(&doupcore.UpdateReport{}, actionWithTools()...), "update", "--local")
+	require.Equal(t, 0, r.code, r.stderr)
+	origin := testRepo.Origin
+	action := `action="create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next)"`
+	assert.Equal(t, strings.Join([]string{
+		"INFO  action planned repo=" + origin + " " + action,
+		"INFO  action started repo=" + origin + " " + action,
+		"WARN  tool finished repo=" + origin + " " + action + ` image=golang:1.27 command="go mod tidy" exit_code=1 ` +
+			"took_ms=N",
+		"WARN  tool finished repo=" + origin + " " + action + " image=nope command=true took_ms=N " +
+			`error="the image nope couldn't be pulled"`,
+	}, "\n")+"\n", untimed(r.stderr), "one record per tool, none for its start, steps or lines")
+
+	r = runDoup(t, nil, emit(&doupcore.UpdateReport{}, actionWithTools()...), "update", "--local",
+		"--log-format", "json")
+	require.Equal(t, 0, r.code, r.stderr)
+	var records []map[string]any
+	for line := range strings.Lines(r.stderr) {
+		var record map[string]any
+		require.NoError(t, json.Unmarshal([]byte(line), &record), line)
+		records = append(records, record)
+	}
+	require.Len(t, records, 4)
+	assert.Equal(t, "action_started", records[1]["event"])
+	tool := records[2]
+	assert.Equal(t, "tool_finished", tool["event"])
+	assert.Equal(t, "WARN", tool["level"])
+	assert.Equal(t, "go mod tidy", tool["command"])
+	assert.InDelta(t, 1, tool["exit_code"], 0)
+	assert.IsType(t, float64(0), tool["took_ms"])
+	assert.NotContains(t, records[3], "exit_code")
 }

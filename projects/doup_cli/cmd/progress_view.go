@@ -26,6 +26,7 @@ var (
 	styleStage   = lipgloss.NewStyle().Foreground(lipgloss.Color("5"))
 	styleBounce  = lipgloss.NewStyle().Foreground(lipgloss.Color("5"))
 	styleBarRest = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
+	styleTool    = lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
 	bar          = bubblesprogress.New(bubblesprogress.WithWidth(barWidth), bubblesprogress.WithoutPercentage(),
 		bubblesprogress.WithDefaultBlend())
 )
@@ -42,7 +43,8 @@ func view(s *progressState, now time.Time, width, height int, stopping bool) []s
 	return viewRows(s, now, height, stopping)
 }
 
-// viewRows is a row per pull & its parts downloading, a row per repo, & a summary line, within height.
+// viewRows is a row per pull & its parts downloading, a row per repo with rows for its actions being carried out
+// below it, & a summary line, within height. Repos' own rows come first: actions only get the room left.
 func viewRows(s *progressState, now time.Time, height int, stopping bool) []string {
 	var pulls []string
 	for _, p := range s.pulls {
@@ -50,15 +52,25 @@ func viewRows(s *progressState, now time.Time, height int, stopping bool) []stri
 	}
 	repos := repoRows(s, now)
 	room := max(height-1, 1) - 1 // the summary line's
+	var frame []string
 	if len(pulls)+len(repos) > room && len(repos) > 0 {
 		keep := max(room-len(pulls)-1, 0)
 		hidden := len(repos) - keep
 		repos = append(repos[:keep:keep], styleFaint.Render(fmt.Sprintf("  +%d more repos", hidden)))
+		if over := len(pulls) + len(repos) - room; over > 0 {
+			pulls = pulls[:max(len(pulls)-over, 0)]
+		}
+		frame = append(pulls, repos...)
+	} else {
+		spare := room - len(pulls) - len(repos)
+		frame = pulls
+		for i, row := range repos {
+			frame = append(frame, row)
+			var actions []string
+			actions, spare = actionRows(s.repos[i], now, spare)
+			frame = append(frame, actions...)
+		}
 	}
-	if over := len(pulls) + len(repos) - room; over > 0 {
-		pulls = pulls[:max(len(pulls)-over, 0)]
-	}
-	frame := append(pulls, repos...)
 	summary := fmt.Sprintf("%d/%d repos done", s.done, s.total)
 	if s.failed > 0 {
 		summary += ", " + styleFailed.Render(fmt.Sprintf("%d failed", s.failed))
@@ -138,7 +150,15 @@ func repoRows(s *progressState, now time.Time) []string {
 				detail = fmt.Sprintf("inspected %d/%d branches", r.branchesDone, r.branches)
 			}
 		case doupcore.StageExecute:
-			detail = r.action
+			if !s.dry && r.planned > 0 {
+				detail = fmt.Sprintf("%d/%d actions", r.finished, r.planned)
+				if r.failed > 0 {
+					detail += ", " + styleFailed.Render(fmt.Sprintf("%d failed", r.failed))
+				}
+				if len(r.waiting) > 0 {
+					detail += styleFaint.Render(fmt.Sprintf(" · %d queued", len(r.waiting)))
+				}
+			}
 		}
 		row := fmt.Sprintf("%s %s  %s ", spin(now, s.start), pad(shortOrigin(r.id.Origin), width),
 			styleStage.Render(pad(r.stage.String(), 9)))
@@ -148,6 +168,44 @@ func repoRows(s *progressState, now time.Time) []string {
 		rows = append(rows, row+styleFaint.Render(elapsed(now.Sub(r.started))))
 	}
 	return rows
+}
+
+// actionRows are rows for a repo's actions being carried out, within spare rows, & the rows left: a row per action,
+// with its step & how long it has been carried out, & while a tool runs or its plugin logs, a row below with the tool
+// & the latest output line. Those that don't fit are counted.
+func actionRows(r *repoProgress, now time.Time, spare int) ([]string, int) {
+	width := 0
+	for _, a := range r.actions {
+		width = max(width, lipgloss.Width(a.label))
+	}
+	var rows []string
+	shown := 0
+	for _, a := range r.actions {
+		rowsOf := []string{fmt.Sprintf("    %s %s  %s %s", spin(now, a.started), pad(a.label, width),
+			styleStage.Render(pad(a.step, 8)), styleFaint.Render(elapsed(now.Sub(a.started))))}
+		if a.tool != "" || a.line != "" {
+			below := styleFaint.Render("      ╰ ")
+			if a.tool != "" {
+				below += styleTool.Render(a.tool) + " "
+			}
+			rowsOf = append(rowsOf, below+styleFaint.Render(a.line))
+		}
+		reserve := 0
+		if shown < len(r.actions)-1 {
+			reserve = 1 // for the count of those that don't fit
+		}
+		if len(rowsOf)+reserve > spare {
+			break
+		}
+		rows = append(rows, rowsOf...)
+		spare -= len(rowsOf)
+		shown++
+	}
+	if hidden := len(r.actions) - shown; hidden > 0 && spare > 0 {
+		rows = append(rows, styleFaint.Render(fmt.Sprintf("    +%d more running", hidden)))
+		spare--
+	}
+	return rows, spare
 }
 
 // viewSummary is one line summing the run up: repos done of all & failed, bytes pulled, repos in each stage (with
@@ -192,6 +250,9 @@ func viewSummary(s *progressState, now time.Time, stopping bool) string {
 		}
 		parts = append(parts, text)
 	}
+	if actions := actionsSummary(s); actions != "" {
+		parts = append(parts, actions)
+	}
 	if stopping {
 		parts = append(parts, styleFailed.Render("stopping, cleaning up…"))
 	}
@@ -235,4 +296,44 @@ func shortOrigin(origin string) string {
 		origin = rest
 	}
 	return strings.TrimSuffix(origin, ".git")
+}
+
+// actionsSummary is how many actions of the repos in execute are done of how many, & how many are applying (starting
+// their container or applying), otherwise being carried out & waiting their turn, eg: `2/32 actions (2 applying, 1
+// other, 27 queued)`. It is empty when none are.
+func actionsSummary(s *progressState) string {
+	if s.dry {
+		return ""
+	}
+	var finished, planned, applying, other, queued int
+	for _, r := range s.repos {
+		if r.stage != doupcore.StageExecute {
+			continue
+		}
+		finished, planned, queued = finished+r.finished, planned+r.planned, queued+len(r.waiting)
+		for _, a := range r.actions {
+			if a.step == doupcore.StepStart.String() || a.step == doupcore.StepApply.String() {
+				applying++
+			} else {
+				other++
+			}
+		}
+	}
+	if planned == 0 {
+		return ""
+	}
+	text := fmt.Sprintf("%d/%d actions", finished, planned)
+	var inFlight []string
+	for _, count := range []struct {
+		n    int
+		what string
+	}{{applying, "applying"}, {other, "other"}, {queued, "queued"}} {
+		if count.n > 0 {
+			inFlight = append(inFlight, fmt.Sprintf("%d %s", count.n, count.what))
+		}
+	}
+	if len(inFlight) > 0 {
+		text += " (" + strings.Join(inFlight, ", ") + ")"
+	}
+	return text
 }

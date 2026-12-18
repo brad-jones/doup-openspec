@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	doupcore "github.com/brad-jones/doup-openspec/projects/doup_core"
+	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
 )
 
 var t0 = time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
@@ -210,10 +212,106 @@ func TestARepoRowSaysWhatItIsDoing(t *testing.T) {
 		timed{0, doupcore.BranchInspected{Repo: testRepo, Branch: "doup/go/a", Done: 3, Total: 7}},
 	)
 	assert.Equal(t, "⠋ github.com/acme/app  observe   inspected 3/7 branches  0.0s", frame(s, 0, 80, 24, false)[0])
-	s.apply(doupcore.StageEntered{Repo: testRepo, Stage: doupcore.StageExecute}, at(0))
 	s.apply(doupcore.ActionPlanned{Repo: testRepo, Action: createSync}, at(0))
-	assert.Equal(t, "⠋ github.com/acme/app  execute   create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next)  0.0s",
-		frame(s, 0, 80, 24, false)[0])
+	s.apply(doupcore.StageEntered{Repo: testRepo, Stage: doupcore.StageExecute}, at(0))
+	assert.Equal(t, "⠋ github.com/acme/app  execute   0/1 actions · 1 queued  0.0s", frame(s, 0, 80, 24, false)[0],
+		"the plan's last action isn't shown as being carried out")
+}
+
+// goUpdate is an update of dependency to version, in the go ecosystem.
+func goUpdate(dependency, version string) doupcore.Action {
+	return doupcore.Action{Kind: doupcore.ActionCreatePr, Update: &doupcore.PlannedUpdate{
+		Plugin: "go", Dependency: doupplugin.Dependency{Name: dependency, CurrentVersion: "0.1.0"}, Kind: doupcore.Next,
+		To: version,
+	}}
+}
+
+// executing is a run of 1 repo in execute with 15 actions: 3 done, 1 failed, 9 waiting their turn, 1 applying with
+// its tool running & 1 being pushed.
+func executing() *progressState {
+	events := []timed{
+		{0, doupcore.RunStarted{Repos: 1}},
+		{0, doupcore.RepoStarted{Repo: testRepo}},
+	}
+	for i := range 15 {
+		events = append(events, timed{0, doupcore.ActionPlanned{
+			Repo: testRepo, ID: doupcore.ActionID(i), Action: goUpdate(fmt.Sprintf("example.com/m%d", i), "v1.0.0"),
+		}})
+	}
+	events = append(events, timed{0, doupcore.StageEntered{Repo: testRepo, Stage: doupcore.StageExecute}})
+	text, sys := goUpdate("golang.org/x/text", "v0.45.0"), goUpdate("golang.org/x/sys", "v0.51.0")
+	for i := range 4 {
+		outcome := doupcore.Outcome{Kind: doupcore.OutcomeDone}
+		if i == 3 {
+			outcome = doupcore.Outcome{Kind: doupcore.OutcomeFailed, Err: errors.New("boom")}
+		}
+		events = append(events,
+			timed{0, doupcore.ActionStarted{Repo: testRepo, ID: doupcore.ActionID(i), Action: goUpdate("m", "v1")}},
+			timed{100, doupcore.ActionFinished{
+				Repo: testRepo, ID: doupcore.ActionID(i), Action: goUpdate("m", "v1"), Outcome: outcome,
+			}},
+		)
+	}
+	return replayed(append(events,
+		timed{1000, doupcore.ActionStarted{Repo: testRepo, ID: 4, Action: text}},
+		timed{1000, doupcore.ActionStep{Repo: testRepo, ID: 4, Step: doupcore.StepApply}},
+		timed{1500, doupcore.ToolStarted{Repo: testRepo, Action: 4, Tool: 1, Image: "golang", Command: "go mod tidy"}},
+		timed{2000, doupcore.ActionOutput{
+			Repo: testRepo, ID: 4, Source: doupcore.OutputTool, Line: "go: downloading golang.org/x/mod v0.31.0",
+		}},
+		timed{2100, doupcore.ActionOutput{Repo: testRepo, ID: 4, Source: doupcore.OutputPlugin, Line: "ignored"}},
+		timed{2000, doupcore.ActionStarted{Repo: testRepo, ID: 5, Action: sys}},
+		timed{2500, doupcore.ActionStep{Repo: testRepo, ID: 5, Step: doupcore.StepPush}},
+	)...)
+}
+
+func replayed(events ...timed) *progressState {
+	s, _ := replay(false, events...)
+	return s
+}
+
+// Scenarios: "Execute", "Tool running", "Pushing" & "Queued".
+func TestASmallRunShowsEachAction(t *testing.T) {
+	assert.Equal(t, []string{
+		"⠧ github.com/acme/app  execute   4/15 actions, 1 failed · 9 queued  3.0s",
+		"    ⠴ golang.org/x/text v0.45.0  apply    2.0s",
+		"      ╰ go mod tidy go: downloading golang.org/x/mod v0.31.0",
+		"    ⠹ golang.org/x/sys v0.51.0   push     1.0s",
+		"0/1 repos done · 3.0s",
+	}, frame(executing(), 3000, 80, 24, false))
+
+	s := executing()
+	s.apply(doupcore.ToolFinished{Repo: testRepo, Action: 4, Tool: 1, ExitCode: new(0)}, at(3000))
+	s.apply(doupcore.ActionOutput{Repo: testRepo, ID: 4, Source: doupcore.OutputPlugin, Line: "rewriting"}, at(3000))
+	assert.Equal(t, "      ╰ rewriting", frame(s, 3000, 80, 24, false)[2], "a plugin message, while no tool runs")
+	s.apply(doupcore.ActionStep{Repo: testRepo, ID: 4, Step: doupcore.StepCommit}, at(3000))
+	assert.Equal(t, "    ⠴ golang.org/x/text v0.45.0  commit   2.0s", frame(s, 3000, 80, 24, false)[1],
+		"a step clears the line")
+	assert.Len(t, frame(s, 3000, 80, 24, false), 4)
+}
+
+// Scenario: "More actions than fit", & a row wider than the terminal.
+func TestActionsBeyondTheHeightAreCounted(t *testing.T) {
+	assert.Equal(t, []string{
+		"⠧ github.com/acme/app  execute   4/15 actions, 1 failed · 9 queued  3.0s",
+		"    +2 more running",
+		"0/1 repos done · 3.0s",
+	}, frame(executing(), 3000, 80, 4, false), "4 lines tall: no room for the first action's two rows")
+	assert.Equal(t, []string{
+		"⠧ github.com/acme/app  execute   4/15 actions, 1 failed · 9 queued  3.0s",
+		"    ⠴ golang.org/x/text v0.45.0  apply    2.0s",
+		"      ╰ go mod tidy go: downloading golang.org/x/mod v0.31.0",
+		"    ⠹ golang.org/x/sys v0.51.0   push     1.0s",
+		"0/1 repos done · 3.0s",
+	}, frame(executing(), 3000, 80, 6, false), "6 lines tall: the last action needs no room for a count")
+
+	var b bytes.Buffer
+	w := &stderrWriter{w: &b}
+	w.attach(func() (int, int) { return 30, 24 })
+	w.draw(frame(executing(), 3000, 30, 24, false))
+	for _, line := range strings.Split(strings.TrimSuffix(ansi.Strip(b.String()), "\n"), "\n") {
+		assert.LessOrEqual(t, ansi.StringWidth(line), 29, "cut to the width: %q", line)
+	}
 }
 
 // Scenario: "Eight repos".
@@ -240,6 +338,40 @@ func TestALargeRunShowsASingleSummaryLine(t *testing.T) {
 	s, _ := replay(false, events...)
 	assert.Equal(t, []string{
 		"⠴ ▌▌▌░░░░░░░░░░░░░░░░░░░░░ 1/8 repos · pulling 1 image 1.0 MiB/4.0 MiB · clone ×2 · lookup ×2  2.0s",
+	}, frame(s, 2000, 200, 24, false))
+}
+
+// Scenario: "Eight repos executing".
+func TestALargeRunCountsActions(t *testing.T) {
+	events := []timed{{0, doupcore.RunStarted{Repos: 8}}}
+	for i := range 4 {
+		id := doupcore.RepoID{Index: i, Origin: "o/" + string(rune('a'+i))}
+		events = append(events, timed{0, doupcore.RepoStarted{Repo: id}})
+		for n := range 8 {
+			events = append(events, timed{0, doupcore.ActionPlanned{
+				Repo: id, ID: doupcore.ActionID(n), Action: goUpdate("m", "v1"),
+			}})
+		}
+		events = append(events, timed{0, doupcore.StageEntered{Repo: id, Stage: doupcore.StageExecute}})
+	}
+	a := doupcore.RepoID{Index: 0, Origin: "o/a"}
+	b := doupcore.RepoID{Index: 1, Origin: "o/b"}
+	m, done := goUpdate("m", "v1"), doupcore.Outcome{Kind: doupcore.OutcomeDone}
+	events = append(events,
+		timed{0, doupcore.ActionStarted{Repo: a, ID: 0, Action: m}},
+		timed{0, doupcore.ActionFinished{Repo: a, ID: 0, Action: m, Outcome: done}},
+		timed{0, doupcore.ActionStarted{Repo: a, ID: 1, Action: m}},
+		timed{0, doupcore.ActionFinished{Repo: a, ID: 1, Action: m, Outcome: done}},
+		timed{0, doupcore.ActionStarted{Repo: a, ID: 2, Action: m}},
+		timed{0, doupcore.ActionStep{Repo: a, ID: 2, Step: doupcore.StepApply}},
+		timed{0, doupcore.ActionStarted{Repo: b, ID: 0, Action: m}},
+		timed{0, doupcore.ActionStep{Repo: b, ID: 0, Step: doupcore.StepStart}},
+		timed{0, doupcore.ActionStarted{Repo: b, ID: 1, Action: m}},
+		timed{0, doupcore.ActionStep{Repo: b, ID: 1, Step: doupcore.StepPush}},
+	)
+	s, _ := replay(false, events...)
+	assert.Equal(t, []string{
+		"⠴ ░░░░░░░░░░░░░░░░░░░░░░░░ 0/8 repos · execute ×4 · 2/32 actions (2 applying, 1 other, 27 queued)  2.0s",
 	}, frame(s, 2000, 200, 24, false))
 }
 

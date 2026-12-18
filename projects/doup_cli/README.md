@@ -160,10 +160,15 @@ While it runs, `doup update` shows its progress on **stderr**, from the events `
 compared, each pull finished, each action planned (dry runs only) & finished, each repo finished & the run's end. Below
 them, a region is redrawn in place as the run goes, & cleared before the report. For a run of up to 5 repos it has a row
 per pull in progress, with a bar per part downloading (a bouncing bar when the part's size is unknown), a row per repo
-in progress (its stage, its lookup count, branches inspected or the action being carried out, & how long it's taken), &
-a summary line. For 6 repos or more it is a single line summing the run up. Rows are cut to the terminal's width & the
-region to its height. Log records (eg: with `-v`) are written whole above the region. After a first Ctrl+C, the region
-says the run is stopping until it's cleaned up.
+in progress (its stage, its lookup count, branches inspected or, in execute, its actions done, failed & queued, & how
+long it's taken), & a summary line. Below a repo in execute, each action being carried out has a row with its step & how
+long it's been carried out, & while its plugin runs a tool or logs, a row below with the tool's command & the latest
+line it wrote
+([ADR-0044](../../docs/decisions/0044-stream-tool-output-to-the-hosts-logs-and-to-progress-as-an-actions-latest-line.md)).
+Actions waiting their turn (`concurrency.apply_updates`) are only counted. Every line of every tool is logged at debug,
+so `-vv` shows them all, above the region. For 6 repos or more it is a single line summing the run up, actions included.
+Rows are cut to the terminal's width & the region to its height. Log records (eg: with `-v`) are written whole above the
+region. After a first Ctrl+C, the region says the run is stopping until it's cleaned up.
 
 ```text
 doup 0.0.0-dev: updating 2 repos
@@ -171,13 +176,19 @@ doup 0.0.0-dev: updating 2 repos
 ▲ https://github.com/acme/app.git go golang.org/x/sync 0.7.0 -> 0.8.0
 ◆ https://github.com/acme/app.git done: create PR: go golang.org/x/sync 0.7.0 -> 0.8.0 (next) https://github.com/acme/app/pull/12
 ⠋ github.com/acme/api  lookup    ▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌░░░░░░░░ 23/40  1 update  3.8s
-1/2 repos done · 4.0s
+⠋ github.com/acme/web  execute   4/15 actions, 1 failed · 9 queued  9.1s
+    ⠴ golang.org/x/text v0.45.0  apply    2.0s
+      ╰ go mod tidy go: downloading golang.org/x/mod v0.31.0
+    ⠹ golang.org/x/sys v0.51.0   push     1.0s
+1/3 repos done · 9.2s
 ```
 
 **Plain**, eg: in CI, each event is a record in the log format, timestamped, as human log records are there too, so
 stderr is one stream of records. With `--log-format json`, each is a JSON object with an `event` attribute naming the
 event (eg: `update_available`), so it can be told from a log record. Durations are `took_ms` & sizes `bytes`. Failures
-are `ERROR` records, & a branch that couldn't be compared a `WARN`.
+are `ERROR` records, & a branch that couldn't be compared or a tool that didn't exit with code 0 a `WARN`. An action
+gets a record when it starts being carried out, & each tool its plugin runs one when it finishes, with its image,
+command, exit code & `took_ms`.
 
 ```text
 2026-12-18T14:19:40.781+11:00 INFO  run started version=0.0.0-dev repos=1 dry_run=false local=true
@@ -190,9 +201,10 @@ are `ERROR` records, & a branch that couldn't be compared a `WARN`.
 2026-12-18T14:19:49.164+11:00 INFO  run finished repos=1 not_successful=0 took_ms=8383
 ```
 
-Plain progress has no record for a branch starting to be inspected, for a task's updates or parts, or for a repo's own
-tasks (looking up versions, which has its stage's record). A pull gets a record when it starts & one when it finishes,
-with only a safe reason when it fails: never the runtime's raw diagnostic.
+Plain progress has no record for a branch starting to be inspected, for a task's updates or parts, for a repo's own
+tasks (looking up versions, which has its stage's record), or for an action's steps, a tool starting or its output lines
+(logged at debug). A pull gets a record when it starts & one when it finishes, with only a safe reason when it fails:
+never the runtime's raw diagnostic.
 
 Either way, every repo is named by its origin, its password redacted, & progress is silenced, along with logs, by `-q`,
 `-qq` & `DOUP_LOG=error|off`. Progress records follow those rules, not the log level, so they show by default though
@@ -214,8 +226,9 @@ task run:preview-progress -- --list                  # the scenarios
 ```
 
 The scenarios are `typical`, `many-repos` (8 repos, so the live region is a single line), `pulls`, `long-lookup`,
-`failed-pull`, `failed-repo`, `nothing-to-do`, `unknown-total` & `interrupted` (interrupted part way, as a first Ctrl+C
-would, so the live region says the run is stopping) (`--list` says what each shows). They are fixed data in
+`failed-pull`, `failed-repo`, `nothing-to-do`, `unknown-total`, `execute` (14 updates applied 2 at a time, their tools
+writing output, one failing) & `interrupted` (interrupted part way, as a first Ctrl+C would, so the live region says the
+run is stopping) (`--list` says what each shows). They are fixed data in
 [`cmd/preview_scenarios.go`](cmd/preview_scenarios.go), the same every time they're played, & a test checks each is a
 valid stream of events. `--progress`, `--log-format`, `-q` & the terminal & colour detection apply as they do to `doup
 update`. `task test:unit` & `task lint` also run the CLI with the tag, besides without it.

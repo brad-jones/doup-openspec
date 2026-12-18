@@ -124,9 +124,32 @@ type repoProgress struct {
 	lookup  *taskProgress
 	// branches & branchesDone count the branches inspected with git.
 	branches, branchesDone int
-	// action is the action being carried out.
-	action  string
-	updates int
+	updates                int
+	// planned, finished & failed count its actions, & waiting holds those planned that haven't started or finished.
+	planned, finished, failed int
+	waiting                   map[doupcore.ActionID]bool
+	// actions are the actions being carried out, in the order they started.
+	actions []*actionProgress
+}
+
+// actionProgress is an action being carried out: its step, & while it applies, its tool & latest output line.
+type actionProgress struct {
+	id      doupcore.ActionID
+	label   string
+	started time.Time
+	step    string
+	tool    string
+	line    string
+	source  doupcore.OutputSource
+}
+
+func (r *repoProgress) action(id doupcore.ActionID) *actionProgress {
+	for _, a := range r.actions {
+		if a.id == id {
+			return a
+		}
+	}
+	return nil
 }
 
 type taskProgress struct {
@@ -170,7 +193,7 @@ func (s *progressState) apply(event doupcore.Event, now time.Time) string {
 		}
 		return styleFaint.Render(line)
 	case doupcore.RepoStarted:
-		s.repos = append(s.repos, &repoProgress{id: e.Repo, started: now})
+		s.repos = append(s.repos, &repoProgress{id: e.Repo, started: now, waiting: map[doupcore.ActionID]bool{}})
 	case doupcore.StageEntered:
 		if r := s.repo(e.Repo); r != nil {
 			r.stage = e.Stage
@@ -206,14 +229,42 @@ func (s *progressState) apply(event doupcore.Event, now time.Time) string {
 		return s.taskFinished(e, now)
 	case doupcore.ActionPlanned:
 		if r := s.repo(e.Repo); r != nil {
-			r.action = e.Action.Describe()
+			r.planned++
+			r.waiting[e.ID] = true
 		}
 		if s.dry {
 			return resultLine(styleFaint, "●", e.Repo.Origin, "planned: "+e.Action.Describe())
 		}
+	case doupcore.ActionStarted:
+		if r := s.repo(e.Repo); r != nil {
+			delete(r.waiting, e.ID)
+			r.actions = append(r.actions, &actionProgress{id: e.ID, label: actionLabel(e.Action), started: now})
+		}
+	case doupcore.ActionStep:
+		if a := s.action(e.Repo, e.ID); a != nil {
+			a.step, a.tool, a.line = e.Step.String(), "", ""
+		}
+	case doupcore.ToolStarted:
+		if a := s.action(e.Repo, e.Action); a != nil {
+			a.tool, a.line, a.source = e.Command, "", doupcore.OutputTool
+		}
+	case doupcore.ActionOutput:
+		// A plugin's own messages only show while none of its tools runs.
+		if a := s.action(e.Repo, e.ID); a != nil && (e.Source == doupcore.OutputTool || a.tool == "") {
+			a.line, a.source = e.Line, e.Source
+		}
+	case doupcore.ToolFinished:
+		if a := s.action(e.Repo, e.Action); a != nil {
+			a.tool, a.line = "", ""
+		}
 	case doupcore.ActionFinished:
 		if r := s.repo(e.Repo); r != nil {
-			r.action = ""
+			delete(r.waiting, e.ID)
+			r.actions = slices.DeleteFunc(r.actions, func(a *actionProgress) bool { return a.id == e.ID })
+			r.finished++
+			if e.Outcome.Kind == doupcore.OutcomeFailed {
+				r.failed++
+			}
 		}
 		symbol := "●"
 		switch e.Outcome.Kind {
@@ -232,6 +283,28 @@ func (s *progressState) apply(event doupcore.Event, now time.Time) string {
 			plural(len(e.Report.Repos), "repo"), elapsed(now.Sub(s.start)), failed))
 	}
 	return ""
+}
+
+func (s *progressState) action(repo doupcore.RepoID, id doupcore.ActionID) *actionProgress {
+	if r := s.repo(repo); r != nil {
+		return r.action(id)
+	}
+	return nil
+}
+
+// actionLabel is an action's short name for its row: an update's dependency & version, eg: `golang.org/x/text
+// v0.45.0`, or what a close or deletion acts on. Its permanent lines name it in full.
+func actionLabel(a doupcore.Action) string {
+	switch {
+	case a.Kind == doupcore.ActionClosePr && a.PullRequest != nil:
+		return fmt.Sprintf("close PR #%d", a.PullRequest.Number)
+	case a.Kind == doupcore.ActionDeleteBranch:
+		return "delete " + a.Branch
+	case a.Update != nil:
+		return a.Update.Dependency.Name + " " + a.Update.To
+	default:
+		return a.Kind.String()
+	}
 }
 
 func (s *progressState) taskStarted(e doupcore.TaskStarted, now time.Time) {

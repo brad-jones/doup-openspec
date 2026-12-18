@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	doupcore "github.com/brad-jones/doup-openspec/projects/doup_core"
@@ -78,6 +79,12 @@ var scenarios = []scenario{
 		name:        "unknown-total",
 		description: "Pull parts of unknown size.",
 		build:       previewUnknownTotal,
+	},
+	{
+		name: "execute",
+		description: "One repo carrying out 14 updates, 2 at a time, their tools writing output, one failing, then a " +
+			"close & a delete.",
+		build: previewExecute,
 	},
 	{
 		name:        "interrupted",
@@ -161,10 +168,17 @@ type repoScript struct {
 	// deps is how many dependencies are looked up, each taking lookupMs, & updates are the ones with new versions.
 	deps, lookupMs int
 	updates        []update
-	branches       int
+	// prs are the pull requests updates update, by index, those without one being created.
+	prs      []int64
+	branches int
 	// failStage & failure, when set, fail the repo at that stage.
 	failStage doupcore.Stage
 	failure   error
+	// extra are actions planned after the updates', eg: closes & deletes.
+	extra []doupcore.Action
+	// execute, when set, scripts carrying out the planned actions from ms, returning their results & when it ends.
+	// By default each is carried out in turn, quickly.
+	execute func(t *timeline, id doupcore.RepoID, ms int, actions []doupcore.Action) ([]doupcore.ActionResult, int)
 }
 
 // repo scripts a repo starting at start ms & returns its report & when it ends.
@@ -198,28 +212,69 @@ func (t *timeline) repo(id doupcore.RepoID, start int, s repoScript) (*doupcore.
 		t.emit(ms-150*(s.branches-i+1), doupcore.BranchInspecting{Repo: id, Branch: branch})
 		t.emit(ms-150*(s.branches-i)-50, doupcore.BranchInspected{Repo: id, Branch: branch, Done: i, Total: s.branches})
 	}
-	enter(doupcore.StageReconcile, 100)
-	t.emit(ms, doupcore.StageEntered{Repo: id, Stage: doupcore.StageExecute})
+	t.emit(ms, doupcore.StageEntered{Repo: id, Stage: doupcore.StageReconcile})
+	var actions []doupcore.Action
 	for i, u := range s.updates {
-		action := doupcore.Action{
-			Kind: doupcore.ActionCreatePr,
-			Update: &doupcore.PlannedUpdate{
-				Plugin: "go", Dependency: doupplugin.Dependency{Name: u.dependency, CurrentVersion: u.current},
-				Kind: doupcore.Next, To: u.next, Branch: "doup/go/" + u.dependency,
-			},
-			Reason: doupcore.CreateReason{},
+		var pr int64
+		if i < len(s.prs) {
+			pr = s.prs[i]
 		}
-		t.emit(ms, doupcore.ActionPlanned{Repo: id, Action: action})
-		ms += 400
-		outcome := doupcore.Outcome{
-			Kind: doupcore.OutcomeDone,
-			URL:  fmt.Sprintf("https://github.com/acme/app/pull/%d", 10+i),
-		}
-		t.emit(ms, doupcore.ActionFinished{Repo: id, Action: action, Outcome: outcome})
-		report.Actions = append(report.Actions, doupcore.ActionResult{Action: action, Outcome: outcome})
+		actions = append(actions, updateAction(u, pr))
 	}
+	actions = append(actions, s.extra...)
+	for i, action := range actions {
+		t.emit(ms, doupcore.ActionPlanned{Repo: id, ID: doupcore.ActionID(i), Action: action})
+	}
+	ms += 100
+	t.emit(ms, doupcore.StageEntered{Repo: id, Stage: doupcore.StageExecute})
+	execute := s.execute
+	if execute == nil {
+		execute = (*timeline).executeInTurn
+	}
+	report.Actions, ms = execute(t, id, ms, actions)
 	t.emit(ms, doupcore.RepoFinished{Repo: id, Report: report})
 	return report, ms
+}
+
+// updateAction is the action building u: a create, or an update of pull request pr when it isn't 0.
+func updateAction(u update, pr int64) doupcore.Action {
+	action := doupcore.Action{
+		Kind: doupcore.ActionCreatePr,
+		Update: &doupcore.PlannedUpdate{
+			Plugin: "go", Dependency: doupplugin.Dependency{Name: u.dependency, CurrentVersion: u.current},
+			Kind: doupcore.Next, To: u.next, Branch: "doup/go/" + u.dependency,
+		},
+		Reason: doupcore.CreateReason{},
+	}
+	if pr != 0 {
+		action.Kind, action.PullRequest = doupcore.ActionUpdatePr, &doupplugin.PullRequest{Number: pr}
+	}
+	return action
+}
+
+// executeInTurn scripts carrying out each action in turn, its steps quickly, each succeeding.
+func (t *timeline) executeInTurn(id doupcore.RepoID, ms int, actions []doupcore.Action) (
+	[]doupcore.ActionResult, int,
+) {
+	var results []doupcore.ActionResult
+	for i, action := range actions {
+		actionID := doupcore.ActionID(i)
+		t.emit(ms, doupcore.ActionStarted{Repo: id, ID: actionID, Action: action})
+		for _, step := range []doupcore.Step{
+			doupcore.StepWorktree, doupcore.StepStart, doupcore.StepApply, doupcore.StepCommit, doupcore.StepPush,
+			doupcore.StepNotes, doupcore.StepPullRequest,
+		} {
+			t.emit(ms, doupcore.ActionStep{Repo: id, ID: actionID, Step: step})
+			ms += 50
+		}
+		ms += 50
+		outcome := doupcore.Outcome{
+			Kind: doupcore.OutcomeDone, URL: fmt.Sprintf("https://github.com/acme/app/pull/%d", 10+i),
+		}
+		t.emit(ms, doupcore.ActionFinished{Repo: id, ID: actionID, Action: action, Outcome: outcome})
+		results = append(results, doupcore.ActionResult{Action: action, Outcome: outcome})
+	}
+	return results, ms
 }
 
 // pluginOf is the plugin a stage failure names.
@@ -440,4 +495,171 @@ func previewInterrupted() ([]step, *doupcore.UpdateReport) {
 		reports, ends = append(reports, report), append(ends, end)
 	}
 	return t.finish(ends, reports)
+}
+
+// previewOpenspecUpdates are the updates of a real run against doup-openspec, with their pull requests (0 for none).
+var previewOpenspecUpdates = []struct {
+	update
+	pr int64
+}{
+	{update{"charm.land/bubbles/v2", "v2.0.0", "v2.2.2"}, 2},
+	{update{"github.com/moby/moby/api", "v1.55.0", "v1.57.1"}, 3},
+	{update{"github.com/klauspost/compress", "v1.19.2", "v1.21.0"}, 4},
+	{update{"github.com/Microsoft/go-winio", "v0.6.2", "v0.6.4"}, 5},
+	{update{"golang.org/x/crypto", "v0.61.0", "v0.62.0"}, 6},
+	{update{previewFailingDependency, "v1.49.1", "v1.51.1"}, 7},
+	{update{"github.com/charmbracelet/x/ansi", "v0.12.0", "v0.12.1"}, 0},
+	{update{"golang.org/x/sync", "v0.22.0", "v0.25.0"}, 9},
+	{update{"golang.org/x/net", "v0.64.0", "v0.65.0"}, 10},
+	{update{
+		"golang.org/x/crypto/x509roots/fallback", "v0.0.0-20261211175646-6ecee1051c3c",
+		"v0.0.0-20261216131220-24b868333c62",
+	}, 11},
+	{update{"golang.org/x/sys", "v0.50.0", "v0.51.0"}, 12},
+	{update{"go.opentelemetry.io/proto/otlp", "v1.11.0", "v1.12.0"}, 13},
+	{update{"google.golang.org/grpc", "v1.85.0", "v1.86.0"}, 15},
+	{update{"golang.org/x/text", "v0.14.0", "v0.45.0"}, 0},
+}
+
+// previewFailingDependency's update fails, as its `go mod tidy` exits non-zero.
+const previewFailingDependency = "github.com/aws/aws-sdk-go-v2"
+
+// previewModules are what `go` says it downloads & finds, as a tool's output, cleaned as the host cleans it.
+var previewModules = []string{
+	"golang.org/x/mod v0.31.0", "golang.org/x/tools v0.40.0", "github.com/google/go-cmp v0.7.0",
+	"go.opentelemetry.io/otel v1.40.0", "google.golang.org/protobuf v1.37.0", "github.com/stretchr/testify v1.11.1",
+	"golang.org/x/term v0.49.0", "github.com/rivo/uniseg v0.4.7", "github.com/aws/smithy-go v1.24.0",
+}
+
+func previewExecute() ([]step, *doupcore.UpdateReport) {
+	t := &timeline{}
+	t.emit(0, doupcore.RunStarted{Repos: 1})
+	var updates []update
+	var prs []int64
+	for _, u := range previewOpenspecUpdates {
+		updates, prs = append(updates, u.update), append(prs, u.pr)
+	}
+	closed := doupcore.Action{
+		Kind: doupcore.ActionClosePr, PullRequest: &doupplugin.PullRequest{Number: 8},
+		Branch: "doup/go/github.com/acme/retired", Reason: doupcore.CloseReason{},
+	}
+	deleted := doupcore.Action{
+		Kind: doupcore.ActionDeleteBranch, Branch: "doup/go/github.com/acme/retired", Reason: doupcore.DeleteReason{},
+	}
+	report, end := t.repo(doupcore.RepoID{Index: 0, Origin: "https://github.com/brad-jones/doup-openspec.git"}, 0,
+		repoScript{
+			pluginsUntil: 1000, deps: 40, lookupMs: 40, updates: updates, prs: prs, branches: 2,
+			extra: []doupcore.Action{closed, deleted}, execute: (*timeline).executeTwoAtOnce,
+		})
+	return t.finish([]int{end}, []*doupcore.RepoReport{report})
+}
+
+// executeTwoAtOnce scripts updates applied 2 at once, as `concurrency.apply_updates: 2` has them: each starts once a
+// slot frees, its plugin running `go env`, `go get` & `go mod tidy`, & frees the slot once applied. Closes & deletes
+// follow once every update is done.
+func (t *timeline) executeTwoAtOnce(id doupcore.RepoID, start int, actions []doupcore.Action) (
+	[]doupcore.ActionResult, int,
+) {
+	results := make([]doupcore.ActionResult, len(actions))
+	slots := []int{start, start}
+	end := start
+	for i, action := range actions {
+		if action.Update == nil {
+			continue
+		}
+		actionID := doupcore.ActionID(i)
+		slot := 0
+		if slots[1] < slots[0] {
+			slot = 1
+		}
+		ms := slots[slot]
+		step := func(s doupcore.Step, took int) {
+			t.emit(ms, doupcore.ActionStep{Repo: id, ID: actionID, Step: s})
+			ms += took
+		}
+		t.emit(ms, doupcore.ActionStarted{Repo: id, ID: actionID, Action: action})
+		step(doupcore.StepWorktree, 150)
+		step(doupcore.StepStart, 600+100*(i%3))
+		step(doupcore.StepApply, 0)
+		dep, to := action.Update.Dependency.Name, action.Update.To
+		ms = t.tool(id, actionID, 1, "go env GOVERSION", ms, 300, []string{"go1.27.5"}, 0)
+		t.emit(ms, doupcore.ActionOutput{
+			Repo: id, ID: actionID, Source: doupcore.OutputPlugin, Line: "updating " + dep + " to " + to,
+		})
+		ms += 200
+		get := []string{"go: downloading " + dep + " " + to}
+		for n := range 1 + i%3 {
+			get = append(get, "go: downloading "+previewModules[(i+n)%len(previewModules)])
+		}
+		get = append(get, fmt.Sprintf("go: upgraded %s %s => %s", dep, action.Update.From(), to))
+		ms = t.tool(id, actionID, 2, "go get "+dep+"@"+to, ms, 1200+300*(i%4), get, 0)
+		var tidy []string
+		for n := range 4 + i%5 {
+			module := previewModules[(i*3+n)%len(previewModules)]
+			if n%2 == 0 {
+				tidy = append(tidy, "go: downloading "+module)
+			} else {
+				tidy = append(tidy, "go: finding module for package "+strings.Fields(module)[0]+" 100%")
+			}
+		}
+		exit := 0
+		if dep == previewFailingDependency {
+			exit = 1
+			tidy = append(tidy, "go: github.com/aws/aws-sdk-go-v2/service/s3@v1.90.0: missing go.sum entry for go.mod file")
+		}
+		ms = t.tool(id, actionID, 3, "go mod tidy", ms, 1800+400*(i%3), tidy, exit)
+		slots[slot] = ms
+		outcome := doupcore.Outcome{Kind: doupcore.OutcomeDone}
+		if exit != 0 {
+			outcome = doupcore.Outcome{Kind: doupcore.OutcomeFailed, Err: &doupcore.ActionError{
+				Action: action.Describe(), Op: doupcore.OpApply,
+				Err: errors.New("go mod tidy in /workspace: exit 1: go: github.com/aws/aws-sdk-go-v2/service/s3@v1.90.0: " +
+					"missing go.sum entry for go.mod file"),
+			}}
+		} else {
+			step(doupcore.StepCommit, 150)
+			step(doupcore.StepPush, 700+100*(i%2))
+			step(doupcore.StepNotes, 300)
+			step(doupcore.StepPullRequest, 500)
+			pr := int64(16 + i)
+			if action.PullRequest != nil {
+				pr = action.PullRequest.Number
+			}
+			outcome.URL = fmt.Sprintf("https://github.com/brad-jones/doup-openspec/pull/%d", pr)
+		}
+		t.emit(ms, doupcore.ActionFinished{Repo: id, ID: actionID, Action: action, Outcome: outcome})
+		results[i] = doupcore.ActionResult{Action: action, Outcome: outcome}
+		end = max(end, ms)
+	}
+	for i, action := range actions {
+		if action.Update != nil {
+			continue
+		}
+		actionID := doupcore.ActionID(i)
+		t.emit(end, doupcore.ActionStarted{Repo: id, ID: actionID, Action: action})
+		end += 600
+		outcome := doupcore.Outcome{Kind: doupcore.OutcomeDone}
+		if action.PullRequest != nil {
+			outcome.URL = fmt.Sprintf("https://github.com/brad-jones/doup-openspec/pull/%d", action.PullRequest.Number)
+		}
+		t.emit(end, doupcore.ActionFinished{Repo: id, ID: actionID, Action: action, Outcome: outcome})
+		results[i] = doupcore.ActionResult{Action: action, Outcome: outcome}
+	}
+	return results, end
+}
+
+// tool scripts a tool of an action running from ms for took ms, writing lines evenly & exiting with exit, & returns
+// when it ends.
+func (t *timeline) tool(id doupcore.RepoID, action doupcore.ActionID, tool int, command string, ms, took int,
+	lines []string, exit int,
+) int {
+	t.emit(ms, doupcore.ToolStarted{Repo: id, Action: action, Tool: tool, Image: previewToolImage, Command: command})
+	for n, line := range lines {
+		t.emit(ms+took*(n+1)/(len(lines)+1), doupcore.ActionOutput{
+			Repo: id, ID: action, Source: doupcore.OutputTool, Line: line,
+		})
+	}
+	ms += took
+	t.emit(ms, doupcore.ToolFinished{Repo: id, Action: action, Tool: tool, ExitCode: &exit})
+	return ms
 }
