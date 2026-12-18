@@ -1,7 +1,6 @@
 package tests
 
 import (
-	"encoding/base64"
 	"fmt"
 	"io"
 	"net/http"
@@ -79,10 +78,13 @@ func TestModuleNotes(t *testing.T) {
 				return
 			}
 			if strings.HasSuffix(p, "/sub/CHANGELOG.md") && r.URL.Query().Get("ref") == "sub/v1.2.0" {
-				_, _ = fmt.Fprintf(
+				if strings.Contains(r.Header.Get("Accept"), "raw") {
+					_, _ = io.WriteString(w, "## [1.2.0]\nfix\n"+strings.Repeat("x\n", 20000)+"## 1.1.0\nold")
+					return
+				}
+				_, _ = io.WriteString(
 					w,
-					`{"type":"file","encoding":"base64","content":"%s","html_url":"https://example.org/changelog"}`,
-					base64.StdEncoding.EncodeToString([]byte("## [1.2.0]\nfix\n## 1.1.0\nold")),
+					`{"type":"file","encoding":"none","content":"","html_url":"https://example.org/changelog"}`,
 				)
 				return
 			}
@@ -110,7 +112,9 @@ func TestModuleNotes(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, notes, 3)
 	require.Equal(t, "right", notes[0].Body)
-	require.Equal(t, "fix", notes[1].Body)
+	require.True(t, strings.HasPrefix(notes[1].Body, "fix\n"))
+	require.LessOrEqual(t, len(notes[1].Body), 20<<10)
+	require.True(t, strings.HasSuffix(notes[1].Body, "(https://example.org/changelog#120)"))
 	require.Equal(t, "https://example.org/changelog#120", notes[1].URL)
 	require.Equal(
 		t,

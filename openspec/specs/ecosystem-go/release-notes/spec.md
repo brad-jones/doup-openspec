@@ -35,6 +35,17 @@ module path maps to a known repository. It SHALL NOT attribute a different modul
 - **WHEN** the release is missing but the module changelog contains sections for `v1.2.3` and `v1.2.2`
 - **THEN** the `v1.2.3` entry contains only its own section & links to that section
 
+### Requirement: Large changelogs
+
+The plugin SHALL read a changelog of any size the GitHub API can serve, not only those it inlines in a contents
+response, & SHALL NOT read more than a bounded amount of one. It SHALL cap the body of each version's entry, ending a
+shortened body with a link to the full section.
+
+#### Scenario: Changelog over 1 MB
+
+- **WHEN** the changelog is too large for the contents API to inline
+- **THEN** the entry for a version is still taken from its section, shortened to the cap with a link to the full section
+
 ### Requirement: Official Go history
 
 The `go` & `toolchain` dependencies SHALL use official Go release notes for new language releases and release history
