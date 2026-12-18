@@ -99,7 +99,7 @@ type NotARepoError struct {
 }
 
 func (e *NotARepoError) Error() string {
-	return fmt.Sprintf("%q is not inside a git repository's working tree", e.Path)
+	return fmt.Sprintf(`"%s" is not inside a git repository's working tree`, e.Path)
 }
 
 // NoOriginError is returned by DiscoverLocal for a repository without an `origin` remote.
