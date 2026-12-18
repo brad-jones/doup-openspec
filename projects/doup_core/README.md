@@ -30,6 +30,8 @@ It is a port of the Rust version's [`core`](https://github.com/brad-jones/doup/t
 | `src/local.go`         | `UpdateLocal`.                                                                   |
 | `src/plugins.go`       | `PluginLoader` & friends, & the `doup_host` backed loader.                       |
 | `src/events.go`        | The progress events & the serialising observer.                                  |
+| `src/tasks.go`         | The task reporter: throttling, ending open tasks & turning pulls into tasks.     |
+| `src/safe.go`          | Masking secrets & replacing raw image pull errors with safe ones.                |
 | `src/report.go`        | `UpdateReport`, `RepoReport` & outcomes.                                         |
 | `src/errors.go`        | `Stage`, the error types & sentinels.                                            |
 | `src/lock.go`          | `Lock`, planning a lock & writing it.                                            |
@@ -275,10 +277,24 @@ repo's events arrive in order. Every event about a repo names its `RepoID`. No e
 | `UpdateAvailable`  | A dependency has new versions: its plugin, current, next & latest.        |
 | `BranchInspecting` | A branch starts being inspected with git.                                 |
 | `BranchInspected`  | It's done, `Done` of `Total`, with `Err` when it couldn't be compared.    |
+| `TaskStarted`      | A task starts: slow work, with an id, a parent, a kind, a label & a unit. |
+| `TaskProgress`     | A task's `Done` of `Total` (0 when unknown), throttled to one per 100ms.  |
+| `TaskFinished`     | A task ends, with `Err` when it failed, after its parts.                  |
 | `ActionPlanned`    | An action is decided, with its reason.                                    |
 | `ActionFinished`   | An action is carried out or skipped, with its outcome. Never in dry runs. |
 | `RepoFinished`     | A repo is done & cleaned up, its last event, with its report.             |
 | `RunFinished`      | Last, with the report.                                                    |
+
+Tasks (see [ADR-0042](../../docs/decisions/0042-report-slow-work-as-generic-task-events.md)) report slow work. The run
+reports two kinds: an image pull, by `doup_sandbox`'s pull listener, as a `TaskPull` with a `TaskPullPart` child, in
+bytes, per downloaded part (`UnitNone` for the pull itself, which has no updates); & a repo's lookup of its
+dependencies' versions, a `TaskLookup` counted in `UnitCount` for each repo with dependencies. A pull is named for no
+repo (`Repo` is nil) as several may wait on it; a lookup names its repo. Pulls are only reported when core opens the
+runtime itself: one given in `Options.Runtime` is configured by its caller. Task ids are opaque & unique within the run,
+a task's start comes before its updates & its parts' ends before its own, & every task has ended before `RunFinished` (a
+pull still going when the run ends is ended as failed with `context.Canceled`). Labels & failure reasons hold no secret
+& no raw runtime diagnostic: a failed image pull's error is replaced with one naming the image & its
+`ImagePullError.SafeCause()`, in the report too.
 
 Branches inspected by the platform aren't reported one by one. An observer should only update state & render elsewhere,
 as a slow one slows the run.

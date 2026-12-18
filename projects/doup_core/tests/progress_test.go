@@ -12,6 +12,8 @@ import (
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
 	doupcore "github.com/brad-jones/doup-openspec/projects/doup_core"
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
+	doupsandbox "github.com/brad-jones/doup-openspec/projects/doup_sandbox"
+	cerrdefs "github.com/containerd/errdefs"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -35,9 +37,23 @@ func repoOf(e doupcore.Event) (doupcore.RepoID, bool) {
 		return e.Repo, true
 	case doupcore.RepoFinished:
 		return e.Repo, true
+	case doupcore.TaskStarted:
+		return taskRepo(e.Repo)
+	case doupcore.TaskProgress:
+		return taskRepo(e.Repo)
+	case doupcore.TaskFinished:
+		return taskRepo(e.Repo)
 	default:
 		return doupcore.RepoID{}, false
 	}
+}
+
+// taskRepo is the repo of a task, false for a task not done for one repo.
+func taskRepo(repo *doupcore.RepoID) (doupcore.RepoID, bool) {
+	if repo == nil {
+		return doupcore.RepoID{}, false
+	}
+	return *repo, true
 }
 
 func typeNames(events []doupcore.Event) []string {
@@ -72,22 +88,23 @@ func TestEventsOfOneUpdate(t *testing.T) {
 	all := events.all()
 	assert.Equal(t, []string{
 		"RunStarted", "RepoStarted",
-		"StageEntered", "StageEntered", "StageEntered", "StageEntered", "StageEntered", "UpdateAvailable",
+		"StageEntered", "StageEntered", "StageEntered", "StageEntered", "StageEntered",
+		"TaskStarted", "UpdateAvailable", "TaskProgress", "TaskFinished",
 		"StageEntered", "StageEntered", "ActionPlanned", "StageEntered", "ActionFinished",
 		"RepoFinished", "RunFinished",
 	}, typeNames(all))
 	assert.Equal(t, doupcore.RunStarted{Repos: 1}, all[0])
 	assert.Equal(t, doupcore.UpdateAvailable{
 		Repo: report.Repos[0].Repo, Plugin: "cargo", Dependency: "serde", Current: "1.2.3", Next: "1.4.0",
-	}, all[7])
-	planned := all[10].(doupcore.ActionPlanned)
+	}, all[8])
+	planned := all[13].(doupcore.ActionPlanned)
 	assert.Equal(t, doupcore.ActionCreatePr, planned.Action.Kind)
 	assert.NotNil(t, planned.Action.Reason)
-	finished := all[12].(doupcore.ActionFinished)
+	finished := all[15].(doupcore.ActionFinished)
 	assert.Equal(t, doupcore.OutcomeDone, finished.Outcome.Kind)
 	assert.NotEmpty(t, finished.Outcome.URL)
-	assert.Same(t, report.Repos[0], all[13].(doupcore.RepoFinished).Report)
-	assert.Same(t, report, all[14].(doupcore.RunFinished).Report)
+	assert.Same(t, report.Repos[0], all[16].(doupcore.RepoFinished).Report)
+	assert.Same(t, report, all[17].(doupcore.RunFinished).Report)
 }
 
 // Scenarios: "Interleaved repos" & "Ordered stages".
@@ -295,4 +312,188 @@ func TestCloneErrorChain(t *testing.T) {
 	err := repoErr(t, report.Repos[0])
 	assert.True(t, strings.HasPrefix(err.Error(), "failed to clone the repo: "), err.Error())
 	assert.NotNil(t, errors.Unwrap(err), "the cause is kept")
+}
+
+// taskEvents are the task events of repo, in order, with their position among every event.
+func taskEvents(
+	events []doupcore.Event,
+	id doupcore.TaskID,
+) (started []doupcore.TaskStarted, progress []doupcore.TaskProgress, finished []doupcore.TaskFinished) {
+	for _, e := range events {
+		switch e := e.(type) {
+		case doupcore.TaskStarted:
+			if e.ID == id {
+				started = append(started, e)
+			}
+		case doupcore.TaskProgress:
+			if e.ID == id {
+				progress = append(progress, e)
+			}
+		case doupcore.TaskFinished:
+			if e.ID == id {
+				finished = append(finished, e)
+			}
+		}
+	}
+	return started, progress, finished
+}
+
+// deps are n dependencies, each with a next version.
+func deps(w *world, n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		name := fmt.Sprintf("dep%02d", i)
+		out[i] = name + " 1.0.0"
+		w.versions[name] = &doupplugin.Versions{Next: "1.1.0"}
+	}
+	return out
+}
+
+// Scenarios: "Forty dependencies", "Concurrent lookups" & "Lookup task".
+func TestLookupIsReportedAsACountedTask(t *testing.T) {
+	tmp := scratch(t)
+	w := newWorld()
+	r := newRemote(t, repoOptions{}, deps(w, 40)...)
+	events := &recorder{}
+
+	report := update(t, options(w, bot(r), tmp, events))
+	requireSuccess(t, report)
+
+	all := events.all()
+	started, progress, finished := taskEvents(all, "lookup:0")
+	require.Len(t, started, 1)
+	assert.Equal(t, doupcore.TaskLookup, started[0].Kind)
+	assert.Equal(t, doupcore.UnitCount, started[0].Unit)
+	assert.Equal(t, int64(40), started[0].Total)
+	require.NotNil(t, started[0].Repo)
+	assert.Equal(t, report.Repos[0].Repo, *started[0].Repo)
+	require.NotEmpty(t, progress)
+	last := int64(0)
+	for _, p := range progress {
+		assert.GreaterOrEqual(t, p.Done, last, "the count never goes down")
+		assert.Equal(t, report.Repos[0].Repo, *p.Repo)
+		last = p.Done
+	}
+	assert.Equal(
+		t,
+		doupcore.TaskProgress{ID: "lookup:0", Repo: started[0].Repo, Done: 40, Total: 40},
+		progress[len(progress)-1],
+	)
+	require.Len(t, finished, 1)
+	assert.NoError(t, finished[0].Err)
+	assert.Equal(t, report.Repos[0].Repo, *finished[0].Repo)
+
+	positions := map[string]int{}
+	for i, e := range all {
+		switch e.(type) {
+		case doupcore.TaskStarted:
+			positions["started"] = i
+		case doupcore.UpdateAvailable:
+			if _, ok := positions["first"]; !ok {
+				positions["first"] = i
+			}
+		}
+	}
+	assert.Less(t, positions["started"], positions["first"], "the total is known before any lookup returns")
+}
+
+// Scenario: "No dependencies".
+func TestNoLookupTaskWithoutDependencies(t *testing.T) {
+	tmp := scratch(t)
+	r := newRemote(t, repoOptions{})
+	events := &recorder{}
+
+	requireSuccess(t, update(t, options(newWorld(), bot(r), tmp, events)))
+
+	for _, name := range typeNames(events.all()) {
+		assert.NotContains(t, name, "Task")
+	}
+}
+
+// Scenario: "A lookup fails".
+func TestAFailedLookupStillCounts(t *testing.T) {
+	tmp := scratch(t)
+	w := newWorld()
+	r := newRemote(t, repoOptions{}, "a 1.0.0", "b 1.0.0")
+	w.versions["a"] = &doupplugin.Versions{Next: "1.1.0"}
+	w.lookupErr["b"] = errors.New("registry down")
+	events := &recorder{}
+
+	update(t, options(w, bot(r), tmp, events))
+
+	_, progress, finished := taskEvents(events.all(), "lookup:0")
+	require.NotEmpty(t, progress)
+	assert.Equal(t, int64(2), progress[len(progress)-1].Done)
+	require.Len(t, finished, 1)
+	assert.NoError(t, finished[0].Err)
+}
+
+// Scenario: "Lookup cancelled".
+func TestACancelledLookupStageEndsItsTaskAsCancelled(t *testing.T) {
+	tmp := scratch(t)
+	w := newWorld()
+	r := newRemote(t, repoOptions{}, "a 1.0.0", "b 1.0.0", "c 1.0.0")
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	// The first lookup to return cancels the stage as it frees its slot, so the other two may be started by it.
+	var once sync.Once
+	w.beforeLookup = func(context.Context, string) error {
+		once.Do(cancel)
+		return nil
+	}
+	config := bot(r)
+	config.Concurrency.PluginCalls = 1
+	events := &recorder{}
+
+	report := doupcore.Update(ctx, options(w, config, tmp, events))
+
+	all := events.all()
+	_, progress, finished := taskEvents(all, "lookup:0")
+	require.Len(t, finished, 1)
+	assert.ErrorIs(t, finished[0].Err, context.Canceled)
+	for _, p := range progress {
+		assert.Equal(t, int64(1), p.Done, "work cancelled before it starts isn't counted")
+	}
+	assert.ErrorIs(t, repoErr(t, report.Repos[0]), context.Canceled)
+	finishedAt, repoEnd := -1, -1
+	for i, e := range all {
+		switch e.(type) {
+		case doupcore.TaskFinished:
+			finishedAt = i
+		case doupcore.RepoFinished:
+			repoEnd = i
+		}
+	}
+	assert.Less(t, finishedAt, repoEnd)
+}
+
+// Scenario: "Denied plugin image".
+func TestADeniedPluginImageIsReportedSafely(t *testing.T) {
+	for _, observed := range []bool{true, false} {
+		t.Run(fmt.Sprintf("observed=%t", observed), func(t *testing.T) {
+			tmp := scratch(t)
+			w := newWorld()
+			w.loadErr["cargo"] = &doupsandbox.ImagePullError{
+				Image: "ghcr.io/acme/ecosystem:1",
+				Err:   fmt.Errorf("unauthorized: password=hunter2: %w", cerrdefs.ErrPermissionDenied),
+			}
+			r := newRemote(t, repoOptions{}, "serde 1.2.3")
+			var events *recorder
+			if observed {
+				events = &recorder{}
+			}
+
+			report := update(t, options(w, bot(r), tmp, events))
+
+			err := repoErr(t, report.Repos[0])
+			assert.Equal(t, doupcore.StagePlugins, err.Stage)
+			assert.Equal(t, "cargo", err.Plugin)
+			assert.ErrorContains(t, err, "ghcr.io/acme/ecosystem:1")
+			assert.ErrorContains(t, err, "access denied")
+			assert.NotContains(t, err.Error(), "hunter2")
+			var pullErr *doupsandbox.ImagePullError
+			assert.False(t, errors.As(err, &pullErr), "no raw pull error is left in the chain")
+			assert.NotContains(t, fmt.Sprintf("%#v", err.Err), "hunter2")
+		})
+	}
 }

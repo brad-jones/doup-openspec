@@ -196,7 +196,7 @@ func (p *repo) applyIn(ctx context.Context, worktree *doupgit.Worktree, u *Plann
 	return p.r.apply.with(ctx, func() error {
 		container, err := e.plugin.Start(ctx, worktree.Path(), false)
 		if err != nil {
-			return err
+			return p.r.safe.pullError(err)
 		}
 		defer func() {
 			p.warnOn(ctx, container.Close(context.WithoutCancel(ctx)), "failed to close a container", e.name)

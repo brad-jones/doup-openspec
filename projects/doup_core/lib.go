@@ -211,10 +211,28 @@ type (
 	UpdateAvailable  = src.UpdateAvailable
 	BranchInspecting = src.BranchInspecting
 	BranchInspected  = src.BranchInspected
-	ActionPlanned    = src.ActionPlanned
-	ActionFinished   = src.ActionFinished
-	RepoFinished     = src.RepoFinished
-	RunFinished      = src.RunFinished
+	// TaskStarted, TaskProgress & TaskFinished report slow work, see ADR-0042.
+	TaskStarted    = src.TaskStarted
+	TaskProgress   = src.TaskProgress
+	TaskFinished   = src.TaskFinished
+	TaskID         = src.TaskID
+	TaskKind       = src.TaskKind
+	TaskUnit       = src.TaskUnit
+	ActionPlanned  = src.ActionPlanned
+	ActionFinished = src.ActionFinished
+	RepoFinished   = src.RepoFinished
+	RunFinished    = src.RunFinished
+)
+
+// The kinds & units of tasks.
+const (
+	TaskPull     = src.TaskPull
+	TaskPullPart = src.TaskPullPart
+	TaskLookup   = src.TaskLookup
+
+	UnitNone  = src.UnitNone
+	UnitBytes = src.UnitBytes
+	UnitCount = src.UnitCount
 )
 
 // Plugins, as the pipeline uses them. Options.Plugins swaps the default, doup_host backed loader for another.

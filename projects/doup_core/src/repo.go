@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
@@ -236,11 +237,11 @@ func (p *repo) loadPlugins(ctx context.Context) error {
 	g.Go(func() error {
 		platform, err := p.r.loader.LoadPlatform(gctx, &cfg.Platform, p.config.lock)
 		if err != nil {
-			return &RepoError{Stage: StagePlugins, Plugin: cfg.Platform.Name(), Err: err}
+			return &RepoError{Stage: StagePlugins, Plugin: cfg.Platform.Name(), Err: p.r.safe.pullError(err)}
 		}
 		p.platform = platform
 		if p.pc, err = platform.Start(gctx); err != nil {
-			return &RepoError{Stage: StagePlugins, Plugin: cfg.Platform.Name(), Err: err}
+			return &RepoError{Stage: StagePlugins, Plugin: cfg.Platform.Name(), Err: p.r.safe.pullError(err)}
 		}
 		return nil
 	})
@@ -249,12 +250,12 @@ func (p *repo) loadPlugins(ctx context.Context) error {
 		g.Go(func() error {
 			loaded, err := p.r.loader.LoadEcosystem(gctx, plugin, p.config.lock)
 			if err != nil {
-				return &RepoError{Stage: StagePlugins, Plugin: plugin.Name(), Err: err}
+				return &RepoError{Stage: StagePlugins, Plugin: plugin.Name(), Err: p.r.safe.pullError(err)}
 			}
 			e := &ecosystem{name: plugin.Name(), plugin: loaded}
 			p.ecosystems[i] = e
 			if e.container, err = loaded.Start(gctx, p.clone.Path(), true); err != nil {
-				return &RepoError{Stage: StagePlugins, Plugin: plugin.Name(), Err: err}
+				return &RepoError{Stage: StagePlugins, Plugin: plugin.Name(), Err: p.r.safe.pullError(err)}
 			}
 			return nil
 		})
@@ -307,21 +308,42 @@ func (p *repo) discover(ctx context.Context) error {
 // dependency error, & protects the dependency's branches.
 func (p *repo) lookup(ctx context.Context) error {
 	errs := make([]error, len(p.dependencies))
+	id, repoID := TaskID("lookup:"+strconv.Itoa(p.job.id.Index)), p.job.id
+	counted := len(p.dependencies) > 0
+	if counted {
+		p.r.tasks.start(TaskStarted{
+			ID: id, Repo: &repoID, Kind: TaskLookup, Label: "lookup", Unit: UnitCount, Total: int64(len(p.dependencies)),
+		})
+	}
+	// done counts the lookups that returned, & is reported under the same lock so the count never goes back.
+	var mu sync.Mutex
+	done := 0
 	var wg sync.WaitGroup
 	for i := range p.dependencies {
 		d := &p.dependencies[i]
 		e := p.ecosystem(d.Plugin)
 		wg.Go(func() {
 			errs[i] = p.pluginCalls.with(ctx, func() (err error) {
+				// A free slot & a cancellation can arrive together: work cancelled before it starts isn't counted.
+				if err := ctx.Err(); err != nil {
+					return err
+				}
 				d.Versions, err = e.container.LookupVersions(ctx, d.Dependency)
+				mu.Lock()
+				defer mu.Unlock()
 				if err == nil {
 					p.reportUpdate(ctx, d)
 				}
+				done++
+				p.r.tasks.progress(TaskProgress{ID: id, Repo: &repoID, Done: int64(done), Total: int64(len(errs))})
 				return err
 			})
 		})
 	}
 	wg.Wait()
+	if counted {
+		p.r.tasks.finish(TaskFinished{ID: id, Repo: &repoID, Err: ctx.Err()})
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}

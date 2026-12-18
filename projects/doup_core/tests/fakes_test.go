@@ -30,6 +30,10 @@ type world struct {
 	versions map[string]*doupplugin.Versions
 	// lookupErr fails the lookup of a dependency, by name.
 	lookupErr map[string]error
+	// beforeLookup runs as a dependency's versions are looked up, & may block or fail it.
+	beforeLookup func(ctx context.Context, dep string) error
+	// loadErr fails loading a plugin, by plugin name.
+	loadErr map[string]error
 	// discoverErr fails an ecosystem's discovery, by plugin name.
 	discoverErr map[string]error
 	// notes are each dependency's release notes, by name.
@@ -89,8 +93,13 @@ type fakePR struct {
 
 func newWorld() *world {
 	return &world{
-		versions: map[string]*doupplugin.Versions{}, lookupErr: map[string]error{}, discoverErr: map[string]error{},
-		notes: map[string][]doupplugin.ReleaseNote{}, prs: map[string][]*fakePR{}, notesFetched: map[string]int{},
+		versions:     map[string]*doupplugin.Versions{},
+		lookupErr:    map[string]error{},
+		loadErr:      map[string]error{},
+		discoverErr:  map[string]error{},
+		notes:        map[string][]doupplugin.ReleaseNote{},
+		prs:          map[string][]*fakePR{},
+		notesFetched: map[string]int{},
 	}
 }
 
@@ -107,6 +116,9 @@ func (l *fakeLoader) LoadPlatform(_ context.Context, plugin *doupconfig.DoupRepo
 	}
 	l.w.mu.Lock()
 	defer l.w.mu.Unlock()
+	if err := l.w.loadErr[plugin.Name()]; err != nil {
+		return nil, err
+	}
 	l.w.platformLoads = append(l.w.platformLoads, loaded{plugin.Name(), maps.Clone(plugin.With)})
 	remote, _ := plugin.With["remote"].(string)
 	return &fakePlatform{w: l.w, remote: remote, digest: spec.Digest}, nil
@@ -120,6 +132,9 @@ func (l *fakeLoader) LoadEcosystem(_ context.Context, plugin *doupconfig.DoupRep
 	}
 	l.w.mu.Lock()
 	defer l.w.mu.Unlock()
+	if err := l.w.loadErr[plugin.Name()]; err != nil {
+		return nil, err
+	}
 	l.w.ecosystemLoads = append(l.w.ecosystemLoads, loaded{plugin.Name(), maps.Clone(plugin.With)})
 	return &fakeEcosystem{w: l.w, name: plugin.Name(), digest: spec.Digest}, nil
 }
@@ -181,8 +196,16 @@ func (c *fakeEcoContainer) DiscoverDeps(context.Context) ([]doupplugin.Dependenc
 	return deps, scanner.Err()
 }
 
-func (c *fakeEcoContainer) LookupVersions(_ context.Context, dep doupplugin.Dependency,
+func (c *fakeEcoContainer) LookupVersions(ctx context.Context, dep doupplugin.Dependency,
 ) (*doupplugin.Versions, error) {
+	c.w.mu.Lock()
+	hook := c.w.beforeLookup
+	c.w.mu.Unlock()
+	if hook != nil {
+		if err := hook(ctx, dep.Name); err != nil {
+			return nil, err
+		}
+	}
 	c.w.mu.Lock()
 	defer c.w.mu.Unlock()
 	if err := c.w.lookupErr[dep.Name]; err != nil {

@@ -30,6 +30,8 @@ require (
 	github.com/brad-jones/doup-openspec/projects/doup_git v0.0.0-00010101000000-000000000000
 	github.com/brad-jones/doup-openspec/projects/doup_host v0.0.0-00010101000000-000000000000
 	github.com/brad-jones/doup-openspec/projects/doup_plugin v0.0.0-00010101000000-000000000000
+	github.com/brad-jones/doup-openspec/projects/doup_sandbox v0.0.0-00010101000000-000000000000
+	github.com/containerd/errdefs v1.0.0
 	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
@@ -47,9 +49,7 @@ require (
 	github.com/brad-jones/doup-openspec/projects/doup_openrpc v0.0.0-00010101000000-000000000000 // indirect
 	github.com/brad-jones/doup-openspec/projects/doup_proxy v0.0.0-00010101000000-000000000000 // indirect
 	github.com/brad-jones/doup-openspec/projects/doup_registry v0.0.0-00010101000000-000000000000 // indirect
-	github.com/brad-jones/doup-openspec/projects/doup_sandbox v0.0.0-00010101000000-000000000000 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/containerd/errdefs v1.0.0 // indirect
 	github.com/containerd/errdefs/pkg v0.3.0 // indirect
 	github.com/distribution/reference v0.6.0 // indirect
 	github.com/docker/cli v29.7.2+incompatible // indirect

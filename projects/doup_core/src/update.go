@@ -50,7 +50,12 @@ type run struct {
 	limits doupconfig.Concurrency
 	logger *slog.Logger
 	events *observer
-	loader PluginLoader
+	// tasks reports slow work through events, & safe holds what keeps it free of secrets.
+	tasks *tasks
+	safe  *safeText
+	// openRuntime opens the container runtime when Options.Runtime isn't given.
+	openRuntime runtimeOpener
+	loader      PluginLoader
 	// apply bounds how many updates are applied at once across every repo.
 	apply semaphore
 }
@@ -68,11 +73,16 @@ func newRun(opts Options) *run {
 	limits.PluginCalls = cmpOr(limits.PluginCalls, defaults.PluginCalls)
 	limits.ApplyUpdates = cmpOr(limits.ApplyUpdates, defaults.ApplyUpdates)
 	limits.GitOperations = cmpOr(limits.GitOperations, defaults.GitOperations)
+	events, safe := newObserver(opts.Observer), newSafeText(bot)
 	return &run{
-		opts: opts, bot: bot, limits: limits, logger: discardLogger(opts.Logger), events: newObserver(opts.Observer),
+		opts: opts, bot: bot, limits: limits, logger: discardLogger(opts.Logger), events: events,
+		tasks: newTasks(events, safe), safe: safe, openRuntime: doupsandbox.OpenDocker,
 		apply: newSemaphore(limits.ApplyUpdates),
 	}
 }
+
+// runtimeOpener opens a container runtime, doupsandbox.OpenDocker in a run.
+type runtimeOpener func(ctx context.Context, options doupsandbox.DockerOptions) (*doupsandbox.Runtime, error)
 
 // cmpOr is v, or fallback when v isn't positive.
 func cmpOr(v, fallback int) int {
@@ -133,12 +143,14 @@ func (r *run) update(ctx context.Context, jobs []repoJob) *UpdateReport {
 		closeLoader(context.WithoutCancel(ctx))
 	}
 
+	r.tasks.close()
 	r.events.emit(RunFinished{Report: report})
 	return report
 }
 
 // openLoader is Options.Plugins, or else one plugin host for the whole run, on the given runtime or the Docker
-// daemon's. Call the returned func once every repo is done.
+// daemon's. Only a runtime opened here reports its pulls as tasks, as the caller configures the one it gives. Call the
+// returned func once every repo is done.
 func (r *run) openLoader(ctx context.Context) (PluginLoader, func(context.Context), error) {
 	if r.opts.Plugins != nil {
 		return r.opts.Plugins, func(context.Context) {}, nil
@@ -149,7 +161,7 @@ func (r *run) openLoader(ctx context.Context) (PluginLoader, func(context.Contex
 	}
 	rt, owned := r.opts.Runtime, false
 	if rt == nil {
-		rt, err = doupsandbox.OpenDocker(ctx, doupsandbox.DockerOptions{Logger: r.logger})
+		rt, err = r.openRuntime(ctx, doupsandbox.DockerOptions{Logger: r.logger, PullProgress: r.tasks.pullEvent})
 		if err != nil {
 			return nil, nil, err
 		}
