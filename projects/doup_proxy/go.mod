@@ -9,7 +9,7 @@ require (
 	github.com/brad-jones/doup-openspec/projects/doup_netrule v0.0.0
 	github.com/elazarl/goproxy v1.9.5
 	github.com/hashicorp/golang-lru/v2 v2.0.7
-	github.com/klauspost/compress v1.20.5
+	github.com/klauspost/compress v1.21.0
 	github.com/pquerna/cachecontrol v0.2.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/crypto v0.61.0
