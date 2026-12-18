@@ -74,10 +74,16 @@ main() {
   fi
 
   install_dir="${DOUP_INSTALL_DIR:-${HOME:?HOME is not set}/.local/bin}"
+  # Absolute, so the PATH advice still works from another directory.
+  case "$install_dir" in
+    /*) ;;
+    *) install_dir="$PWD/$install_dir" ;;
+  esac
   archive="doup-$os-$arch.tar.gz"
 
   tmp="$(mktemp -d)"
-  trap 'rm -rf "$tmp"' EXIT INT TERM
+  staged="$install_dir/.doup.new.$$"
+  trap 'rm -rf "$tmp" "$staged"' EXIT INT TERM
 
   say "Downloading doup for $os/$arch"
   download "$url/checksums.txt" "$tmp/checksums.txt" ||
@@ -102,12 +108,9 @@ main() {
   # Unpack, then rename into place, so a failure never leaves a partial doup.
   tar -xzf "$tmp/$archive" -C "$tmp" doup || fail "unpacking $archive failed"
   mkdir -p "$install_dir" || fail "creating $install_dir failed"
-  cp "$tmp/doup" "$install_dir/.doup.new.$$" || fail "copying doup into $install_dir failed"
-  chmod 755 "$install_dir/.doup.new.$$"
-  mv -f "$install_dir/.doup.new.$$" "$install_dir/doup" || {
-    rm -f "$install_dir/.doup.new.$$"
-    fail "installing doup into $install_dir failed"
-  }
+  cp "$tmp/doup" "$staged" || fail "copying doup into $install_dir failed"
+  chmod 755 "$staged" || fail "making doup executable failed"
+  mv -f "$staged" "$install_dir/doup" || fail "installing doup into $install_dir failed"
 
   version="$("$install_dir/doup" --version 2>/dev/null || true)"
 
