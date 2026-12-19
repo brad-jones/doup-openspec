@@ -157,6 +157,11 @@ func isTransient(err error, stderr string) bool {
 		return false
 	}
 	lower := strings.ToLower(stderr)
+	for _, permanent := range []string{"connection refused", "could not resolve host"} {
+		if strings.Contains(lower, permanent) {
+			return false
+		}
+	}
 	for _, needle := range []string{
 		"timeout", "timed out", "connection reset", "early eof", "the remote end hung up",
 		"ssl_read", "ssl_connect", "gnutls_handshake", "returned error: 5", "http/2 stream", "failed to connect",

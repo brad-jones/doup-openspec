@@ -101,6 +101,11 @@ func TestIsTransient(t *testing.T) {
 		t,
 		transient("ssh: connect to host x port 22: Connection timed out\nfatal: Could not read from remote repository.\n"),
 	)
+	assert.True(
+		t,
+		transient("error: RPC failed; HTTP/2 stream 1 was not closed cleanly\nfatal: expected flush after ref listing\n"),
+	)
+	assert.False(t, transient("fatal: unable to access 'x': Failed to connect to 127.0.0.1 port 1: Connection refused\n"))
 	assert.False(t, transient("fatal: unable to access 'x': Could not resolve host: x\n"))
 	assert.False(t, transient("fatal: Authentication failed for 'x'\n"))
 }

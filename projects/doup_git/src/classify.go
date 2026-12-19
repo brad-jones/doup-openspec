@@ -42,6 +42,7 @@ func classifyFailure(url, stderr string) error {
 		"network is unreachable",
 		"unable to access",
 		"early eof",
+		"http/2 stream",
 		"the remote end hung up",
 		"could not read from remote repository",
 	):
