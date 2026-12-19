@@ -9,15 +9,13 @@ import { actionBanner, actionBundle, actionManifest, actionSource, images, image
 const image = (name: string) => images.find((_) => _.name === name)!;
 
 describe("imageTags", () => {
-  test("plugins are also tagged latest", () => {
-    expect(imageTags(image("ecosystem-go"), "0.2.0")).toEqual([
-      "ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.2.0",
-      "ghcr.io/brad-jones/doup-openspec/ecosystem-go:latest",
-    ]);
-  });
-
-  test("the proxy isn't, as each doup runs the proxy of its own version", () => {
-    expect(imageTags(image("proxy"), "0.2.0")).toEqual(["ghcr.io/brad-jones/doup-openspec/proxy:0.2.0"]);
+  test("every image is also tagged latest", () => {
+    for (const name of ["proxy", "platform-github", "ecosystem-go"]) {
+      expect(imageTags(image(name), "0.2.0")).toEqual([
+        `ghcr.io/brad-jones/doup-openspec/${name}:0.2.0`,
+        `ghcr.io/brad-jones/doup-openspec/${name}:latest`,
+      ]);
+    }
   });
 });
 
