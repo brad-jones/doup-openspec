@@ -33,6 +33,12 @@ work lives in one, run `openspec store list --json` to discover registered store
 command that accepts it, and keep it for the rest of the workflow. Every unscoped command below is shorthand for that.
 Without a store, commands act on the nearest local `openspec/` root.
 
+The factory commits and pushes the checkout it runs in, so the planning root must be inside that checkout. Read the root
+path from the `root` object of the `openspec list --json` project check below, and **stop before writing anything** if
+it points outside the checkout you will push. A change in a separate store would be proposed, synced and archived there
+but never reach this PR. The fresh reviewer and verifier sub agents resolve the root their own way, so this also
+guarantees they look at the same one.
+
 **Project check:** Before anything is written, run `openspec list --json` and read the JSON even if the command exits
 non-zero. If `root` is an object, continue. If `"root": null`, stop and tell the user: never run `openspec init` and
 never hand-create `openspec/` files. Note the active changes it lists, as step 7 relies on them.
