@@ -72,15 +72,18 @@ images.
 - `host.go` gains `roleNotes`, whose document `loadMethods` loads, & `container.go` serves it like a platform: no
   workspace, a notes peer whose imports are `host.version` & `host.log`.
 - `Ecosystem.Notes(ctx, name) (*NotesContainer, error)`: the first call reads the ecosystem image's labels once (via
-  `Runtime.ImageLabels` on `spec.Image`) & keeps them. Each name is loaded & started once, guarded per name so
-  concurrent callers share one load (& a failed load is returned to all of them, & retried by the next call). The notes
-  plugin's `PluginSpec` is `{Name: "<ecosystem>/<name>", Image, Digest, With: eco.With, Network: eco.Network}`, loaded
-  with `h.load(ctx, spec, roleNotes)` so it gets its own sandbox & session, then started without a workspace.
-  `Ecosystem.Close` closes its notes plugins first.
+  `Runtime.ImageLabels` on `spec.Image`) & keeps them; a failed read isn't kept, so the next call retries it. Each name
+  is loaded & started once, guarded per name so concurrent callers share one load (& a failed load is returned to all of
+  them, & retried by the next call). The notes plugin's `PluginSpec` is `{Name: "<ecosystem>/<name>", Image, Digest,
+  With: eco.With, Network: eco.Network}`, loaded with `h.load(ctx, spec, roleNotes)` so it gets its own sandbox &
+  session, then started without a workspace. `Ecosystem.Close` closes its notes plugins first, & a `Notes` call once
+  `Close` has started fails with `ErrClosed` & leaves nothing loaded.
 - A label value is valid when it is a local image ID (`doupsandbox.IsLocalImageID`) or parses with doup_config's
   `ParsePluginRef` in a new `RoleNotes` as an image with a digest; the image run is `<repository>@<digest>`. The new
   role makes a short name expand to `ghcr.io/brad-jones/doup-openspec/notes-<name>`, & `PluginRef.Name` strip `notes-`
-  like the other roles. Ranges & tags without a digest are rejected rather than locked (ADR-0048). Errors are
+  like the other roles. Ranges & tags without a digest are rejected rather than locked (ADR-0048). A local image ID runs
+  as is, never pulled, even without the unlocked local images opt-in: that opt-in is about running a mutable tag
+  unlocked, & an ID is a content digest the locked ecosystem image itself pins. Errors are
   `*UnknownNotesPluginError{Ecosystem, Name}` & `*InvalidNotesPluginError{Ecosystem, Label, Value, Reason}`.
 - `EcosystemContainer.ResolveSources(ctx, dep, versions)` & `NotesContainer.FetchReleaseNotes(ctx, source, versions)`
   are plain calls, checked against the documents as every call is. `ResolveSources` maps "method not found" to

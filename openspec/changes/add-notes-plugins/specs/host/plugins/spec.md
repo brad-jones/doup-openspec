@@ -15,6 +15,12 @@ naming the ecosystem & the name. A value that isn't an image pinned by digest, n
 - **WHEN** its notes plugin `github` is asked for
 - **THEN** its containers run `ghcr.io/acme/notes-github@sha256:<64 hex>`
 
+#### Scenario: Declared by local image ID
+
+- **GIVEN** an ecosystem whose image is labelled `dev.doup.notes.github=sha256:<64 hex>`, an image the runtime has
+- **WHEN** its notes plugin `github` is asked for, without the unlocked local images opt-in
+- **THEN** its containers run that exact image, & nothing is pulled
+
 #### Scenario: Not declared
 
 - **GIVEN** an ecosystem `go` whose image declares no `gitlab` notes plugin

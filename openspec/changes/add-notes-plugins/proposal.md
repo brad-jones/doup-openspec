@@ -76,5 +76,6 @@ Made without a human in the loop (openspec-factory), for review:
 - `projects/doup_host`: a notes role, `Ecosystem.Notes`, `NotesContainer`, `ResolveSources`, label parsing, its e2e
   fixture & tests.
 - `projects/doup_core`: release notes fill-in & merge, the body for versions without notes, fakes & tests.
-- `projects/doup_ecosystem_go`: renamed SDK types only; its behavior doesn't change.
+- `projects/doup_ecosystem_go`: renamed SDK types, note bodies as pointers & a `resolveSources` answering "unsupported";
+  the notes it returns don't change.
 - `docs/decisions/`: two new ADRs & the index.

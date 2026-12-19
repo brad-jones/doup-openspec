@@ -16,8 +16,11 @@
 - [ ] 1.4 Re-export the notes bindings from `lib.go` & rename the types both the ecosystem & notes documents declare
       (`EcosystemReleaseNote`, `NotesReleaseNote`, `EcosystemFetchReleaseNotesParams`, `NotesFetchReleaseNotesParams`)
       per ADR-0024's rule. Add `ServeNotes` & `NotesLogHandler` to `src/` & `lib.go`. Update every user of the renamed
-      types (`doup_host`, `doup_core`, `doup_ecosystem_go`, tests & the README example) so that `pixi run -- go build
-      ./...` & `go vet` pass in every module of `go.work`, with the Go ecosystem still returning a body for every note.
+      types (`doup_host`, `doup_core`, `doup_ecosystem_go`, tests & the README example), & give every implementation of
+      the ecosystem exports a `ResolveSources` answering `doupplugin.ErrUnsupported` (`doup_ecosystem_go/cmd/main.go`,
+      `doup_host/tests/e2e/fixture/main.go`, `doup_plugin/src/sdk_test.go`, `doup_plugin/tests/example_test.go` &
+      `roundtrip_test.go`, & the README example), so that `pixi run -- go build ./...` & `go vet` pass in every module
+      of `go.work`, with the Go ecosystem still returning a body for every note.
 - [ ] 1.5 Extend `doup_plugin/tests` (D7): the three documents declare the same plugin errors, `host.version` &
       `host.log`, & pass params by name; the notes document imports no `host.run`; the new examples match their schemas
       & round trip between generated peers & components; freshness covers `gen/notes`; `src/sdk_test.go` covers
@@ -47,9 +50,10 @@
 - [ ] 3.3 Extend the e2e fixture (`tests/e2e/fixture/main.go` & `helpers_test.go`) with a `notes` role & a labelled
       ecosystem image (`--label dev.doup.notes.fixture=<the notes image's local ID>`), & e2e tests for: a filled-in
       call, the notes container having the ecosystem's env vars & network & no workspace, its name, one container for
-      concurrent requests, an unknown name, & closing the ecosystem removing it. Document notes plugins in the module's
-      README. Verify `pixi run -- go test -count=1 ./projects/doup_host/tests/e2e/...` (needs Docker & the proxy image,
-      `pixi run -- task build:doup_proxy:image`).
+      concurrent requests, an unknown name, a labelled ecosystem started & closed without asking for a notes plugin
+      creating no extra sandbox or container, & closing the ecosystem removing it. Document notes plugins in the
+      module's README. Verify `pixi run -- go test -count=1 ./projects/doup_host/tests/e2e/...` (needs Docker & the
+      proxy image, `pixi run -- task build:doup_proxy:image`).
 
 ## 4. Filling in notes (`doup_core`)
 
