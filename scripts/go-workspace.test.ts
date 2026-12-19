@@ -29,9 +29,9 @@ describe("testArgs", () => {
     expect(testArgs(["./projects/doup_git/..."], "unit", "darwin")).not.toContain("-race");
   });
 
-  test("only e2e tests are never cached", () => {
+  test("e2e tests are never cached & their packages run one at a time", () => {
     expect(testArgs(["./projects/doup_git/tests/e2e/..."], "e2e", "linux")).toEqual(
-      ["-f", "testname", "--", "-count=1", "-race", "./projects/doup_git/tests/e2e/..."],
+      ["-f", "testname", "--", "-count=1", "-p", "1", "-race", "./projects/doup_git/tests/e2e/..."],
     );
     expect(testArgs(["./projects/doup_git/..."], "unit", "linux")).not.toContain("-count=1");
     expect(testArgs(["./projects/doup_git/tests/..."], "integration", "linux")).not.toContain("-count=1");

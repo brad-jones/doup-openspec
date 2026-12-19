@@ -63,6 +63,10 @@ export function taggedModules(dirs: string[]): string[] {
 
 // A single run can cover many modules at once, the workspace lets go test take packages from several of them. Only
 // e2e tests are never cached, as they use things the cache can't see. Unit & integration tests are pure.
+//
+// e2e packages run one at a time (-p 1): they share one Docker daemon, & some of its operations are global, eg: the
+// sandbox's Prune removes every session without a live reaper, which kills the containers & networks of another
+// package's tests that run without one ("removal of container ... is already in progress").
 export function testArgs(
   packages: string[],
   kind: Kind,
@@ -73,7 +77,7 @@ export function testArgs(
     "-f",
     "testname",
     "--",
-    ...(kind === "e2e" ? ["-count=1"] : []),
+    ...(kind === "e2e" ? ["-count=1", "-p", "1"] : []),
     ...raceFlags(platform),
     ...(tags.length > 0 ? ["-tags", tags.join(",")] : []),
     ...packages,
