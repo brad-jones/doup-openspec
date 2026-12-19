@@ -620,7 +620,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:ab8f2667ea474863951eea02e64d4767383347d246388c8090d185df99cfdfcf
+  content_hash: sha256:8518e94ff0e026ea6524e5e1795e6c3ac93f8a575a7482bb53f3656ce28bb5d1
 - kind: project-relative
   target: claude
   value: .claude/skills/openspec-ff-change
@@ -1304,7 +1304,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:ab8f2667ea474863951eea02e64d4767383347d246388c8090d185df99cfdfcf
+  content_hash: sha256:8518e94ff0e026ea6524e5e1795e6c3ac93f8a575a7482bb53f3656ce28bb5d1
 - kind: project-relative
   target: copilot
   value: .agents/skills/openspec-ff-change
@@ -1939,14 +1939,14 @@ local_deployed_files:
 - .github/instructions/task.instructions.md
 local_deployed_file_hashes:
   .agents/skills/adr/SKILL.md: sha256:470b0349c42b41a37d1c89bbe1e7d3712f9da148211fd9c58b0e47d92b6b4fc1
-  .agents/skills/openspec-factory/SKILL.md: sha256:ab8f2667ea474863951eea02e64d4767383347d246388c8090d185df99cfdfcf
+  .agents/skills/openspec-factory/SKILL.md: sha256:8518e94ff0e026ea6524e5e1795e6c3ac93f8a575a7482bb53f3656ce28bb5d1
   .agents/skills/openspec-review-change/SKILL.md: sha256:ca7eef30602cc0ffea87632b6470b27901a74c74e41abd9b77b7708c0a555eeb
   .agents/skills/watch-pr/SKILL.md: sha256:b769ceff7e07ae6d495004813db76965cf04fdb605815f2d21138969dfe9ec07
   .claude/rules/cgo.md: sha256:24ea0a514a0c8d07e57f23ba9b4a1daf56f8162db6a4112e8c530dae9ac006ef
   .claude/rules/go-modules.md: sha256:6d8f53aff42f4864765b7f14bb0de431aff7bf0d4001234c087092f8df0593bb
   .claude/rules/go-tidy.md: sha256:63ce0edea394267f40f7864c2c7188b9f316f090ec04096807a02f54ee9ab2b0
   .claude/skills/adr/SKILL.md: sha256:470b0349c42b41a37d1c89bbe1e7d3712f9da148211fd9c58b0e47d92b6b4fc1
-  .claude/skills/openspec-factory/SKILL.md: sha256:ab8f2667ea474863951eea02e64d4767383347d246388c8090d185df99cfdfcf
+  .claude/skills/openspec-factory/SKILL.md: sha256:8518e94ff0e026ea6524e5e1795e6c3ac93f8a575a7482bb53f3656ce28bb5d1
   .claude/skills/openspec-review-change/SKILL.md: sha256:ca7eef30602cc0ffea87632b6470b27901a74c74e41abd9b77b7708c0a555eeb
   .claude/skills/watch-pr/SKILL.md: sha256:b769ceff7e07ae6d495004813db76965cf04fdb605815f2d21138969dfe9ec07
   .github/instructions/adr.instructions.md: sha256:408984f216bf87191163a3467a0f803f146ce5c9d72b491dac6878646c9854f3

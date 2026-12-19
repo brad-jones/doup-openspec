@@ -253,6 +253,12 @@ no topic, you MUST ask the user for one, since there is nothing to work from.
     must preserve the verified behavior and the design. If one would change either, do not push it: stop and report, so
     a human can reconcile the specs, the ADRs and the archived change first.
 
+    The PR body must carry a "Produced by openspec-factory" section: say it was produced unattended, link the change and
+    every ADR, list the autopilot decisions from steps 3 to 5 that a human most needs to confirm, and list the review
+    findings you declined with your reasons. Pass it to PR creation when `watch-pr` opens a new PR. When the branch
+    already had a PR, `watch-pr` skips creation, so add the section yourself with `gh pr edit --body`, replacing only a
+    previous factory section and preserving the rest of the body.
+
 **Output**
 
 When the workflow ends, for any reason, show:
