@@ -108,6 +108,10 @@ no topic, you MUST ask the user for one, since there is nothing to work from.
 
    - If a change with that name already exists, continue it only if it is obviously the same work (it is the one named
      in the prompt, or you created it earlier in this run). Otherwise pick a different, distinct name.
+   - If step 1 found the topic needs an ADR but no change in observable behavior, the change has no delta specs. Right
+     after the change is created and before any artifact is written, add `skip_specs: true` to its `.openspec.yaml`,
+     then confirm `openspec status --change "<name>" --json` reports the specs artifact as `skipped`. Do not write specs
+     for it, and do not skip specs on any other grounds.
    - Record assumptions where the artifacts' templates put them, not in a separate file, and keep rationale and rejected
      alternatives in `design.md`.
    - Honor the project's `context` and `rules` from `openspec instructions`: keep technology choices out of specs, link
