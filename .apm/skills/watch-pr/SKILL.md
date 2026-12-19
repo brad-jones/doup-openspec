@@ -118,7 +118,7 @@ or merged).
 Read the review body and its inline comments:
 
 ```bash
-gh api "repos/<owner>/<repo>/pulls/<n>/reviews/<review-id>/comments"
+gh api --paginate "repos/<owner>/<repo>/pulls/<n>/reviews/<review-id>/comments"
 ```
 
 - If the review body or comments match a "needs a human" stop condition, stop & report.
