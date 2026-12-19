@@ -32,6 +32,10 @@
     "CHANGELOG.md",
     "AGENTS.md",
     "CLAUDE.md",
+    ".agents/**",
+    ".claude/**",
+    ".github/instructions/**",
+    ".github/lsp.json",
     "projects/doup_plugins/**/gen/**",
     "projects/doup_plugins/**/wit/deps/**"
   ],
