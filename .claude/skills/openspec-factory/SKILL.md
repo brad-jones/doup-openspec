@@ -201,6 +201,12 @@ no topic, you MUST ask the user for one, since there is nothing to work from.
 
    For the same reason as in step 7, add nothing. Answer a request to choose a change with the change name alone.
 
+   Check the report before relying on it: it must name this change and be a finished verification (it reports on
+   completeness, correctness and coherence, not just a selection prompt or an error). A sub agent that failed, verified
+   a different change or returned no report has verified nothing, so start one new sub agent in its place with the same
+   bare prompt. This is a retry of the one round, not a second round. If that also fails, stop and report instead of
+   syncing and archiving.
+
    Then deal with the report yourself, in this session:
    - Fix every CRITICAL issue, and every WARNING and SUGGESTION you agree with. Where you disagree, record the reasoning
      in the artifacts (see step 7), do not silently drop it.
