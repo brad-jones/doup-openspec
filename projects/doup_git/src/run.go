@@ -137,7 +137,7 @@ func runNetwork(ctx context.Context, inv invocation, classify classifier) ([]byt
 			return stdout, err
 		}
 		slog.DebugContext(ctx, "retrying git after a transient failure",
-			slog.String("subcommand", subcommand(inv.args)), slog.Int("attempt", attempt), slog.Any("error", err))
+			slog.String("subcommand", subcommand(inv.args)), slog.Int("attempt", attempt))
 		select {
 		case <-ctx.Done():
 			return nil, fmt.Errorf("git %s: %w", subcommand(inv.args), ctx.Err())
