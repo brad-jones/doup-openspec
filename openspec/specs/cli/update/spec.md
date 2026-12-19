@@ -79,8 +79,8 @@ not locked.
 
 ### Requirement: Update uses doup's own version
 
-A run SHALL give the plugin host doup's own version, so plugins asking for the host's version get it, & the default
-proxy image is the one tagged with that version.
+A run SHALL give the plugin host doup's own version, so plugins asking for the host's version get it. The default proxy
+image is the one doup was released with, see `host/proxy`, or for a development build the one tagged with that version.
 
 #### Scenario: Development build
 

@@ -113,8 +113,11 @@ digest.
 The proxy starts when the first plugin that needs it is loaded, ie: one with network access while the proxy isn't
 disabled, & never otherwise. It runs as the runtime's gateway, reached by plugins as `doup-proxy:3128`:
 
-- **Image**: the bot config's `proxy.image`, else `ghcr.io/brad-jones/doup-openspec/proxy:<Options.Version>`. The
-  default version, `0.0.0-dev`, is the tag of the image `task build:doup_proxy:image` builds locally.
+- **Image**: the bot config's `proxy.image`, else `ghcr.io/brad-jones/doup-openspec/proxy@<ProxyDigest>` when
+  `ProxyDigest` is set, else `ghcr.io/brad-jones/doup-openspec/proxy:<Options.Version>`. A release build of doup sets
+  `ProxyDigest` at link time (`-X .../projects/doup_host/src.ProxyDigest=sha256:...`) to the digest of the proxy image
+  published with it. A development build leaves it empty, & its default version, `0.0.0-dev`, is the tag of the image
+  `task build:doup_proxy:image` builds locally.
 - **Container**: `--cache-dir /cache`, with `Options.CacheDir` (made `0700`) mounted there & run as its owner, on a
   read-only root. Its stderr lines are logged at debug, tagged `component=proxy`.
 - **Initialize**: with the bot config's cache limits, or no cache when it is off, & the bot-wide allow & deny rules. Its

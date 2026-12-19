@@ -179,6 +179,31 @@ publishing anything if they don't.
 - **WHEN** the release runs
 - **THEN** the release fails & nothing is published
 
+### Requirement: The proxy image is built before doup
+
+A build of a version SHALL build the proxy image, without publishing it, before it builds `doup`, & build `doup` with
+the image's digest, so a release's `doup` runs the proxy image the release publishes, by digest. A build with no version
+SHALL build `doup` with no digest, to run the proxy image built locally.
+
+A release SHALL build the proxy image again from the artifacts it publishes, & SHALL fail, before publishing anything,
+when its digest isn't the one the release's `doup` was built with.
+
+#### Scenario: Doup is built with the proxy image's digest
+
+- **WHEN** version `0.2.0` is built
+- **THEN** its `doup` was built with the digest of the proxy image of `0.2.0`, built before it
+
+#### Scenario: Development build
+
+- **WHEN** `doup` is built with no version
+- **THEN** it was built with no proxy image digest
+
+#### Scenario: Proxy image differs
+
+- **GIVEN** a `doup` built with a proxy image digest, & binaries that build a proxy image with another digest
+- **WHEN** the release pull request is merged
+- **THEN** the release fails & nothing is published
+
 ### Requirement: The release pull request carries the GitHub Action
 
 The release pull request SHALL commit the GitHub Action's build, so that merging it puts a runnable action in the commit

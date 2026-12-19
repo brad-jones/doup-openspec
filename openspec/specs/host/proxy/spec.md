@@ -26,19 +26,27 @@ does. It SHALL initialize it with the bot config's cache limits, or no cache whe
 
 ### Requirement: The proxy image
 
-The proxy SHALL run the bot config's `proxy.image` when set, otherwise the official proxy image of the running doup
-version, `ghcr.io/brad-jones/doup-openspec/proxy:<version>`.
+The proxy SHALL run the bot config's `proxy.image` when set. Otherwise it SHALL run the official proxy image the running
+doup was released with, pinned by its digest, `ghcr.io/brad-jones/doup-openspec/proxy@<digest>`. A doup built without a
+release's proxy image, ie: a development build, SHALL run the official proxy image tagged with its version,
+`ghcr.io/brad-jones/doup-openspec/proxy:<version>`.
 
-#### Scenario: Default image
+#### Scenario: Released image
 
-- **GIVEN** a host of version `1.2.3` & no `proxy.image`
+- **GIVEN** a doup released with a proxy image of digest `sha256:abc...` & no `proxy.image`
+- **WHEN** the proxy starts
+- **THEN** it runs `ghcr.io/brad-jones/doup-openspec/proxy@sha256:abc...`
+
+#### Scenario: Development image
+
+- **GIVEN** a host of version `1.2.3`, built with no proxy image digest, & no `proxy.image`
 - **WHEN** the proxy starts
 - **THEN** it runs `ghcr.io/brad-jones/doup-openspec/proxy:1.2.3`
 
 #### Scenario: Configured image
 
 - **WHEN** the proxy starts with `proxy.image: ghcr.io/acme/doup-proxy:9`
-- **THEN** it runs `ghcr.io/acme/doup-proxy:9`
+- **THEN** it runs `ghcr.io/acme/doup-proxy:9`, whether or not doup was released with a proxy image digest
 
 ### Requirement: The proxy cache outlives a run
 

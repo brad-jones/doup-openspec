@@ -104,6 +104,9 @@ checks, of the artifacts & of the action's bundle in the merged commit, & the im
 
 Supersedes [ADR-0033](0033-release-every-artifact-under-one-version-published-by-merging-a-release-pr.md).
 
+- [ADR-0046](0046-pin-the-proxy-image-by-digest-in-doup-and-build-it-reproducibly.md) builds the proxy image before
+  `doup` & checks it again when releasing, so "nothing is rebuilt" holds for the binaries & the action, & the images are
+  rebuilt reproducibly from them.
 - The Rust version's [`release-prepare.ts`](https://github.com/brad-jones/doup/blob/master/scripts/release-prepare.ts)
   copied the action's `action.yml` to the root & force-added its bundle to its release PR in the same way. It's prior
   art, not a compatibility target.

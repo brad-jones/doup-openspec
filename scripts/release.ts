@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import semver from "semver";
 import { z } from "zod";
+import { buildImage, imageArchs } from "./image-build";
 import { archiveName, binaries, type Platform } from "./package";
+import { proxyDigest } from "./proxy-digest";
 import { parseMarker, stripReleaseMetadata } from "./release-prepare";
 import {
   actionBanner,
@@ -17,10 +19,8 @@ import {
   digestOutput,
   type Image,
   images,
-  imageTags,
   registry as defaultRegistry,
   releaseAssetNames,
-  source,
 } from "./release-artifacts";
 
 const root = path.join(import.meta.dir, "..");
@@ -32,8 +32,6 @@ export type Action = (typeof actions)[number];
 // each image's projects/<project>/bin/, without the leading projects/.
 export const defaultArchives = path.join(root, "artifacts", "archives");
 export const defaultImages = path.join(root, "artifacts", "images");
-
-const imageArchs = ["amd64", "arm64"] as const;
 
 export type Options = {
   version: string;
@@ -124,12 +122,15 @@ export async function verifyArtifacts(o: Pick<Options, "version" | "archives" | 
   const host = hostPlatform();
   if (!host) throw new Error(`No doup archive is released for ${process.platform}/${process.arch}.`);
   const dir = await mkdtemp(path.join(tmpdir(), "doup-verify-"));
+  let doupBytes: Uint8Array;
   try {
     const doup = binaries.find((_) => _.name === "doup")!;
     await $`tar -xf ${path.join(o.archives, archiveName(doup.name, host))} -C ${dir}`;
-    const output = await $`${path.join(dir, host.os === "windows" ? "doup.exe" : "doup")} --version`.text();
+    const exe = path.join(dir, host.os === "windows" ? "doup.exe" : "doup");
+    const output = await $`${exe} --version`.text();
     if (!isVersionOutput(output, o.version)) throw new Error(`doup reports "${output.trim()}", not ${o.version}.`);
     console.log(`doup ${host.os}-${host.arch} reports ${o.version}`);
+    doupBytes = await Bun.file(exe).bytes();
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -144,6 +145,14 @@ export async function verifyArtifacts(o: Pick<Options, "version" | "archives" | 
       }
     }
   }
+
+  // doup runs the proxy image it was built with the digest of, so the image the release is about to publish must be
+  // that one. It's built again from the downloaded binaries, as it is when it's published.
+  const proxy = await proxyDigest(o.version, path.join(o.images, "doup_proxy", "bin"));
+  if (!containsVersion(doupBytes, proxy)) {
+    throw new Error(`doup wasn't built to run the proxy image ${proxy} that publishing ${o.version} gives.`);
+  }
+  console.log(`doup runs the proxy image ${proxy}`);
 }
 
 async function output(key: string, value: string): Promise<void> {
@@ -184,37 +193,19 @@ export async function smokeImages(o: Pick<Options, "images">): Promise<void> {
   }
 }
 
-// Builds & pushes every image for both platforms, from the downloaded binaries. The Dockerfiles only copy a binary in,
-// so no emulation is needed. Docker must be logged in to the registry already.
+// Builds & pushes every image for both platforms, from the downloaded binaries, see buildImage.
 export async function publishImages(o: Options): Promise<void> {
   requireCI();
   await smokeImages(o);
   for (const image of images) {
-    const meta = path.join(await mkdtemp(path.join(tmpdir(), "doup-image-")), "metadata.json");
-    const tags = imageTags(image, o.version, o.registry).flatMap((tag) => ["--tag", tag]);
-    const labels = [
-      `org.opencontainers.image.source=${source}`,
-      `org.opencontainers.image.url=${source}`,
-      "org.opencontainers.image.licenses=MIT",
-      `org.opencontainers.image.version=${o.version}`,
-      `org.opencontainers.image.description=${image.description}`,
-    ].flatMap((label) => ["--label", label]);
-    // No provenance from buildx, actions/attest is the one source of provenance, see design D8.
-    await $`docker buildx build ${[
-      "--platform",
-      imageArchs.map((arch) => `linux/${arch}`).join(","),
-      "--provenance=false",
-      "--file",
-      path.join(root, "projects", image.project, "Dockerfile"),
-      ...labels,
-      ...tags,
-      "--metadata-file",
-      meta,
-      "--push",
-      path.join(o.images, image.project, "bin"),
-    ]}`;
-    const digest = z.object({ "containerimage.digest": z.string() }).parse(await Bun.file(meta).json());
-    await output(digestOutput(image), digest["containerimage.digest"]);
+    const digest = await buildImage({
+      image,
+      version: o.version,
+      context: path.join(o.images, image.project, "bin"),
+      registry: o.registry,
+      push: true,
+    });
+    await output(digestOutput(image), digest);
   }
 }
 

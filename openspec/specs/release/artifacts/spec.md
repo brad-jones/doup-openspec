@@ -82,7 +82,8 @@ under one tag: `proxy`, `platform-github` & `ecosystem-go`.
 
 Each official image SHALL be tagged with the release version, without a `v` prefix, so version ranges can match it.
 Every official image, the proxy included, SHALL also be tagged `latest`, pointing at the newest release. The `latest`
-tag is for people & tooling that want the newest proxy; a doup by default runs the proxy tagged with its own version.
+tag is for people & tooling that want the newest proxy; a doup by default runs the proxy image it was released with, by
+digest, see the requirement below.
 
 #### Scenario: Image tags
 
@@ -96,11 +97,35 @@ tag is for people & tooling that want the newest proxy; a doup by default runs t
 - **WHEN** its plugins are locked
 - **THEN** `ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.2.0` is picked
 
+### Requirement: A release's doup runs its proxy image by digest
+
+Every released `doup` SHALL run, by default, the proxy image published in the same release, named by the image's digest
+& not by a tag. The digest SHALL be that of the multi-platform image the release publishes under the tags of its version
+& `latest`, so `ghcr.io/brad-jones/doup-openspec/proxy@<digest>` & `...:0.2.0` are the same image.
+
 #### Scenario: Proxy of a release
 
 - **GIVEN** the `doup` from release `0.2.0`
 - **WHEN** it runs the default proxy image
-- **THEN** `ghcr.io/brad-jones/doup-openspec/proxy:0.2.0` exists & is pulled
+- **THEN** it runs `ghcr.io/brad-jones/doup-openspec/proxy@<digest>`, where `<digest>` is the digest of
+  `ghcr.io/brad-jones/doup-openspec/proxy:0.2.0`
+
+#### Scenario: Provenance of the pinned image
+
+- **GIVEN** the `doup` from release `0.2.0`
+- **WHEN** the provenance of the proxy image it runs by default is verified against `brad-jones/doup-openspec`
+- **THEN** verification succeeds
+
+### Requirement: Images are reproducible
+
+Building an official image again from the same binaries SHALL give the same image, digest included, wherever & whenever
+it is built, so the digest of an image can be known before it is published.
+
+#### Scenario: Built again
+
+- **GIVEN** the binaries of an image, & a copy of them with other file times
+- **WHEN** the image is built from each
+- **THEN** both builds have the same digest
 
 ### Requirement: Images are public
 

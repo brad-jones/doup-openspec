@@ -676,7 +676,8 @@ changes its exit status.
 
 ```sh
 task build:doup_cli                 # bin/doup-<os>-<arch>, for linux, darwin & windows on amd64 & arm64
-VERSION=1.2.3 task build:doup_cli   # doup's version, also the tag of the proxy image it runs (default 0.0.0-dev)
+VERSION=1.2.3 task build:doup_cli   # doup's version (default 0.0.0-dev). A version also builds the proxy image to pin its
+                                    # digest in doup, which needs a buildx builder that builds several platforms
 task test:unit                      # cmd/: flags, levels, redaction, telemetry, progress & report, with a fake pipeline
 task test:e2e                       # tests/e2e/: builds doup & runs `doup lock`, `doup add` & `doup remove` against ghcr.io,
                                     # `doup cache` without a container runtime, `doup self-update` against GitHub &

@@ -132,6 +132,32 @@ tasks:
           -o projects/doup_proxy/bin/doup_proxy-{{.ITEM}}
           ./projects/doup_proxy/cmd
 
+  build:doup_proxy:digest:
+    desc: Build the proxy image of VERSION without pushing it, & write its digest to .task/proxy-digest, for the doup CLI to run.
+    summary: |
+      The release publishes the image again from the same binaries, byte for byte, & checks its digest is the one the
+      doup CLI was built with, see docs/decisions/0046-pin-the-proxy-image-by-digest-in-doup-and-build-it-reproducibly.md.
+      It needs a buildx builder that can build several platforms, as CI's has. A development build (no VERSION) has no
+      published image to pin, so it writes an empty digest, & its doup runs the proxy image built locally by
+      `task build:doup_proxy:image`.
+    deps: [init:bun, build:doup_proxy, version:stamp]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    sources:
+      - .task/version
+      - projects/doup_proxy/bin/doup_proxy-linux-*
+      - projects/doup_proxy/Dockerfile
+      - scripts/proxy-digest.ts
+      - scripts/image-build.ts
+      - scripts/release-artifacts.ts
+    generates:
+      - .task/proxy-digest
+    cmds:
+      - cmd: bun scripts/proxy-digest.ts {{.VERSION}} --out .task/proxy-digest
+        if: '[ "{{.VERSION}}" != "0.0.0-dev" ]'
+      - cmd: printf '' > .task/proxy-digest
+        if: '[ "{{.VERSION}}" = "0.0.0-dev" ]'
+
   build:doup_proxy:image:
     desc: Package the linux doup_proxy binary of the host's architecture into a local FROM scratch OCI image.
     deps: [build:doup_proxy]
@@ -235,12 +261,14 @@ tasks:
     desc: Cross compile the doup CLI for every supported platform, into projects/doup_cli/bin/doup-<os>-<arch>.
     summary: |
       The binary is named doup rather than doup_cli, see projects/doup_cli/README.md.
-      VERSION (default 0.0.0-dev) is doup's version, which is also the tag of the proxy image it runs.
-    deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy, version:stamp]
+      VERSION (default 0.0.0-dev) is doup's version. A versioned build also has the digest of the proxy image it runs
+      baked in, see build:doup_proxy:digest. A development build runs the proxy image tagged 0.0.0-dev.
+    deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy, version:stamp, build:doup_proxy:digest]
     vars:
       VERSION: '{{.VERSION | default "0.0.0-dev"}}'
     sources: &doup_cli_sources
       - .task/version
+      - .task/proxy-digest
       - projects/doup_cli/cmd/**/*.go
       - projects/*/lib.go
       - projects/*/src/**/*.go
@@ -253,7 +281,8 @@ tasks:
       - for: [linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64, windows-arm64]
         cmd: >-
           GOOS={{index (splitList "-" .ITEM) 0}} GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
-          go build -trimpath -ldflags "-X main.version={{.VERSION}}"
+          go build -trimpath
+          -ldflags "-X main.version={{.VERSION}} -X github.com/brad-jones/doup-openspec/projects/doup_host/src.ProxyDigest=$(cat .task/proxy-digest)"
           -o projects/doup_cli/bin/doup-{{.ITEM}}{{if hasPrefix "windows" .ITEM}}.exe{{end}}
           ./projects/doup_cli/cmd
 
@@ -262,7 +291,7 @@ tasks:
     summary: |
       A faster build:doup_cli for local use, as scripts/doup does. It has its own fingerprint, so it never makes
       build:doup_cli think the other platforms are built.
-    deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy, version:stamp]
+    deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy, version:stamp, build:doup_proxy:digest]
     vars:
       VERSION: '{{.VERSION | default "0.0.0-dev"}}'
     sources: *doup_cli_sources
@@ -271,7 +300,8 @@ tasks:
     cmds:
       - >-
         CGO_ENABLED=0
-        go build -trimpath -ldflags "-X main.version={{.VERSION}}"
+        go build -trimpath
+        -ldflags "-X main.version={{.VERSION}} -X github.com/brad-jones/doup-openspec/projects/doup_host/src.ProxyDigest=$(cat .task/proxy-digest)"
         -o projects/doup_cli/bin/doup-{{OS}}-{{ARCH}}{{exeExt}}
         ./projects/doup_cli/cmd
 

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"strings"
 	"testing"
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
@@ -181,6 +182,19 @@ func TestIDTokenErrorsAreSafe(t *testing.T) {
 func TestProxyImage(t *testing.T) {
 	h := testHost(t, nil, nil)
 	assert.Equal(t, "ghcr.io/brad-jones/doup-openspec/proxy:1.2.3", h.proxyImage())
+	h.bot.Proxy.Image = "ghcr.io/acme/doup-proxy:9"
+	assert.Equal(t, "ghcr.io/acme/doup-proxy:9", h.proxyImage())
+}
+
+func TestProxyImagePinnedByDigest(t *testing.T) {
+	digest := "sha256:" + strings.Repeat("a", 64)
+	old := ProxyDigest
+	t.Cleanup(func() { ProxyDigest = old })
+	ProxyDigest = digest
+
+	h := testHost(t, nil, nil)
+	assert.Equal(t, "ghcr.io/brad-jones/doup-openspec/proxy@"+digest, h.proxyImage())
+
 	h.bot.Proxy.Image = "ghcr.io/acme/doup-proxy:9"
 	assert.Equal(t, "ghcr.io/acme/doup-proxy:9", h.proxyImage())
 }

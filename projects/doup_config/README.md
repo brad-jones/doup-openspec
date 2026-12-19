@@ -190,7 +190,7 @@ network: # optional
 proxy: # optional
   disabled: false # `true` turns the proxy off: plugins get the real secrets & no network rule is enforced
   cache: { max_size: 1073741824, max_entry_size: 104857600 } # the defaults, or `false` to turn it off
-  image: ghcr.io/acme/doup-proxy:1.2.3 # defaults to the proxy image of the running doup version
+  image: ghcr.io/acme/doup-proxy:1.2.3 # defaults to the proxy image the running doup was released with, by digest
 repos:
   # No auth: uses the top-level `auth.https` if given, otherwise the existing Git and SSH setup.
   - origin: https://github.com/owner/repo.git

@@ -21,6 +21,11 @@ const DefaultVersion = "0.0.0-dev"
 // DefaultProxyRepository is where the official proxy image lives, tagged with the doup version.
 const DefaultProxyRepository = "ghcr.io/brad-jones/doup-openspec/proxy"
 
+// ProxyDigest is the digest (eg: sha256:...) of the official proxy image this build of doup runs by default. A release
+// build sets it with `-ldflags "-X .../projects/doup_host/src.ProxyDigest=..."`, so it runs exactly that image. It is
+// empty in a development build, which runs DefaultProxyRepository tagged with Options.Version, the image built locally.
+var ProxyDigest string
+
 // Options configure a Host. Only Runtime is required.
 type Options struct {
 	// Runtime runs every container. It is owned by the caller, who closes it after the host.

@@ -17,9 +17,11 @@ merge the release PR --> context --> release --> images, tag & GitHub release
    version --bump`, configured by [`.convco`](../.convco)). A breaking change bumps the major, or the minor while the
    major is `0`. A `feat` bumps the minor, & every other type the patch. The release PR's own `release:` commit bumps
    nothing, & is left out of the changelog.
-2. **One Linux runner builds everything** with that version, & packages the `doup` & `doup_bindgen` archives. It also
-   bundles the [GitHub Action](../projects/doup_action/README.md), with the version baked in & as the bundle's first
-   line (`// doup action <version>`), & uploads it as the `action` artifact.
+2. **One Linux runner builds everything** with that version. It builds the proxy image first, without pushing it, &
+   builds `doup` with that image's digest, so `doup` runs the proxy image its release publishes, by digest
+   ([ADR-0046](decisions/0046-pin-the-proxy-image-by-digest-in-doup-and-build-it-reproducibly.md)). It packages the
+   `doup` & `doup_bindgen` archives. It also bundles the [GitHub Action](../projects/doup_action/README.md), with the
+   version baked in & as the bundle's first line (`// doup action <version>`), & uploads it as the `action` artifact.
 3. **The test matrix** smoke tests the archives of every platform on its own runner, & runs the integration tests where
    pixi can. Only the Linux legs run the Docker tests
    ([ADR-0032](decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)).
@@ -40,6 +42,7 @@ merge the release PR --> context --> release --> images, tag & GitHub release
 The merge's run skips straight to the `release` job. It downloads the artifacts of the run named by the marker, & checks
 the PR proposes this version, which isn't tagged yet, & that `doup --version` & the image binaries agree. It also checks
 the merge commit holds the action: the root `action.yml`, a copy of its source, & the bundle, built with this version.
+It also builds the proxy image again from the downloaded binaries, & checks its digest is the one `doup` was built with.
 Only then does it publish, in this order:
 
 1. The images, for `linux/amd64` & `linux/arm64`: `proxy`, `platform-github` & `ecosystem-go` under
@@ -51,7 +54,10 @@ Only then does it publish, in this order:
    commit holds the action, the tag is a usable action: `uses: brad-jones/doup-openspec@v<version>` runs doup
    `<version>`.
 
-Nothing is rebuilt, so what's published is byte for byte what was tested.
+The archives & the action are not rebuilt, so they are byte for byte what was tested. The images are built from the
+tested binaries, reproducibly: the same binaries always give the same image & digest, so the proxy image published is
+the one `doup` was built to run. If a rebuilt proxy image has another digest, eg: after a buildkit upgrade, the release
+fails before publishing anything, & running the workflow on master again refreshes the release PR.
 
 ## Going to 1.0.0
 
@@ -84,14 +90,16 @@ gh attestation verify doup-linux-amd64.tar.gz --repo brad-jones/doup-openspec
 gh attestation verify install.sh --repo brad-jones/doup-openspec
 sha256sum --check --ignore-missing checksums.txt
 gh attestation verify oci://ghcr.io/brad-jones/doup-openspec/proxy:<version> --repo brad-jones/doup-openspec
+docker buildx imagetools inspect ghcr.io/brad-jones/doup-openspec/proxy:<version>   # its digest is the one doup runs
 docker buildx imagetools inspect ghcr.io/brad-jones/doup-openspec/ecosystem-go:<version>
 ```
 
 ## Locally
 
 The scripts run locally too, eg: `bun scripts/release-context.ts --repo brad-jones/doup-openspec HEAD` prints the
-current & next versions, & `VERSION=1.2.3 task build package` builds & packages the archives into `dist/`. Local builds
-of the action go to the git ignored `projects/doup_action/bin/`, never to its `dist/`, which only the release PR writes.
-Edit the action's `action.yml` in `projects/doup_action/`, never at the root. Once a release PR is merged, master's root
-holds that release's `action.yml` & bundle until the next one. The publishing steps (`release:images` &
-`release:github`) refuse to run outside CI.
+current & next versions, & `VERSION=1.2.3 task build package` builds & packages the archives into `dist/` (a version
+also needs a buildx builder that builds several platforms, for the proxy image's digest). Local builds of the action go
+to the git ignored `projects/doup_action/bin/`, never to its `dist/`, which only the release PR writes. Edit the
+action's `action.yml` in `projects/doup_action/`, never at the root. Once a release PR is merged, master's root holds
+that release's `action.yml` & bundle until the next one. The publishing steps (`release:images` & `release:github`)
+refuse to run outside CI.

@@ -189,7 +189,8 @@ destinations no plugin may ever reach. Both are optional.
 
 - `disabled` (default `false`);
 - `cache`: `true`, `false`, or `max_size` & `max_entry_size` in bytes (defaults 1 GiB & 100 MiB);
-- `image`: defaults to the proxy image of the running doup version.
+- `image`: defaults to the proxy image the running doup was released with, pinned by its digest (or, for a development
+  build, the proxy image tagged with its version).
 
 When `disabled` is `true`, `cache` & `image` SHALL be ignored.
 

@@ -104,7 +104,8 @@ jobs:
         run: task test:unit test:integration
 
   # Go cross-compiles everything with CGO_ENABLED=0, so one runner builds every platform. Every artifact is built with
-  # the next version, so if this run becomes a release nothing needs building again.
+  # the next version, so if this run becomes a release nothing needs building again. The images are only assembled from
+  # these binaries when releasing, but the proxy's is built here too, to give doup its digest.
   build:
     needs: [context, checks]
     runs-on: ubuntu-latest
@@ -143,6 +144,11 @@ jobs:
           key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
           restore-keys: |
             go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+
+      # Building doup builds the proxy image first, without pushing it, to bake its digest in. See
+      # docs/decisions/0046-pin-the-proxy-image-by-digest-in-doup-and-build-it-reproducibly.md.
+      - name: 🐳 Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: 🏗️ Build v${{ needs.context.outputs.next }}
         run: task build
@@ -437,13 +443,14 @@ jobs:
           run-id: ${{ needs.context.outputs.run-id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
+      # Verifying builds the proxy image again, to check it's the one doup was built to run.
+      - name: 🐳 Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: 🔍 Verify v${{ needs.context.outputs.version }}
         run: task release:verify
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: 🐳 Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: 🔑 Log in to ghcr.io
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
