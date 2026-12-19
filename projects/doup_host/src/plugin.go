@@ -125,8 +125,12 @@ func (h *Host) removeDir(dir string) {
 	}
 }
 
-// Ecosystem is a loaded ecosystem plugin: its sandbox & session. Start a container on each workspace it works on.
-type Ecosystem struct{ p *plugin }
+// Ecosystem is a loaded ecosystem plugin: its sandbox & session, & its notes plugins. Start a container on each
+// workspace it works on.
+type Ecosystem struct {
+	p     *plugin
+	notes *notesPlugins
+}
 
 // LoadEcosystem loads an ecosystem plugin: it makes its sandbox, starting the proxy & opening a session on it when the
 // plugin needs one, & resolves its config. Nothing of the plugin runs until a container is started.
@@ -135,7 +139,7 @@ func (h *Host) LoadEcosystem(ctx context.Context, spec PluginSpec) (*Ecosystem, 
 	if err != nil {
 		return nil, err
 	}
-	return &Ecosystem{p}, nil
+	return &Ecosystem{p: p, notes: newNotesPlugins(p)}, nil
 }
 
 // Name is the plugin's name.
@@ -151,8 +155,20 @@ func (e *Ecosystem) Start(ctx context.Context, ws Workspace) (*EcosystemContaine
 	return &EcosystemContainer{c}, nil
 }
 
-// Close closes the plugin's containers, its session & its sandbox. Later calls fail with ErrClosed.
-func (e *Ecosystem) Close(ctx context.Context) error { return e.p.close(ctx) }
+// Notes is the started notes plugin the ecosystem's image declares as `dev.doup.notes.<name>`: an
+// *UnknownNotesPluginError when it declares none, & an *InvalidNotesPluginError when its value isn't an image pinned by
+// digest, nor a local image ID. It runs the ecosystem's config, secrets & network, in a sandbox & session of its own,
+// & is named `<ecosystem>/<name>`. It is loaded & started on first use, apart from the caller's ctx, which only stops
+// the caller waiting, & its result, or failure, is shared by every later call until the ecosystem is closed.
+func (e *Ecosystem) Notes(ctx context.Context, name string) (*NotesContainer, error) {
+	return e.notes.get(ctx, name)
+}
+
+// Close closes the plugin's notes plugins, then its containers, its session & its sandbox. Later calls fail with
+// ErrClosed.
+func (e *Ecosystem) Close(ctx context.Context) error {
+	return errors.Join(e.notes.close(ctx), e.p.close(ctx))
+}
 
 // Platform is a loaded platform plugin: its sandbox & session.
 type Platform struct{ p *plugin }

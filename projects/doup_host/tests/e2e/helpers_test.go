@@ -31,6 +31,9 @@ import (
 const (
 	ecosystemImage = "doup-host-fixture-ecosystem:test"
 	platformImage  = "doup-host-fixture-platform:test"
+	notesImage     = "doup-host-fixture-notes:test"
+	// labelledImage is the ecosystem image, declaring the notes image as its notes plugin `fixture`.
+	labelledImage = "doup-host-fixture-ecosystem-notes:test"
 	// proxyImage is built by `task build:doup_proxy:image`, which `task test:e2e` runs first.
 	proxyImage = douphost.DefaultProxyRepository + ":" + douphost.DefaultVersion
 	toolImage  = "docker.io/library/busybox:stable"
@@ -46,7 +49,8 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// buildFixture builds fixture/main.go for linux on the host's architecture, into one FROM scratch image per role.
+// buildFixture builds fixture/main.go for linux on the host's architecture, into one FROM scratch image per role, &
+// an ecosystem image labelled with the notes image's local ID as its notes plugin `fixture`.
 func buildFixture() error {
 	dir, err := os.MkdirTemp("", "doup-host-fixture-")
 	if err != nil {
@@ -58,15 +62,28 @@ func buildFixture() error {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("building the fixture: %w: %s", err, out)
 	}
-	for image, role := range map[string]string{ecosystemImage: "ecosystem", platformImage: "platform"} {
+	build := func(image, role string, args ...string) (string, error) {
 		dockerfile := fmt.Sprintf("FROM scratch\nCOPY fixture /fixture\nENTRYPOINT [\"/fixture\", %q]\n", role)
-		cmd := exec.Command("docker", "build", "--quiet", "--tag", image, "--file", "-", dir)
+		cmd := exec.Command("docker", append(append([]string{"build", "--quiet", "--tag", image}, args...),
+			"--file", "-", dir)...)
 		cmd.Stdin = strings.NewReader(dockerfile)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("building %s: %w: %s", image, err, out)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			return "", fmt.Errorf("building %s: %w: %s", image, err, out)
+		}
+		return strings.TrimSpace(string(out)), nil
+	}
+	for image, role := range map[string]string{ecosystemImage: "ecosystem", platformImage: "platform"} {
+		if _, err := build(image, role); err != nil {
+			return err
 		}
 	}
-	return nil
+	id, err := build(notesImage, "notes")
+	if err != nil {
+		return err
+	}
+	_, err = build(labelledImage, "ecosystem", "--label", douphost.NotesLabelPrefix+"fixture="+id)
+	return err
 }
 
 // open is a Docker runtime closed once the test is done, which then checks nothing of its session was left behind.

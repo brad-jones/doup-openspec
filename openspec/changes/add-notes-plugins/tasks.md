@@ -41,17 +41,17 @@
 
 ## 3. Notes plugins in the host (`doup_host`)
 
-- [ ] 3.1 Add `roleNotes` (its document in `loadMethods`, served by `container.go` like a platform, without a workspace)
+- [x] 3.1 Add `roleNotes` (its document in `loadMethods`, served by `container.go` like a platform, without a workspace)
       & `NotesContainer.FetchReleaseNotes`, & `EcosystemContainer.ResolveSources` treating "method not found" as
       unsupported, per design D5. Verify `pixi run -- go test ./projects/doup_host/src/...`.
-- [ ] 3.2 Add `Ecosystem.Notes(ctx, name)` per design D5: labels read once from the ecosystem's image, label values
+- [x] 3.2 Add `Ecosystem.Notes(ctx, name)` per design D5: labels read once from the ecosystem's image, label values
       parsed (local image ID, or a `RoleNotes` reference pinned by digest), `*UnknownNotesPluginError` &
       `*InvalidNotesPluginError`, the `<ecosystem>/<name>` spec with the ecosystem's `with` & network, loaded & started
       once per name for concurrent callers, & closed by `Ecosystem.Close`. Re-export the new types & errors from
       `lib.go`. Unit test the label parsing & errors, closing during an in-flight load leaving nothing loaded, & that a
       failed label read or load is kept for later calls & a cancelled caller doesn't stop a shared load (`src/`, through
       the func field seams of design D5). Verify `pixi run -- go test ./projects/doup_host/src/...`.
-- [ ] 3.3 Extend the e2e fixture (`tests/e2e/fixture/main.go` & `helpers_test.go`) with a `notes` role & a labelled
+- [x] 3.3 Extend the e2e fixture (`tests/e2e/fixture/main.go` & `helpers_test.go`) with a `notes` role & a labelled
       ecosystem image (`--label dev.doup.notes.fixture=<the notes image's local ID>`), & e2e tests for: a filled-in
       call, the notes container having the ecosystem's env vars & network & no workspace, its name, one container for
       concurrent requests, an unknown name, a labelled ecosystem started & closed without asking for a notes plugin
