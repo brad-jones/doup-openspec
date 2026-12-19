@@ -5,7 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-### [v0.1.4](https://github.com/brad-jones/doup-openspec/compare/v0.1.3...ea86d36e7f3f697ff52b04044c4da6b3131d4f40) (2026-12-18)
+### [v0.1.5](https://github.com/brad-jones/doup-openspec/compare/v0.1.4...9539f68cb3990208165467da1f48d8cc7070f1fe) (2026-12-19)
+
+#### Added
+
+* **release:** push the proxy image as next before building doup & pin its digest (#53) ([6008efc](https://github.com/brad-jones/doup-openspec/commit/6008efc38977cd92301f5b4e88d2995c4ce0db07)), closes [#53](https://github.com/brad-jones/doup-openspec/issues/53) [#41](https://github.com/brad-jones/doup-openspec/issues/41)
+* **release:** tag the proxy image latest ([9c20796](https://github.com/brad-jones/doup-openspec/commit/9c207968e8d7f631a1934b48b4f574616ac9c12b))
+* **release:** add curl | sh & PowerShell install scripts ([1b1e4c7](https://github.com/brad-jones/doup-openspec/commit/1b1e4c7934fa44ac173ae0fcea5f319482813120)), closes [#23](https://github.com/brad-jones/doup-openspec/issues/23)
+
+#### Fixed
+
+* install bun dependencies before openrpc generation (#54) ([9539f68](https://github.com/brad-jones/doup-openspec/commit/9539f68cb3990208165467da1f48d8cc7070f1fe)), closes [#54](https://github.com/brad-jones/doup-openspec/issues/54)
+* **git:** retry transient network failures, bound the GitHub clone test (#46) ([73f10ae](https://github.com/brad-jones/doup-openspec/commit/73f10ae331283cd2a572af6dacb2668825a587d6)), closes [#46](https://github.com/brad-jones/doup-openspec/issues/46)
+* **release:** clean up the installers' staged files ([b1c060d](https://github.com/brad-jones/doup-openspec/commit/b1c060d1feb1b59b8efaeda06516207607f691c2))
+* **release:** harden install.ps1 & scope the install.sh tests to Unix ([10ccab9](https://github.com/brad-jones/doup-openspec/commit/10ccab97e670744fde9a40b46213029b62a5c76c))
+
+#### Changed
+
+* **doup:** update github.com/moby/moby/api from v1.55.0 to v1.57.1 ([fde1927](https://github.com/brad-jones/doup-openspec/commit/fde192726dd033af2deb2636b6039dc243268592))
+* **doup:** update github.com/aws/aws-sdk-go-v2 from v1.49.1 to v1.51.1 ([b25a11d](https://github.com/brad-jones/doup-openspec/commit/b25a11dc1022480dba5ff9ea24afaf99f680589a))
+* **doup:** update golang.org/x/sync from v0.22.0 to v0.25.0 ([018db0d](https://github.com/brad-jones/doup-openspec/commit/018db0dbbc92ca14e7a7c32f6ad3bb585ffdb198))
+* **doup:** update golang.org/x/crypto from v0.61.0 to v0.62.0 ([343287f](https://github.com/brad-jones/doup-openspec/commit/343287fddc63cf654b938a69cadd5a9245546d46))
+* **doup:** update google.golang.org/grpc from v1.85.0 to v1.86.0 ([ca4cc4d](https://github.com/brad-jones/doup-openspec/commit/ca4cc4d4cce92badd1a88b8f8d83f51fb4bf11e7))
+* **doup:** update charm.land/bubbles/v2 from v2.0.0 to v2.2.2 ([05d2325](https://github.com/brad-jones/doup-openspec/commit/05d2325728bdb32c3ec4839b8f8e67d6c28fa4b3))
+* **proxy:** loosen the identity timing bound that flakes on CI ([e495bd8](https://github.com/brad-jones/doup-openspec/commit/e495bd877b524295fba606ac805aa40b089c8481))
+* bump setup-pixi, create-github-app-token and doup actions ([9e9a161](https://github.com/brad-jones/doup-openspec/commit/9e9a16167ab00102e1052097f5894d209847055c))
+* committing the apm generated files ([500596a](https://github.com/brad-jones/doup-openspec/commit/500596a584e13abf3cbd047335b0afbfe91e2b08))
+* go back to normal github runners ([e9e841b](https://github.com/brad-jones/doup-openspec/commit/e9e841b2519a554442894da8cda356ee07f72c61))
+* run end to end packages one at a time ([1a20c74](https://github.com/brad-jones/doup-openspec/commit/1a20c74a9200387e8d4d61b0677b53a088533daf))
+* add avrea runners to jactionlint ([e723202](https://github.com/brad-jones/doup-openspec/commit/e723202b44f5d227b48173febdad4d90dc227007))
+* try out avrea with this code base ([8cbaf53](https://github.com/brad-jones/doup-openspec/commit/8cbaf53ef112d5195dc3c46321f8943491ef5df5))
+* split end to end tests from cached integration tests ([02ed293](https://github.com/brad-jones/doup-openspec/commit/02ed293d38db8f35c6a5bbbb0486ca9e7fefb9fc))
+* **scripts:** run go tests & lint across modules in one go ([bb0fd06](https://github.com/brad-jones/doup-openspec/commit/bb0fd06f46074657655c87c9566885cf06e5bd31))
+* keep the pipe's server end open through the reaper handshake ([d82fd9c](https://github.com/brad-jones/doup-openspec/commit/d82fd9c6b01fcfff13b98fa2b1234b7b1c143eae))
+* **doup:** update golang.org/x/text from v0.14.0 to v0.45.0 ([fe7a7df](https://github.com/brad-jones/doup-openspec/commit/fe7a7dfdd86e9a6911d5ddec5c82fc28e43eed74))
+* **doup:** update github.com/Microsoft/go-winio from v0.6.2 to v0.6.4 ([3d77aac](https://github.com/brad-jones/doup-openspec/commit/3d77aac334f734d1429822ca6965d4db962bd634))
+* **doup:** update github.com/klauspost/compress from v1.19.2 to v1.21.0 ([9ce489c](https://github.com/brad-jones/doup-openspec/commit/9ce489cb76f14d6469c6933c740e19690abf15ba))
+* **doup:** update golang.org/x/sys from v0.50.0 to v0.51.0 ([e18cbba](https://github.com/brad-jones/doup-openspec/commit/e18cbba6e53673349872ca3c5ba3d4460f56f394))
+* **doup:** update golang.org/x/crypto/x509roots/fallback from v0.0.0-20261211175646-6ecee1051c3c to v0.0.0-20261216131220-24b868333c62 ([fbe8655](https://github.com/brad-jones/doup-openspec/commit/fbe8655e31f92866dbed6e5c975ee754434b06a2))
+* **doup:** update go.opentelemetry.io/proto/otlp from v1.11.0 to v1.12.0 ([ca27cb7](https://github.com/brad-jones/doup-openspec/commit/ca27cb7bd3f04d15cfcd7d16bff854039d58ca9e))
+* **doup:** update golang.org/x/net from v0.64.0 to v0.65.0 ([d46d074](https://github.com/brad-jones/doup-openspec/commit/d46d0748b9e00e4efcd8088dbffad91fdffccc41))
+* **doup:** update github.com/charmbracelet/x/ansi from v0.12.0 to v0.12.1 ([c9fdd67](https://github.com/brad-jones/doup-openspec/commit/c9fdd670e15ee5070a99b9e324873c714af1f8f0))
+* **doup:** bump lock file ([2753424](https://github.com/brad-jones/doup-openspec/commit/2753424976bdbee101e6bc3ce0a1876fa3dcbd55))
+
+### [v0.1.4](https://github.com/brad-jones/doup-openspec/compare/v0.1.3...v0.1.4) (2026-12-18)
 
 #### Added
 
