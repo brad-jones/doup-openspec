@@ -129,6 +129,8 @@ func TestClassifiesDroppedTransfersAsUnreachable(t *testing.T) {
 	for _, stderr := range []string{
 		"error: RPC failed; curl 56 GnuTLS recv error\nfatal: early EOF\n",
 		"fatal: the remote end hung up unexpectedly\n",
+		"fatal: unable to access 'x': The requested URL returned error: 503\n",
+		"error: RPC failed; HTTP/2 stream 1 was not closed cleanly\nfatal: expected flush after ref listing\n",
 	} {
 		var unreachable *RemoteUnreachableError
 		require.ErrorAs(t, classifyFailure("https://x", stderr), &unreachable, stderr)

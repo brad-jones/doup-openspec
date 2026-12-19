@@ -43,6 +43,7 @@ func classifyFailure(url, stderr string) error {
 		"unable to access",
 		"early eof",
 		"http/2 stream",
+		"returned error: 5",
 		"the remote end hung up",
 		"could not read from remote repository",
 	):
