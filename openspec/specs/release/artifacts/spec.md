@@ -82,7 +82,8 @@ under one tag: `proxy`, `platform-github` & `ecosystem-go`.
 
 Each official image SHALL be tagged with the release version, without a `v` prefix, so version ranges can match it.
 Every official image, the proxy included, SHALL also be tagged `latest`, pointing at the newest release. The `latest`
-tag is for people & tooling that want the newest proxy; a doup by default runs the proxy tagged with its own version.
+tag is for people & tooling that want the newest proxy; a doup by default runs the proxy by the digest it was built
+with.
 
 #### Scenario: Image tags
 
@@ -96,11 +97,24 @@ tag is for people & tooling that want the newest proxy; a doup by default runs t
 - **WHEN** its plugins are locked
 - **THEN** `ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.2.0` is picked
 
+### Requirement: doup runs the proxy image built beside it
+
+Every build of `doup` for a release candidate SHALL first build the proxy image & push it as `next`, then be built
+holding that image's digest, so the proxy `doup` runs by default is exactly that image. The release SHALL NOT rebuild
+the proxy image: it SHALL add the tags `latest` & the release version to the image `doup` holds the digest of, & fail
+without publishing anything if the released `doup` doesn't hold the digest the build pushed.
+
 #### Scenario: Proxy of a release
 
 - **GIVEN** the `doup` from release `0.2.0`
 - **WHEN** it runs the default proxy image
-- **THEN** `ghcr.io/brad-jones/doup-openspec/proxy:0.2.0` exists & is pulled
+- **THEN** it pulls `ghcr.io/brad-jones/doup-openspec/proxy@<digest>`, which is also tagged `0.2.0` & `latest`
+
+#### Scenario: Digest mismatch
+
+- **GIVEN** a release whose `doup` doesn't hold the digest of the proxy image its build pushed
+- **WHEN** the release pull request is merged
+- **THEN** the release fails before anything is published
 
 ### Requirement: Images are public
 

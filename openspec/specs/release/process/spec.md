@@ -123,7 +123,8 @@ will publish, each linked to the build that produced it.
 
 Merging the release pull request SHALL publish its version: the images, then the tag & a release holding the archives,
 with the pull request's notes, edits included but without the artifact table, as the release notes. Images SHALL be
-published first, so a downloadable `doup` never lacks its proxy image.
+published first, so a downloadable `doup` never lacks its proxy image. The proxy image is the exception to being built
+at release time: it is only tagged, see the artifacts spec.
 
 #### Scenario: Release published
 

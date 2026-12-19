@@ -112,8 +112,12 @@ jobs:
     permissions:
       # The archives are attested here, so their provenance names the run & commit that built them.
       attestations: write
+      # Attesting an image pushed to a registry also records where it's stored, see actions/attest.
+      artifact-metadata: write
       contents: read
       id-token: write
+      # The proxy image is pushed here, as `next`, before doup is built, see below.
+      packages: write
     env:
       VERSION: ${{ needs.context.outputs.next }}
     steps:
@@ -144,11 +148,43 @@ jobs:
           restore-keys: |
             go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
 
+      - name: 🐳 Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: 🔑 Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Every push's proxy image is pushed as `next` before doup is built, so doup is built holding its digest & runs
+      # exactly that image. If this run becomes a release, the release only adds the proxy's other tags to the image,
+      # see docs/releasing.md. `next` moves with every push, so only the digest is ever relied on.
+      - name: 🚀 Push the proxy image as next
+        id: proxy
+        run: task release:proxy-image
+        env:
+          PROXY_DIGEST_FILE: ${{ runner.temp }}/proxy-digest/digest
+
+      # Attested by the run that built it, as the archives are, so its provenance names this run & commit.
+      - name: 🏷️ Attest the proxy image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/brad-jones/doup-openspec/proxy
+          subject-digest: ${{ steps.proxy.outputs.proxy_digest }}
+          push-to-registry: true
+
       - name: 🏗️ Build v${{ needs.context.outputs.next }}
         run: task build
+        env:
+          PROXY_DIGEST: ${{ steps.proxy.outputs.proxy_digest }}
 
+      # Packaging builds doup too, so it needs the digest as well, or it would rebuild doup without it.
       - name: 📦 Package Archives
         run: task package
+        env:
+          PROXY_DIGEST: ${{ steps.proxy.outputs.proxy_digest }}
 
       # Every push's archives are attested, as any of them may become a release.
       - name: 🏷️ Attest the archives
@@ -175,6 +211,15 @@ jobs:
             projects/doup_proxy/bin/doup_proxy-linux-*
             projects/doup_platform_github/bin/doup_platform_github-linux-*
             projects/doup_ecosystem_go/bin/doup_ecosystem_go-linux-*
+          if-no-files-found: error
+          retention-days: 30
+
+      # The digest of the proxy image doup was built to run, which the release tags & checks doup holds.
+      - name: ⬆️ Upload Proxy Digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proxy-digest
+          path: ${{ runner.temp }}/proxy-digest/digest
           if-no-files-found: error
           retention-days: 30
 
@@ -437,6 +482,14 @@ jobs:
           run-id: ${{ needs.context.outputs.run-id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: ⬇️ Download Proxy Digest
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: proxy-digest
+          path: artifacts/proxy-digest
+          run-id: ${{ needs.context.outputs.run-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: 🔍 Verify v${{ needs.context.outputs.version }}
         run: task release:verify
         env:
@@ -452,17 +505,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Images first, so a downloadable doup never lacks its proxy image.
+      # Images first, so a downloadable doup never lacks its proxy image. The proxy was pushed by the build, so it is
+      # only tagged here.
       - name: 🚀 Publish Images
         id: images
         run: task release:images
-
-      - name: 🏷️ Attest the proxy image
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ghcr.io/brad-jones/doup-openspec/proxy
-          subject-digest: ${{ steps.images.outputs.proxy_digest }}
-          push-to-registry: true
 
       - name: 🏷️ Attest the platform-github image
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2

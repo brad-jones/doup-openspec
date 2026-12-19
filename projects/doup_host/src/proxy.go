@@ -34,10 +34,14 @@ type proxyState struct {
 	tail    *tailBuffer
 }
 
-// proxyImage is the bot config's `proxy.image`, else the official image of the host's version.
+// proxyImage is the bot config's `proxy.image`, else the official image this doup was built with, pinned by its digest,
+// else the official image tagged with the host's version.
 func (h *Host) proxyImage() string {
 	if h.bot.Proxy.Image != "" {
 		return h.bot.Proxy.Image
+	}
+	if proxyDigest != "" {
+		return DefaultProxyRepository + "@" + proxyDigest
 	}
 	return DefaultProxyRepository + ":" + h.opts.Version
 }

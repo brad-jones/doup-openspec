@@ -184,3 +184,15 @@ func TestProxyImage(t *testing.T) {
 	h.bot.Proxy.Image = "ghcr.io/acme/doup-proxy:9"
 	assert.Equal(t, "ghcr.io/acme/doup-proxy:9", h.proxyImage())
 }
+
+func TestProxyImagePinnedByDigest(t *testing.T) {
+	const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	old := proxyDigest
+	t.Cleanup(func() { proxyDigest = old })
+	proxyDigest = digest
+
+	h := testHost(t, nil, nil)
+	assert.Equal(t, "ghcr.io/brad-jones/doup-openspec/proxy@"+digest, h.proxyImage())
+	h.bot.Proxy.Image = "ghcr.io/acme/doup-proxy:9"
+	assert.Equal(t, "ghcr.io/acme/doup-proxy:9", h.proxyImage())
+}

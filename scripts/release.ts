@@ -2,12 +2,13 @@
 import { Crust } from "@crustjs/core";
 import { help, schema } from "@crustjs/extensions";
 import { $ } from "bun";
-import { appendFile, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import semver from "semver";
 import { z } from "zod";
-import { archiveName, binaries, type Platform } from "./package";
+import { imageArchs, output, pushImage } from "./image-build";
+import { archiveName, binaries, type Platform, platforms } from "./package";
 import { parseMarker, stripReleaseMetadata } from "./release-prepare";
 import {
   actionBanner,
@@ -15,12 +16,14 @@ import {
   actionManifest,
   actionSource,
   digestOutput,
+  digestPattern,
+  digestRef,
   type Image,
   images,
   imageTags,
+  proxy,
   registry as defaultRegistry,
   releaseAssetNames,
-  source,
 } from "./release-artifacts";
 
 const root = path.join(import.meta.dir, "..");
@@ -33,7 +36,9 @@ export type Action = (typeof actions)[number];
 export const defaultArchives = path.join(root, "artifacts", "archives");
 export const defaultImages = path.join(root, "artifacts", "images");
 
-const imageArchs = ["amd64", "arm64"] as const;
+// Where the release job downloads the proxy-digest artifact: the digest the build job pushed the proxy image as `next`
+// under, & baked into doup.
+export const defaultProxyDigest = path.join(root, "artifacts", "proxy-digest", "digest");
 
 export type Options = {
   version: string;
@@ -41,6 +46,7 @@ export type Options = {
   repo: string;
   archives: string;
   images: string;
+  proxyDigest: string;
   registry: string;
 };
 
@@ -61,6 +67,25 @@ export function isVersionOutput(output: string, version: string): boolean {
 // Go links -X strings in with no terminator, so a binary built with a version holds its bytes somewhere.
 export function containsVersion(binary: Uint8Array, version: string): boolean {
   return Buffer.from(binary).includes(Buffer.from(version));
+}
+
+// The bytes of a binary in a doup archive: a zip on windows, a tar.gz elsewhere.
+async function archivedBinary(archive: string, platform: Platform, name: string): Promise<Uint8Array> {
+  if (platform.os === "windows") return await $`unzip -p ${archive} ${`${name}.exe`}`.bytes();
+  return await $`tar -xzOf ${archive} ${name}`.bytes();
+}
+
+async function readProxyDigest(file: string): Promise<string> {
+  if (!(await Bun.file(file).exists())) {
+    throw new Error(`${file} is missing, was the proxy-digest artifact downloaded?`);
+  }
+  return readDigest(await Bun.file(file).text());
+}
+
+export function readDigest(text: string): string {
+  const digest = text.trim();
+  if (!digestPattern.test(digest)) throw new Error(`"${digest}" isn't an image digest, eg: sha256:<64 hex digits>.`);
+  return digest;
 }
 
 export function imageBinary(dir: string, image: Image, arch: string): string {
@@ -114,7 +139,9 @@ export async function verifyAction(repoRoot: string, version: string): Promise<v
 }
 
 // Checks the downloaded artifacts are all there & were built with the version.
-export async function verifyArtifacts(o: Pick<Options, "version" | "archives" | "images">): Promise<void> {
+export async function verifyArtifacts(
+  o: Pick<Options, "version" | "archives" | "images" | "proxyDigest">,
+): Promise<void> {
   // Every archive is there, & the doup of this machine's platform reports the version.
   for (const name of releaseAssetNames()) {
     if (!(await Bun.file(path.join(o.archives, name)).exists())) {
@@ -123,13 +150,24 @@ export async function verifyArtifacts(o: Pick<Options, "version" | "archives" | 
   }
   const host = hostPlatform();
   if (!host) throw new Error(`No doup archive is released for ${process.platform}/${process.arch}.`);
+  const proxyDigest = await readProxyDigest(o.proxyDigest);
   const dir = await mkdtemp(path.join(tmpdir(), "doup-verify-"));
   try {
     const doup = binaries.find((_) => _.name === "doup")!;
     await $`tar -xf ${path.join(o.archives, archiveName(doup.name, host))} -C ${dir}`;
-    const output = await $`${path.join(dir, host.os === "windows" ? "doup.exe" : "doup")} --version`.text();
-    if (!isVersionOutput(output, o.version)) throw new Error(`doup reports "${output.trim()}", not ${o.version}.`);
+    const exe = path.join(dir, host.os === "windows" ? "doup.exe" : "doup");
+    const version = await $`${exe} --version`.text();
+    if (!isVersionOutput(version, o.version)) throw new Error(`doup reports "${version.trim()}", not ${o.version}.`);
     console.log(`doup ${host.os}-${host.arch} reports ${o.version}`);
+
+    // The proxy image the release tags is the one doup was built to run, on every platform.
+    for (const platform of platforms) {
+      const archive = path.join(o.archives, archiveName(doup.name, platform));
+      if (!containsVersion(await archivedBinary(archive, platform, doup.name), proxyDigest)) {
+        throw new Error(`${path.basename(archive)} wasn't built with the proxy image ${proxyDigest}.`);
+      }
+    }
+    console.log(`doup of every platform runs the proxy image ${proxyDigest}`);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -144,12 +182,6 @@ export async function verifyArtifacts(o: Pick<Options, "version" | "archives" | 
       }
     }
   }
-}
-
-async function output(key: string, value: string): Promise<void> {
-  console.log(`${key}=${value}`);
-  const out = Bun.env["GITHUB_OUTPUT"];
-  if (out) await appendFile(out, `${key}=${value}\n`);
 }
 
 function requireCI(): void {
@@ -184,37 +216,28 @@ export async function smokeImages(o: Pick<Options, "images">): Promise<void> {
   }
 }
 
-// Builds & pushes every image for both platforms, from the downloaded binaries. The Dockerfiles only copy a binary in,
-// so no emulation is needed. Docker must be logged in to the registry already.
+// Adds the release's tags to the proxy image the build job pushed as `next`, the one doup was built to run. It is the
+// same image, so its digest, which doup holds, is unchanged.
+export async function tagProxy(o: Pick<Options, "version" | "registry" | "proxyDigest">): Promise<string> {
+  const digest = await readProxyDigest(o.proxyDigest);
+  const tags = imageTags(proxy, o.version, o.registry).flatMap((tag) => ["--tag", tag]);
+  await $`docker buildx imagetools create ${tags} ${digestRef(proxy, digest, o.registry)}`;
+  return digest;
+}
+
+// Publishes every image: the proxy, by tagging what was already pushed, & the others, by building & pushing them for
+// both platforms from the downloaded binaries. Docker must be logged in to the registry already.
 export async function publishImages(o: Options): Promise<void> {
   requireCI();
   await smokeImages(o);
   for (const image of images) {
-    const meta = path.join(await mkdtemp(path.join(tmpdir(), "doup-image-")), "metadata.json");
-    const tags = imageTags(image, o.version, o.registry).flatMap((tag) => ["--tag", tag]);
-    const labels = [
-      `org.opencontainers.image.source=${source}`,
-      `org.opencontainers.image.url=${source}`,
-      "org.opencontainers.image.licenses=MIT",
-      `org.opencontainers.image.version=${o.version}`,
-      `org.opencontainers.image.description=${image.description}`,
-    ].flatMap((label) => ["--label", label]);
-    // No provenance from buildx, actions/attest is the one source of provenance, see design D8.
-    await $`docker buildx build ${[
-      "--platform",
-      imageArchs.map((arch) => `linux/${arch}`).join(","),
-      "--provenance=false",
-      "--file",
-      path.join(root, "projects", image.project, "Dockerfile"),
-      ...labels,
-      ...tags,
-      "--metadata-file",
-      meta,
-      "--push",
-      path.join(o.images, image.project, "bin"),
-    ]}`;
-    const digest = z.object({ "containerimage.digest": z.string() }).parse(await Bun.file(meta).json());
-    await output(digestOutput(image), digest["containerimage.digest"]);
+    const digest = image.prebuilt ? await tagProxy(o) : await pushImage({
+      image,
+      version: o.version,
+      tags: imageTags(image, o.version, o.registry),
+      context: path.join(o.images, image.project, "bin"),
+    });
+    await output(digestOutput(image), digest);
   }
 }
 
@@ -257,7 +280,7 @@ if (import.meta.main) {
       required: true,
       choices: actions,
       description:
-        "verify (checks only), smoke-images (runs each image), images (pushes the images) or github (tags & creates the GitHub release).",
+        "verify (checks only), smoke-images (runs each image), images (pushes the images, tagging the proxy) or github (tags & creates the GitHub release).",
     })
     .args({
       name: "version",
@@ -274,10 +297,16 @@ if (import.meta.main) {
       },
       archives: { type: "path", default: defaultArchives, description: "Where the archives artifact was downloaded." },
       images: { type: "path", default: defaultImages, description: "Where the images artifact was downloaded." },
+      "proxy-digest": {
+        type: "path",
+        default: defaultProxyDigest,
+        description: "The file in the proxy-digest artifact, the digest the proxy image was pushed as `next`.",
+      },
       registry: { type: "string", default: defaultRegistry, description: "The namespace images are pushed under." },
     })
     .action(async ({ args: { action, version }, flags }) => {
-      await release(action, { version, ...flags });
+      const { "proxy-digest": proxyDigest, ...rest } = flags;
+      await release(action, { version, proxyDigest, ...rest });
     })
     .execute();
 }
