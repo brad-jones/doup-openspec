@@ -105,9 +105,12 @@ Note the time of the request, it is how you tell a new review from an old one.
 Poll every ~30 seconds (reviews usually take a few minutes) until a review from Copilot newer than your request exists:
 
 ```bash
-gh api "repos/<owner>/<repo>/pulls/<n>/reviews" \
-  --jq '[.[] | select(.user.login | test("copilot"; "i"))] | last | {id, state, submitted_at, commit_id, body}'
+gh api --paginate "repos/<owner>/<repo>/pulls/<n>/reviews" \
+  --jq '.[] | select(.user.login | test("copilot"; "i")) | {id, state, submitted_at, commit_id, body}' | tail -n 1
 ```
+
+`--paginate` is required, the endpoint returns 30 reviews per page, oldest first, and `--jq` runs per page, so take the
+last line of the combined output rather than using `last` inside the filter.
 
 If nothing appears after ~10 minutes, tell the user and stop. Also re-check the stop conditions while waiting (PR closed
 or merged).

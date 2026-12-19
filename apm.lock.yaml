@@ -1079,7 +1079,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:7276ca0ce2577a3c9ecbe2381bf52a0b721d0cc9d38f73bc61674e6c0ce96f18
+  content_hash: sha256:2a59bff4c1f5f5ef8db35ecf2345dc84f1dfbaf2446864eaaf4c3df8557f14a1
 - kind: project-relative
   target: copilot
   value: .agents/skills/adr
@@ -1745,7 +1745,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:7276ca0ce2577a3c9ecbe2381bf52a0b721d0cc9d38f73bc61674e6c0ce96f18
+  content_hash: sha256:2a59bff4c1f5f5ef8db35ecf2345dc84f1dfbaf2446864eaaf4c3df8557f14a1
 - kind: project-relative
   target: copilot
   value: .github/instructions/adr.instructions.md
@@ -1900,13 +1900,13 @@ local_deployed_files:
 local_deployed_file_hashes:
   .agents/skills/adr/SKILL.md: sha256:470b0349c42b41a37d1c89bbe1e7d3712f9da148211fd9c58b0e47d92b6b4fc1
   .agents/skills/openspec-review-change/SKILL.md: sha256:ca7eef30602cc0ffea87632b6470b27901a74c74e41abd9b77b7708c0a555eeb
-  .agents/skills/watch-pr/SKILL.md: sha256:7276ca0ce2577a3c9ecbe2381bf52a0b721d0cc9d38f73bc61674e6c0ce96f18
+  .agents/skills/watch-pr/SKILL.md: sha256:2a59bff4c1f5f5ef8db35ecf2345dc84f1dfbaf2446864eaaf4c3df8557f14a1
   .claude/rules/cgo.md: sha256:24ea0a514a0c8d07e57f23ba9b4a1daf56f8162db6a4112e8c530dae9ac006ef
   .claude/rules/go-modules.md: sha256:6d8f53aff42f4864765b7f14bb0de431aff7bf0d4001234c087092f8df0593bb
   .claude/rules/go-tidy.md: sha256:63ce0edea394267f40f7864c2c7188b9f316f090ec04096807a02f54ee9ab2b0
   .claude/skills/adr/SKILL.md: sha256:470b0349c42b41a37d1c89bbe1e7d3712f9da148211fd9c58b0e47d92b6b4fc1
   .claude/skills/openspec-review-change/SKILL.md: sha256:ca7eef30602cc0ffea87632b6470b27901a74c74e41abd9b77b7708c0a555eeb
-  .claude/skills/watch-pr/SKILL.md: sha256:7276ca0ce2577a3c9ecbe2381bf52a0b721d0cc9d38f73bc61674e6c0ce96f18
+  .claude/skills/watch-pr/SKILL.md: sha256:2a59bff4c1f5f5ef8db35ecf2345dc84f1dfbaf2446864eaaf4c3df8557f14a1
   .github/instructions/adr.instructions.md: sha256:408984f216bf87191163a3467a0f803f146ce5c9d72b491dac6878646c9854f3
   .github/instructions/apm.instructions.md: sha256:248cba2eb533768e960dbc31c78f660581f4b5457075aaaa3bcb6786b258fc65
   .github/instructions/cgo.instructions.md: sha256:4040633a68903658f2afa9b70b887949cc4343f16ff5f0100bea99885ed8bcd1
