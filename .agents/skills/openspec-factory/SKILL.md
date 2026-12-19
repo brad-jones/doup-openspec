@@ -28,6 +28,10 @@ decision, or ADR), so a human reading the PR can see what was assumed and challe
 confirmation prompts of the skills you call (eg: "proceed?", "select a change"). The exceptions are the stop conditions
 below, where stopping and asking is the point.
 
+**Running commands:** This repo installs its tooling with pixi, so every `openspec`, `task`, `dprint` and `apm` command
+in this skill, and in the skills it calls, is run as `pixi run -- <command>` (eg: `pixi run -- openspec list --json`).
+Otherwise the CLI may be missing, or a different version to the skills.
+
 **Store selection:** If the user names a store (a store is a standalone OpenSpec repo registered on this machine) or the
 work lives in one, run `openspec store list --json` to discover registered store ids, then pass `--store <id>` on every
 command that accepts it, and keep it for the rest of the workflow. Every unscoped command below is shorthand for that.
