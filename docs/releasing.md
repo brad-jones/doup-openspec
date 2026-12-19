@@ -51,7 +51,8 @@ holds the digest in the `proxy-digest` artifact. It also checks the merge commit
    `ghcr.io/brad-jones/doup-openspec/`, each tagged `<version>` & `latest`. `platform-github` & `ecosystem-go` are built
    & pushed now. `proxy` isn't rebuilt: the two tags are added to the image already pushed as `next`, the one `doup`
    holds the digest of.
-2. Build provenance attestations for every image. The archives were already attested by the run that built them.
+2. Build provenance attestations for the `platform-github` & `ecosystem-go` images. The archives & the proxy image were
+   already attested by the run that built them.
 3. The tag `v<version>`, on the merge commit, & a GitHub release with the 12 archives, `checksums.txt` & the install
    scripts `install.sh` & `install.ps1` (from [`scripts/install/`](../scripts/install/), see
    [ADR-0045](decisions/0045-install-with-release-asset-scripts-verified-by-checksum-and-provenance.md)). As the merge

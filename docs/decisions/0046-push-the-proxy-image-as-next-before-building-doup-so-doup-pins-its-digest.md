@@ -48,7 +48,8 @@ every pin of it, is unchanged. The other images are still built & pushed at rele
 
 ### Consequences
 
-- Good, because doup runs exactly the proxy image built beside it, & that is the image the release tags & attests.
+- Good, because doup runs exactly the proxy image built beside it, & that is the image the release tags. The build
+  attests it, so its provenance names the run & commit that built it.
 - Good, because no build has to be reproducible: the image is built once & pushed once.
 - Good, because the release only adds tags, so the proxy it publishes is the one doup was tested with.
 - Bad, because every push to master pushes an image, including pushes that never become a release. Their images are

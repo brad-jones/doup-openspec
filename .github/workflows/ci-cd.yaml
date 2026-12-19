@@ -112,6 +112,8 @@ jobs:
     permissions:
       # The archives are attested here, so their provenance names the run & commit that built them.
       attestations: write
+      # Attesting an image pushed to a registry also records where it's stored, see actions/attest.
+      artifact-metadata: write
       contents: read
       id-token: write
       # The proxy image is pushed here, as `next`, before doup is built, see below.
@@ -165,13 +167,24 @@ jobs:
         env:
           PROXY_DIGEST_FILE: ${{ runner.temp }}/proxy-digest/digest
 
+      # Attested by the run that built it, as the archives are, so its provenance names this run & commit.
+      - name: 🏷️ Attest the proxy image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/brad-jones/doup-openspec/proxy
+          subject-digest: ${{ steps.proxy.outputs.proxy_digest }}
+          push-to-registry: true
+
       - name: 🏗️ Build v${{ needs.context.outputs.next }}
         run: task build
         env:
           PROXY_DIGEST: ${{ steps.proxy.outputs.proxy_digest }}
 
+      # Packaging builds doup too, so it needs the digest as well, or it would rebuild doup without it.
       - name: 📦 Package Archives
         run: task package
+        env:
+          PROXY_DIGEST: ${{ steps.proxy.outputs.proxy_digest }}
 
       # Every push's archives are attested, as any of them may become a release.
       - name: 🏷️ Attest the archives
@@ -497,13 +510,6 @@ jobs:
       - name: 🚀 Publish Images
         id: images
         run: task release:images
-
-      - name: 🏷️ Attest the proxy image
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ghcr.io/brad-jones/doup-openspec/proxy
-          subject-digest: ${{ steps.images.outputs.proxy_digest }}
-          push-to-registry: true
 
       - name: 🏷️ Attest the platform-github image
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
