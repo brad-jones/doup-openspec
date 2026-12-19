@@ -231,15 +231,18 @@ no topic, you MUST ask the user for one, since there is nothing to work from.
 10. **Sync the specs**
 
     Run the `openspec-sync-specs` workflow for the change, so the main specs hold the new requirements. Commit the
-    result. If the change has no delta specs, skip this and say so.
+    result. If the change has no delta specs, skip this and say so. If the sync fails or reports a blocker (eg: a delta
+    that no longer matches its baseline), stop and report: never go on to archive deltas that were not synced.
 
 11. **Archive**
 
-    Run the `openspec-archive-change` workflow. Sync is already done, so choose "Archive now" at its prompt, and follow
-    the Autopilot rule for its other prompts, with one exception: **do not archive over incomplete tasks or incomplete
-    artifacts.** If it warns about either, go back and finish them instead of confirming. Check that every lasting
-    decision in `design.md` is recorded as an ADR and that the ADR index is current, as the project's archive guidance
-    asks. Commit the result.
+    Run the `openspec-archive-change` workflow. Its own preflight re-assesses the sync state, so a finished sync shows
+    up there as already synced: choose "Archive now". Never choose "Archive without syncing" for a change that has delta
+    specs. If its preflight finds a sync-blocker or a destination collision, stop and report rather than cancelling
+    quietly or working around it. Follow the Autopilot rule for its other prompts, with one exception: **do not archive
+    over incomplete tasks or incomplete artifacts.** If it warns about either, go back and finish them instead of
+    confirming. Check that every lasting decision in `design.md` is recorded as an ADR and that the ADR index is
+    current, as the project's archive guidance asks. Commit the result.
 
 12. **Push the PR**
 
