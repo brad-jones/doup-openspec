@@ -102,7 +102,17 @@ Note the time of the request, it is how you tell a new review from an old one.
 
 ## 5. Wait for the review
 
-Poll every ~30 seconds (reviews usually take a few minutes) until a review from Copilot newer than your request exists:
+Reviews usually take a few minutes. Rather than polling, block on events (needs a recent `gh`, so check that `gh event
+listen --help` works, otherwise poll the command below every ~30 seconds):
+
+```bash
+gh event listen --resource <pr-url> --timeout 10m \
+  --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1
+```
+
+It exits after the first event, and exits with status 8 on timeout. Events carry no details and are not replayed, so
+after it returns (and right after it attaches, in case the review landed first) read the current state: is the PR still
+open, and is there a Copilot review newer than your request?
 
 ```bash
 gh api --paginate "repos/<owner>/<repo>/pulls/<n>/reviews" \
@@ -112,8 +122,8 @@ gh api --paginate "repos/<owner>/<repo>/pulls/<n>/reviews" \
 `--paginate` is required, the endpoint returns 30 reviews per page, oldest first, and `--jq` runs per page, so take the
 last line of the combined output rather than using `last` inside the filter.
 
-If nothing appears after ~10 minutes, tell the user and stop. Also re-check the stop conditions while waiting (PR closed
-or merged).
+If there is no new review after ~10 minutes, tell the user and stop. Also re-check the stop conditions while waiting (PR
+closed or merged).
 
 Read the review body and its inline comments:
 
