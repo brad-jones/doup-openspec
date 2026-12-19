@@ -249,9 +249,9 @@ no topic, you MUST ask the user for one, since there is nothing to work from.
     Run the `watch-pr` workflow. It pushes the branch, opens the PR, waits for CI, requests the Copilot review and
     addresses its feedback. Follow it, including its stop conditions and its rule never to merge.
 
-    The PR body should say this was produced by `openspec-factory` unattended, link the change and every ADR, list the
-    autopilot decisions from steps 3 to 5 that a human most needs to confirm, and list the review findings you declined
-    with your reasons.
+    The fixes `watch-pr` makes come after verification, sync and archive, and it does not reconcile the artifacts. A fix
+    must preserve the verified behavior and the design. If one would change either, do not push it: stop and report, so
+    a human can reconcile the specs, the ADRs and the archived change first.
 
 **Output**
 
