@@ -42,8 +42,8 @@ the PR proposes this version, which isn't tagged yet, & that `doup --version` & 
 the merge commit holds the action: the root `action.yml`, a copy of its source, & the bundle, built with this version.
 Only then does it publish, in this order:
 
-1. The images, for `linux/amd64` & `linux/arm64`: `ghcr.io/brad-jones/doup-openspec/proxy:<version>`, &
-   `platform-github` & `ecosystem-go` tagged `<version>` & `latest`.
+1. The images, for `linux/amd64` & `linux/arm64`: `proxy`, `platform-github` & `ecosystem-go` under
+   `ghcr.io/brad-jones/doup-openspec/`, each tagged `<version>` & `latest`.
 2. Build provenance attestations for every image. The archives were already attested by the run that built them.
 3. The tag `v<version>`, on the merge commit, & a GitHub release with the 12 archives, `checksums.txt` & the install
    scripts `install.sh` & `install.ps1` (from [`scripts/install/`](../scripts/install/), see
