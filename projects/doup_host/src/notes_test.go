@@ -215,7 +215,7 @@ func TestClosingDuringALoadLeavesNothingLoaded(t *testing.T) {
 	require.Eventually(t, func() bool { return len(f.started()) == 2 }, 5*time.Second, time.Millisecond)
 
 	require.NoError(t, n.close(t.Context()))
-	<-slow
+	assert.NoError(t, <-slow, "the load finished, then its plugin was closed")
 	f.mu.Lock()
 	assert.ElementsMatch(t, []string{"go/github", "go/slow"}, f.closed)
 	f.mu.Unlock()

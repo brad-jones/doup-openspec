@@ -73,5 +73,5 @@
 
 ## 5. Integration
 
-- [ ] 5.1 Run `pixi run -- task tidy`, `pixi run -- task lint` & `pixi run -- task test`, & fix what they find. Verify
+- [x] 5.1 Run `pixi run -- task tidy`, `pixi run -- task lint` & `pixi run -- task test`, & fix what they find. Verify
       `CGO_ENABLED=0 go build ./...` in every module touched & `pixi run -- dprint check`.
