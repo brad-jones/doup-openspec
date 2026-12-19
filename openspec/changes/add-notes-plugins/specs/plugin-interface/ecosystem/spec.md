@@ -27,8 +27,8 @@ in from a notes plugin.
 
 `resolveSources` is optional. It SHALL take a dependency & some of its versions, & return where their notes can be
 found: a list of sources, each naming one of the plugin's notes plugins, holding a source for it & listing the versions
-it covers. A version SHALL be in at most one source, & a version no source covers is left without notes. A plugin that
-doesn't implement it SHALL fail with "unsupported".
+it covers, each one of the versions given, exactly as given. A version SHALL be in at most one source, & a version no
+source covers is left without notes. A plugin that doesn't implement it SHALL fail with "unsupported".
 
 #### Scenario: One source
 

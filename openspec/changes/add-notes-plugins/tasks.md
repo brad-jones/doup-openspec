@@ -21,8 +21,8 @@
       `doup_host/tests/e2e/fixture/main.go`, `doup_plugin/src/sdk_test.go`, `doup_plugin/tests/example_test.go` &
       `roundtrip_test.go`, & the README example), so that `pixi run -- go build ./...` & `go vet` pass in every module
       of `go.work`. The Go ecosystem returns a null body where it used `missingNotes` (module & Go toolchain notes);
-      update its tests that expect `No release notes published` (`tests/e2e/lookup_test.go`) & verify `pixi run -- go
-      test ./projects/doup_ecosystem_go/cmd/...` & `pixi run -- go test -count=1
+      update its tests that expect `No release notes published` (`tests/e2e/lookup_test.go`) & its README & verify `pixi
+      run -- go test ./projects/doup_ecosystem_go/cmd/...` & `pixi run -- go test -count=1
       ./projects/doup_ecosystem_go/tests/e2e/...` (needs Docker).
 - [ ] 1.5 Extend `doup_plugin/tests` (D7): the three documents declare the same plugin errors, `host.version` &
       `host.log`, & pass params by name; the notes document imports no `host.run`; the new examples match their schemas
@@ -48,9 +48,9 @@
       parsed (local image ID, or a `RoleNotes` reference pinned by digest), `*UnknownNotesPluginError` &
       `*InvalidNotesPluginError`, the `<ecosystem>/<name>` spec with the ecosystem's `with` & network, loaded & started
       once per name for concurrent callers, & closed by `Ecosystem.Close`. Re-export the new types & errors from
-      `lib.go`. Unit test the label parsing & errors, & that a failed label read or load is kept for later calls unless
-      it was the caller's cancellation (`src/`, with a fake runtime or loader). Verify `pixi run -- go test
-      ./projects/doup_host/src/...`.
+      `lib.go`. Unit test the label parsing & errors, & that a failed label read or load is kept for later calls & a
+      cancelled caller doesn't stop a shared load (`src/`, through the func field seams of design D5). Verify `pixi
+      run -- go test ./projects/doup_host/src/...`.
 - [ ] 3.3 Extend the e2e fixture (`tests/e2e/fixture/main.go` & `helpers_test.go`) with a `notes` role & a labelled
       ecosystem image (`--label dev.doup.notes.fixture=<the notes image's local ID>`), & e2e tests for: a filled-in
       call, the notes container having the ecosystem's env vars & network & no workspace, its name, one container for

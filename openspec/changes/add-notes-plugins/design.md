@@ -77,12 +77,17 @@ images.
   workspace, a notes peer whose imports are `host.version` & `host.log`.
 - `Ecosystem.Notes(ctx, name) (*NotesContainer, error)`: the first call reads the ecosystem image's labels once (via
   `Runtime.ImageLabels` on `spec.Image`) & keeps them. Each name is loaded & started once, guarded per name so
-  concurrent callers share one load. A failed label read or load is kept too, for the ecosystem's lifetime (one run), &
-  returned to every later call, unless it failed because the caller's own context was cancelled: then it isn't kept, &
-  the next call tries again. Plan review round 1 asked for failures to be retried; round 3 pointed out that `fetch` runs
-  once per dependency, so an image that can't be pulled would be pulled & warned about again for every dependency with
-  gaps, while a crashed container isn't restarted either. Keeping the failure is consistent with crashes, & the next run
-  retries anyway. The notes plugin's `PluginSpec` is `{Name: "<ecosystem>/<name>", Image, Digest, With: eco.With,
+  concurrent callers share one load. The label read & each load run detached from their callers' contexts
+  (`context.WithoutCancel`, bounded by the ecosystem being closed), like the runtime's shared pulls: a caller whose
+  context ends stops waiting & gets its context's error, while the work carries on for the others. Its result, a
+  container or a failure, is kept for the ecosystem's lifetime (one repo's run) & returned to every later call. Plan
+  review round 1 asked for failures to be retried; round 3 pointed out that `fetch` runs once per dependency, so an
+  image that can't be pulled would be pulled again for every dependency with gaps, while a crashed container isn't
+  restarted either. Keeping the failure is consistent with crashes & costs no further pull, & the next run retries
+  anyway. The kept error is still logged once per dependency it leaves without notes, as that says which dependencies
+  lost notes. For unit tests, `Ecosystem` reads labels & loads a notes plugin through two unexported func fields
+  (defaulting to `Runtime.ImageLabels` & `h.load` + start), which `src/` tests replace, as `pluginNetwork.runSandbox` is
+  replaced today. The notes plugin's `PluginSpec` is `{Name: "<ecosystem>/<name>", Image, Digest, With: eco.With,
   Network: eco.Network}`, loaded with `h.load(ctx, spec, roleNotes)` so it gets its own sandbox & session, then started
   without a workspace. `Ecosystem.Close` closes its notes plugins first, & a `Notes` call once `Close` has started fails
   with `ErrClosed` & leaves nothing loaded. A notes container that crashes is not restarted: later calls to it in the

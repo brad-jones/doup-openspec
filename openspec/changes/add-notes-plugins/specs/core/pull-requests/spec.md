@@ -48,6 +48,13 @@ without notes & a warning SHALL be logged.
 - **WHEN** `github`'s `fetchReleaseNotes` fails
 - **THEN** a warning naming the plugin is logged, & the pull request is opened listing `1.4.0` without notes
 
+#### Scenario: Resolving sources fails
+
+- **GIVEN** an ecosystem that returned `1.4.0` without a body
+- **WHEN** its `resolveSources` fails
+- **THEN** a warning naming the ecosystem is logged, no notes plugin is loaded, & the pull request is opened listing
+  `1.4.0` without notes
+
 #### Scenario: Unknown notes plugin
 
 - **WHEN** an ecosystem's `resolveSources` names a notes plugin its image doesn't declare
@@ -91,8 +98,8 @@ whose body is blank. A source left with no versions SHALL be skipped, its notes 
 #### Scenario: Version not asked for
 
 - **GIVEN** `resolveSources` asked for `1.4.0`, & a source covering `1.4.0` & `9.9.9`
-- **WHEN** its notes plugin returns notes for both
-- **THEN** only `1.4.0`'s note is used
+- **WHEN** the notes are filled in, & its notes plugin returns notes for both anyway
+- **THEN** its notes plugin is only asked for `1.4.0`, & only `1.4.0`'s note is used
 
 #### Scenario: Version in two sources
 
