@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/docker/go-sdk/config v0.1.0-alpha014
 	github.com/google/go-containerregistry v0.22.1
-	github.com/moby/moby/api v1.55.0
+	github.com/moby/moby/api v1.57.1
 	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
@@ -30,4 +30,5 @@ require (
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/sync v0.22.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
+	gotest.tools/v3 v3.5.2 // indirect
 )
