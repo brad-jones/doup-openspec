@@ -8,7 +8,7 @@ import * as path from "node:path";
 import semver from "semver";
 import { z } from "zod";
 import { buildImage, imageArchs } from "./image-build";
-import { archiveName, binaries, type Platform } from "./package";
+import { archiveName, binaries, exeName, type Platform, platforms } from "./package";
 import { proxyDigest } from "./proxy-digest";
 import { parseMarker, stripReleaseMetadata } from "./release-prepare";
 import {
@@ -122,7 +122,6 @@ export async function verifyArtifacts(o: Pick<Options, "version" | "archives" | 
   const host = hostPlatform();
   if (!host) throw new Error(`No doup archive is released for ${process.platform}/${process.arch}.`);
   const dir = await mkdtemp(path.join(tmpdir(), "doup-verify-"));
-  let doupBytes: Uint8Array;
   try {
     const doup = binaries.find((_) => _.name === "doup")!;
     await $`tar -xf ${path.join(o.archives, archiveName(doup.name, host))} -C ${dir}`;
@@ -130,7 +129,6 @@ export async function verifyArtifacts(o: Pick<Options, "version" | "archives" | 
     const output = await $`${exe} --version`.text();
     if (!isVersionOutput(output, o.version)) throw new Error(`doup reports "${output.trim()}", not ${o.version}.`);
     console.log(`doup ${host.os}-${host.arch} reports ${o.version}`);
-    doupBytes = await Bun.file(exe).bytes();
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -146,13 +144,29 @@ export async function verifyArtifacts(o: Pick<Options, "version" | "archives" | 
     }
   }
 
-  // doup runs the proxy image it was built with the digest of, so the image the release is about to publish must be
-  // that one. It's built again from the downloaded binaries, as it is when it's published.
+  // Every doup runs the proxy image it was built with the digest of, so the image the release is about to publish must
+  // be that one. It's built again from the downloaded binaries, as it is when it's published.
   const proxy = await proxyDigest(o.version, path.join(o.images, "doup_proxy", "bin"));
-  if (!containsVersion(doupBytes, proxy)) {
-    throw new Error(`doup wasn't built to run the proxy image ${proxy} that publishing ${o.version} gives.`);
+  const doup = binaries.find((_) => _.name === "doup")!;
+  for (const platform of platforms) {
+    const bytes = await archivedBinary(path.join(o.archives, archiveName(doup.name, platform)), doup.name, platform);
+    if (!containsVersion(bytes, proxy)) {
+      throw new Error(
+        `doup ${platform.os}-${platform.arch} wasn't built to run the proxy image ${proxy} that publishing ${o.version} gives.`,
+      );
+    }
   }
-  console.log(`doup runs the proxy image ${proxy}`);
+  console.log(`every doup runs the proxy image ${proxy}`);
+}
+
+// The bytes of a binary in its release archive, a zip on windows & a tarball elsewhere.
+export async function archivedBinary(archive: string, name: string, platform: Platform): Promise<Uint8Array> {
+  const exe = exeName(name, platform.os);
+  const bytes = platform.os === "windows"
+    ? await $`unzip -p ${archive} ${exe}`.bytes()
+    : await $`tar -xOf ${archive} ${exe}`.bytes();
+  if (bytes.length === 0) throw new Error(`${exe} is missing in ${archive}.`);
+  return bytes;
 }
 
 async function output(key: string, value: string): Promise<void> {

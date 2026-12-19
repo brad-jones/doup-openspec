@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { $ } from "bun";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { banner } from "../projects/doup_action/scripts/build";
-import { containsVersion, hostPlatform, isVersionOutput, verifyAction } from "./release";
+import { archivedBinary, containsVersion, hostPlatform, isVersionOutput, verifyAction } from "./release";
 import { actionBanner, actionBundle, actionManifest, actionSource, images, imageTags } from "./release-artifacts";
 
 const image = (name: string) => images.find((_) => _.name === name)!;
@@ -85,5 +86,32 @@ describe("verifyAction", () => {
 
   test("checks the banner the action's build writes", () => {
     expect(actionBanner("0.2.0")).toBe(banner("0.2.0"));
+  });
+});
+
+describe("archivedBinary", () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "doup-archived-"));
+  });
+  afterEach(() => rm(dir, { recursive: true, force: true }));
+
+  test("reads the binary of a tarball & of a zip", async () => {
+    await Bun.write(path.join(dir, "doup"), "linux doup sha256:abc");
+    await Bun.write(path.join(dir, "doup.exe"), "windows doup sha256:abc");
+    await Bun.write(path.join(dir, "README.md"), "docs");
+    await $`tar -czf doup-linux-amd64.tar.gz doup README.md`.cwd(dir);
+    await $`zip -q -X doup-windows-amd64.zip doup.exe README.md`.cwd(dir);
+
+    const linux = await archivedBinary(path.join(dir, "doup-linux-amd64.tar.gz"), "doup", {
+      os: "linux",
+      arch: "amd64",
+    });
+    expect(new TextDecoder().decode(linux)).toBe("linux doup sha256:abc");
+    const windows = await archivedBinary(path.join(dir, "doup-windows-amd64.zip"), "doup", {
+      os: "windows",
+      arch: "amd64",
+    });
+    expect(new TextDecoder().decode(windows)).toBe("windows doup sha256:abc");
   });
 });

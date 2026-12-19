@@ -186,7 +186,7 @@ the image's digest, so a release's `doup` runs the proxy image the release publi
 SHALL build `doup` with no digest, to run the proxy image built locally.
 
 A release SHALL build the proxy image again from the artifacts it publishes, & SHALL fail, before publishing anything,
-when its digest isn't the one the release's `doup` was built with.
+when its digest isn't the one the release's `doup` of every platform was built with.
 
 #### Scenario: Doup is built with the proxy image's digest
 
@@ -200,7 +200,8 @@ when its digest isn't the one the release's `doup` was built with.
 
 #### Scenario: Proxy image differs
 
-- **GIVEN** a `doup` built with a proxy image digest, & binaries that build a proxy image with another digest
+- **GIVEN** a `doup`, of any platform, built with a proxy image digest, & binaries that build a proxy image with another
+  digest
 - **WHEN** the release pull request is merged
 - **THEN** the release fails & nothing is published
 

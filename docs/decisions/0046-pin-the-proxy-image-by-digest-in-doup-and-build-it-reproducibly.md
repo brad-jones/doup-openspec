@@ -46,12 +46,13 @@ them, so this makes that build reproducible, & checks it.
   development build, with no `VERSION`, bakes in no digest, so it runs `proxy:<version>`, the image built locally.
 - **Built the same way, twice.** `scripts/image-build.ts` builds every image, for the digest & for the push. The same
   binaries, Dockerfile, labels & platforms always give the same digest, as `SOURCE_DATE_EPOCH` is `0` & buildx rewrites
-  the layers' timestamps to it, so neither the time of the build nor the files' times leak in. The one build function is
-  how the two can't drift apart.
+  the layers' timestamps to it, so neither the time of the build nor the files' times leak in. Both ways of exporting
+  are told to use OCI media types, as their defaults differ in some buildkit versions. The one build function is how the
+  two can't drift apart.
 - **Checked before anything is published.** The `release` job's `verify` builds the proxy image again from the
-  downloaded binaries, & fails unless the `doup` it downloaded holds that digest. It does that before pushing, so a
-  mismatch, eg: a buildkit upgrade between the build & the release, publishes nothing. Rerunning the workflow on master
-  builds both again, as it does for any other failure of the artifacts.
+  downloaded binaries, & fails unless the `doup` of every platform's archive holds that digest. It does that before
+  pushing, so a mismatch, eg: a buildkit upgrade between the build & the release, publishes nothing. Rerunning the
+  workflow on master builds both again, as it does for any other failure of the artifacts.
 - **Run by digest.** The host runs `proxy@<digest>` when it has one, unless the bot config's `proxy.image` says
   otherwise. Attestations are made for the published digest, so they verify against the one `doup` runs.
 

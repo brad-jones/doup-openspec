@@ -42,10 +42,11 @@ export async function buildImage(o: BuildOptions): Promise<string> {
   try {
     const meta = path.join(dir, "metadata.json");
     // No provenance from buildx, actions/attest is the one source of provenance, see design D8.
-    // rewrite-timestamp applies SOURCE_DATE_EPOCH to the layers' files.
+    // rewrite-timestamp applies SOURCE_DATE_EPOCH to the layers' files. Both exporters are told to use OCI media types,
+    // as their defaults differ in some buildkit versions, & a different media type is a different digest.
     const exporter = o.push
-      ? "type=image,push=true,rewrite-timestamp=true"
-      : `type=oci,dest=${path.join(dir, "image.tar")},rewrite-timestamp=true`;
+      ? "type=image,push=true,oci-mediatypes=true,rewrite-timestamp=true"
+      : `type=oci,dest=${path.join(dir, "image.tar")},oci-mediatypes=true,rewrite-timestamp=true`;
     await $`docker buildx build ${[
       "--platform",
       imageArchs.map((arch) => `linux/${arch}`).join(","),
