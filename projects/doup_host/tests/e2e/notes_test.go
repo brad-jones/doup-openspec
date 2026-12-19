@@ -61,6 +61,27 @@ func TestNotesFilledIn(t *testing.T) {
 	assert.Equal(t, "https://example.com/1.3.0", notes[0].URL)
 }
 
+// Scenario: Same config, with a secret: the notes plugin's own session holds the ecosystem's secret, so its
+// placeholder is swapped for the real value on the way out, as the ecosystem's would be.
+func TestNotesGetTheEcosystemsSecrets(t *testing.T) {
+	requireProxyImage(t)
+	u := newUpstream(t)
+	w := newWorld(t, botWithToken(u))
+	n := notesOf(t, labelled(t, w, u.allowing(), map[string]any{"github_token": "${secret:github_token}"}), "fixture")
+
+	placeholder, err := fetchNotes(t, n, cmd{"cmd": "env", "name": "GITHUB_TOKEN"})
+	require.NoError(t, err)
+	assert.NotEmpty(t, placeholder)
+	assert.NotEqual(t, realToken, placeholder)
+	reply, err := fetchNotes(t, n, cmd{
+		"cmd": "fetch", "url": u.url("/notes"), "header": "Authorization", "name": "GITHUB_TOKEN",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "200\nhello from /notes", reply)
+	require.Len(t, u.requests("/notes"), 1)
+	assert.Equal(t, realToken, u.requests("/notes")[0].Get("Authorization"))
+}
+
 // Scenario: plugin-interface/ecosystem's Not implemented, through the host: unsupported is recognisable.
 func TestResolveSourcesUnsupported(t *testing.T) {
 	w := newWorld(t, nil)

@@ -144,6 +144,10 @@ images.
   placeholders, in its own sandbox & session, with the ecosystem's network rules; with the proxy off (direct sandboxes,
   ADR-0025) it gets the real values, as the ecosystem does. ADR-0005's "one plugin never sees another's secrets" still
   holds between the repo config's plugins: a notes plugin only ever gets its own ecosystem's.
+- [An ecosystem returning a blank, rather than null, body for a version without notes] → the host treats blank as null
+  (D6). Verification suggested the Go plugin return null for a GitHub release with an empty body; it already does, as
+  `listNotes` skips such releases before they become notes, so the version falls through to the changelogs & then to a
+  null body. Nothing changed for it.
 - [Updating a notes plugin needs a new ecosystem image] → intended, it keeps the lock & fingerprint unchanged
   (ADR-0048); official images release together (ADR-0035).
 - [An opaque source means no shared contract between ecosystems & notes plugins] → the ecosystem picks the notes plugin
