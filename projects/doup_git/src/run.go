@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -21,6 +22,12 @@ var baseEnv = []string{"GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "SSH_ASKPASS_REQ
 
 // waitDelay bounds how long a cancelled git is waited on, eg: when an ssh it spawned still holds its pipes.
 const waitDelay = 5 * time.Second
+
+// networkAttempts is how many times a command reaching a remote is run before giving up on a transient failure, and
+// retryDelay the pause before the first retry, doubling after each.
+const networkAttempts = 3
+
+var retryDelay = 500 * time.Millisecond
 
 // invocation is one run of git.
 type invocation struct {
@@ -110,4 +117,57 @@ func logInvocation(
 func exitedWith(err error, code int) bool {
 	var commandErr *CommandError
 	return errors.As(err, &commandErr) && commandErr.ExitCode == code
+}
+
+// runNetwork is run, but retries failures that are transient on a flaky network, eg: a dropped connection or a 5xx,
+// as they say nothing about the remote or the credentials. Only for commands that are safe to repeat.
+func runNetwork(ctx context.Context, inv invocation, classify classifier) ([]byte, error) {
+	delay := retryDelay
+	for attempt := 1; ; attempt++ {
+		var stderr string
+		stdout, err := run(ctx, inv, func(s string) error {
+			stderr = s
+			if classify == nil {
+				return nil
+			}
+			return classify(s)
+		})
+		if err == nil || attempt == networkAttempts || !isTransient(err, stderr) {
+			return stdout, err
+		}
+		slog.DebugContext(ctx, "retrying git after a transient failure",
+			slog.String("subcommand", subcommand(inv.args)), slog.Int("attempt", attempt))
+		select {
+		case <-ctx.Done():
+			return nil, fmt.Errorf("git %s: %w", subcommand(inv.args), ctx.Err())
+		case <-time.After(delay):
+		}
+		delay *= 2
+	}
+}
+
+// isTransient reports whether err, a failed git's classified error and its raw stderr, is a network failure that
+// usually passes on its own. Authentication, a missing repository, "could not resolve host" & "connection refused"
+// are not, as waiting a moment rarely fixes them.
+func isTransient(err error, stderr string) bool {
+	var unreachable *RemoteUnreachableError
+	var command *CommandError
+	if !errors.As(err, &unreachable) && !errors.As(err, &command) {
+		return false
+	}
+	lower := strings.ToLower(stderr)
+	for _, permanent := range []string{"connection refused", "could not resolve host"} {
+		if strings.Contains(lower, permanent) {
+			return false
+		}
+	}
+	for _, needle := range []string{
+		"timeout", "timed out", "connection reset", "early eof", "the remote end hung up",
+		"ssl_read", "ssl_connect", "gnutls_handshake", "returned error: 5", "http/2 stream", "failed to connect",
+	} {
+		if strings.Contains(lower, needle) {
+			return true
+		}
+	}
+	return false
 }

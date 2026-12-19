@@ -58,7 +58,7 @@ func Clone(ctx context.Context, options CloneOptions) (_ *ClonedRepo, err error)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := run(ctx, inv, classifyCloneFailure(options)); err != nil {
+	if _, err := runNetwork(ctx, inv, classifyCloneFailure(options)); err != nil {
 		return nil, err
 	}
 	return &ClonedRepo{
@@ -205,7 +205,7 @@ func (r *ClonedRepo) runRemote(
 	if classify == nil {
 		classify = func(stderr string) error { return classifyFailure(r.url, stderr) }
 	}
-	return run(ctx, inv, classify)
+	return runNetwork(ctx, inv, classify)
 }
 
 // trackingTip is the full hex id of the clone's `refs/remotes/origin/<branch>`, false when there is no such ref,

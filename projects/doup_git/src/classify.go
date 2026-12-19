@@ -41,6 +41,10 @@ func classifyFailure(url, stderr string) error {
 		"timed out",
 		"network is unreachable",
 		"unable to access",
+		"early eof",
+		"http/2 stream",
+		"returned error: 5",
+		"the remote end hung up",
 		"could not read from remote repository",
 	):
 		return &RemoteUnreachableError{URL: url, Reason: lastLine(stderr)}

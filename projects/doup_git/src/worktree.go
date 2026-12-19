@@ -157,7 +157,7 @@ func (w *Worktree) PushForce(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
-	if _, err := run(ctx, inv, classifyPushFailure(w.repo.url, w.branch)); err != nil {
+	if _, err := runNetwork(ctx, inv, classifyPushFailure(w.repo.url, w.branch)); err != nil {
 		return err
 	}
 	w.lease = id
