@@ -82,8 +82,8 @@ doup's interfaces stable`. That push's release PR proposes `v1.0.0`, & merging i
   harmless, & the checks only refuse once the tag exists.
 - **After a release, update this repo's own doup.** [`.github/workflows/update.yaml`](../.github/workflows/update.yaml)
   runs doup daily, with the action pinned to a release's commit, & the plugins pinned by [`doup.lock`](../doup.lock).
-  Nothing updates either yet, so bump the action's pin to the new release (eg: `jactionlint update --apply`), & the
-  plugins with `doup lock --upgrade`.
+  Nothing updates either yet, so bump the action's pin to the new release (eg: `arbitre update --apply`), & the plugins
+  with `doup lock --upgrade`.
 
 ## Checking a release
 

@@ -538,8 +538,8 @@ tasks:
       # COMMIT_RANGE (eg: base..head) should be set in CI to only check a PR's commits.
       - convco check {{.COMMIT_RANGE}}
       - dprint check
-      # Every workflow, with jactionlint's default profile & shellcheck on its scripts, see .github/jactionlint.yaml.
-      - jactionlint
+      # Every workflow, with arbitre's default profile & shellcheck on its scripts, see .github/arbitre.yaml.
+      - arbitre
       # The install script, install.ps1 is only exercised by scripts/install.test.ts, which needs Windows & pwsh.
       - shellcheck scripts/install/*.sh
       # Builds & tests in the workspace can't tell when a module's go.mod is missing something, see `task tidy`.

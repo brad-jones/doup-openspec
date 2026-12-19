@@ -5,7 +5,7 @@ name: CI/CD
 
 # No workflow-level concurrency: cancelling a superseded run could cancel a release half way through publishing. The
 # release-prepare job skips itself when master has moved on, & release-prepare & release each queue in their own group.
-# jactionlint ignore=concurrency-limits
+# arbitre ignore=concurrency-limits
 on:
   workflow_dispatch:
   push:
