@@ -170,9 +170,12 @@ no topic, you MUST ask the user for one, since there is nothing to work from.
      keep reintroducing earlier findings.
    - You have run **5** rounds. Keep count.
 
-   If you stop with CRITICAL findings still open, **do not continue to implement.** A plan the reviewer says cannot be
-   built is not ready; skip ahead to the final report and say what remains. WARNINGs and SUGGESTIONs you declined are
-   fine, as long as their reasoning is written down in the artifacts.
+   If you stop with CRITICAL findings or unanswered QUESTIONs still open, **do not continue to implement.** A plan the
+   reviewer says cannot be built, or that hinges on intent or constraints nobody has stated, is not ready; skip ahead to
+   the final report and say what remains. Under the Autopilot rule you answer QUESTIONs yourself, so a QUESTION only
+   stays open when you cannot support an answer from the repository, the specs and the ADRs. Continue once the answer is
+   recorded in the artifacts. WARNINGs and SUGGESTIONs you declined are fine, as long as their reasoning is written down
+   in the artifacts.
 
 8. **Apply**
 
@@ -252,9 +255,9 @@ When the workflow ends, for any reason, show:
   verify your own work as a substitute, and never edit anything on their behalf.
 - Every autopilot decision lands in an artifact. Never resolve an "ask the user" step with an unrecorded guess.
 - Push back on a finding only when you can write down why in the artifacts, never just to defend your work.
-- Stop and ask (or report) rather than press on when: the topic needs no spec or ADR, review leaves CRITICAL findings,
-  unrelated uncommitted work is present, a task is blocked on something that is not a decision, or `watch-pr` hits one
-  of its own stop conditions.
+- Stop and ask (or report) rather than press on when: the topic needs no spec or ADR, review leaves CRITICAL findings or
+  unanswered QUESTIONs, unrelated uncommitted work is present, a task is blocked on something that is not a decision, or
+  `watch-pr` hits one of its own stop conditions.
 - Keep to the project rules in `AGENTS.md`: no backwards compatibility, never hand-edit generated harness files (only
   `.apm/` and `apm install`), and conventional commits via `git-commit`.
 - Clean up any temporary files you created before the PR is pushed.
