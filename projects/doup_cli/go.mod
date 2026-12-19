@@ -65,8 +65,8 @@ require (
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/asaskevich/govalidator v0.0.0-20230301143203-a9d515a09cc2 // indirect
 	github.com/atotto/clipboard v0.1.4 // indirect
-	github.com/aws/aws-sdk-go-v2 v1.49.1 // indirect
-	github.com/aws/smithy-go v1.29.0 // indirect
+	github.com/aws/aws-sdk-go-v2 v1.51.1 // indirect
+	github.com/aws/smithy-go v1.31.2 // indirect
 	github.com/brad-jones/doup-openspec/projects/doup_host v0.0.0-00010101000000-000000000000 // indirect
 	github.com/brad-jones/doup-openspec/projects/doup_jsonrpc v0.0.0 // indirect
 	github.com/brad-jones/doup-openspec/projects/doup_netrule v0.0.0 // indirect

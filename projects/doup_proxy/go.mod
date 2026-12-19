@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/andybalholm/brotli v1.3.0
-	github.com/aws/aws-sdk-go-v2 v1.49.1
+	github.com/aws/aws-sdk-go-v2 v1.51.1
 	github.com/brad-jones/doup-openspec/projects/doup_jsonrpc v0.0.0
 	github.com/brad-jones/doup-openspec/projects/doup_netrule v0.0.0
 	github.com/elazarl/goproxy v1.9.5
@@ -19,7 +19,7 @@ require (
 )
 
 require (
-	github.com/aws/smithy-go v1.29.0 // indirect
+	github.com/aws/smithy-go v1.31.2 // indirect
 	github.com/sourcegraph/jsonrpc2 v0.2.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/sys v0.51.0 // indirect
