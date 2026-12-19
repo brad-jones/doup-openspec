@@ -188,3 +188,21 @@ func TestImageRefString(t *testing.T) {
 		assert.Equal(t, want, parseRef(t, use, RoleEcosystem).Image.String(), use)
 	}
 }
+
+func TestParseProxyRef(t *testing.T) {
+	official := proxyRef(t, "")
+	assert.Equal(t, OfficialProxyRepository, official.Image.Repository)
+	assert.True(t, official.Image.Official)
+	assert.Equal(t, "latest", official.Image.Tag)
+	assert.Equal(t, "proxy", official.Name())
+
+	assert.Equal(t, "^1", proxyRef(t, "ghcr.io/acme/proxy@^1").Image.Range.String())
+	assert.Equal(t, "9", proxyRef(t, "ghcr.io/acme/proxy:9").Image.Tag)
+	assert.True(t, proxyRef(t, "ghcr.io/acme/proxy@"+digestOf("a")).Image.Pinned())
+
+	for _, image := range []string{"proxy", "proxy:1", "./proxy.ts", "ghcr.io/acme/proxy@"} {
+		_, err := ParseProxyRef(image)
+		var invalid *InvalidPluginRefError
+		assert.ErrorAs(t, err, &invalid, image)
+	}
+}

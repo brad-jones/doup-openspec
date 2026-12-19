@@ -104,7 +104,9 @@ Every repo goes through the same stages, in order:
    without a config file fails with `ErrNoRepoConfig`.
 3. **Plugins**: the platform & every ecosystem, loaded concurrently. Each ecosystem starts one read-only container on
    the clone, & the platform one container. One plugin host, so one proxy, serves every repo of the run. An unlocked
-   plugin fails the repo, saying to run `doup lock`.
+   plugin, or an unlocked proxy image, fails the repo, saying to run `doup lock`. The proxy runs as the repo's lock file
+   pins it, ie: the first repo to load a plugin that needs the proxy chooses, & another repo whose lock pins another
+   image runs on that proxy, with a warning.
 4. **Discover** every ecosystem's dependencies, concurrently. A failed discovery fails the repo, so none of its pull
    requests are closed for want of its dependencies.
 5. **Lookup** every dependency's versions. A failed lookup is a `*DependencyError`: the repo carries on, & the
@@ -175,7 +177,8 @@ before committing it. It's what `doup update --local [DIR]` does.
 **Unlocked local images.** To try out a plugin image built locally (never pushed), set `AllowUnlocked`: a plugin whose
 `use` has an exact tag & no lock entry runs the image the runtime has under that tag, pinned to its local image ID,
 which is also its fingerprint's digest. It's never pulled. A range, or a tag the runtime doesn't have, still fails as
-not locked. Alternatively push it to a registry on `localhost` & run `doup lock`.
+not locked. The proxy image is treated the same way. Alternatively push it to a registry on `localhost` & run `doup
+lock`.
 
 ## Reconciliation
 
@@ -342,13 +345,18 @@ problems that fail nothing (eg: release notes), `error` for failures. A plugin's
 - **Upgrading**: `Upgrade` names plugins (by their name in the config) to re-resolve as though unlocked, `UpgradeAll`
   every one. Naming one the config doesn't have fails with an `*UnknownPluginError` before anything is resolved. The
   repo config is never changed.
+- **The proxy image** is locked too, as `proxy`, when `Bot` is set: the bot config's `proxy.image` (the official proxy
+  image, `latest`, when empty), kept, resolved & upgraded as a plugin is, in a `[proxy]` entry of its own. Nothing is
+  locked for a disabled proxy or an image pinned to a digest, & any entry is then removed. With no `Bot`, the entry is
+  left as it is, which is how adding, removing & upgrading plugins treat it. `Init` locks the official one.
 - Entries no plugin uses are removed.
 - The file is written only when it changed (atomically, see `doup_config`), & only once every plugin is locked: any
   failure, eg: a `*PluginLockError` from a registry, leaves it as it was. Identical references are resolved once, up to
   4 at once.
 
 `LockReport` has the lock's `Path`, every locked plugin in config order (`Name`, `Image`, `Tag`, `Digest` & `Status`:
-kept, added or upgraded), the `Removed` entries (`<image>@<range>` or `<image>:<tag>`) & whether it was `Written`.
+kept, added or upgraded), the locked `Proxy` image in the same form, the `Removed` entries (`<image>@<range>` or
+`<image>:<tag>`) & whether it was `Written`.
 
 ## Adding
 

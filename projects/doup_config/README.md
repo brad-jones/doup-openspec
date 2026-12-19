@@ -413,6 +413,10 @@ digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde
   range makes its entry stale, which only costs a re-lock. Scripts & references pinned to a digest are never looked up.
 - `Insert(ref, locked)` replaces the entry that matches the same reference, or adds one, & `Retain(refs)` removes every
   entry that no reference uses.
+- The proxy image has an optional `[proxy]` table of its own (`name`, `requirement`, `tag` & `digest`), as it is no
+  plugin's `use` but the bot config's `proxy.image`, see `ParseProxyRef`: a reference as a plugin's, bar short names &
+  scripts, which is the official proxy image, `latest`, when empty. `FindProxy(ref)` matches it as `Find` does,
+  `SetProxy(ref, locked)` replaces it, `ClearProxy()` removes it & `Proxy()` reads it. `Retain` leaves it alone.
 - Images & versions are kept sorted, so an unchanged lock serializes to the same bytes (`MarshalTOML`). `Write(path)`
   writes it atomically (a temp file in the same dir, synced, then renamed over it).
 - `LoadLock(path)` returns nil for a missing file, wraps a malformed one in a `FileError` & a `version` other than `1`

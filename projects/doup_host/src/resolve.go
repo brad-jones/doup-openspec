@@ -23,6 +23,10 @@ type PluginSpec struct {
 	With map[string]any
 	// Network is where it may reach, nil for the default: every public destination.
 	Network *doupconfig.PluginNetwork
+	// ProxyImage is the image the proxy runs, as ResolveProxy gives it, & is only used when this plugin is the first
+	// to need the proxy. Empty for the host's own choice: the bot config's `proxy.image` as is, or else the official
+	// proxy image of the host's version.
+	ProxyImage string
 }
 
 // LogValue leaves With out, as a plugin's config is never logged.
@@ -98,4 +102,51 @@ func resolveUnlocked(
 	return PluginSpec{
 		Name: plugin.Name(), Image: id, Digest: id, With: plugin.With, Network: plugin.Network,
 	}, nil
+}
+
+// ResolveProxy turns the proxy image of the bot config (empty for the official one, see doupconfig.ParseProxyRef) into
+// the image the proxy runs, pinned by digest: as is when pinned, otherwise by the lock file's proxy entry, which must
+// be for the same reference. An image that isn't locked is a *ProxyNotLockedError.
+func ResolveProxy(image string, lock *doupconfig.DoupLockFile) (string, error) {
+	ref, err := doupconfig.ParseProxyRef(image)
+	if err != nil {
+		return "", err
+	}
+	if ref.Image.Digest != "" {
+		return ref.Image.Repository + "@" + ref.Image.Digest, nil
+	}
+	if lock != nil {
+		if locked, ok := lock.FindProxy(ref); ok && locked.Digest != "" {
+			return ref.Image.Repository + "@" + locked.Digest, nil
+		}
+	}
+	return "", &ProxyNotLockedError{Image: ref.Image.String()}
+}
+
+// ResolveProxyUnlocked is ResolveProxy, except that an image with an exact tag & no lock entry runs the image the
+// runtime already has under that tag, as ResolveUnlocked does for a plugin.
+func (h *Host) ResolveProxyUnlocked(ctx context.Context, image string, lock *doupconfig.DoupLockFile) (string, error) {
+	return resolveProxyUnlocked(ctx, image, lock, h.opts.Runtime.LocalImage)
+}
+
+func resolveProxyUnlocked(
+	ctx context.Context, image string, lock *doupconfig.DoupLockFile, localImage localImageFunc,
+) (string, error) {
+	resolved, err := ResolveProxy(image, lock)
+	var notLocked *ProxyNotLockedError
+	if !errors.As(err, &notLocked) {
+		return resolved, err
+	}
+	ref, _ := doupconfig.ParseProxyRef(image)
+	if ref.Image.Range != nil || ref.Image.Tag == "" {
+		return "", err
+	}
+	id, ok, lookupErr := localImage(ctx, ref.Image.Repository+":"+ref.Image.Tag)
+	if lookupErr != nil {
+		return "", errors.Join(err, lookupErr)
+	}
+	if !ok {
+		return "", err
+	}
+	return id, nil
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -21,15 +22,16 @@ func (a *app) lockCommand() *cobra.Command {
 	var flags lockFlags
 	cmd := &cobra.Command{
 		Use:   "lock [NAME...] [--upgrade] [--dir DIR]",
-		Short: "Pins the image plugins of the repo config to a tag & digest in doup.lock.",
+		Short: "Pins the image plugins of the repo config & the proxy image to a tag & digest in doup.lock.",
 		Long: "Pins the image plugins of the repo config found at, or above, the current dir (or DIR) to a tag & digest\n" +
 			"in the doup.lock beside it, which should be committed. doup update only ever runs what doup.lock pins.\n\n" +
+			"The proxy image is pinned too, as `proxy`: the bot config's proxy.image, else the official proxy image.\n\n" +
 			"Plugins already locked are kept as they are, new ones are resolved (a range to its highest matching tag,\n" +
 			"a tag to its digest) & entries no plugin uses any more are removed. --upgrade re-resolves every plugin,\n" +
 			"or only the plugins NAMEd. The repo config is read as written, ignoring env overrides, & never changed.\n\n" +
 			"Registry credentials come from the docker config, as `docker login` writes them; without any, registries\n" +
 			"are used anonymously.",
-		Example: "  doup lock\n  doup lock --upgrade\n  doup lock --upgrade go github\n  doup lock --dir ../app",
+		Example: "  doup lock\n  doup lock --upgrade\n  doup lock --upgrade go github proxy\n  doup lock --dir ../app",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 && !flags.upgrade {
 				return fmt.Errorf("invalid argument %q: plugin names are only accepted with --upgrade", args[0])
@@ -48,7 +50,13 @@ func (a *app) lockCommand() *cobra.Command {
 }
 
 func (a *app) lock(cmd *cobra.Command, flags lockFlags, names []string) error {
+	bot, err := loadBot(true)
+	if err != nil {
+		return err
+	}
+	a.secrets.add(botSecrets(bot)...)
 	report, err := a.runLock(cmd.Context(), doupcore.LockOptions{
+		Bot:        bot,
 		StartDir:   flags.dir,
 		Upgrade:    names,
 		UpgradeAll: flags.upgrade && len(names) == 0,
@@ -74,11 +82,15 @@ func writeLockReport(w io.Writer, profile colorprofile.Profile, s *secrets, repo
 
 // writeLockEntries writes a line per locked plugin & removed entry, its status padded to statusWidth.
 func writeLockEntries(b *strings.Builder, report *doupcore.LockReport, statusWidth int) {
+	plugins := report.Plugins
+	if report.Proxy != nil {
+		plugins = append(slices.Clone(plugins), *report.Proxy)
+	}
 	nameWidth := 0
-	for _, plugin := range report.Plugins {
+	for _, plugin := range plugins {
 		nameWidth = max(nameWidth, len(plugin.Name))
 	}
-	for _, plugin := range report.Plugins {
+	for _, plugin := range plugins {
 		status := plugin.Status.String()
 		if plugin.Status != doupcore.LockKept {
 			status = styleDone.Render(status)
@@ -96,7 +108,7 @@ func lockFileLine(report *doupcore.LockReport) string {
 	switch {
 	case report.Written:
 		return fmt.Sprintf("wrote %s\n", report.Path)
-	case len(report.Plugins) == 0 && len(report.Removed) == 0:
+	case len(report.Plugins) == 0 && report.Proxy == nil && len(report.Removed) == 0:
 		return "no plugins to lock\n"
 	default:
 		return fmt.Sprintf("%s is up to date\n", report.Path)

@@ -24,7 +24,11 @@ type LockOptions struct {
 	// StartDir is where the repo config is looked for, then in each parent up to the repo's root. The current dir
 	// when empty.
 	StartDir string
-	// Upgrade names the plugins to re-resolve, even when already locked.
+	// Bot is the bot config whose proxy image is locked too, as `proxy`: the image it names (the official proxy image,
+	// `latest`, when it names none) unless the proxy is disabled or the image is pinned to a digest, when the lock
+	// has no proxy entry. When nil, the lock's proxy entry is left as it is.
+	Bot *doupconfig.DoupBotConfigFile
+	// Upgrade names the plugins to re-resolve, even when already locked. `proxy` is the proxy image.
 	Upgrade []string
 	// UpgradeAll re-resolves every plugin.
 	UpgradeAll bool
@@ -74,6 +78,8 @@ type LockReport struct {
 	Path string
 	// Plugins are every locked plugin, in config order. Plugins pinned to a digest & scripts aren't locked.
 	Plugins []LockedPlugin
+	// Proxy is the locked proxy image, named `proxy`, nil when it isn't locked.
+	Proxy *LockedPlugin
 	// Removed are the entries no plugin uses any more, as `<image>@<range>` or `<image>:<tag>`.
 	Removed []string
 	// Written is whether the lock file was written, ie: it changed.
@@ -195,6 +201,10 @@ func planLock(
 	if err != nil {
 		return nil, err
 	}
+	proxy, err := proxyLock(lock, upgrade[proxyName], opts)
+	if err != nil {
+		return nil, err
+	}
 	registry := opts.Registry
 	if registry == nil {
 		registry = doupregistry.New(doupregistry.Options{Logger: discardLogger(opts.Logger)})
@@ -230,6 +240,9 @@ func planLock(
 	for _, res := range resolving {
 		g.Go(func() error { return res.resolve(gctx, registry) })
 	}
+	if proxy.res != nil {
+		g.Go(func() error { return proxy.res.resolve(gctx, registry) })
+	}
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
@@ -255,6 +268,9 @@ func planLock(
 		report.Plugins = append(report.Plugins, *entry)
 	}
 	lock.Retain(refs)
+	if err := proxy.apply(lock, report); err != nil {
+		return nil, err
+	}
 
 	after, err := lock.MarshalTOML()
 	if err != nil {
@@ -276,11 +292,79 @@ func (p *lockPlan) write() error {
 	return nil
 }
 
-// upgrades are the names of the plugins to re-resolve. Naming a plugin the config doesn't have fails.
+// proxyName is how the proxy image is named, as a plugin is, when reporting & upgrading.
+const proxyName = "proxy"
+
+// proxyPlan is what locking does about the proxy image.
+type proxyPlan struct {
+	// managed is whether locking decides the lock's proxy entry, or leaves it as it is.
+	managed bool
+	ref     doupconfig.PluginRef
+	// entry is the proxy as locked, nil when it needs no entry: managed with the proxy disabled, or the image pinned.
+	entry *LockedPlugin
+	// res is the registry lookup for an entry that has to be resolved, nil when it is kept.
+	res *resolution
+}
+
+// proxyLock works out what to do about the proxy image: keep its entry, resolve it or drop it.
+func proxyLock(lock *doupconfig.DoupLockFile, upgrade bool, opts LockOptions) (*proxyPlan, error) {
+	plan := &proxyPlan{managed: opts.Bot != nil}
+	if !plan.managed || opts.Bot.Proxy.Disabled {
+		return plan, nil
+	}
+	ref, err := doupconfig.ParseProxyRef(opts.Bot.Proxy.Image)
+	if err != nil {
+		return nil, fmt.Errorf("the bot config's proxy image: %w", err)
+	}
+	if !ref.Lockable() {
+		return plan, nil
+	}
+	plan.ref = ref
+	existing, ok := lock.FindProxy(ref)
+	if ok && !upgrade {
+		plan.entry = &LockedPlugin{Tag: existing.Tag, Digest: existing.Digest, Status: LockKept}
+		return plan, nil
+	}
+	plan.entry = &LockedPlugin{Status: LockAdded}
+	if ok {
+		plan.entry.Status = LockUpgraded
+	}
+	plan.res = &resolution{plugin: proxyName, ref: ref, existing: existing}
+	return plan, nil
+}
+
+// apply puts the planned proxy entry in lock & report, once it is resolved.
+func (p *proxyPlan) apply(lock *doupconfig.DoupLockFile, report *LockReport) error {
+	if !p.managed {
+		return nil
+	}
+	if p.entry == nil {
+		lock.ClearProxy()
+		return nil
+	}
+	if p.res != nil {
+		p.entry.Tag, p.entry.Digest = p.res.tag, p.res.digest
+		if p.entry.Status == LockUpgraded && p.res.existing.Tag == p.res.tag && p.res.existing.Digest == p.res.digest {
+			p.entry.Status = LockKept
+		}
+		if err := lock.SetProxy(p.ref, doupconfig.LockedVersion{Tag: p.res.tag, Digest: p.res.digest}); err != nil {
+			return err
+		}
+	}
+	p.entry.Name, p.entry.Image = proxyName, p.ref.Image.Repository
+	report.Proxy = p.entry
+	return nil
+}
+
+// upgrades are the names of the plugins to re-resolve, & of the proxy image when opts has a bot config. Naming a plugin
+// the config doesn't have fails.
 func upgrades(plugins []*doupconfig.DoupRepoPlugin, opts LockOptions) (map[string]bool, error) {
 	names := map[string]bool{}
 	for _, plugin := range plugins {
 		names[plugin.Name()] = opts.UpgradeAll
+	}
+	if opts.Bot != nil {
+		names[proxyName] = opts.UpgradeAll || names[proxyName]
 	}
 	var unknown []string
 	for _, name := range opts.Upgrade {

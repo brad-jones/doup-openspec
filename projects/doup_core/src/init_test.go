@@ -18,6 +18,7 @@ import (
 const (
 	officialGitHub = "brad-jones/doup-openspec/platform-github"
 	officialGoEco  = "brad-jones/doup-openspec/ecosystem-go"
+	officialProxy  = "brad-jones/doup-openspec/proxy"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -47,7 +48,8 @@ func officialRegistry(t *testing.T) *testRegistry {
 	return r
 }
 
-// releasedPlugins pushes `platform-github` 0.1.0 & 0.1.1, & `ecosystem-go` 0.1.1, 0.2.0-beta.1 & latest.
+// releasedPlugins pushes `platform-github` 0.1.0 & 0.1.1, `ecosystem-go` 0.1.1, 0.2.0-beta.1 & latest, & the proxy's
+// latest.
 func releasedPlugins(t *testing.T) *testRegistry {
 	t.Helper()
 	r := officialRegistry(t)
@@ -56,6 +58,7 @@ func releasedPlugins(t *testing.T) *testRegistry {
 	for _, tag := range []string{"0.1.1", "0.2.0-beta.1", "latest"} {
 		r.push(t, officialGoEco, tag)
 	}
+	r.push(t, officialProxy, "latest")
 	r.requests()
 	return r
 }
@@ -274,6 +277,11 @@ func TestInitPinsAndLocksThePlugins(t *testing.T) {
 		assert.Equal(t, "0.1.1", locked.Tag, plugin.Use)
 		assert.NotEmpty(t, locked.Digest, plugin.Use)
 	}
+	proxy, ok := lock.Proxy()
+	require.True(t, ok)
+	assert.Equal(t, doupconfig.OfficialProxyRepository, proxy.Name)
+	assert.Equal(t, "latest", proxy.Tag)
+	assert.NotEmpty(t, proxy.Digest)
 }
 
 // Scenario: "No release".
@@ -281,6 +289,7 @@ func TestInitUsesTheShortNameOfAnImageWithoutReleases(t *testing.T) {
 	r := officialRegistry(t)
 	r.push(t, officialGitHub, "0.1.1")
 	r.push(t, officialGoEco, "latest")
+	r.push(t, officialProxy, "latest")
 	discovery := initDiscovery(t, nil)
 	report, err := Init(t.Context(), initOptions(discovery, gitHub(), "go"))
 	require.NoError(t, err)

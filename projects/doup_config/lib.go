@@ -14,7 +14,8 @@ const (
 	LockFileName      = src.LockFileName
 	LockFileVersion   = src.LockFileVersion
 
-	OfficialNamespace = src.OfficialNamespace
+	OfficialNamespace       = src.OfficialNamespace
+	OfficialProxyRepository = src.OfficialProxyRepository
 
 	RolePlatform  = src.RolePlatform
 	RoleEcosystem = src.RoleEcosystem
@@ -80,6 +81,7 @@ type (
 	DoupLockFile  = src.DoupLockFile
 	LockedImage   = src.LockedImage
 	LockedVersion = src.LockedVersion
+	LockedProxy   = src.LockedProxy
 
 	FileError                   = src.FileError
 	UnsupportedExtensionError   = src.UnsupportedExtensionError
@@ -173,6 +175,11 @@ func DefaultConcurrency() Concurrency {
 // RepoEnvPrefix is the env prefix scoping overrides to the bot's repo at index, eg: `DOUP_REPO_0`.
 func RepoEnvPrefix(index int) string {
 	return src.RepoEnvPrefix(index)
+}
+
+// ParseProxyRef parses the proxy's image, the bot config's `proxy.image`, empty being the official proxy image.
+func ParseProxyRef(image string) (PluginRef, error) {
+	return src.ParseProxyRef(image)
 }
 
 // ParsePluginRef parses the `use` of a plugin in the given role, without looking for a script.

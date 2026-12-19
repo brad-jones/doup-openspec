@@ -152,3 +152,68 @@ func TestResolveUnlockedKeepsOtherErrors(t *testing.T) {
 	require.ErrorAs(t, err, &unsupported)
 	assert.Empty(t, images.lookups)
 }
+
+// Scenario: Locked proxy image.
+func TestResolveProxyLocked(t *testing.T) {
+	ref, err := doupconfig.ParseProxyRef("ghcr.io/acme/proxy@^1")
+	require.NoError(t, err)
+	var lock doupconfig.DoupLockFile
+	require.NoError(t, lock.SetProxy(ref, doupconfig.LockedVersion{Tag: "1.2.3", Digest: digest}))
+
+	image, err := ResolveProxy("ghcr.io/acme/proxy@^1", &lock)
+	require.NoError(t, err)
+	assert.Equal(t, "ghcr.io/acme/proxy@"+digest, image)
+
+	_, err = ResolveProxy("ghcr.io/acme/proxy@^2", &lock)
+	var notLocked *ProxyNotLockedError
+	require.ErrorAs(t, err, &notLocked)
+	assert.Contains(t, err.Error(), "doup lock")
+}
+
+// Scenario: Default proxy image.
+func TestResolveProxyDefaultsToTheOfficialImage(t *testing.T) {
+	ref, err := doupconfig.ParseProxyRef("")
+	require.NoError(t, err)
+	var lock doupconfig.DoupLockFile
+	require.NoError(t, lock.SetProxy(ref, doupconfig.LockedVersion{Digest: digest}))
+
+	image, err := ResolveProxy("", &lock)
+	require.NoError(t, err)
+	assert.Equal(t, "ghcr.io/brad-jones/doup-openspec/proxy@"+digest, image)
+
+	_, err = ResolveProxy("", nil)
+	var notLocked *ProxyNotLockedError
+	require.ErrorAs(t, err, &notLocked)
+	assert.Contains(t, err.Error(), "ghcr.io/brad-jones/doup-openspec/proxy:latest")
+}
+
+// Scenario: Pinned proxy image.
+func TestResolveProxyPinnedDigest(t *testing.T) {
+	image, err := ResolveProxy("ghcr.io/acme/proxy@"+digest, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "ghcr.io/acme/proxy@"+digest, image)
+}
+
+func TestResolveProxyRefusesAnInvalidImage(t *testing.T) {
+	_, err := ResolveProxy("proxy", nil)
+	var invalid *doupconfig.InvalidPluginRefError
+	require.ErrorAs(t, err, &invalid)
+}
+
+// Scenario: Locally built proxy image.
+func TestResolveProxyUnlocked(t *testing.T) {
+	images := &fakeLocalImages{images: map[string]string{"ghcr.io/acme/proxy:dev": localID}}
+
+	image, err := resolveProxyUnlocked(t.Context(), "ghcr.io/acme/proxy:dev", nil, images.lookup)
+	require.NoError(t, err)
+	assert.Equal(t, localID, image)
+
+	_, err = resolveProxyUnlocked(t.Context(), "ghcr.io/acme/proxy:other", nil, images.lookup)
+	var notLocked *ProxyNotLockedError
+	require.ErrorAs(t, err, &notLocked)
+
+	images.lookups = nil
+	_, err = resolveProxyUnlocked(t.Context(), "ghcr.io/acme/proxy@^1", nil, images.lookup)
+	require.ErrorAs(t, err, &notLocked)
+	assert.Empty(t, images.lookups, "a range is never a local image")
+}

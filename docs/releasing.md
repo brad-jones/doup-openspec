@@ -74,7 +74,9 @@ doup's interfaces stable`. That push's release PR proposes `v1.0.0`, & merging i
 - **After a release, update this repo's own doup.** [`.github/workflows/update.yaml`](../.github/workflows/update.yaml)
   runs doup daily, with the action pinned to a release's commit, & the plugins pinned by [`doup.lock`](../doup.lock).
   Nothing updates either yet, so bump the action's pin to the new release (eg: `jactionlint update --apply`), & the
-  plugins with `doup lock --upgrade`.
+  plugins & the proxy image with `doup lock --upgrade`. The lock pins the proxy image as a `[proxy]` entry, resolved
+  from its `latest` tag, rather than the doup release's own tag, so a release never needs its own proxy image to be
+  locked.
 
 ## Checking a release
 

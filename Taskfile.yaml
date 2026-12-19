@@ -235,7 +235,7 @@ tasks:
     desc: Cross compile the doup CLI for every supported platform, into projects/doup_cli/bin/doup-<os>-<arch>.
     summary: |
       The binary is named doup rather than doup_cli, see projects/doup_cli/README.md.
-      VERSION (default 0.0.0-dev) is doup's version, which is also the tag of the proxy image it runs.
+      VERSION (default 0.0.0-dev) is doup's version.
     deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy, version:stamp]
     vars:
       VERSION: '{{.VERSION | default "0.0.0-dev"}}'
@@ -339,7 +339,8 @@ tasks:
     summary: |
       Really opens, updates & closes pull requests on brad-jones/doup-openspec, unless given `-- --dry-run`.
       Anything after `--` is passed to `doup update`. Needs a Docker daemon, & GITHUB_TOKEN or `gh`.
-      The repo's doup.yaml names the official plugins; the env overrides below point them at the local 0.0.0-dev images.
+      The repo's doup.yaml names the official plugins; the env overrides below point them, & the proxy, at the local
+      0.0.0-dev images.
     env:
       GITHUB_TOKEN:
         sh: echo "${GITHUB_TOKEN:-$(gh auth token -u brad-jones)}"
@@ -350,6 +351,7 @@ tasks:
       DOUP_BOT_SECRETS__GITHUB_TOKEN__HOSTS__0: api.github.com
       DOUP_BOT_SECRETS__GITHUB_TOKEN__HOSTS__1: github.com
       DOUP_BOT_SECRETS__GITHUB_TOKEN__HOSTS__2: "*.githubusercontent.com"
+      DOUP_BOT_PROXY__IMAGE: ghcr.io/brad-jones/doup-openspec/proxy:0.0.0-dev
       DOUP_REPO_PLATFORM__USE: github:0.0.0-dev
       DOUP_REPO_ECOSYSTEMS__0__USE: go:0.0.0-dev
     cmds:

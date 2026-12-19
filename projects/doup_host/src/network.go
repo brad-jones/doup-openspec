@@ -209,7 +209,7 @@ func (h *Host) openNetwork(ctx context.Context, spec PluginSpec) (_ *pluginNetwo
 	var proxy *proxyState
 	sandboxSpec := doupsandbox.SandboxSpec{Direct: plan.kind == sandboxDirect}
 	if plan.kind == sandboxGateway {
-		if proxy, err = h.startedProxy(ctx); err != nil {
+		if proxy, err = h.startedProxy(ctx, spec.ProxyImage); err != nil {
 			return nil, err
 		}
 		sandboxSpec.Gateway = proxy.gateway

@@ -435,3 +435,130 @@ func TestPlanLockOfAnEditedConfigWritesNothing(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, string(lockBefore), string(lockAfter))
 }
+
+func proxyBot(image string) *doupconfig.DoupBotConfigFile {
+	return &doupconfig.DoupBotConfigFile{Proxy: doupconfig.ProxyConfig{Image: image}}
+}
+
+func lockedProxy(t *testing.T, dir string) (doupconfig.LockedProxy, bool) {
+	t.Helper()
+	return readLock(t, dir).Proxy()
+}
+
+// Scenarios: "A custom proxy image is locked too" & "A locked proxy stays locked".
+func TestLockLocksTheProxyImage(t *testing.T) {
+	r := newTestRegistry(t)
+	r.push(t, "acme/proxy", "1.2.0")
+	want := r.push(t, "acme/proxy", "1.2.3")
+	r.push(t, "acme/proxy", "2.0.0")
+	dir := lockRepo(t, pinned(r), r.image("acme/eco")+"@"+digestA)
+	bot := proxyBot(r.image("acme/proxy") + "@^1")
+
+	report, err := Lock(t.Context(), LockOptions{StartDir: dir, Bot: bot})
+	require.NoError(t, err)
+	assert.Equal(t, &LockedPlugin{
+		Name: "proxy", Image: r.image("acme/proxy"), Tag: "1.2.3", Digest: want, Status: LockAdded,
+	}, report.Proxy)
+	proxy, ok := lockedProxy(t, dir)
+	require.True(t, ok)
+	assert.Equal(t, doupconfig.LockedProxy{
+		Name: r.image("acme/proxy"), Requirement: "^1", Tag: "1.2.3", Digest: want,
+	}, proxy)
+
+	r.push(t, "acme/proxy", "1.3.0")
+	r.requested("acme/proxy")
+	report, err = Lock(t.Context(), LockOptions{StartDir: dir, Bot: bot})
+	require.NoError(t, err)
+	assert.Equal(t, LockKept, report.Proxy.Status)
+	assert.Equal(t, "1.2.3", report.Proxy.Tag)
+	assert.Zero(t, r.requested("acme/proxy"), "a locked proxy isn't looked up")
+	assert.False(t, report.Written)
+}
+
+// Scenario: "The official proxy image by default".
+func TestLockLocksTheOfficialProxyByDefault(t *testing.T) {
+	r := officialRegistry(t)
+	want := r.push(t, officialProxy, "latest")
+	dir := lockRepo(t, pinned(r), r.image("acme/eco")+"@"+digestA)
+
+	report, err := Lock(t.Context(), LockOptions{StartDir: dir, Bot: &doupconfig.DoupBotConfigFile{}})
+	require.NoError(t, err)
+	assert.Equal(t, LockedPlugin{
+		Name: "proxy", Image: doupconfig.OfficialProxyRepository, Tag: "latest", Digest: want, Status: LockAdded,
+	}, *report.Proxy)
+}
+
+// Scenario: "Upgrading the proxy".
+func TestLockUpgradesTheProxyImage(t *testing.T) {
+	r := newTestRegistry(t)
+	r.push(t, "acme/proxy", "latest")
+	dir := lockRepo(t, pinned(r), r.image("acme/eco")+"@"+digestA)
+	bot := proxyBot(r.image("acme/proxy"))
+	_, err := Lock(t.Context(), LockOptions{StartDir: dir, Bot: bot})
+	require.NoError(t, err)
+
+	moved := r.push(t, "acme/proxy", "latest")
+	report, err := Lock(t.Context(), LockOptions{StartDir: dir, Bot: bot, Upgrade: []string{"proxy"}})
+	require.NoError(t, err)
+	assert.Equal(t, LockUpgraded, report.Proxy.Status)
+	proxy, _ := lockedProxy(t, dir)
+	assert.Equal(t, moved, proxy.Digest)
+}
+
+// Scenario: "A pinned or disabled proxy isn't locked".
+func TestLockLeavesAPinnedOrDisabledProxyOut(t *testing.T) {
+	r := newTestRegistry(t)
+	r.push(t, "acme/proxy", "latest")
+	dir := lockRepo(t, pinned(r), r.image("acme/eco")+"@"+digestA)
+	_, err := Lock(t.Context(), LockOptions{StartDir: dir, Bot: proxyBot(r.image("acme/proxy"))})
+	require.NoError(t, err)
+	_, ok := lockedProxy(t, dir)
+	require.True(t, ok)
+	r.requested("acme/proxy")
+
+	for name, bot := range map[string]*doupconfig.DoupBotConfigFile{
+		"pinned":   proxyBot(r.image("acme/proxy") + "@" + digestA),
+		"disabled": {Proxy: doupconfig.ProxyConfig{Disabled: true}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			report, err := Lock(t.Context(), LockOptions{StartDir: dir, Bot: bot})
+			require.NoError(t, err)
+			assert.Nil(t, report.Proxy)
+			assert.Zero(t, r.requested("acme/proxy"))
+			_, ok := lockedProxy(t, dir)
+			assert.False(t, ok, "the stale entry is removed")
+			_, err = Lock(t.Context(), LockOptions{StartDir: dir, Bot: proxyBot(r.image("acme/proxy"))})
+			require.NoError(t, err)
+			r.requested("acme/proxy")
+		})
+	}
+}
+
+// Scenario: "Without a bot config the proxy entry is left alone".
+func TestLockWithoutABotLeavesTheProxyEntry(t *testing.T) {
+	r := newTestRegistry(t)
+	r.push(t, "acme/proxy", "latest")
+	dir := lockRepo(t, pinned(r), r.image("acme/eco")+"@"+digestA)
+	_, err := Lock(t.Context(), LockOptions{StartDir: dir, Bot: proxyBot(r.image("acme/proxy"))})
+	require.NoError(t, err)
+	before, _ := lockedProxy(t, dir)
+
+	report, err := Lock(t.Context(), LockOptions{StartDir: dir})
+	require.NoError(t, err)
+	assert.Nil(t, report.Proxy)
+	after, ok := lockedProxy(t, dir)
+	require.True(t, ok)
+	assert.Equal(t, before, after)
+
+	_, err = Lock(t.Context(), LockOptions{StartDir: dir, Upgrade: []string{"proxy"}})
+	var unknown *UnknownPluginError
+	require.ErrorAs(t, err, &unknown)
+}
+
+func TestLockAnInvalidProxyImage(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := lockRepo(t, pinned(r), r.image("acme/eco")+"@"+digestA)
+	_, err := Lock(t.Context(), LockOptions{StartDir: dir, Bot: proxyBot("proxy")})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "proxy image")
+}

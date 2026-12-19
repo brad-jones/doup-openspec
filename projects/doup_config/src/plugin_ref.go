@@ -10,6 +10,9 @@ import (
 // Plugins under it are Official, & a short name (eg: `bun`) expands into it.
 const OfficialNamespace = "ghcr.io/brad-jones/doup-openspec"
 
+// OfficialProxyRepository is the official proxy image, which a bot runs unless its config says otherwise.
+const OfficialProxyRepository = OfficialNamespace + "/proxy"
+
 // PluginRole is the part a plugin plays, which is known from where it sits in the repo config.
 type PluginRole string
 
@@ -243,6 +246,20 @@ func ParsePluginRef(use string, role PluginRole) (PluginRef, error) {
 		image.Tag, image.DefaultTag = "latest", true
 	}
 	return PluginRef{Use: use, Image: &image}, nil
+}
+
+// ParseProxyRef parses the image of the proxy, the bot config's `proxy.image`: an image reference as a plugin's `use`
+// is, except that a short name & a script are not allowed. Empty is the official proxy image, `latest`.
+func ParseProxyRef(image string) (PluginRef, error) {
+	if image == "" {
+		image = OfficialProxyRepository
+	}
+	if name, _, _ := strings.Cut(image, "@"); !strings.Contains(name, "/") || strings.HasPrefix(image, ".") {
+		return PluginRef{}, &InvalidPluginRefError{
+			Use: image, Reason: "it must be an image with a repository, eg: ghcr.io/acme/proxy",
+		}
+	}
+	return ParsePluginRef(image, RolePlatform)
 }
 
 // invalidRepository says why name is not a valid repository (with an optional registry), empty when it is.

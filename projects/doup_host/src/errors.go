@@ -30,6 +30,16 @@ func (e *NotLockedError) Error() string {
 	return fmt.Sprintf("plugin %q (%s) is not locked, run `doup lock` to pin it to a digest", e.Plugin, e.Use)
 }
 
+// ProxyNotLockedError is returned by ResolveProxy for a proxy image the lock file doesn't pin.
+type ProxyNotLockedError struct {
+	// Image is the proxy image as configured, eg: `ghcr.io/brad-jones/doup-openspec/proxy:latest`.
+	Image string
+}
+
+func (e *ProxyNotLockedError) Error() string {
+	return fmt.Sprintf("the proxy image %s is not locked, run `doup lock` to pin it to a digest", e.Image)
+}
+
 // UnsupportedPluginError is returned by Resolve for a plugin doup can't run yet, eg: a script.
 type UnsupportedPluginError struct {
 	Plugin string

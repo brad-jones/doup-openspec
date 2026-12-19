@@ -277,7 +277,10 @@ func planInit(ctx context.Context, opts InitOptions) (*initWork, error) {
 		return nil, fmt.Errorf("%w: the config it renders doesn't load: %w", errInitBug, err)
 	}
 
-	lock, err := planLock(ctx, config, lockPath, LockOptions{Registry: registry, Logger: opts.Logger})
+	// The bot config isn't known yet, so the proxy is the official image.
+	lock, err := planLock(ctx, config, lockPath, LockOptions{
+		Bot: &doupconfig.DoupBotConfigFile{}, Registry: registry, Logger: opts.Logger,
+	})
 	if err != nil {
 		return nil, err
 	}

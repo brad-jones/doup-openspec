@@ -68,6 +68,23 @@ func TestProxyConfiguredImage(t *testing.T) {
 	assert.Zero(t, countImage(images, proxyImage))
 }
 
+// Scenarios: Locked image & Another image pinned.
+func TestProxyImageOfAPluginSpec(t *testing.T) {
+	requireProxyImage(t)
+	const first, second = "doup-host-test/proxy:first", "doup-host-test/proxy:second"
+	for _, tag := range []string{first, second} {
+		require.NoError(t, exec.Command("docker", "tag", proxyImage, tag).Run())
+		t.Cleanup(func() { _ = exec.Command("docker", "rmi", tag).Run() })
+	}
+
+	w := newWorld(t, &doupconfig.DoupBotConfigFile{Proxy: doupconfig.ProxyConfig{Image: "doup-host-test/proxy:unused"}})
+	w.ecosystem(t, douphost.PluginSpec{Name: "a", ProxyImage: first})
+	w.ecosystem(t, douphost.PluginSpec{Name: "b", ProxyImage: second})
+	images := running(t, w.rt)
+	assert.Equal(t, 1, countImage(images, first), "the first plugin's image runs")
+	assert.Zero(t, countImage(images, second), "there is only one proxy")
+}
+
 // Scenario: Reused.
 func TestProxyCacheReused(t *testing.T) {
 	requireProxyImage(t)

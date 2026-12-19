@@ -20,7 +20,7 @@ type Options struct {
 	Bot *doupconfig.DoupBotConfigFile
 	// Runtime runs every container. When nil, the Docker daemon is opened, & closed after the run.
 	Runtime *doupsandbox.Runtime
-	// Version is doup's version, given to the plugin host (`host.version` & the default proxy image's tag).
+	// Version is doup's version, given to the plugin host (`host.version`).
 	Version string
 	// DryRun works out every action without carrying any out: nothing is pushed & no pull request is touched.
 	DryRun bool
@@ -177,7 +177,7 @@ func (r *run) openLoader(ctx context.Context) (PluginLoader, func(context.Contex
 		}
 		return nil, nil, err
 	}
-	return newHostLoader(host, r.opts.AllowUnlocked), func(ctx context.Context) {
+	return newHostLoader(host, r.bot, r.opts.AllowUnlocked), func(ctx context.Context) {
 		if err := host.Close(ctx); err != nil {
 			r.logger.WarnContext(ctx, "failed to close the plugin host", "error", err)
 		}

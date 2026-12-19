@@ -39,6 +39,7 @@ type (
 // The errors, recognised with errors.As & errors.Is.
 type (
 	NotLockedError         = src.NotLockedError
+	ProxyNotLockedError    = src.ProxyNotLockedError
 	UnsupportedPluginError = src.UnsupportedPluginError
 	OIDCNeedsProxyError    = src.OIDCNeedsProxyError
 	ProxyError             = src.ProxyError
@@ -96,6 +97,13 @@ func New(ctx context.Context, opts Options) (*Host, error) { return src.New(ctx,
 // *UnsupportedPluginError.
 func Resolve(plugin *doupconfig.DoupRepoPlugin, lock *doupconfig.DoupLockFile) (PluginSpec, error) {
 	return src.Resolve(plugin, lock)
+}
+
+// ResolveProxy turns the bot config's proxy image (empty for the official one) into the image the proxy runs, pinned by
+// digest: as is when pinned, otherwise by the lock file's proxy entry. An image that isn't locked is a
+// *ProxyNotLockedError.
+func ResolveProxy(image string, lock *doupconfig.DoupLockFile) (string, error) {
+	return src.ResolveProxy(image, lock)
 }
 
 // IsUnsupported reports whether err means a plugin doesn't implement a method.

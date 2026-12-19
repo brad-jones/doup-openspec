@@ -31,8 +31,8 @@ type ProxyConfig struct {
 	// Cache is the response cache shared by every plugin, on by default.
 	Cache ProxyCache `json:"cache,omitzero"`
 
-	// Image is the image of the proxy run beside the containers plugins run, empty for the default of the running doup
-	// version, which is up to whoever launches the proxy.
+	// Image is the image of the proxy run beside the containers plugins run, see ParseProxyRef. Empty for the official
+	// proxy image, `latest`. Unless pinned to a digest it runs as the repo's lock file pins it.
 	Image string `json:"image,omitzero"`
 }
 

@@ -113,8 +113,13 @@ digest.
 The proxy starts when the first plugin that needs it is loaded, ie: one with network access while the proxy isn't
 disabled, & never otherwise. It runs as the runtime's gateway, reached by plugins as `doup-proxy:3128`:
 
-- **Image**: the bot config's `proxy.image`, else `ghcr.io/brad-jones/doup-openspec/proxy:<Options.Version>`. The
-  default version, `0.0.0-dev`, is the tag of the image `task build:doup_proxy:image` builds locally.
+- **Image**: the first plugin to need it chooses, with `PluginSpec.ProxyImage`. `ResolveProxy` gives it from the bot
+  config's `proxy.image` (the official proxy image, `latest`, when empty) pinned by digest: as is when it names one,
+  otherwise as the lock file's proxy entry pins it, else a `*ProxyNotLockedError`. `ResolveProxyUnlocked` also runs an
+  exact tag the runtime already has, as `ResolveUnlocked` does for a plugin. Without a `ProxyImage` the host runs the
+  bot config's `proxy.image` as is, else `ghcr.io/brad-jones/doup-openspec/proxy:<Options.Version>`, whose default
+  version, `0.0.0-dev`, is the tag of the image `task build:doup_proxy:image` builds locally. There is only one proxy,
+  so a later plugin that pins another image runs on the one that is running, with a warning.
 - **Container**: `--cache-dir /cache`, with `Options.CacheDir` (made `0700`) mounted there & run as its owner, on a
   read-only root. Its stderr lines are logged at debug, tagged `component=proxy`.
 - **Initialize**: with the bot config's cache limits, or no cache when it is off, & the bot-wide allow & deny rules. Its

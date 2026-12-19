@@ -89,6 +89,16 @@ func (c *DoupBotConfigFile) hydrate(baseDir string, view View) error {
 		return err
 	}
 
+	if view == ViewResolved || !hasRefs(c.Proxy.Image) {
+		if _, err := ParseProxyRef(c.Proxy.Image); err != nil {
+			var invalid *InvalidPluginRefError
+			if errors.As(err, &invalid) {
+				return &SchemaError{Pointer: "/proxy/image", Message: "not a valid proxy image: " + invalid.Reason}
+			}
+			return err
+		}
+	}
+
 	if c.Auth != nil && c.Auth.SSH != nil {
 		if err := c.Auth.SSH.hydrate(baseDir, view); err != nil {
 			return err

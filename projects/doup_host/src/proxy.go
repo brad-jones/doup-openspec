@@ -26,7 +26,9 @@ type proxyState struct {
 	started bool
 	closing bool
 	// err is why the proxy failed to start, or exited, a *ProxyError returned to every later load.
-	err     error
+	err error
+	// image is the image the proxy runs.
+	image   string
 	gateway *doupsandbox.Gateway
 	conn    *doupjsonrpc.Conn
 	client  *doupproxy.ExportsClient
@@ -34,7 +36,8 @@ type proxyState struct {
 	tail    *tailBuffer
 }
 
-// proxyImage is the bot config's `proxy.image`, else the official image of the host's version.
+// proxyImage is what the proxy runs when a plugin doesn't say: the bot config's `proxy.image` as is, else the official
+// image of the host's version.
 func (h *Host) proxyImage() string {
 	if h.bot.Proxy.Image != "" {
 		return h.bot.Proxy.Image
@@ -42,9 +45,10 @@ func (h *Host) proxyImage() string {
 	return DefaultProxyRepository + ":" + h.opts.Version
 }
 
-// startedProxy returns the proxy, starting it as the runtime's gateway the first time. A failure is remembered & is
-// returned to every later call, so a broken proxy is only tried once.
-func (h *Host) startedProxy(ctx context.Context) (*proxyState, error) {
+// startedProxy returns the proxy, starting it as the runtime's gateway the first time, with image or else the host's
+// own choice. A failure is remembered & is returned to every later call, so a broken proxy is only tried once. There is
+// only ever one proxy, so a later call that asks for another image gets the proxy that is running, & a warning.
+func (h *Host) startedProxy(ctx context.Context, image string) (*proxyState, error) {
 	p := &h.proxy
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -55,6 +59,10 @@ func (h *Host) startedProxy(ctx context.Context) (*proxyState, error) {
 		return nil, ErrClosed
 	}
 	if p.started {
+		if image != "" && image != p.image {
+			h.logger.Warn("the proxy is already running another image than this plugin's lock file pins",
+				slog.String("component", "proxy"), slog.String("running", p.image), slog.String("pinned", image))
+		}
 		return p, nil
 	}
 
@@ -62,7 +70,9 @@ func (h *Host) startedProxy(ctx context.Context) (*proxyState, error) {
 		p.err = &ProxyError{ExitCode: -1, Err: fmt.Errorf("making its cache dir: %w", err)}
 		return nil, p.err
 	}
-	image := h.proxyImage()
+	if image == "" {
+		image = h.proxyImage()
+	}
 	p.tail = newTail()
 	gateway, err := h.opts.Runtime.StartGateway(ctx, doupsandbox.GatewaySpec{Alias: ProxyAlias, Spec: doupsandbox.Spec{
 		Image:        image,
@@ -85,7 +95,7 @@ func (h *Host) startedProxy(ctx context.Context) (*proxyState, error) {
 		p.err = &ProxyError{ExitCode: -1, Stderr: p.tail.String(), Err: fmt.Errorf("initializing %s: %w", image, err)}
 		return nil, p.err
 	}
-	p.gateway, p.conn, p.client, p.caPEM, p.started = gateway, conn, client, caPEM, true
+	p.gateway, p.conn, p.client, p.caPEM, p.image, p.started = gateway, conn, client, caPEM, image, true
 	go h.watchProxy(gateway)
 	h.logger.Debug("started the proxy", slog.String("component", "proxy"), slog.String("image", image))
 	return p, nil

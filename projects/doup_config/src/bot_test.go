@@ -479,3 +479,19 @@ func TestConfigsAreWrittenAsIndentedJSONWithSortedMapKeysAndATrailingNewline(t *
 }
 `, string(written))
 }
+
+func TestBotProxyImageMustBeAnImageReference(t *testing.T) {
+	for _, image := range []string{"ghcr.io/acme/proxy:9", "ghcr.io/acme/proxy@^1", "ghcr.io/acme/proxy@sha256:" + strings.Repeat("a", 64)} {
+		config := botFromJSON(t, mustJSON(t, map[string]any{
+			"repos": []any{map[string]any{"origin": "https://example.com/a.git"}}, "proxy": map[string]any{"image": image},
+		}))
+		assert.Equal(t, image, config.Proxy.Image)
+	}
+
+	_, err := FromJSON[DoupBotConfigFile](mustJSON(t, map[string]any{
+		"repos": []any{map[string]any{"origin": "https://example.com/a.git"}}, "proxy": map[string]any{"image": "proxy"},
+	}))
+	var schema *SchemaError
+	require.ErrorAs(t, err, &schema)
+	assert.Equal(t, "/proxy/image", schema.Pointer)
+}

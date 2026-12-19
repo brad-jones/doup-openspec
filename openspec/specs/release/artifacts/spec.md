@@ -82,7 +82,7 @@ under one tag: `proxy`, `platform-github` & `ecosystem-go`.
 
 Each official image SHALL be tagged with the release version, without a `v` prefix, so version ranges can match it.
 Every official image, the proxy included, SHALL also be tagged `latest`, pointing at the newest release. The `latest`
-tag is for people & tooling that want the newest proxy; a doup by default runs the proxy tagged with its own version.
+tag is what a doup locks as its proxy image by default, so a release never needs its own proxy image to be locked.
 
 #### Scenario: Image tags
 
@@ -98,9 +98,9 @@ tag is for people & tooling that want the newest proxy; a doup by default runs t
 
 #### Scenario: Proxy of a release
 
-- **GIVEN** the `doup` from release `0.2.0`
-- **WHEN** it runs the default proxy image
-- **THEN** `ghcr.io/brad-jones/doup-openspec/proxy:0.2.0` exists & is pulled
+- **GIVEN** the `doup` from release `0.2.0` & a bot config without `proxy.image`
+- **WHEN** its proxy image is locked
+- **THEN** `ghcr.io/brad-jones/doup-openspec/proxy:latest` & its digest are pinned
 
 ### Requirement: Images are public
 

@@ -138,9 +138,10 @@ anything runs, without a report.
 
 ### Unlocked local images
 
-Plugins only run what `doup.lock` pinned. To try out a plugin image built locally, give its `use` an exact tag (eg:
-`go:0.0.0-dev`) & pass `--allow-unlocked`: the plugin runs the image the runtime has under that tag, pinned to its local
-image ID. A range, or a tag the runtime doesn't have, still fails the repo as not locked.
+Plugins & the proxy only run what `doup.lock` pinned. To try out a plugin image built locally, give its `use` an exact
+tag (eg: `go:0.0.0-dev`) & pass `--allow-unlocked`: the plugin runs the image the runtime has under that tag, pinned to
+its local image ID. The same goes for the proxy, with `proxy.image` (eg: `DOUP_BOT_PROXY__IMAGE`) an exact tag. A range,
+or a tag the runtime doesn't have, still fails the repo as not locked.
 
 ### Progress
 
@@ -277,18 +278,26 @@ without waiting for that cleanup.
 doup lock [NAME...] [--upgrade] [--dir DIR]
 ```
 
-Pins the image plugins of the repo config (`doup.{json,yaml,yml}`) found at, or above, the current dir to a tag & digest
-in the `doup.lock` beside it, which should be committed. `doup update` only ever runs what `doup.lock` pins (see
-[Unlocked local images](#unlocked-local-images) for the one exception). The repo config is read as written, ignoring
-`DOUP_REPO_*` env overrides, as the lock is for the file, & it is never changed.
+Pins the image plugins of the repo config (`doup.{json,yaml,yml}`) found at, or above, the current dir, & the proxy
+image, to a tag & digest in the `doup.lock` beside it, which should be committed. `doup update` only ever runs what
+`doup.lock` pins (see [Unlocked local images](#unlocked-local-images) for the one exception). The repo config is read as
+written, ignoring `DOUP_REPO_*` env overrides, as the lock is for the file, & it is never changed.
 
 | Flag        | What it does                                                                                                       |
 | ----------- | ------------------------------------------------------------------------------------------------------------------ |
 | `--upgrade` | Resolves every plugin again, even those already locked. With `NAME`s, only those plugins.                          |
 | `--dir DIR` | Looks for the repo config in `DIR` & its parents, up to the repo's root, instead of starting from the current dir. |
 
-A plugin's `NAME` is its `id`, or else its reference's name, eg: `go` for `use: go@^0.1`. Names are only accepted with
-`--upgrade`, & a name the repo config doesn't have fails before anything is resolved.
+A plugin's `NAME` is its `id`, or else its reference's name, eg: `go` for `use: go@^0.1`. The proxy image is named
+`proxy`. Names are only accepted with `--upgrade`, & a name the repo config doesn't have fails before anything is
+resolved.
+
+**The proxy image** is the bot config's `proxy.image` (`doupbot.*` & `DOUP_BOT_PROXY__IMAGE`), written as a plugin's
+`use` is, eg: `ghcr.io/acme/proxy@^1`, else the official proxy image, `latest`. The proxy holds the real secrets, so the
+bot config, not the repo, says which image it is, & the lock only says which tag & digest of that image runs. The lock
+records that as a `[proxy]` entry, which doesn't depend on doup's own version, so a release's proxy image needn't exist
+yet when it's locked. An image pinned to a digest, or a bot config that disables the proxy, has no entry. `doup update`
+fails a repo whose proxy image isn't locked, saying to run `doup lock`.
 
 Without `--upgrade`, each image plugin is:
 
@@ -676,7 +685,7 @@ changes its exit status.
 
 ```sh
 task build:doup_cli                 # bin/doup-<os>-<arch>, for linux, darwin & windows on amd64 & arm64
-VERSION=1.2.3 task build:doup_cli   # doup's version, also the tag of the proxy image it runs (default 0.0.0-dev)
+VERSION=1.2.3 task build:doup_cli   # doup's version (default 0.0.0-dev)
 task test:unit                      # cmd/: flags, levels, redaction, telemetry, progress & report, with a fake pipeline
 task test:e2e                       # tests/e2e/: builds doup & runs `doup lock`, `doup add` & `doup remove` against ghcr.io,
                                     # `doup cache` without a container runtime, `doup self-update` against GitHub &
@@ -703,7 +712,7 @@ it needs Docker, GitHub & a token.
 
 `task run:update` is the end-to-end check. It builds `doup` & the proxy, `platform-github` & `ecosystem-go` images, all
 tagged `0.0.0-dev`, then runs `doup update --local --allow-unlocked` against this repo, with the repo's
-[`doup.yaml`](../../doup.yaml) pointed at those local images through env overrides:
+[`doup.yaml`](../../doup.yaml) & the proxy image pointed at those local images through env overrides:
 
 ```sh
 task run:update -- --dry-run   # plan only: nothing is pushed & no pull request changes

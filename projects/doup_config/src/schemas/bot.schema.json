@@ -325,7 +325,7 @@
           ]
         },
         "image": {
-          "description": "The image of the proxy run beside every container a plugin runs, defaults to the proxy image of the running doup version. Eg: a locally built image.",
+          "description": "The image of the proxy run beside every container a plugin runs, written as a plugin's `use` is: with a `:tag`, a `@version` range or a `@sha256:...` digest, but never as a short name. Defaults to the official proxy image, `latest`. Unless pinned to a digest, `doup lock` resolves it to a tag & digest in the repo's doup.lock, which is what runs.",
           "type": "string",
           "minLength": 1
         }

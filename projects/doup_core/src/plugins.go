@@ -92,20 +92,56 @@ func chooseResolve(allowUnlocked bool, unlocked resolveFunc) resolveFunc {
 	}
 }
 
-// hostLoader is the default PluginLoader, running plugins through one doup_host Host.
-type hostLoader struct {
-	host    *douphost.Host
-	resolve resolveFunc
+// proxyResolveFunc turns the bot config's proxy image into what the proxy runs.
+type proxyResolveFunc func(ctx context.Context, image string, lock *doupconfig.DoupLockFile) (string, error)
+
+// chooseResolveProxy is unlocked when unlocked local images are allowed, otherwise douphost.ResolveProxy, which only
+// runs what was locked.
+func chooseResolveProxy(allowUnlocked bool, unlocked proxyResolveFunc) proxyResolveFunc {
+	if allowUnlocked {
+		return unlocked
+	}
+	return func(_ context.Context, image string, lock *doupconfig.DoupLockFile) (string, error) {
+		return douphost.ResolveProxy(image, lock)
+	}
 }
 
-func newHostLoader(host *douphost.Host, allowUnlocked bool) *hostLoader {
-	return &hostLoader{host: host, resolve: chooseResolve(allowUnlocked, host.ResolveUnlocked)}
+// hostLoader is the default PluginLoader, running plugins through one doup_host Host.
+type hostLoader struct {
+	host         *douphost.Host
+	bot          *doupconfig.DoupBotConfigFile
+	resolve      resolveFunc
+	resolveProxy proxyResolveFunc
+}
+
+func newHostLoader(host *douphost.Host, bot *doupconfig.DoupBotConfigFile, allowUnlocked bool) *hostLoader {
+	return &hostLoader{
+		host: host, bot: bot,
+		resolve:      chooseResolve(allowUnlocked, host.ResolveUnlocked),
+		resolveProxy: chooseResolveProxy(allowUnlocked, host.ResolveProxyUnlocked),
+	}
+}
+
+// resolveSpec resolves a plugin & the proxy image it would start the proxy with, both as its repo's lock file pins
+// them. A plugin that never reaches the proxy, as it has no network or the proxy is disabled, needs no proxy locked.
+func (l *hostLoader) resolveSpec(ctx context.Context, plugin *doupconfig.DoupRepoPlugin,
+	lock *doupconfig.DoupLockFile,
+) (douphost.PluginSpec, error) {
+	spec, err := l.resolve(ctx, plugin, lock)
+	if err != nil {
+		return spec, err
+	}
+	if l.bot.Proxy.Disabled || (spec.Network != nil && spec.Network.Disabled) {
+		return spec, nil
+	}
+	spec.ProxyImage, err = l.resolveProxy(ctx, l.bot.Proxy.Image, lock)
+	return spec, err
 }
 
 func (l *hostLoader) LoadPlatform(ctx context.Context, plugin *doupconfig.DoupRepoPlugin,
 	lock *doupconfig.DoupLockFile,
 ) (Platform, error) {
-	spec, err := l.resolve(ctx, plugin, lock)
+	spec, err := l.resolveSpec(ctx, plugin, lock)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +155,7 @@ func (l *hostLoader) LoadPlatform(ctx context.Context, plugin *doupconfig.DoupRe
 func (l *hostLoader) LoadEcosystem(ctx context.Context, plugin *doupconfig.DoupRepoPlugin,
 	lock *doupconfig.DoupLockFile,
 ) (Ecosystem, error) {
-	spec, err := l.resolve(ctx, plugin, lock)
+	spec, err := l.resolveSpec(ctx, plugin, lock)
 	if err != nil {
 		return nil, err
 	}
