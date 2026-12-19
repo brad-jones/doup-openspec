@@ -44,8 +44,9 @@ merge the release PR --> context --> release --> images, tag & GitHub release
 
 The merge's run skips straight to the `release` job. It downloads the artifacts of the run named by the marker, & checks
 the PR proposes this version, which isn't tagged yet, & that `doup --version` & the image binaries agree, & that `doup`
-holds the digest in the `proxy-digest` artifact. It also checks the merge commit holds the action: the root
-`action.yml`, a copy of its source, & the bundle, built with this version. Only then does it publish, in this order:
+holds the digest in the `proxy-digest` artifact, in every platform's archive. It also checks the merge commit holds the
+action: the root `action.yml`, a copy of its source, & the bundle, built with this version. Only then does it publish,
+in this order:
 
 1. The images, for `linux/amd64` & `linux/arm64`: `proxy`, `platform-github` & `ecosystem-go` under
    `ghcr.io/brad-jones/doup-openspec/`, each tagged `<version>` & `latest`. `platform-github` & `ecosystem-go` are built

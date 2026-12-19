@@ -8,7 +8,7 @@ import * as path from "node:path";
 import semver from "semver";
 import { z } from "zod";
 import { imageArchs, output, pushImage } from "./image-build";
-import { archiveName, binaries, type Platform } from "./package";
+import { archiveName, binaries, type Platform, platforms } from "./package";
 import { parseMarker, stripReleaseMetadata } from "./release-prepare";
 import {
   actionBanner,
@@ -67,6 +67,12 @@ export function isVersionOutput(output: string, version: string): boolean {
 // Go links -X strings in with no terminator, so a binary built with a version holds its bytes somewhere.
 export function containsVersion(binary: Uint8Array, version: string): boolean {
   return Buffer.from(binary).includes(Buffer.from(version));
+}
+
+// The bytes of a binary in a doup archive: a zip on windows, a tar.gz elsewhere.
+async function archivedBinary(archive: string, platform: Platform, name: string): Promise<Uint8Array> {
+  if (platform.os === "windows") return await $`unzip -p ${archive} ${`${name}.exe`}`.bytes();
+  return await $`tar -xzOf ${archive} ${name}`.bytes();
 }
 
 async function readProxyDigest(file: string): Promise<string> {
@@ -154,11 +160,14 @@ export async function verifyArtifacts(
     if (!isVersionOutput(version, o.version)) throw new Error(`doup reports "${version.trim()}", not ${o.version}.`);
     console.log(`doup ${host.os}-${host.arch} reports ${o.version}`);
 
-    // The proxy image the release tags is the one doup was built to run.
-    if (!containsVersion(await Bun.file(exe).bytes(), proxyDigest)) {
-      throw new Error(`doup wasn't built with the proxy image ${proxyDigest}.`);
+    // The proxy image the release tags is the one doup was built to run, on every platform.
+    for (const platform of platforms) {
+      const archive = path.join(o.archives, archiveName(doup.name, platform));
+      if (!containsVersion(await archivedBinary(archive, platform, doup.name), proxyDigest)) {
+        throw new Error(`${path.basename(archive)} wasn't built with the proxy image ${proxyDigest}.`);
+      }
     }
-    console.log(`doup ${host.os}-${host.arch} runs the proxy image ${proxyDigest}`);
+    console.log(`doup of every platform runs the proxy image ${proxyDigest}`);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
