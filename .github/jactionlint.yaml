@@ -2,3 +2,71 @@
 # `jactionlint update --apply` keeps every action pinned to a commit SHA, with its version in a comment.
 update:
   freeze: true
+
+self-hosted-runner:
+  labels:
+    # See https://docs.avrea.com/runners/
+    - avrea-ubuntu-latest
+    - avrea-ubuntu-latest-1-vcpu
+    - avrea-ubuntu-latest-2-vcpu
+    - avrea-ubuntu-latest-4-vcpu-8gb
+    - avrea-ubuntu-latest-4-vcpu
+    - avrea-ubuntu-latest-8-vcpu-16gb
+    - avrea-ubuntu-latest-8-vcpu
+    - avrea-ubuntu-latest-16-vcpu
+    - avrea-ubuntu-latest-32-vcpu
+    - avrea-ubuntu-latest-arm-1-vcpu
+    - avrea-ubuntu-latest-arm-2-vcpu
+    - avrea-ubuntu-latest-arm-4-vcpu-8gb
+    - avrea-ubuntu-latest-arm-4-vcpu
+    - avrea-ubuntu-latest-arm-8-vcpu-16gb
+    - avrea-ubuntu-latest-arm-8-vcpu
+    - avrea-ubuntu-latest-arm-16-vcpu
+    - avrea-ubuntu-26.04-1-vcpu
+    - avrea-ubuntu-26.04-2-vcpu
+    - avrea-ubuntu-26.04-4-vcpu-8gb
+    - avrea-ubuntu-26.04-4-vcpu
+    - avrea-ubuntu-26.04-8-vcpu-16gb
+    - avrea-ubuntu-26.04-8-vcpu
+    - avrea-ubuntu-26.04-16-vcpu
+    - avrea-ubuntu-26.04-32-vcpu
+    - avrea-ubuntu-26.04-arm-1-vcpu
+    - avrea-ubuntu-26.04-arm-2-vcpu
+    - avrea-ubuntu-26.04-arm-4-vcpu-8gb
+    - avrea-ubuntu-26.04-arm-4-vcpu
+    - avrea-ubuntu-26.04-arm-8-vcpu-16gb
+    - avrea-ubuntu-26.04-arm-8-vcpu
+    - avrea-ubuntu-26.04-arm-16-vcpu
+    - avrea-ubuntu-24.04-1-vcpu
+    - avrea-ubuntu-24.04-2-vcpu
+    - avrea-ubuntu-24.04-4-vcpu-8gb
+    - avrea-ubuntu-24.04-4-vcpu
+    - avrea-ubuntu-24.04-8-vcpu-16gb
+    - avrea-ubuntu-24.04-8-vcpu
+    - avrea-ubuntu-24.04-16-vcpu
+    - avrea-ubuntu-24.04-32-vcpu
+    - avrea-ubuntu-24.04-arm-1-vcpu
+    - avrea-ubuntu-24.04-arm-2-vcpu
+    - avrea-ubuntu-24.04-arm-4-vcpu-8gb
+    - avrea-ubuntu-24.04-arm-4-vcpu
+    - avrea-ubuntu-24.04-arm-8-vcpu-16gb
+    - avrea-ubuntu-24.04-arm-8-vcpu
+    - avrea-ubuntu-24.04-arm-16-vcpu
+    - avrea-ubuntu-22.04-1-vcpu
+    - avrea-ubuntu-22.04-2-vcpu
+    - avrea-ubuntu-22.04-4-vcpu-8gb
+    - avrea-ubuntu-22.04-4-vcpu
+    - avrea-ubuntu-22.04-8-vcpu-16gb
+    - avrea-ubuntu-22.04-8-vcpu
+    - avrea-ubuntu-22.04-16-vcpu
+    - avrea-ubuntu-22.04-32-vcpu
+    - avrea-macos-latest-8-vcpu
+    - avrea-macos-latest-16-vcpu
+    - avrea-macos-26-8-vcpu
+    - avrea-macos-26-16-vcpu
+    - avrea-macos-27-8-vcpu
+    - avrea-macos-27-16-vcpu
+    - avrea-windows-2025-2-vcpu
+    - avrea-windows-2025-4-vcpu
+    - avrea-windows-2025-8-vcpu
+    - avrea-windows-2025-16-vcpu
