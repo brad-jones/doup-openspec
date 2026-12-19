@@ -51,10 +51,14 @@ type fakeNotes struct {
 
 func newTestNotes(t *testing.T, f *fakeNotes) *notesPlugins {
 	t.Helper()
-	eco := &plugin{spec: PluginSpec{
+	return newTestNotesOf(t, f, &plugin{spec: PluginSpec{
 		Name: "go", Image: "ghcr.io/acme/eco@" + notesDigest, With: map[string]any{"github_token": "${secret:gh}"},
 		Network: &doupconfig.PluginNetwork{},
-	}}
+	}})
+}
+
+func newTestNotesOf(t *testing.T, f *fakeNotes, eco *plugin) *notesPlugins {
+	t.Helper()
 	closing, cancel := context.WithCancel(context.Background())
 	n := &notesPlugins{
 		eco: eco, closing: closing, cancel: cancel, byName: map[string]*result[*loadedNotes]{},
@@ -221,5 +225,42 @@ func TestClosingDuringALoadLeavesNothingLoaded(t *testing.T) {
 	f.mu.Unlock()
 
 	_, err = n.get(t.Context(), "github")
+	assert.ErrorIs(t, err, ErrClosed)
+}
+
+// Scenario: "Close the host": closing the host closes each ecosystem's notes plugins like closing the ecosystem does,
+// cancelling & waiting for a load in flight, so nothing runs on after it & later calls fail as closed.
+func TestClosingTheHostClosesNotesPlugins(t *testing.T) {
+	h := testHost(t, nil, nil)
+	eco := &plugin{
+		h: h, spec: PluginSpec{Name: "go", Image: "ghcr.io/acme/eco@" + notesDigest},
+		net: &pluginNetwork{h: h}, containers: map[*container]struct{}{},
+	}
+	require.NoError(t, h.track(eco))
+	f := &fakeNotes{labels: map[string]string{NotesLabelPrefix + "slow": "slow@" + notesDigest}}
+	cancelled := make(chan struct{})
+	f.startFn = func(ctx context.Context, _ PluginSpec) error {
+		<-ctx.Done()
+		close(cancelled)
+		return ctx.Err()
+	}
+	n := newTestNotesOf(t, f, eco)
+	eco.beforeClose = n.close
+
+	loading := make(chan error, 1)
+	go func() {
+		_, err := n.get(t.Context(), "slow")
+		loading <- err
+	}()
+	require.Eventually(t, func() bool { return len(f.started()) == 1 }, 5*time.Second, time.Millisecond)
+
+	require.NoError(t, h.Close(t.Context()))
+	select {
+	case <-cancelled:
+	default:
+		t.Fatal("the host closed before the notes load was cancelled & done")
+	}
+	assert.ErrorIs(t, <-loading, context.Canceled)
+	_, err := n.get(t.Context(), "slow")
 	assert.ErrorIs(t, err, ErrClosed)
 }

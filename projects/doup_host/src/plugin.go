@@ -48,6 +48,9 @@ type plugin struct {
 	spec PluginSpec
 	role role
 	net  *pluginNetwork
+	// beforeClose, when set, runs first as the plugin is closed, by its own Close or the host's: an ecosystem's closes
+	// its notes plugins.
+	beforeClose func(context.Context) error
 
 	mu         sync.Mutex
 	closed     bool
@@ -82,6 +85,7 @@ func (p *plugin) close(ctx context.Context) error {
 		return nil
 	}
 	p.closed = true
+	beforeClose := p.beforeClose
 	containers := make([]*container, 0, len(p.containers))
 	for c := range p.containers {
 		containers = append(containers, c)
@@ -89,6 +93,9 @@ func (p *plugin) close(ctx context.Context) error {
 	p.mu.Unlock()
 
 	var errs []error
+	if beforeClose != nil {
+		errs = append(errs, beforeClose(ctx))
+	}
 	for _, c := range containers {
 		errs = append(errs, c.close(ctx))
 	}
@@ -139,7 +146,15 @@ func (h *Host) LoadEcosystem(ctx context.Context, spec PluginSpec) (*Ecosystem, 
 	if err != nil {
 		return nil, err
 	}
-	return &Ecosystem{p: p, notes: newNotesPlugins(p)}, nil
+	notes := newNotesPlugins(p)
+	p.mu.Lock()
+	closed := p.closed
+	p.beforeClose = notes.close
+	p.mu.Unlock()
+	if closed { // The host was closed as it loaded.
+		return nil, ErrClosed
+	}
+	return &Ecosystem{p: p, notes: notes}, nil
 }
 
 // Name is the plugin's name.
@@ -165,10 +180,8 @@ func (e *Ecosystem) Notes(ctx context.Context, name string) (*NotesContainer, er
 }
 
 // Close closes the plugin's notes plugins, then its containers, its session & its sandbox. Later calls fail with
-// ErrClosed.
-func (e *Ecosystem) Close(ctx context.Context) error {
-	return errors.Join(e.notes.close(ctx), e.p.close(ctx))
-}
+// ErrClosed. Closing the host does the same.
+func (e *Ecosystem) Close(ctx context.Context) error { return e.p.close(ctx) }
 
 // Platform is a loaded platform plugin: its sandbox & session.
 type Platform struct{ p *plugin }
