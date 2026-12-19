@@ -436,6 +436,7 @@ tasks:
 
   generate:doup_openrpc:
     desc: Generate doup_openrpc's gen/, an embeddable copy of the extended OpenRPC meta-schema.
+    deps: [init:bun]
     sources:
       - projects/doup_openrpc/spec.schema.json
       - projects/doup_openrpc/scripts/generate.ts
