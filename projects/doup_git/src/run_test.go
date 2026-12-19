@@ -5,8 +5,13 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -108,4 +113,64 @@ func TestIsTransient(t *testing.T) {
 	assert.False(t, transient("fatal: unable to access 'x': Failed to connect to 127.0.0.1 port 1: Connection refused\n"))
 	assert.False(t, transient("fatal: unable to access 'x': Could not resolve host: x\n"))
 	assert.False(t, transient("fatal: Authentication failed for 'x'\n"))
+}
+
+// fakeGit puts a git on the PATH that appends a line to its returned count file on every run, then writes stderr and
+// exits 128 for the first failures runs, succeeding after.
+func fakeGit(t *testing.T, failures int, stderr string) (attempts func() int) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake git is a shell script")
+	}
+	dir := t.TempDir()
+	count := filepath.Join(dir, "count")
+	script := "#!/bin/sh\necho x >> '" + count + "'\n" +
+		"if [ \"$(wc -l < '" + count + "')\" -le " + strconv.Itoa(failures) + " ]; then echo '" + stderr + "' >&2; exit 128; fi\n" +
+		"echo ok\n"
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755))
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+"/usr/bin:/bin")
+	savedDelay := retryDelay
+	retryDelay = time.Millisecond
+	t.Cleanup(func() { retryDelay = savedDelay })
+	return func() int {
+		data, err := os.ReadFile(count)
+		require.NoError(t, err)
+		return strings.Count(string(data), "\n")
+	}
+}
+
+func classifyAsFailure(stderr string) error { return classifyFailure("https://x", stderr) }
+
+func TestRunNetworkRetriesATransientFailureUntilItSucceeds(t *testing.T) {
+	attempts := fakeGit(t, 2, "fatal: unable to access 'x': SSL connection timeout")
+	out, err := runNetwork(context.Background(), invocation{args: []string{"ls-remote"}}, classifyAsFailure)
+	require.NoError(t, err)
+	assert.Equal(t, "ok\n", string(out))
+	assert.Equal(t, 3, attempts())
+}
+
+func TestRunNetworkGivesUpAfterThreeAttempts(t *testing.T) {
+	attempts := fakeGit(t, 100, "fatal: unable to access 'x': SSL connection timeout")
+	_, err := runNetwork(context.Background(), invocation{args: []string{"ls-remote"}}, classifyAsFailure)
+	var unreachable *RemoteUnreachableError
+	require.ErrorAs(t, err, &unreachable)
+	assert.Equal(t, networkAttempts, attempts())
+}
+
+func TestRunNetworkDoesNotRetryAPermanentFailure(t *testing.T) {
+	attempts := fakeGit(t, 100, "fatal: Authentication failed for 'x'")
+	_, err := runNetwork(context.Background(), invocation{args: []string{"ls-remote"}}, classifyAsFailure)
+	var authFailed *AuthenticationFailedError
+	require.ErrorAs(t, err, &authFailed)
+	assert.Equal(t, 1, attempts())
+}
+
+func TestRunNetworkStopsWaitingToRetryWhenCancelled(t *testing.T) {
+	attempts := fakeGit(t, 100, "fatal: unable to access 'x': SSL connection timeout")
+	retryDelay = time.Hour
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	_, err := runNetwork(ctx, invocation{args: []string{"ls-remote"}}, classifyAsFailure)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Equal(t, 1, attempts())
 }

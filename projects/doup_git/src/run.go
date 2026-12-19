@@ -25,10 +25,9 @@ const waitDelay = 5 * time.Second
 
 // networkAttempts is how many times a command reaching a remote is run before giving up on a transient failure, and
 // retryDelay the pause before the first retry, doubling after each.
-const (
-	networkAttempts = 3
-	retryDelay      = 500 * time.Millisecond
-)
+const networkAttempts = 3
+
+var retryDelay = 500 * time.Millisecond
 
 // invocation is one run of git.
 type invocation struct {
