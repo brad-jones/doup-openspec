@@ -119,6 +119,16 @@ func TestCollapsibleNotes(t *testing.T) {
 }
 
 // Scenario: "Too many notes".
+// Scenario: "No notes found": a null or blank body is still a section, headed by its version & URL.
+func TestVersionsWithoutNotes(t *testing.T) {
+	ns := notes("1.3.0", "1.4.0")
+	ns[0].Body, ns[1].Body = nil, new(" \n")
+	body := prBody(serdeUpdate(Next, "1.4.0", ""), ns, nil, nil)
+	for _, v := range []string{"1.3.0", "1.4.0"} {
+		assert.Contains(t, body, `<summary><a href="https://example.com/`+v+`">`+v+`</a></summary>`+"\n\n"+noNotes)
+	}
+}
+
 func TestTooManyNotes(t *testing.T) {
 	var many []doupplugin.EcosystemReleaseNote
 	for i := range 500 {

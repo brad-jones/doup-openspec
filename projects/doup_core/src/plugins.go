@@ -45,11 +45,21 @@ type Ecosystem interface {
 	// Start starts a container of it on the workspace, read-only or writable. A writable one's tools & plugin messages
 	// are told to the workspace's observer, if it has one.
 	Start(ctx context.Context, ws Workspace) (EcosystemContainer, error)
-	// Close closes it & every container it started.
+	// Notes is its notes plugin named name, as its image declares it, started on first use & closed with it. It fails
+	// for a name the image doesn't declare, see doup_host.
+	Notes(ctx context.Context, name string) (NotesContainer, error)
+	// Close closes it, its notes plugins & every container it started.
 	Close(ctx context.Context) error
 }
 
-// EcosystemContainer is a running ecosystem plugin, see doup_plugin's ecosystem interface.
+// NotesContainer is a running notes plugin of an ecosystem, see doup_plugin's notes interface.
+type NotesContainer interface {
+	FetchReleaseNotes(ctx context.Context, source map[string]any, versions []string,
+	) ([]doupplugin.NotesReleaseNote, error)
+}
+
+// EcosystemContainer is a running ecosystem plugin, see doup_plugin's ecosystem interface. ResolveSources may fail as
+// unsupported (doupplugin.ErrUnsupported), as it is optional.
 type EcosystemContainer interface {
 	DiscoverDeps(ctx context.Context) ([]doupplugin.Dependency, error)
 	LookupVersions(ctx context.Context, dep doupplugin.Dependency) (*doupplugin.Versions, error)
@@ -58,6 +68,8 @@ type EcosystemContainer interface {
 		dep doupplugin.Dependency,
 		to string,
 	) ([]doupplugin.EcosystemReleaseNote, error)
+	ResolveSources(ctx context.Context, dep doupplugin.Dependency, versions []string,
+	) ([]doupplugin.ReleaseSource, error)
 	ApplyUpdates(ctx context.Context, dep doupplugin.Dependency, to string) error
 	Close(ctx context.Context) error
 }
@@ -164,6 +176,14 @@ func (e *hostEcosystem) Start(ctx context.Context, ws Workspace) (EcosystemConta
 		return nil, err
 	}
 	return c, nil
+}
+
+func (e *hostEcosystem) Notes(ctx context.Context, name string) (NotesContainer, error) {
+	n, err := e.e.Notes(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	return n, nil
 }
 
 func (e *hostEcosystem) Close(ctx context.Context) error { return e.e.Close(ctx) }

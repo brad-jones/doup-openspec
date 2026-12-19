@@ -61,10 +61,10 @@
 
 ## 4. Filling in notes (`doup_core`)
 
-- [ ] 4.1 Add `Notes` to the core's `Ecosystem` interface, `ResolveSources` to `EcosystemContainer` & a
+- [x] 4.1 Add `Notes` to the core's `Ecosystem` interface, `ResolveSources` to `EcosystemContainer` & a
       `NotesContainer`, adapted from the host in `plugins.go`, & implement them in `tests/fakes_test.go` (& any other
       fake). Verify `pixi run -- go build ./...` in `doup_core` & its tests module.
-- [ ] 4.2 Fill in & merge notes in `releaseNotes.fetch` per design D6 (once per dependency, only null-body versions,
+- [x] 4.2 Fill in & merge notes in `releaseNotes.fetch` per design D6 (once per dependency, only null-body versions,
       `pluginCalls` slots, first source & first note win, versions not asked ignored, debug for unsupported & warnings
       otherwise), & render a null body as no release notes found in `content.go`. Cover every scenario of the
       `core/pull-requests` delta (including a source left with no versions & a blank ecosystem body) in

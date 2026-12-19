@@ -24,6 +24,7 @@ It is a port of the Rust version's [`core`](https://github.com/brad-jones/doup/t
 | `src/action.go`        | `Action`, `PlannedUpdate` & their kinds.                                         |
 | `src/reason.go`        | The typed reasons & their sentences.                                             |
 | `src/execute.go`       | Carrying out actions, the clone's write lock & fetching release notes once.      |
+| `src/fill_notes.go`    | Filling in release notes from an ecosystem's notes plugins.                      |
 | `src/content.go`       | Titles, commit messages, bodies & close comments.                                |
 | `src/release_notes.go` | Lenient versions & the notes worth showing.                                      |
 | `src/fingerprint.go`   | `HostRevision`, building & comparing fingerprints.                               |
@@ -228,6 +229,14 @@ merged, so doup won't propose it again."_ `Action.Describe()` is a one line summ
   shows only those up to its version, newest first, in collapsible sections (the newest open). Versions are read
   leniently (`v1.3` is `1.3.0`), & notes that can't be read are kept, after the rest. Notes that can't be fetched never
   fail a pull request: the body says so.
+- **Notes plugins**: notes the ecosystem returned without a body (null or blank) are filled in, once per dependency,
+  from the ecosystem's notes plugins
+  ([ADR-0047](../../docs/decisions/0047-notes-plugins-fill-in-missing-release-notes-through-the-host.md)):
+  `ResolveSources` is asked, once, where those versions' notes are, then each source's notes plugin, once, for only the
+  versions asked for that no earlier source covers (a source left with none is skipped). A note it returns replaces the
+  empty note's URL & body, but never a note with a body, & blank ones & extras are ignored. Each call takes its own
+  `concurrency.plugin_calls` slot. A version still without notes is shown as such, linking to the ecosystem's URL. An
+  unsupported `ResolveSources` is logged at debug, & any other failure as a warning; none fails a pull request.
 - **Size**: a body is at most `MaxBodyLen` (60,000) bytes, below GitHub's 65,536 characters. Older notes become links,
   then a count; a huge table of occurrences is cut down too.
 - **Closing**: the close reason is posted as a comment.

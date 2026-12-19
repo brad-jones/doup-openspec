@@ -267,6 +267,7 @@ type (
 	Ecosystem          = src.Ecosystem
 	PlatformContainer  = src.PlatformContainer
 	EcosystemContainer = src.EcosystemContainer
+	NotesContainer     = src.NotesContainer
 	// Workspace is what an ecosystem container works on, with the observer of a writable one's tools.
 	Workspace         = src.Workspace
 	ContainerObserver = src.ContainerObserver

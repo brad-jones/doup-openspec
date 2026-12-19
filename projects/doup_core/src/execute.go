@@ -123,7 +123,10 @@ func (n *releaseNotes) fetch(
 		if n.err != nil {
 			p.logger.WarnContext(ctx, "couldn't fetch release notes, the pull request will say so",
 				"plugin", u.Plugin, "dependency", u.Dependency.Name, "error", n.err)
+			return
 		}
+		// Outside the fetch's slot, as filling in takes slots of its own.
+		p.fillNotes(ctx, u, n.notes)
 	})
 	return n.notes, n.err
 }
