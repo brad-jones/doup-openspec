@@ -13,8 +13,8 @@ require (
 require (
 	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
-	github.com/aws/aws-sdk-go-v2 v1.49.1 // indirect
-	github.com/aws/smithy-go v1.29.0 // indirect
+	github.com/aws/aws-sdk-go-v2 v1.51.1 // indirect
+	github.com/aws/smithy-go v1.31.2 // indirect
 	github.com/brad-jones/doup-openspec/projects/doup_jsonrpc v0.0.0 // indirect
 	github.com/brad-jones/doup-openspec/projects/doup_netrule v0.0.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
