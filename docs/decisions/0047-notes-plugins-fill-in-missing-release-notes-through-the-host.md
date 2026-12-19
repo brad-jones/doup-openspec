@@ -79,6 +79,11 @@ plugin.
 - Bad, because a source is opaque to the host, so there's no shared contract between ecosystems & notes plugins: an
   ecosystem must produce the exact source its chosen notes plugin documents.
 - Bad, because there is one more plugin role, interface document & set of bindings to maintain.
+- Bad, because an ecosystem's secrets also reach the notes plugins it declares: as placeholders behind the proxy, but as
+  real values when the bot admin turns the proxy off (direct sandboxes,
+  [ADR-0025](0025-a-plugin-container-serves-one-workspace-configured-by-env-vars.md)). ADR-0005's rule that one plugin
+  never sees another's secrets still holds between the plugins a repo config names: a notes plugin only ever gets its
+  own ecosystem's, which chose & pinned it.
 
 ## More Information
 

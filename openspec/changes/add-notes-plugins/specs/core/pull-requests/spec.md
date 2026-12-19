@@ -5,9 +5,9 @@
 ### Requirement: Release notes are fetched once per dependency
 
 A dependency's release notes SHALL be fetched once, up to its newest update's version, & filled in from its ecosystem's
-notes plugins once, & shared by its updates. Each pull request SHALL only show the notes of versions up to its own,
-newest first. Notes whose version, or the update's, can't be read as a version SHALL be kept, after the rest, in the
-order given. A version SHALL be read leniently: a leading `v` is ignored & a missing minor or patch is `0`.
+notes plugins once per source, & shared by its updates. Each pull request SHALL only show the notes of versions up to
+its own, newest first. Notes whose version, or the update's, can't be read as a version SHALL be kept, after the rest,
+in the order given. A version SHALL be read leniently: a leading `v` is ignored & a missing minor or patch is `0`.
 
 #### Scenario: Shared notes
 
@@ -26,8 +26,8 @@ order given. A version SHALL be read leniently: a leading `v` is ignored & a mis
 
 - **GIVEN** `serde` with updates to `1.4.0` & `2.0.0`, whose ecosystem returned `1.4.0` without a body
 - **WHEN** both pull requests are built
-- **THEN** its sources are resolved once & each notes plugin is called once, & both pull requests show the filled in
-  `1.4.0` notes
+- **THEN** its sources are resolved once & each source's notes plugin is called once, not once per pull request, & both
+  pull requests show the filled in `1.4.0` notes
 
 ### Requirement: Missing release notes never fail a pull request
 
@@ -85,7 +85,8 @@ SHALL NOT be called.
 ### Requirement: Only the versions asked for are filled in
 
 A source's version that wasn't asked for, or that an earlier source already covers, SHALL be ignored, as SHALL a note
-from a notes plugin for a version its source didn't cover, or for a version it already returned a note for.
+from a notes plugin for a version its source didn't cover, or for a version it already returned a note for. A source
+left with no versions SHALL be skipped, its notes plugin neither loaded nor called.
 
 #### Scenario: Version not asked for
 
@@ -98,6 +99,12 @@ from a notes plugin for a version its source didn't cover, or for a version it a
 - **GIVEN** two sources both covering `1.4.0`
 - **WHEN** the notes are filled in
 - **THEN** only the first source's notes plugin is asked for `1.4.0`
+
+#### Scenario: Source left empty
+
+- **GIVEN** two sources, the second naming `gitlab` & covering only `1.4.0`, which the first already covers
+- **WHEN** the notes are filled in
+- **THEN** `gitlab` is neither loaded nor called
 
 ### Requirement: Versions without notes are listed
 

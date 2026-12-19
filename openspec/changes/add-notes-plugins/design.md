@@ -21,8 +21,11 @@ plugin, with the ecosystem's secrets & `with`.
 **Goals:** the notes role, its document & SDK; the ecosystem contract to hand off missing notes; the host loading notes
 plugins from an ecosystem's image; the core filling notes in & rendering what is still missing; tests at each layer.
 
-**Non-Goals:** any real notes plugin, or changing what the Go ecosystem returns (follow-up change); building or
-releasing notes images; letting the repo config add, replace or configure notes plugins; caching notes across runs.
+**Non-Goals:** any real notes plugin, or the Go ecosystem using one (follow-up change; here it only returns a null body
+where it returned `No release notes published`, as the interface now asks); exercising the notes interface's own
+scenarios (rate limit, unusable source) & real `resolveSources` scenarios against a real plugin, which the follow-up
+change's plugins do (here they are covered by the fixture & fakes); building or releasing notes images; letting the repo
+config add, replace or configure notes plugins; caching notes across runs.
 
 ## Decisions
 
@@ -30,10 +33,10 @@ releasing notes images; letting the repo config add, replace or configure notes 
 
 Recorded in [ADR-0047](../../../docs/decisions/0047-notes-plugins-fill-in-missing-release-notes-through-the-host.md): a
 third plugin role; the ecosystem keeps `fetchReleaseNotes` & marks versions without notes with a null body; the host
-then calls the optional `resolveSources` with only those versions, & each named notes plugin once; the ecosystem's notes
-with a body always win; the ecosystem never calls a notes plugin. Alternatives it rejects: a `fetchReleaseNotes` on the
-platform interface (the issue's first idea, rejected by its owner), the ecosystem calling notes plugins through the
-host, the host or notes plugin enumerating versions, & one source per dependency.
+then calls the optional `resolveSources` with only those versions, & each source's notes plugin once; the ecosystem's
+notes with a body always win; the ecosystem never calls a notes plugin. Alternatives it rejects: a `fetchReleaseNotes`
+on the platform interface (the issue's first idea, rejected by its owner), the ecosystem calling notes plugins through
+the host, the host or notes plugin enumerating versions, & one source per dependency.
 
 ### D2: Dependencies are image labels pinned by digest
 
@@ -50,8 +53,8 @@ fingerprint need no change, as a different notes plugin means a different ecosys
   & `body` all required strings.
 - **`ecosystem.openrpc.yaml`**: `ReleaseNote.body` becomes `[string, "null"]` (Go `*string`). A new optional export
   `resolveSources` takes `dependency` & `versions` (`string[]`, `minItems: 1`) & returns `ReleaseSource[]`, each with
-  `notes` (`pattern: ^[a-z][a-z0-9-]*$`), `source` (free-form `object`) & `versions` (`string[]`). The image label is
-  documented in the document's description, as config env vars are.
+  `notes` (`pattern: ^[a-z][a-z0-9-]*$`), `source` (free-form `object`) & `versions` (`string[]`, `minItems: 1`). The
+  image label is documented in the document's description, as config env vars are.
 - **`lib.go`** follows ADR-0024's rule: `ReleaseNote` & `FetchReleaseNotesParams` are now declared by two documents, so
   they become `EcosystemReleaseNote`, `NotesReleaseNote`, `EcosystemFetchReleaseNotesParams` &
   `NotesFetchReleaseNotesParams`. `ReleaseSource` & `ResolveSourcesParams` keep their names. New entry points:
@@ -77,7 +80,9 @@ images.
   them, & retried by the next call). The notes plugin's `PluginSpec` is `{Name: "<ecosystem>/<name>", Image, Digest,
   With: eco.With, Network: eco.Network}`, loaded with `h.load(ctx, spec, roleNotes)` so it gets its own sandbox &
   session, then started without a workspace. `Ecosystem.Close` closes its notes plugins first, & a `Notes` call once
-  `Close` has started fails with `ErrClosed` & leaves nothing loaded.
+  `Close` has started fails with `ErrClosed` & leaves nothing loaded. A notes container that crashes is not restarted:
+  later calls to it in the run fail with its "crashed" error, which only leaves those versions without notes, as with
+  the read-only ecosystem container.
 - A label value is valid when it is a local image ID (`doupsandbox.IsLocalImageID`) or parses with doup_config's
   `ParsePluginRef` in a new `RoleNotes` as an image with a digest; the image run is `<repository>@<digest>`. The new
   role makes a short name expand to `ghcr.io/brad-jones/doup-openspec/notes-<name>`, & `PluginRef.Name` strip `notes-`
@@ -96,10 +101,12 @@ images.
   implement them.
 - `releaseNotes.fetch`, still once per dependency, after the ecosystem's notes: collects the versions with a null body
   in the order given; if any, calls `ResolveSources` (in a `pluginCalls` slot); keeps each source's versions that were
-  asked for & not yet covered; then, concurrently, per source: `Notes(name)` & `FetchReleaseNotes` (in a `pluginCalls`
-  slot); keeps the first note per covered version; & replaces the matching empty notes' URL & body. An unsupported
-  `ResolveSources` is logged at debug; every other failure (resolve, unknown or invalid notes plugin, load, start, call)
-  is logged as a warning naming the plugin & the dependency, & only affects the versions concerned.
+  asked for & not yet covered, & skips a source left with none (its plugin is neither loaded nor called); then,
+  concurrently, per source: `Notes(name)` & `FetchReleaseNotes` (in a `pluginCalls` slot); keeps the first note per
+  covered version; & replaces the matching empty notes' URL & body. An unsupported `ResolveSources` is logged at debug;
+  every other failure (resolve, unknown or invalid notes plugin, load, start, call) is logged as a warning naming the
+  plugin & the dependency, & only affects the versions concerned. Each call takes its own `pluginCalls` slot only after
+  the previous one is released, never nested in the ecosystem's fetch slot, so `plugin_calls: 1` can't deadlock.
 - `content.go`'s note section renders a null body as `_No release notes were found for this version._`, still headed by
   its version & linking to its URL, & sized by the existing 60,000 byte budget like any other note.
 
@@ -121,8 +128,10 @@ images.
 ## Risks / Trade-offs
 
 - [A notes plugin is given the ecosystem's secrets] → it is the ecosystem author's choice, pinned by digest inside the
-  ecosystem image the user locked, so it is trusted exactly as much as the ecosystem; it still only sees placeholders
-  behind the proxy, in its own sandbox, with the ecosystem's network rules.
+  ecosystem image the user locked, so it is trusted exactly as much as the ecosystem. With the proxy on it only sees
+  placeholders, in its own sandbox & session, with the ecosystem's network rules; with the proxy off (direct sandboxes,
+  ADR-0025) it gets the real values, as the ecosystem does. ADR-0005's "one plugin never sees another's secrets" still
+  holds between the repo config's plugins: a notes plugin only ever gets its own ecosystem's.
 - [Updating a notes plugin needs a new ecosystem image] → intended, it keeps the lock & fingerprint unchanged
   (ADR-0048); official images release together (ADR-0035).
 - [An opaque source means no shared contract between ecosystems & notes plugins] → the ecosystem picks the notes plugin

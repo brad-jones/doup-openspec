@@ -22,8 +22,8 @@ dependencies come from.
   found: a list of sources, each naming one of the ecosystem's notes plugins, holding data opaque to the host, &
   covering some of the versions.
 - The host fills in the gaps: after an ecosystem's `fetchReleaseNotes`, only for the versions it returned without a
-  body, it calls `resolveSources` once, then each named notes plugin once with its source & versions, & merges the
-  answers into the pull request's notes. The ecosystem never calls a notes plugin itself.
+  body, it calls `resolveSources` once, then each source's notes plugin once with that source & its versions, & merges
+  the answers into the pull request's notes. The ecosystem never calls a notes plugin itself.
 - A notes plugin runs with the same `with`, secrets & network as the ecosystem that depends on it, in a sandbox of its
   own, named `<ecosystem>/<notes>`. It is loaded & started only when first needed, & closed with its ecosystem.
 - A version left without notes is still listed in the pull request, saying no release notes were found & linking to the
@@ -47,6 +47,8 @@ Made without a human in the loop (openspec-factory), for review:
 - A label's value must be pinned by digest (or a local image ID), rather than a tag or range resolved by `doup lock`, so
   that locking stays one entry per repo config plugin.
 - The notes an ecosystem returns with a body always win: a notes plugin is only asked for the versions it left empty.
+- A null body is a SHALL for a version without notes, not a MAY, so the Go ecosystem changes its `No release notes
+  published` body to null here rather than in the follow-up (a plan review question, answered on autopilot).
 
 ## Capabilities
 
@@ -64,6 +66,8 @@ Made without a human in the loop (openspec-factory), for review:
 - `core/pull-requests`: release notes are filled in by notes plugins; versions left without notes; notes plugin failures
   never fail a pull request.
 - `sandbox/runtime`: a runtime reports an image's labels.
+- `ecosystem-go/release-notes`: the Go plugin returns a null body for a version without notes, as the ecosystem
+  interface now asks.
 - `config/plugin-references`: short names expand for the notes role too (`notes-<name>`), so a label may say
   `github@sha256:…`.
 
@@ -76,6 +80,6 @@ Made without a human in the loop (openspec-factory), for review:
 - `projects/doup_host`: a notes role, `Ecosystem.Notes`, `NotesContainer`, `ResolveSources`, label parsing, its e2e
   fixture & tests.
 - `projects/doup_core`: release notes fill-in & merge, the body for versions without notes, fakes & tests.
-- `projects/doup_ecosystem_go`: renamed SDK types, note bodies as pointers & a `resolveSources` answering "unsupported";
-  the notes it returns don't change.
+- `projects/doup_ecosystem_go`: renamed SDK types, a null body where it had no notes (rather than `No release notes
+  published`), & a `resolveSources` answering "unsupported"; otherwise the notes it returns don't change.
 - `docs/decisions/`: two new ADRs & the index.

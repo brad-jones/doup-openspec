@@ -20,7 +20,9 @@
       the ecosystem exports a `ResolveSources` answering `doupplugin.ErrUnsupported` (`doup_ecosystem_go/cmd/main.go`,
       `doup_host/tests/e2e/fixture/main.go`, `doup_plugin/src/sdk_test.go`, `doup_plugin/tests/example_test.go` &
       `roundtrip_test.go`, & the README example), so that `pixi run -- go build ./...` & `go vet` pass in every module
-      of `go.work`, with the Go ecosystem still returning a body for every note.
+      of `go.work`. The Go ecosystem returns a null body where it used `missingNotes` (module & Go toolchain notes);
+      update its tests that expect `No release notes published` (`tests/e2e/lookup_test.go`) & verify `pixi run -- go
+      test ./projects/doup_ecosystem_go/...`.
 - [ ] 1.5 Extend `doup_plugin/tests` (D7): the three documents declare the same plugin errors, `host.version` &
       `host.log`, & pass params by name; the notes document imports no `host.run`; the new examples match their schemas
       & round trip between generated peers & components; freshness covers `gen/notes`; `src/sdk_test.go` covers
@@ -63,8 +65,9 @@
 - [ ] 4.2 Fill in & merge notes in `releaseNotes.fetch` per design D6 (once per dependency, only null-body versions,
       `pluginCalls` slots, first source & first note win, versions not asked ignored, debug for unsupported & warnings
       otherwise), & render a null body as no release notes found in `content.go`. Cover every scenario of the
-      `core/pull-requests` delta in `doup_core/tests` (& `src/content_test.go` for rendering). Update the module's
-      README where it describes release notes. Verify `pixi run -- go test ./projects/doup_core/...`.
+      `core/pull-requests` delta (including a source left with no versions) in `doup_core/tests` (&
+      `src/content_test.go` for rendering). Update the module's README where it describes release notes. Verify `pixi
+      run -- go test ./projects/doup_core/...`.
 
 ## 5. Integration
 
