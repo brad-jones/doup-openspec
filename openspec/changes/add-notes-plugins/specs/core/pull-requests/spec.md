@@ -85,8 +85,8 @@ SHALL NOT be called.
 ### Requirement: Only the versions asked for are filled in
 
 A source's version that wasn't asked for, or that an earlier source already covers, SHALL be ignored, as SHALL a note
-from a notes plugin for a version its source didn't cover, or for a version it already returned a note for. A source
-left with no versions SHALL be skipped, its notes plugin neither loaded nor called.
+from a notes plugin for a version its source didn't cover, or for a version it already returned a note for, or a note
+whose body is blank. A source left with no versions SHALL be skipped, its notes plugin neither loaded nor called.
 
 #### Scenario: Version not asked for
 
@@ -99,6 +99,11 @@ left with no versions SHALL be skipped, its notes plugin neither loaded nor call
 - **GIVEN** two sources both covering `1.4.0`
 - **WHEN** the notes are filled in
 - **THEN** only the first source's notes plugin is asked for `1.4.0`
+
+#### Scenario: Blank note
+
+- **WHEN** a notes plugin returns `1.4.0` with a body of only whitespace
+- **THEN** `1.4.0` is left without notes
 
 #### Scenario: Source left empty
 

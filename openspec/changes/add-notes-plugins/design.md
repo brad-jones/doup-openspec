@@ -50,7 +50,8 @@ fingerprint need no change, as a different notes plugin means a different ecosys
 - **`notes.openrpc.yaml`** (new, in `doup_plugin`), same `protocol`, error kinds & codes, `host.version` & `host.log` as
   the others, & no `host.run`. It exports `fetchReleaseNotes` with params `source` (a free-form `object`, mapped to
   `map[string]any`, ADR-0022) & `versions` (`string[]`, `minItems: 1`), returning `ReleaseNote[]` with `version`, `url`
-  & `body` all required strings.
+  & `body` all required strings. A blank body isn't rejected by the schema (which would fail the whole call), but the
+  host treats it as no note for that version (D6).
 - **`ecosystem.openrpc.yaml`**: `ReleaseNote.body` becomes `[string, "null"]` (Go `*string`). A new optional export
   `resolveSources` takes `dependency` & `versions` (`string[]`, `minItems: 1`) & returns `ReleaseSource[]`, each with
   `notes` (`pattern: ^[a-z][a-z0-9-]*$`), `source` (free-form `object`) & `versions` (`string[]`, `minItems: 1`). The
@@ -59,8 +60,8 @@ fingerprint need no change, as a different notes plugin means a different ecosys
   they become `EcosystemReleaseNote`, `NotesReleaseNote`, `EcosystemFetchReleaseNotesParams` &
   `NotesFetchReleaseNotesParams`. `ReleaseSource` & `ResolveSourcesParams` keep their names. New entry points:
   `NotesExports`, `NotesImports`, `NotesExportsClient`, `NewNotesComponent`, `NewNotesPeer`, `NotesDocumentJSON`,
-  `ServeNotes` & `NotesLogHandler`, & the `NotesHostLog…` types & levels. `task generate:doup_plugin` regenerates
-  `gen/notes` (its `sources:` gain the new document).
+  `ServeNotes` & `NotesLogHandler`, & the `NotesPluginErrorData` & `NotesHostLog…` types & levels. `task
+  generate:doup_plugin` regenerates `gen/notes` (its `sources:` gain the new document).
 
 ### D4: The runtime reads labels
 
@@ -75,14 +76,18 @@ images.
 - `host.go` gains `roleNotes`, whose document `loadMethods` loads, & `container.go` serves it like a platform: no
   workspace, a notes peer whose imports are `host.version` & `host.log`.
 - `Ecosystem.Notes(ctx, name) (*NotesContainer, error)`: the first call reads the ecosystem image's labels once (via
-  `Runtime.ImageLabels` on `spec.Image`) & keeps them; a failed read isn't kept, so the next call retries it. Each name
-  is loaded & started once, guarded per name so concurrent callers share one load (& a failed load is returned to all of
-  them, & retried by the next call). The notes plugin's `PluginSpec` is `{Name: "<ecosystem>/<name>", Image, Digest,
-  With: eco.With, Network: eco.Network}`, loaded with `h.load(ctx, spec, roleNotes)` so it gets its own sandbox &
-  session, then started without a workspace. `Ecosystem.Close` closes its notes plugins first, & a `Notes` call once
-  `Close` has started fails with `ErrClosed` & leaves nothing loaded. A notes container that crashes is not restarted:
-  later calls to it in the run fail with its "crashed" error, which only leaves those versions without notes, as with
-  the read-only ecosystem container.
+  `Runtime.ImageLabels` on `spec.Image`) & keeps them. Each name is loaded & started once, guarded per name so
+  concurrent callers share one load. A failed label read or load is kept too, for the ecosystem's lifetime (one run), &
+  returned to every later call, unless it failed because the caller's own context was cancelled: then it isn't kept, &
+  the next call tries again. Plan review round 1 asked for failures to be retried; round 3 pointed out that `fetch` runs
+  once per dependency, so an image that can't be pulled would be pulled & warned about again for every dependency with
+  gaps, while a crashed container isn't restarted either. Keeping the failure is consistent with crashes, & the next run
+  retries anyway. The notes plugin's `PluginSpec` is `{Name: "<ecosystem>/<name>", Image, Digest, With: eco.With,
+  Network: eco.Network}`, loaded with `h.load(ctx, spec, roleNotes)` so it gets its own sandbox & session, then started
+  without a workspace. `Ecosystem.Close` closes its notes plugins first, & a `Notes` call once `Close` has started fails
+  with `ErrClosed` & leaves nothing loaded. A notes container that crashes is not restarted: later calls to it in the
+  run fail with its "crashed" error, which only leaves those versions without notes, as with the read-only ecosystem
+  container.
 - A label value is valid when it is a local image ID (`doupsandbox.IsLocalImageID`) or parses with doup_config's
   `ParsePluginRef` in a new `RoleNotes` as an image with a digest; the image run is `<repository>@<digest>`. The new
   role makes a short name expand to `ghcr.io/brad-jones/doup-openspec/notes-<name>`, & `PluginRef.Name` strip `notes-`
@@ -103,10 +108,11 @@ images.
   in the order given; if any, calls `ResolveSources` (in a `pluginCalls` slot); keeps each source's versions that were
   asked for & not yet covered, & skips a source left with none (its plugin is neither loaded nor called); then,
   concurrently, per source: `Notes(name)` & `FetchReleaseNotes` (in a `pluginCalls` slot); keeps the first note per
-  covered version; & replaces the matching empty notes' URL & body. An unsupported `ResolveSources` is logged at debug;
-  every other failure (resolve, unknown or invalid notes plugin, load, start, call) is logged as a warning naming the
-  plugin & the dependency, & only affects the versions concerned. Each call takes its own `pluginCalls` slot only after
-  the previous one is released, never nested in the ecosystem's fetch slot, so `plugin_calls: 1` can't deadlock.
+  covered version whose body isn't blank; & replaces the matching empty notes' URL & body. An unsupported
+  `ResolveSources` is logged at debug; every other failure (resolve, unknown or invalid notes plugin, load, start, call)
+  is logged as a warning naming the plugin & the dependency, & only affects the versions concerned. Each call takes its
+  own `pluginCalls` slot only after the previous one is released, never nested in the ecosystem's fetch slot, so
+  `plugin_calls: 1` can't deadlock.
 - `content.go`'s note section renders a null body as `_No release notes were found for this version._`, still headed by
   its version & linking to its URL, & sized by the existing 60,000 byte budget like any other note.
 

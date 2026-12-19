@@ -36,13 +36,26 @@ naming the ecosystem & the name. A value that isn't an image pinned by digest, n
 ### Requirement: A notes plugin is loaded once, when first needed
 
 An ecosystem's notes plugin SHALL be loaded & its container started the first time it is asked for, & later requests
-SHALL share that container. An ecosystem whose notes plugins are never asked for SHALL start none. Closing the ecosystem
-SHALL close its notes plugins.
+SHALL share that container, or the error that loading or starting it failed with, unless that failure was the caller's
+own cancellation. An ecosystem whose notes plugins are never asked for SHALL start none. Closing the ecosystem SHALL
+close its notes plugins.
 
 #### Scenario: Shared container
 
 - **WHEN** an ecosystem's notes plugin `github` is asked for twice, concurrently
 - **THEN** one container of it is started, & both get it
+
+#### Scenario: Closed with its ecosystem
+
+- **GIVEN** an ecosystem whose notes plugin `github` has a started container
+- **WHEN** the ecosystem is closed
+- **THEN** the notes container & its sandbox are removed, & asking for `github` again fails with a "closed" error
+
+#### Scenario: Failed load is kept
+
+- **GIVEN** an ecosystem whose notes plugin `github` failed to load because its image couldn't be pulled
+- **WHEN** `github` is asked for again
+- **THEN** it fails with the same error, without pulling again
 
 #### Scenario: Never needed
 

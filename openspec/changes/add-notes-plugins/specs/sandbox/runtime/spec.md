@@ -20,6 +20,12 @@ local identity SHALL never be pulled.
 - **WHEN** its labels are asked for
 - **THEN** the image is pulled once, & its labels are reported
 
+#### Scenario: Local identity
+
+- **GIVEN** the local identity of an image the runtime has
+- **WHEN** its labels are asked for
+- **THEN** they are reported, & nothing is pulled
+
 #### Scenario: Missing image
 
 - **WHEN** the labels of an image that doesn't exist in its registry are asked for
