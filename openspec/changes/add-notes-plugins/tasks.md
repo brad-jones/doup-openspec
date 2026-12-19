@@ -48,9 +48,9 @@
       parsed (local image ID, or a `RoleNotes` reference pinned by digest), `*UnknownNotesPluginError` &
       `*InvalidNotesPluginError`, the `<ecosystem>/<name>` spec with the ecosystem's `with` & network, loaded & started
       once per name for concurrent callers, & closed by `Ecosystem.Close`. Re-export the new types & errors from
-      `lib.go`. Unit test the label parsing & errors, & that a failed label read or load is kept for later calls & a
-      cancelled caller doesn't stop a shared load (`src/`, through the func field seams of design D5). Verify `pixi
-      run -- go test ./projects/doup_host/src/...`.
+      `lib.go`. Unit test the label parsing & errors, closing during an in-flight load leaving nothing loaded, & that a
+      failed label read or load is kept for later calls & a cancelled caller doesn't stop a shared load (`src/`, through
+      the func field seams of design D5). Verify `pixi run -- go test ./projects/doup_host/src/...`.
 - [ ] 3.3 Extend the e2e fixture (`tests/e2e/fixture/main.go` & `helpers_test.go`) with a `notes` role & a labelled
       ecosystem image (`--label dev.doup.notes.fixture=<the notes image's local ID>`), & e2e tests for: a filled-in
       call, the notes container having the ecosystem's env vars & network & no workspace, its name, one container for
@@ -67,9 +67,9 @@
 - [ ] 4.2 Fill in & merge notes in `releaseNotes.fetch` per design D6 (once per dependency, only null-body versions,
       `pluginCalls` slots, first source & first note win, versions not asked ignored, debug for unsupported & warnings
       otherwise), & render a null body as no release notes found in `content.go`. Cover every scenario of the
-      `core/pull-requests` delta (including a source left with no versions) in `doup_core/tests` (&
-      `src/content_test.go` for rendering). Update the module's README where it describes release notes. Verify `pixi
-      run -- go test ./projects/doup_core/...`.
+      `core/pull-requests` delta (including a source left with no versions & a blank ecosystem body) in
+      `doup_core/tests` (& `src/content_test.go` for rendering). Update the module's README where it describes release
+      notes. Verify `pixi run -- go test ./projects/doup_core/...`.
 
 ## 5. Integration
 

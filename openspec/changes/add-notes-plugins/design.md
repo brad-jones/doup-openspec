@@ -90,9 +90,10 @@ images.
   replaced today. The notes plugin's `PluginSpec` is `{Name: "<ecosystem>/<name>", Image, Digest, With: eco.With,
   Network: eco.Network}`, loaded with `h.load(ctx, spec, roleNotes)` so it gets its own sandbox & session, then started
   without a workspace. `Ecosystem.Close` closes its notes plugins first, & a `Notes` call once `Close` has started fails
-  with `ErrClosed` & leaves nothing loaded. A notes container that crashes is not restarted: later calls to it in the
-  run fail with its "crashed" error, which only leaves those versions without notes, as with the read-only ecosystem
-  container.
+  with `ErrClosed` & leaves nothing loaded. `Close` cancels the context of loads still in flight, waits for them, &
+  closes any notes plugin one of them produced anyway. A notes container that crashes is not restarted: later calls to
+  it in the run fail with its "crashed" error, which only leaves those versions without notes, as with the read-only
+  ecosystem container.
 - A label value is valid when it is a local image ID (`doupsandbox.IsLocalImageID`) or parses with doup_config's
   `ParsePluginRef` in a new `RoleNotes` as an image with a digest; the image run is `<repository>@<digest>`. The new
   role makes a short name expand to `ghcr.io/brad-jones/doup-openspec/notes-<name>`, & `PluginRef.Name` strip `notes-`
@@ -109,17 +110,17 @@ images.
 - `doup_core`'s `Ecosystem` interface gains `Notes(ctx, name) (NotesContainer, error)`, & `EcosystemContainer` gains
   `ResolveSources`. `NotesContainer` has `FetchReleaseNotes`. `hostLoader` adapts the host's types. The test fakes
   implement them.
-- `releaseNotes.fetch`, still once per dependency, after the ecosystem's notes: collects the versions with a null body
-  in the order given; if any, calls `ResolveSources` (in a `pluginCalls` slot); keeps each source's versions that were
-  asked for & not yet covered, & skips a source left with none (its plugin is neither loaded nor called); then,
-  concurrently, per source: `Notes(name)` & `FetchReleaseNotes` (in a `pluginCalls` slot); keeps the first note per
-  covered version whose body isn't blank; & replaces the matching empty notes' URL & body. An unsupported
+- `releaseNotes.fetch`, still once per dependency, after the ecosystem's notes: collects the versions whose body is null
+  or blank in the order given; if any, calls `ResolveSources` (in a `pluginCalls` slot); keeps each source's versions
+  that were asked for & not yet covered, & skips a source left with none (its plugin is neither loaded nor called);
+  then, concurrently, per source: `Notes(name)` & `FetchReleaseNotes` (in a `pluginCalls` slot); keeps the first note
+  per covered version whose body isn't blank; & replaces the matching empty notes' URL & body. An unsupported
   `ResolveSources` is logged at debug; every other failure (resolve, unknown or invalid notes plugin, load, start, call)
   is logged as a warning naming the plugin & the dependency, & only affects the versions concerned. Each call takes its
   own `pluginCalls` slot only after the previous one is released, never nested in the ecosystem's fetch slot, so
   `plugin_calls: 1` can't deadlock.
-- `content.go`'s note section renders a null body as `_No release notes were found for this version._`, still headed by
-  its version & linking to its URL, & sized by the existing 60,000 byte budget like any other note.
+- `content.go`'s note section renders a null or blank body as `_No release notes were found for this version._`, still
+  headed by its version & linking to its URL, & sized by the existing 60,000 byte budget like any other note.
 
 ### D7: Tests
 

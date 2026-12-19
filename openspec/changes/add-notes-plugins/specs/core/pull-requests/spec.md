@@ -65,10 +65,10 @@ without notes & a warning SHALL be logged.
 
 ### Requirement: Notes plugins fill in missing release notes
 
-When an ecosystem returns notes without a body, its `resolveSources` SHALL be called once with exactly those versions,
-then each source's notes plugin once with its source & versions. A note it returns SHALL replace the empty note's URL &
-body. Notes with a body SHALL never be sent to a notes plugin nor replaced. When every note has a body, `resolveSources`
-SHALL NOT be called.
+When an ecosystem returns notes with a null or blank body, its `resolveSources` SHALL be called once with exactly those
+versions, then each source's notes plugin once with its source & versions. A note it returns SHALL replace the empty
+note's URL & body. Notes with a body SHALL never be sent to a notes plugin nor replaced. When every note has a body,
+`resolveSources` SHALL NOT be called.
 
 #### Scenario: Gap filled
 
@@ -76,6 +76,12 @@ SHALL NOT be called.
 - **WHEN** the release notes are fetched
 - **THEN** `github` is asked for `1.4.0` only, & its note's URL & body are shown for `1.4.0`, & the ecosystem's for
   `1.3.0`
+
+#### Scenario: Blank ecosystem note
+
+- **GIVEN** an ecosystem returning `1.4.0` with a body of only whitespace
+- **WHEN** the release notes are fetched
+- **THEN** `1.4.0` is sent to `resolveSources`, & shown without notes if no notes plugin fills it in
 
 #### Scenario: Nothing missing
 
