@@ -17,9 +17,14 @@ merge the release PR --> context --> release --> images, tag & GitHub release
    version --bump`, configured by [`.convco`](../.convco)). A breaking change bumps the major, or the minor while the
    major is `0`. A `feat` bumps the minor, & every other type the patch. The release PR's own `release:` commit bumps
    nothing, & is left out of the changelog.
-2. **One Linux runner builds everything** with that version, & packages the `doup` & `doup_bindgen` archives. It also
-   bundles the [GitHub Action](../projects/doup_action/README.md), with the version baked in & as the bundle's first
-   line (`// doup action <version>`), & uploads it as the `action` artifact.
+2. **One Linux runner builds everything** with that version. It builds the proxy binaries first & pushes the proxy image
+   as `ghcr.io/brad-jones/doup-openspec/proxy:next`, then builds `doup` holding that image's digest, so it runs exactly
+   that proxy image by default
+   ([ADR-0046](decisions/0046-push-the-proxy-image-as-next-before-building-doup-so-doup-pins-its-digest.md)). `next`
+   moves with every push, so only its digest is relied on, & it is uploaded as the `proxy-digest` artifact. The runner
+   then packages the `doup` & `doup_bindgen` archives. It also bundles the
+   [GitHub Action](../projects/doup_action/README.md), with the version baked in & as the bundle's first line (`// doup
+   action <version>`), & uploads it as the `action` artifact.
 3. **The test matrix** smoke tests the archives of every platform on its own runner, & runs the integration tests where
    pixi can. Only the Linux legs run the Docker tests
    ([ADR-0032](decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)).
@@ -38,12 +43,14 @@ merge the release PR --> context --> release --> images, tag & GitHub release
 3. Merge it.
 
 The merge's run skips straight to the `release` job. It downloads the artifacts of the run named by the marker, & checks
-the PR proposes this version, which isn't tagged yet, & that `doup --version` & the image binaries agree. It also checks
-the merge commit holds the action: the root `action.yml`, a copy of its source, & the bundle, built with this version.
-Only then does it publish, in this order:
+the PR proposes this version, which isn't tagged yet, & that `doup --version` & the image binaries agree, & that `doup`
+holds the digest in the `proxy-digest` artifact. It also checks the merge commit holds the action: the root
+`action.yml`, a copy of its source, & the bundle, built with this version. Only then does it publish, in this order:
 
 1. The images, for `linux/amd64` & `linux/arm64`: `proxy`, `platform-github` & `ecosystem-go` under
-   `ghcr.io/brad-jones/doup-openspec/`, each tagged `<version>` & `latest`.
+   `ghcr.io/brad-jones/doup-openspec/`, each tagged `<version>` & `latest`. `platform-github` & `ecosystem-go` are built
+   & pushed now. `proxy` isn't rebuilt: the two tags are added to the image already pushed as `next`, the one `doup`
+   holds the digest of.
 2. Build provenance attestations for every image. The archives were already attested by the run that built them.
 3. The tag `v<version>`, on the merge commit, & a GitHub release with the 12 archives, `checksums.txt` & the install
    scripts `install.sh` & `install.ps1` (from [`scripts/install/`](../scripts/install/), see
@@ -85,6 +92,7 @@ gh attestation verify install.sh --repo brad-jones/doup-openspec
 sha256sum --check --ignore-missing checksums.txt
 gh attestation verify oci://ghcr.io/brad-jones/doup-openspec/proxy:<version> --repo brad-jones/doup-openspec
 docker buildx imagetools inspect ghcr.io/brad-jones/doup-openspec/ecosystem-go:<version>
+docker buildx imagetools inspect ghcr.io/brad-jones/doup-openspec/proxy:<version>  # the digest doup <version> runs
 ```
 
 ## Locally

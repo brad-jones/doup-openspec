@@ -7,28 +7,49 @@ export const registry = "ghcr.io/brad-jones/doup-openspec";
 export const source = "https://github.com/brad-jones/doup-openspec";
 
 // The images each release publishes, each built from projects/<project>/Dockerfile with its bin/ as the context.
-// Every image is also tagged latest. doup itself still runs the proxy of its own version by default.
+// Every image is also tagged latest. The proxy is the exception to being built at release time: every push builds &
+// pushes it as `next`, before doup is built, so doup holds its digest, & a release only adds tags to that image, see
+// docs/releasing.md.
 export const images = [
   {
     name: "proxy",
     project: "doup_proxy",
     latest: true,
+    prebuilt: true,
     description: "The proxy every doup plugin container reaches the network through.",
   },
   {
     name: "platform-github",
     project: "doup_platform_github",
     latest: true,
+    prebuilt: false,
     description: "doup's official GitHub platform plugin.",
   },
   {
     name: "ecosystem-go",
     project: "doup_ecosystem_go",
     latest: true,
+    prebuilt: false,
     description: "doup's official Go ecosystem plugin.",
   },
 ] as const;
 export type Image = (typeof images)[number];
+
+// The tag every push's proxy image is pushed under. It moves with every push, so only its digest is ever relied on.
+export const nextTag = "next";
+
+export const proxy = images[0];
+
+export function nextImageRef(image: Image, to: string = registry): string {
+  return `${to}/${image.name}:${nextTag}`;
+}
+
+// The reference an image is pinned by, eg: ghcr.io/brad-jones/doup-openspec/proxy@sha256:...
+export function digestRef(image: Image, digest: string, to: string = registry): string {
+  return `${to}/${image.name}@${digest}`;
+}
+
+export const digestPattern = /^sha256:[0-9a-f]{64}$/;
 
 // Image tags have no v prefix, so version ranges can match them.
 export function imageTags(image: Image, version: string, to: string = registry): string[] {

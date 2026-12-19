@@ -108,6 +108,17 @@ tasks:
       - mkdir -p .task
       - printf '%s' '{{.VERSION}}' > .task/version
 
+  proxy-digest:stamp:
+    desc: Records PROXY_DIGEST in .task/proxy-digest, a source of every doup build, so a new digest rebuilds them.
+    summary: |
+      Like version:stamp, & kept apart from it so a new digest rebuilds doup but never the proxy it holds the digest of.
+    internal: true
+    vars:
+      PROXY_DIGEST: '{{.PROXY_DIGEST | default ""}}'
+    cmds:
+      - mkdir -p .task
+      - printf '%s' '{{.PROXY_DIGEST}}' > .task/proxy-digest
+
   build:doup_proxy:
     desc: Cross compile the doup_proxy executable for linux on amd64 & arm64, the image's platforms, into projects/doup_proxy/bin/.
     deps: [generate:doup_proxy, version:stamp]
@@ -235,12 +246,16 @@ tasks:
     desc: Cross compile the doup CLI for every supported platform, into projects/doup_cli/bin/doup-<os>-<arch>.
     summary: |
       The binary is named doup rather than doup_cli, see projects/doup_cli/README.md.
-      VERSION (default 0.0.0-dev) is doup's version, which is also the tag of the proxy image it runs.
-    deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy, version:stamp]
+      VERSION (default 0.0.0-dev) is doup's version, which is also the tag of the proxy image it runs, unless
+      PROXY_DIGEST (default none) is set, the digest of the proxy image of VERSION, which doup then runs pinned by it.
+      CI pushes the proxy image & sets it, see docs/releasing.md.
+    deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy, version:stamp, proxy-digest:stamp]
     vars:
       VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+      PROXY_DIGEST: '{{.PROXY_DIGEST | default ""}}'
     sources: &doup_cli_sources
       - .task/version
+      - .task/proxy-digest
       - projects/doup_cli/cmd/**/*.go
       - projects/*/lib.go
       - projects/*/src/**/*.go
@@ -253,7 +268,7 @@ tasks:
       - for: [linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64, windows-arm64]
         cmd: >-
           GOOS={{index (splitList "-" .ITEM) 0}} GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
-          go build -trimpath -ldflags "-X main.version={{.VERSION}}"
+          go build -trimpath -ldflags "-X main.version={{.VERSION}}{{if .PROXY_DIGEST}} -X github.com/brad-jones/doup-openspec/projects/doup_host/src.proxyDigest={{.PROXY_DIGEST}}{{end}}"
           -o projects/doup_cli/bin/doup-{{.ITEM}}{{if hasPrefix "windows" .ITEM}}.exe{{end}}
           ./projects/doup_cli/cmd
 
@@ -262,16 +277,17 @@ tasks:
     summary: |
       A faster build:doup_cli for local use, as scripts/doup does. It has its own fingerprint, so it never makes
       build:doup_cli think the other platforms are built.
-    deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy, version:stamp]
+    deps: [generate:doup_openrpc, generate:doup_plugin, generate:doup_proxy, version:stamp, proxy-digest:stamp]
     vars:
       VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+      PROXY_DIGEST: '{{.PROXY_DIGEST | default ""}}'
     sources: *doup_cli_sources
     generates:
       - projects/doup_cli/bin/doup-{{OS}}-{{ARCH}}{{exeExt}}
     cmds:
       - >-
         CGO_ENABLED=0
-        go build -trimpath -ldflags "-X main.version={{.VERSION}}"
+        go build -trimpath -ldflags "-X main.version={{.VERSION}}{{if .PROXY_DIGEST}} -X github.com/brad-jones/doup-openspec/projects/doup_host/src.proxyDigest={{.PROXY_DIGEST}}{{end}}"
         -o projects/doup_cli/bin/doup-{{OS}}-{{ARCH}}{{exeExt}}
         ./projects/doup_cli/cmd
 
@@ -310,6 +326,14 @@ tasks:
     cmds:
       - bun scripts/release.ts verify {{.VERSION}} --pr {{.PR_NUMBER}}
 
+  release:proxy-image:
+    desc: Pushes the proxy image of VERSION, built by build:doup_proxy, as `next`, writing its digest to $GITHUB_OUTPUT & PROXY_DIGEST_FILE. CI only.
+    deps: [init:bun, build:doup_proxy]
+    requires:
+      vars: [VERSION, PROXY_DIGEST_FILE]
+    cmds:
+      - bun scripts/proxy-image.ts --out {{.PROXY_DIGEST_FILE}} {{.VERSION}}
+
   release:smoke-images:
     desc: Builds each image for this machine's architecture from the downloaded binaries & checks it starts.
     deps: [init:bun]
@@ -319,7 +343,7 @@ tasks:
       - bun scripts/release.ts smoke-images {{.VERSION}}
 
   release:images:
-    desc: Pushes the multi-arch images of VERSION from the downloaded binaries. CI only, after `release:verify`.
+    desc: Tags the proxy image of VERSION & pushes the other multi-arch images from the downloaded binaries. CI only, after `release:verify`.
     deps: [init:bun]
     requires:
       vars: [VERSION]

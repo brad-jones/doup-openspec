@@ -3,8 +3,18 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { banner } from "../projects/doup_action/scripts/build";
-import { containsVersion, hostPlatform, isVersionOutput, verifyAction } from "./release";
-import { actionBanner, actionBundle, actionManifest, actionSource, images, imageTags } from "./release-artifacts";
+import { containsVersion, hostPlatform, isVersionOutput, readDigest, verifyAction } from "./release";
+import {
+  actionBanner,
+  actionBundle,
+  actionManifest,
+  actionSource,
+  digestRef,
+  images,
+  imageTags,
+  nextImageRef,
+  proxy,
+} from "./release-artifacts";
 
 const image = (name: string) => images.find((_) => _.name === name)!;
 
@@ -21,6 +31,25 @@ describe("imageTags", () => {
       "ghcr.io/brad-jones/doup-openspec/proxy:0.2.0",
       "ghcr.io/brad-jones/doup-openspec/proxy:latest",
     ]);
+  });
+});
+
+describe("the proxy image", () => {
+  const digest = `sha256:${"ab12".repeat(16)}`;
+
+  test("is pushed as next, then pinned by digest", () => {
+    expect(nextImageRef(proxy)).toBe("ghcr.io/brad-jones/doup-openspec/proxy:next");
+    expect(digestRef(proxy, digest)).toBe(`ghcr.io/brad-jones/doup-openspec/proxy@${digest}`);
+  });
+
+  test("is the only image a release doesn't build", () => {
+    expect(images.filter((_) => _.prebuilt).map((_) => _.name)).toEqual(["proxy"]);
+  });
+
+  test("the digest file holds a digest", () => {
+    expect(readDigest(`${digest}\n`)).toBe(digest);
+    expect(() => readDigest("")).toThrow("isn't an image digest");
+    expect(() => readDigest("sha256:abc")).toThrow("isn't an image digest");
   });
 });
 
