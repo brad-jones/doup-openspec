@@ -146,17 +146,24 @@ export async function verifyArtifacts(o: Pick<Options, "version" | "archives" | 
 
   // Every doup runs the proxy image it was built with the digest of, so the image the release is about to publish must
   // be that one. It's built again from the downloaded binaries, as it is when it's published.
-  const proxy = await proxyDigest(o.version, path.join(o.images, "doup_proxy", "bin"));
+  await verifyProxyDigest(
+    o,
+    await proxyDigest(o.version, path.join(o.images, "doup_proxy", "bin")),
+  );
+}
+
+// Checks the doup of every platform's archive holds the digest of the proxy image the release publishes.
+export async function verifyProxyDigest(o: Pick<Options, "version" | "archives">, digest: string): Promise<void> {
   const doup = binaries.find((_) => _.name === "doup")!;
   for (const platform of platforms) {
     const bytes = await archivedBinary(path.join(o.archives, archiveName(doup.name, platform)), doup.name, platform);
-    if (!containsVersion(bytes, proxy)) {
+    if (!containsVersion(bytes, digest)) {
       throw new Error(
-        `doup ${platform.os}-${platform.arch} wasn't built to run the proxy image ${proxy} that publishing ${o.version} gives.`,
+        `doup ${platform.os}-${platform.arch} wasn't built to run the proxy image ${digest} that publishing ${o.version} gives.`,
       );
     }
   }
-  console.log(`every doup runs the proxy image ${proxy}`);
+  console.log(`every doup runs the proxy image ${digest}`);
 }
 
 // The bytes of a binary in its release archive, a zip on windows & a tarball elsewhere.

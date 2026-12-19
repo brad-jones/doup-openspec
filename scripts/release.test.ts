@@ -4,7 +4,15 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { banner } from "../projects/doup_action/scripts/build";
-import { archivedBinary, containsVersion, hostPlatform, isVersionOutput, verifyAction } from "./release";
+import {
+  archivedBinary,
+  containsVersion,
+  hostPlatform,
+  isVersionOutput,
+  verifyAction,
+  verifyProxyDigest,
+} from "./release";
+import { archiveName, platforms } from "./package";
 import { actionBanner, actionBundle, actionManifest, actionSource, images, imageTags } from "./release-artifacts";
 
 const image = (name: string) => images.find((_) => _.name === name)!;
@@ -113,5 +121,45 @@ describe("archivedBinary", () => {
       arch: "amd64",
     });
     expect(new TextDecoder().decode(windows)).toBe("windows doup sha256:abc");
+  });
+});
+
+describe("verifyProxyDigest", () => {
+  const digest = `sha256:${"a".repeat(64)}`;
+  let archives: string;
+  beforeEach(async () => {
+    archives = await mkdtemp(path.join(tmpdir(), "doup-digest-"));
+  });
+  afterEach(() => rm(archives, { recursive: true, force: true }));
+
+  // Archives of every platform, whose doup holds what binaryOf says.
+  const archive = async (binaryOf: (os: string, arch: string) => string) => {
+    for (const platform of platforms) {
+      const staging = await mkdtemp(path.join(archives, "staging-"));
+      const exe = platform.os === "windows" ? "doup.exe" : "doup";
+      await Bun.write(path.join(staging, exe), binaryOf(platform.os, platform.arch));
+      const out = path.join(archives, archiveName("doup", platform));
+      await (platform.os === "windows" ? $`zip -q -X ${out} ${exe}` : $`tar -czf ${out} ${exe}`).cwd(staging);
+      await rm(staging, { recursive: true, force: true });
+    }
+  };
+
+  test("passes when every platform's doup holds the digest", async () => {
+    await archive(() => `\x00main.ProxyDigest${digest}\x00`);
+    await verifyProxyDigest({ version: "0.2.0", archives }, digest);
+  });
+
+  test("fails when a platform's doup holds another digest, windows included", async () => {
+    for (const odd of ["linux-arm64", "darwin-amd64", "windows-arm64"]) {
+      await archive((os, arch) => (`${os}-${arch}` === odd ? `sha256:${"b".repeat(64)}` : digest));
+      await expect(verifyProxyDigest({ version: "0.2.0", archives }, digest)).rejects.toThrow(
+        `doup ${odd} wasn't built to run the proxy image ${digest}`,
+      );
+    }
+  });
+
+  test("fails when a platform's doup holds no digest", async () => {
+    await archive((os) => (os === "windows" ? "dev build" : digest));
+    await expect(verifyProxyDigest({ version: "0.2.0", archives }, digest)).rejects.toThrow("doup windows-amd64");
   });
 });
