@@ -25,7 +25,7 @@ env:
 
 jobs:
   checks:
-    runs-on: avrea-ubuntu-26.04-8-vcpu-16gb
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
@@ -43,21 +43,21 @@ jobs:
           pixi-version: v0.87.0
           activate-environment: true
 
-      #- name: 📁 Locate the Go caches
-      #  id: go
-      #  run: |
-      #    echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
-      #    echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+      - name: 📁 Locate the Go caches
+        id: go
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
 
-      #- name: 💾 Cache Go builds & modules
-      #  uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      #  with:
-      #    path: |
-      #      ${{ steps.go.outputs.build }}
-      #      ${{ steps.go.outputs.mod }}
-      #    key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
-      #    restore-keys: |
-      #      go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+      - name: 💾 Cache Go builds & modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.mod }}
+          key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
 
       # Only the PR's own commits are checked by convco.
       - name: 👮 Lint Code Base
@@ -81,10 +81,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: linux-amd64, runner: avrea-ubuntu-26.04-8-vcpu-16gb, docker: true }
-          - { target: linux-arm64, runner: avrea-ubuntu-26.04-arm-8-vcpu-16gb, docker: true }
-          - { target: windows-amd64, runner: avrea-windows-2025-8-vcpu, docker: false }
-          - { target: darwin-arm64, runner: avrea-macos-27-8-vcpu, docker: false }
+          - { target: linux-amd64, runner: ubuntu-24.04, docker: true }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm, docker: true }
+          - { target: windows-amd64, runner: windows-2025, docker: false }
+          - { target: darwin-arm64, runner: macos-15, docker: false }
     steps:
       - name: ⬇️ Git Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,21 +97,21 @@ jobs:
           pixi-version: v0.87.0
           activate-environment: true
 
-      #- name: 📁 Locate the Go caches
-      #  id: go
-      #  run: |
-      #    echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
-      #    echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+      - name: 📁 Locate the Go caches
+        id: go
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
 
-      #- name: 💾 Cache Go builds & modules
-      #  uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      #  with:
-      #    path: |
-      #      ${{ steps.go.outputs.build }}
-      #      ${{ steps.go.outputs.mod }}
-      #    key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
-      #    restore-keys: |
-      #      go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+      - name: 💾 Cache Go builds & modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.mod }}
+          key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
 
       # Windows' temp dir is on C:, while the checkout is on D:. No relative path crosses drives, which the tests need
       # (eg: doup_bindgen names its document relative to the output dir), so keep temp files on the checkout's drive.

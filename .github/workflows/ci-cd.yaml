@@ -27,7 +27,7 @@ jobs:
   # built & tested & the release PR is (re)created. When the push is the merge of the release PR, the release job
   # publishes what was built for that PR instead, & nothing else runs.
   context:
-    runs-on: avrea-ubuntu-26.04-1-vcpu
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -63,7 +63,7 @@ jobs:
   checks:
     needs: [context]
     if: needs.context.outputs.release != 'true'
-    runs-on: avrea-ubuntu-26.04-8-vcpu-16gb
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
@@ -81,21 +81,21 @@ jobs:
           pixi-version: v0.87.0
           activate-environment: true
 
-      #- name: 📁 Locate the Go caches
-      #  id: go
-      #  run: |
-      #    echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
-      #    echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+      - name: 📁 Locate the Go caches
+        id: go
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
 
-      #- name: 💾 Cache Go builds & modules
-      #  uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      #  with:
-      #    path: |
-      #      ${{ steps.go.outputs.build }}
-      #      ${{ steps.go.outputs.mod }}
-      #    key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
-      #    restore-keys: |
-      #      go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+      - name: 💾 Cache Go builds & modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.mod }}
+          key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
 
       - name: 👮 Lint Code Base
         run: task lint
@@ -107,7 +107,7 @@ jobs:
   # the next version, so if this run becomes a release nothing needs building again.
   build:
     needs: [context, checks]
-    runs-on: avrea-ubuntu-26.04-8-vcpu-16gb
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       # The archives are attested here, so their provenance names the run & commit that built them.
@@ -128,21 +128,21 @@ jobs:
           pixi-version: v0.87.0
           activate-environment: true
 
-      #- name: 📁 Locate the Go caches
-      #  id: go
-      #  run: |
-      #    echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
-      #    echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+      - name: 📁 Locate the Go caches
+        id: go
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
 
-      #- name: 💾 Cache Go builds & modules
-      #  uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      #  with:
-      #    path: |
-      #      ${{ steps.go.outputs.build }}
-      #      ${{ steps.go.outputs.mod }}
-      #    key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
-      #    restore-keys: |
-      #      go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+      - name: 💾 Cache Go builds & modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.mod }}
+          key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
 
       - name: 🏗️ Build v${{ needs.context.outputs.next }}
         run: task build
@@ -204,12 +204,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: linux-amd64, runner: avrea-ubuntu-26.04-8-vcpu-16gb, pixi: true, docker: true }
-          - { target: linux-arm64, runner: avrea-ubuntu-26.04-arm-8-vcpu-16gb, pixi: true, docker: true }
-          - { target: windows-amd64, runner: avrea-windows-2025-8-vcpu, pixi: true, docker: false }
-          - { target: darwin-arm64, runner: avrea-macos-27-8-vcpu, pixi: true, docker: false }
-          #- { target: windows-arm64, runner: windows-11-arm, pixi: false, docker: false }
-          #- { target: darwin-amd64, runner: macos-15-intel, pixi: false, docker: false }
+          - { target: linux-amd64, runner: ubuntu-24.04, pixi: true, docker: true }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm, pixi: true, docker: true }
+          - { target: windows-amd64, runner: windows-2025, pixi: true, docker: false }
+          - { target: darwin-arm64, runner: macos-15, pixi: true, docker: false }
+          - { target: windows-arm64, runner: windows-11-arm, pixi: false, docker: false }
+          - { target: darwin-amd64, runner: macos-15-intel, pixi: false, docker: false }
     steps:
       - name: ⬇️ Download Archives
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -261,23 +261,23 @@ jobs:
           pixi-version: v0.87.0
           activate-environment: true
 
-      #- name: 📁 Locate the Go caches
-      #  if: matrix.pixi
-      #  id: go
-      #  run: |
-      #    echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
-      #    echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+      - name: 📁 Locate the Go caches
+        if: matrix.pixi
+        id: go
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
 
-      #- name: 💾 Cache Go builds & modules
-      #  if: matrix.pixi
-      #  uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      #  with:
-      #    path: |
-      #      ${{ steps.go.outputs.build }}
-      #      ${{ steps.go.outputs.mod }}
-      #    key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
-      #    restore-keys: |
-      #      go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+      - name: 💾 Cache Go builds & modules
+        if: matrix.pixi
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.mod }}
+          key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
 
       # The integration tests build their images from source, so this is the only test of the images as they'd be
       # published: built from the uploaded binaries, for this leg's architecture, & run.
@@ -317,7 +317,7 @@ jobs:
   release-prepare:
     needs: [context, test]
     if: github.ref == 'refs/heads/master' && needs.context.outputs.current != needs.context.outputs.next
-    runs-on: avrea-ubuntu-26.04-1-vcpu
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
       group: release-prepare
@@ -389,7 +389,7 @@ jobs:
   release:
     needs: [context]
     if: needs.context.outputs.release == 'true'
-    runs-on: avrea-ubuntu-26.04-1-vcpu
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
       group: release
