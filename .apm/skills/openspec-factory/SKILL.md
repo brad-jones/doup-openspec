@@ -32,6 +32,11 @@ below, where stopping and asking is the point.
 in this skill, and in the skills it calls, is run as `pixi run -- <command>` (eg: `pixi run -- openspec list --json`).
 Otherwise the CLI may be missing, or a different version to the skills.
 
+**Committing:** Every commit in this workflow goes through the `git-commit` skill. Commits are signed via 1Password,
+which times out when nobody is at the keyboard. Only when a commit fails on signing, retry that same command unsigned
+with `git -c commit.gpgsign=false commit ...`, as `watch-pr` does. Never bypass hooks (`--no-verify`) or change the git
+config.
+
 **Store selection:** If the user names a store (a store is a standalone OpenSpec repo registered on this machine) or the
 work lives in one, run `openspec store list --json` to discover registered store ids, then pass `--store <id>` on every
 command that accepts it, and keep it for the rest of the workflow. Every unscoped command below is shorthand for that.
