@@ -81,13 +81,14 @@ under one tag: `proxy`, `platform-github` & `ecosystem-go`.
 ### Requirement: Image tags
 
 Each official image SHALL be tagged with the release version, without a `v` prefix, so version ranges can match it.
-Plugin images SHALL also be tagged `latest`, pointing at the newest release. The proxy image SHALL NOT be tagged
-`latest`, as each doup runs the proxy of its own version.
+Every official image, the proxy included, SHALL also be tagged `latest`, pointing at the newest release. The `latest`
+tag is for people & tooling that want the newest proxy; a doup by default runs the proxy tagged with its own version.
 
-#### Scenario: Plugin tags
+#### Scenario: Image tags
 
 - **WHEN** version `0.2.0` is released
-- **THEN** `ghcr.io/brad-jones/doup-openspec/ecosystem-go` has the tags `0.2.0` & `latest`, both for the same image
+- **THEN** each of `ghcr.io/brad-jones/doup-openspec/proxy` & `ghcr.io/brad-jones/doup-openspec/ecosystem-go` has the
+  tags `0.2.0` & `latest`, both for the same image
 
 #### Scenario: Short name resolves to a release
 

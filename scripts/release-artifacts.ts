@@ -7,12 +7,12 @@ export const registry = "ghcr.io/brad-jones/doup-openspec";
 export const source = "https://github.com/brad-jones/doup-openspec";
 
 // The images each release publishes, each built from projects/<project>/Dockerfile with its bin/ as the context.
-// Plugins are also tagged latest, the proxy isn't, as every doup runs the proxy of its own version.
+// Every image is also tagged latest. doup itself still runs the proxy of its own version by default.
 export const images = [
   {
     name: "proxy",
     project: "doup_proxy",
-    latest: false,
+    latest: true,
     description: "The proxy every doup plugin container reaches the network through.",
   },
   {
