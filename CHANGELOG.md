@@ -5,7 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-### [v0.1.5](https://github.com/brad-jones/doup-openspec/compare/v0.1.4...9539f68cb3990208165467da1f48d8cc7070f1fe) (2026-12-19)
+### [v0.1.6](https://github.com/brad-jones/doup-openspec/compare/v0.1.5...b1dccd782352b315cba10715be18ba4e888dad6a) (2026-12-19)
+
+#### Added
+
+* **skills:** add openspec-factory autopilot skill (#59) ([413f5d8](https://github.com/brad-jones/doup-openspec/commit/413f5d88dcae21127682def79f73b4734af0e14a)), closes [#59](https://github.com/brad-jones/doup-openspec/issues/59)
+* **apm:** add watch-pr skill (#57) ([b66f025](https://github.com/brad-jones/doup-openspec/commit/b66f025a10f013f368360c67eccac4b96c080160)), closes [#57](https://github.com/brad-jones/doup-openspec/issues/57)
+
+#### Changed
+
+* **apm:** accept upstream formatting now that we have ignored these files with dprint ([b1dccd7](https://github.com/brad-jones/doup-openspec/commit/b1dccd782352b315cba10715be18ba4e888dad6a))
+* **dprint:** exclude apm generated outputs from formatting ([2f98953](https://github.com/brad-jones/doup-openspec/commit/2f989532430d066beadb4c1c908dc3ee48d58241))
+* migrate jactionlint to arbitre v3.1.0 ([81055d6](https://github.com/brad-jones/doup-openspec/commit/81055d67dc0199fed3445792a0ed5999e6b653f8))
+* **doup:** bump to v0.1.5 ([9c291ea](https://github.com/brad-jones/doup-openspec/commit/9c291eac5b44c7c4c5eac80d4b5ed2d9dbe6d76d))
+
+### [v0.1.5](https://github.com/brad-jones/doup-openspec/compare/v0.1.4...v0.1.5) (2026-12-19)
 
 #### Added
 
