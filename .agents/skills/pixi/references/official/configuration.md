@@ -1,13 +1,12 @@
 > Official Pixi documentation snapshot: v0.71.1. Retrieved 2026-10-07.
-> [Upstream source](https://github.com/prefix-dev/pixi/blob/v0.71.1/docs/reference/pixi_configuration.md) ·
-> [Rendered documentation](https://pixi.prefix.dev/latest/reference/pixi_configuration/) Included examples are expanded;
-> relative links point to the official website.
+> [Upstream source](https://github.com/prefix-dev/pixi/blob/v0.71.1/docs/reference/pixi_configuration.md) · [Rendered documentation](https://pixi.prefix.dev/latest/reference/pixi_configuration/)
+> Included examples are expanded; relative links point to the official website.
 
 # The Configuration of Pixi Itself
 
-Apart from the [workspace specific configuration](https://pixi.prefix.dev/latest/reference/reference/pixi_manifest/)
-Pixi supports configuration options which are not required for the workspace to work but are local to the machine. The
-configuration is loaded in the following order:
+Apart from the [workspace specific configuration](https://pixi.prefix.dev/latest/reference/reference/pixi_manifest/) Pixi supports configuration options which
+are not required for the workspace to work but are local to the machine.
+The configuration is loaded in the following order:
 
 === "Linux"
 
@@ -44,26 +43,33 @@ configuration is loaded in the following order:
     | 2            | `%APPDATA%\pixi\config.toml`                                           | User-specific configuration                           |
     | 1            | `C:\ProgramData\pixi\config.toml`                                      | System-wide configuration                             |
 
-!!! note The highest priority wins. If a configuration file is found in a higher priority location, the values from the
+!!! note
+The highest priority wins. If a configuration file is found in a higher priority location, the values from the
 configuration read from lower priority locations are overwritten.
 
-!!! note To find the locations where `pixi` looks for configuration files, run `pixi info -vvv`.
+!!! note
+To find the locations where `pixi` looks for configuration files, run
+`pixi info -vvv`.
 
 ### Skipping or overriding config discovery
 
-Two global flags (and their environment-variable equivalents) let you opt out of the system and user-level config layers
-— the project-local `<project>/.pixi/config.toml` is always merged on top:
+Two global flags (and their environment-variable equivalents) let you opt out
+of the system and user-level config layers — the project-local
+`<project>/.pixi/config.toml` is always merged on top:
 
-- `--no-config` / `PIXI_NO_CONFIG=1` — skip all system and user-level config files. Useful in CI, scripts, and tests
-  that need to be insulated from a developer's machine-wide settings.
-- `--config-file <PATH>` / `PIXI_CONFIG_FILE=<PATH>` — load only the given file as the global layer instead of searching
-  the locations above.
+- `--no-config` / `PIXI_NO_CONFIG=1` — skip all system and user-level config
+  files. Useful in CI, scripts, and tests that need to be insulated from a
+  developer's machine-wide settings.
+- `--config-file <PATH>` / `PIXI_CONFIG_FILE=<PATH>` — load only the given
+  file as the global layer instead of searching the locations above.
 
 ## Configuration options
 
-??? info "Naming convention in configuration" In Pixi `0.20.1` and older the global configuration options used
-`snake_case` which we've changed to `kebab-case` for consistency with the rest of the configuration. For backwards
-compatibility, the following configuration options can still be written in `snake_case`:
+??? info "Naming convention in configuration"
+In Pixi `0.20.1` and older the global configuration options used `snake_case` which
+we've changed to `kebab-case` for consistency with the rest of the configuration.
+For backwards compatibility, the following configuration options can still be written
+in `snake_case`:
 
     - `default_channels`
     - `change_ps1`
@@ -76,21 +82,24 @@ The following reference describes all available configuration options.
 
 ### `default-channels`
 
-The default channels to select when running `pixi init` or `pixi global install`. This defaults to only conda-forge.
+The default channels to select when running `pixi init` or `pixi global install`.
+This defaults to only conda-forge.
 
 ```toml title="config.toml"
 default-channels = ["conda-forge"]
 ```
 
-!!! note The `default-channels` are only used when initializing a new workspace. Once initialized the `channels` are
-used from the workspace manifest.
+!!! note
+The `default-channels` are only used when initializing a new workspace. Once initialized the `channels` are used from the
+workspace manifest.
 
 ### `shell`
 
-- `change-ps1`: When set to `false`, the `(pixi)` prefix in the shell prompt is removed. This applies to the `pixi
-  shell` subcommand. You can override this from the CLI with `--change-ps1`.
-- `force-activate`: When set to `true` the re-activation of the environment will always happen. This is used in
-  combination with the [`experimental`](#experimental) feature `use-environment-activation-cache`.
+- `change-ps1`:  When set to `false`, the `(pixi)` prefix in the shell prompt is removed.
+  This applies to the `pixi shell` subcommand.
+  You can override this from the CLI with `--change-ps1`.
+- `force-activate`: When set to `true` the re-activation of the environment will always happen.
+  This is used in combination with the [`experimental`](#experimental) feature `use-environment-activation-cache`.
 - `source-completion-scripts`: When set to `false`, Pixi will not source the autocompletion scripts of the environment
   when going into the shell.
 
@@ -103,15 +112,15 @@ source-completion-scripts = false
 
 ### `tls-no-verify`
 
-When set to true, TLS certificate verification is disabled for all network connections, including both conda channels
-and PyPI registries. You can override this from the CLI with `--tls-no-verify`.
+When set to true, TLS certificate verification is disabled for all network connections, including both conda channels and PyPI registries.
+You can override this from the CLI with `--tls-no-verify`.
 
 !!! warning
 
     This is a security risk and should only be used for testing purposes or internal networks.
 
-This is a global setting that affects all connections. If you only need to bypass TLS verification for specific PyPI
-hosts, consider using [`pypi-config.allow-insecure-host`](#pypi-config) instead for more granular control.
+This is a global setting that affects all connections. 
+If you only need to bypass TLS verification for specific PyPI hosts, consider using [`pypi-config.allow-insecure-host`](#pypi-config) instead for more granular control.
 
 !!! note "Implementation detail and limitations"
 
@@ -120,14 +129,14 @@ hosts, consider using [`pypi-config.allow-insecure-host`](#pypi-config) instead 
     **Important limitation:** If your custom PyPI index redirects package downloads to a different host (e.g., a separate CDN or artifact server), that download host will not be automatically trusted, even with `tls-no-verify` set. 
     In these cases, you *must* manually add the download host to [`pypi-config.allow-insecure-host`](#pypi-config).
 
+
 ```toml title="config.toml"
 tls-no-verify = false
 ```
 
 ### `tls-root-certs`
 
-Controls which TLS root certificates are used for HTTPS connections. This affects both conda channels and PyPI
-registries.
+Controls which TLS root certificates are used for HTTPS connections. This affects both conda channels and PyPI registries.
 
 Available options:
 
@@ -166,9 +175,10 @@ tls-root-certs = "system"
 
 ### `authentication-override-file`
 
-Override from where the authentication information is loaded. Usually, we try to use the keyring to load authentication
-data from, and only use a JSON file as a fallback. This option allows you to force the use of a JSON file. Read more in
-the authentication section.
+Override from where the authentication information is loaded.
+Usually, we try to use the keyring to load authentication data from, and only use a JSON
+file as a fallback. This option allows you to force the use of a JSON file.
+Read more in the authentication section.
 
 ```toml title="config.toml"
 authentication-override-file = "/path/to/your/override.json"
@@ -176,9 +186,11 @@ authentication-override-file = "/path/to/your/override.json"
 
 ### `detached-environments`
 
-The directory where Pixi stores the workspace environments, what would normally be placed in the `.pixi/envs` folder in
-a workspace's root. It doesn't affect the environments built for `pixi global`. The location of environments created for
-a `pixi global` installation can be controlled using the `PIXI_HOME` environment variable.
+The directory where Pixi stores the workspace environments, what would normally be placed in the `.pixi/envs` folder in a
+workspace's root.
+It doesn't affect the environments built for `pixi global`.
+The location of environments created for a `pixi global` installation can be controlled using the `PIXI_HOME`
+environment variable.
 
 !!! warning
 
@@ -209,13 +221,15 @@ or:
 detached-environments = "/opt/pixi/envs"
 ```
 
-The environments will be stored in the
-[cache directory](https://pixi.prefix.dev/latest/reference/workspace/environment/#caching-packages) when this option is
-`true`. When you specify a custom path the environments will be stored in that directory.
+The environments will be stored in the [cache directory](https://pixi.prefix.dev/latest/reference/workspace/environment/#caching-packages) when this option
+is `true`.
+When you specify a custom path the environments will be stored in that directory.
 
-!!! tip "Per-kind path override" You can also pin just the detached-environments path via the [`[cache]`](#cache) table
-(`cache.detached-environments`), which is convenient on HPC where this cache typically belongs on node-local scratch
-even when the rest of the pixi cache lives on a shared network filesystem.
+!!! tip "Per-kind path override"
+    You can also pin just the detached-environments path via the [`[cache]`](#cache) table
+    (`cache.detached-environments`), which is convenient on HPC where this cache typically
+    belongs on node-local scratch even when the rest of the pixi cache lives on a shared
+    network filesystem.
 
 The resulting directory structure will look like this:
 
@@ -226,12 +240,13 @@ The resulting directory structure will look like this:
 └── NAME_OF_PROJECT-HASH_OF_ORIGINAL_PATH
     ├── envs # the runnable environments
     └── solve-group-envs # If there are solve groups
+
 ```
 
 ### `pinning-strategy`
 
-The strategy to use for pinning dependencies when running `pixi add`. The default is `semver` but you can set the
-following:
+The strategy to use for pinning dependencies when running `pixi add`.
+The default is `semver` but you can set the following:
 
 - `no-pin`: No pinning, resulting in an unconstraint dependency. `*`
 - `semver`: Pinning to the latest version that satisfies the semver constraint. Resulting in a pin to major for most
@@ -268,12 +283,14 @@ Configuration for conda channel-mirrors, more info [below](#mirror-configuration
 
 ### `proxy-config`
 
-`pixi` respects the proxy environments such as `https_proxy` with the highest priority. Also we can set the proxies in
-`proxy-config` table of the `pixi` config, which affect all the pixi network actions, such as resolve, self-update,
-download, etc. Now `proxy-config` table supports the following options:
+`pixi` respects the proxy environments such as `https_proxy` with the highest priority.
+Also we can set the proxies in `proxy-config` table of the `pixi` config, which affect all the pixi
+network actions, such as resolve, self-update, download, etc.
+Now `proxy-config` table supports the following options:
 
 - `https` and `http`: The proxy url for https:// or http:// url, works like `https_proxy` and `http_proxy` environments.
 - `non-proxy-hosts`: A list of domains which should bypass proxies.
+
 
 ```toml title="config.toml"
 [proxy-config]
@@ -281,6 +298,7 @@ http = "http://proxy.example.com:8080/"
 https = "http://proxy.example.com:8080/"
 non-proxy-hosts = [".cn", "localhost", "[::1]"]
 ```
+
 
 ### `repodata-config`
 
@@ -291,9 +309,9 @@ Configuration for repodata fetching.
 # disable fetching of bz2 or zstd repodata files.
 # This should only be used for specific old versions of artifactory and other non-compliant
 # servers.
-disable-bzip2 = true # don't try to download repodata.json.bz2
+disable-bzip2 = true   # don't try to download repodata.json.bz2
 disable-sharded = true # don't try to download sharded repodata
-disable-zstd = true # don't try to download repodata.json.zst
+disable-zstd = true    # don't try to download repodata.json.zst
 ```
 
 The above settings can be overridden on a per-channel basis by specifying a channel prefix in the configuration.
@@ -312,10 +330,7 @@ To setup a certain number of defaults for the usage of PyPI registries. You can 
   `pixi init`.
 - `keyring-provider`: Allows the use of the [keyring](https://pypi.org/project/keyring/) python package to store and
   retrieve credentials.
-- `allow-insecure-host`: A list of host names (without protocol or port) for which TLS certificate verification should
-  be disabled when accessing PyPI registries. This is useful when working with internal PyPI mirrors that use
-  self-signed certificates. For disabling TLS verification globally for all connections, use
-  [`tls-no-verify`](#tls-no-verify) instead.
+- `allow-insecure-host`: A list of host names (without protocol or port) for which TLS certificate verification should be disabled when accessing PyPI registries. This is useful when working with internal PyPI mirrors that use self-signed certificates. For disabling TLS verification globally for all connections, use [`tls-no-verify`](#tls-no-verify) instead.
 
 ```toml title="config.toml"
 [pypi-config]
@@ -329,15 +344,15 @@ keyring-provider = "subprocess"
 allow-insecure-host = ["localhost:8080"]
 ```
 
-!!! Note "`index-url` and `extra-index-urls` are _not_ globals" Unlike pip, these settings, with the exception of
-`keyring-provider` will only modify the `pixi.toml`/`pyproject.toml` file and are not globally interpreted when not
-present in the manifest. This is because we want to keep the manifest file as complete and reproducible as possible.
+!!! Note "`index-url` and `extra-index-urls` are *not* globals"
+Unlike pip, these settings, with the exception of `keyring-provider` will only modify the `pixi.toml`/`pyproject.toml`
+file and are not globally interpreted when not present in the manifest.
+This is because we want to keep the manifest file as complete and reproducible as possible.
 
 ### `s3-options`
 
 Configuration for S3 authentication. This will lead to Pixi not using AWS's default credentials but instead use the
-credentials from the Pixi authentication storage, see the
-[S3 section](https://pixi.prefix.dev/latest/reference/deployment/s3/) for more information.
+credentials from the Pixi authentication storage, see the [S3 section](https://pixi.prefix.dev/latest/reference/deployment/s3/) for more information.
 
 ```toml title="config.toml"
 [s3-options.my-bucket]
@@ -377,8 +392,8 @@ these scripts as insecure because they can contain arbitrary code that is execut
 user's consent. By default, the value of `run-post-link-scripts` is set to `false` which prevents the execution of these
 scripts.
 
-However, you can opt-in on a global (or workspace) basis by setting the value to `insecure` (e.g. by running `pixi
-config set --local run-post-link-scripts insecure`).
+However, you can opt-in on a global (or workspace) basis by setting the value to `insecure` (e.g. by running
+`pixi config set --local run-post-link-scripts insecure`).
 
 In the future we are planning to add a `sandbox` mode to execute these scripts in a controlled environment.
 
@@ -396,8 +411,9 @@ architecture for which there is fewer support for certain build backends.
 tool-platform = "win-64" # force tools like build backends to be installed for a specific platform
 ```
 
-!!! Note "Virtual packages" The virtual packages for the tool platform are detected from the current system. If the tool
-platform is for a different operating system than the current system, no virtual packages will be used.
+!!! Note "Virtual packages"
+The virtual packages for the tool platform are detected from the current system. If the tool platform is for a different
+operating system than the current system, no virtual packages will be used.
 
 ### `cache`
 
@@ -411,12 +427,12 @@ root = "/shared/hpc/pixi-cache"
 
 # Per-cache absolute path overrides.
 build-tool-environments = "/local/scratch/cached-build-tool-envs"
-conda-packages = "/shared/hpc/pkgs" # conda package cache
+conda-packages = "/shared/hpc/pkgs"                               # conda package cache
 detached-environments = "/local/scratch/envs"
 exec-environments = "/local/scratch/cached-envs"
-pypi-mapping = "/local/scratch/conda-pypi-mapping" # conda<->pypi name mapping
-pypi-wheels = "/shared/hpc/uv-cache" # uv wheel cache
-repodata = "/shared/hpc/repodata" # repodata cache
+pypi-mapping = "/local/scratch/conda-pypi-mapping"                # conda<->pypi name mapping
+pypi-wheels = "/shared/hpc/uv-cache"                              # uv wheel cache
+repodata = "/shared/hpc/repodata"                                 # repodata cache
 
 # How to handle a cache that lives on a network filesystem.
 # - "auto" (default): redirect kinds that prefer local storage to node-local
@@ -429,92 +445,108 @@ netfs-redirect = "auto"
 
 #### Resolution order
 
-For each cache kind, pixi resolves the directory in this order (highest priority first):
+For each cache kind, pixi resolves the directory in this order (highest
+priority first):
 
-1. The matching `PIXI_CACHE_<KIND>_DIR` environment variable, if set (see
-   [Environment-variable escape hatches](#environment-variable-escape-hatches)).
+1. The matching `PIXI_CACHE_<KIND>_DIR` environment variable, if set
+    (see [Environment-variable escape hatches](#environment-variable-escape-hatches)).
 2. The matching `[cache.<kind>]` path from this config, if set.
 3. The cache root, joined with the kind's subdirectory:
-   1. `PIXI_CACHE_DIR` environment variable
-   2. `RATTLER_CACHE_DIR` environment variable
-   3. `[cache.root]` from this config
-   4. `$XDG_CACHE_HOME/pixi` (when it exists)
-   5. The platform default (e.g. `~/Library/Caches/rattler/cache` on macOS)
-4. If the resolved path is on a network filesystem and the kind is not "shared-friendly", auto-redirect to node-local
-   scratch (see `netfs-redirect` below).
+    1. `PIXI_CACHE_DIR` environment variable
+    2. `RATTLER_CACHE_DIR` environment variable
+    3. `[cache.root]` from this config
+    4. `$XDG_CACHE_HOME/pixi` (when it exists)
+    5. The platform default (e.g. `~/Library/Caches/rattler/cache` on macOS)
+4. If the resolved path is on a network filesystem and the kind is not
+    "shared-friendly", auto-redirect to node-local scratch (see
+    `netfs-redirect` below).
 
 #### Cache kinds
 
 The fields under `[cache]` map one-to-one to the caches pixi maintains:
 
-| Field                     | Cache contents                                                                  | Default behavior on netfs |
-| ------------------------- | ------------------------------------------------------------------------------- | ------------------------- |
-| `conda-packages`          | Extracted conda packages (`pkgs`)                                               | Stay shared               |
-| `repodata`                | `repodata.json` cache                                                           | Stay shared               |
-| `pypi-wheels`             | uv wheel cache (`uv-cache`)                                                     | Stay shared               |
-| `pypi-mapping`            | conda↔PyPI name mapping                                                         | Redirect to node-local    |
-| `exec-environments`       | Cached `pixi exec` envs                                                         | Redirect to node-local    |
-| `build-tool-environments` | Cached build-tool envs                                                          | Redirect to node-local    |
-| `detached-environments`   | Workspace envs when [`detached-environments`](#detached-environments) is `true` | Redirect to node-local    |
+| Field | Cache contents | Default behavior on netfs |
+|---|---|---|
+| `conda-packages` | Extracted conda packages (`pkgs`) | Stay shared |
+| `repodata` | `repodata.json` cache | Stay shared |
+| `pypi-wheels` | uv wheel cache (`uv-cache`) | Stay shared |
+| `pypi-mapping` | conda↔PyPI name mapping | Redirect to node-local |
+| `exec-environments` | Cached `pixi exec` envs | Redirect to node-local |
+| `build-tool-environments` | Cached build-tool envs | Redirect to node-local |
+| `detached-environments` | Workspace envs when [`detached-environments`](#detached-environments) is `true` | Redirect to node-local |
+
 
 #### `netfs-redirect`
 
-Controls the auto-redirect behavior when the resolved cache root lives on a network filesystem (NFS, SMB/CIFS, FUSE,
-autofs):
+Controls the auto-redirect behavior when the resolved cache root lives on a
+network filesystem (NFS, SMB/CIFS, FUSE, autofs):
 
-- `"auto"` (default): redirect only the kinds that prefer node-local storage (those marked "Redirect to node-local"
-  above).
-- `"always"`: redirect every kind to node-local scratch when the root is on netfs.
+- `"auto"` (default): redirect only the kinds that prefer node-local storage
+    (those marked "Redirect to node-local" above).
+- `"always"`: redirect every kind to node-local scratch when the root is on
+    netfs.
 - `"never"`: do not redirect anything, even when on netfs.
 
-A per-kind path override (`[cache.<kind>] = "..."`) always wins over the auto-redirect logic.
+A per-kind path override (`[cache.<kind>] = "..."`) always wins over the
+auto-redirect logic.
 
-The redirect target is chosen from the first non-netfs candidate among `$SLURM_TMPDIR`, `$PBS_JOBFS`, `$SCRATCH`, and
-`$TMPDIR`, falling back to the system temp directory.
+The redirect target is chosen from the first non-netfs candidate among
+`$SLURM_TMPDIR`, `$PBS_JOBFS`, `$SCRATCH`, and `$TMPDIR`, falling back to the
+system temp directory.
 
 #### Path syntax
 
-All path fields under `[cache]` (including `root` and every per-kind override) follow the same rules:
+All path fields under `[cache]` (including `root` and every per-kind
+override) follow the same rules:
 
-- **Absolute paths are required.** Relative paths are rejected at config-load time with an error naming the offending
-  field. This is enforced because `config.toml` is loaded from many layered locations (system, XDG, workspace) and
-  "relative to which one?" is ambiguous.
-- **`~` is expanded to the user's home directory.** For example, `pypi-mapping = "~/scratch/mapping"` resolves to
-  `<home>/scratch/mapping`. Expansion happens once, at config-load time.
-- **No environment-variable substitution.** Strings like `$HOME` or `${SCRATCH}` are treated as literal directory names.
-  If you need an environment-variable-driven cache root, use the `PIXI_CACHE_DIR` environment variable instead — it is
-  consulted before `[cache.root]`.
+- **Absolute paths are required.** Relative paths are rejected at
+    config-load time with an error naming the offending field. This is
+    enforced because `config.toml` is loaded from many layered locations
+    (system, XDG, workspace) and "relative to which one?" is ambiguous.
+- **`~` is expanded to the user's home directory.** For example,
+    `pypi-mapping = "~/scratch/mapping"` resolves to
+    `<home>/scratch/mapping`. Expansion happens once, at config-load time.
+- **No environment-variable substitution.** Strings like `$HOME` or
+    `${SCRATCH}` are treated as literal directory names. If you need an
+    environment-variable-driven cache root, use the `PIXI_CACHE_DIR`
+    environment variable instead — it is consulted before `[cache.root]`.
 
 #### Environment-variable escape hatches
 
-Every `[cache]` field can be overridden by an environment variable. Env vars take precedence over `config.toml`, so
-they're useful on shared CI/HPC nodes where editing the config file is awkward.
+Every `[cache]` field can be overridden by an environment variable. Env vars
+take precedence over `config.toml`, so they're useful on shared CI/HPC nodes
+where editing the config file is awkward.
 
-**Per-kind path overrides.** Each one is equivalent to the matching `[cache.<kind>]` field. Setting one bypasses the
-auto-redirect logic for that kind and uses the path verbatim.
+**Per-kind path overrides.** Each one is equivalent to the matching
+`[cache.<kind>]` field. Setting one bypasses the auto-redirect logic for
+that kind and uses the path verbatim.
 
-| Environment variable                     | Equivalent TOML field           |
-| ---------------------------------------- | ------------------------------- |
-| `PIXI_CACHE_CONDA_PACKAGES_DIR`          | `cache.conda-packages`          |
-| `PIXI_CACHE_REPODATA_DIR`                | `cache.repodata`                |
-| `PIXI_CACHE_PYPI_WHEELS_DIR`             | `cache.pypi-wheels`             |
-| `PIXI_CACHE_PYPI_MAPPING_DIR`            | `cache.pypi-mapping`            |
-| `PIXI_CACHE_EXEC_ENVIRONMENTS_DIR`       | `cache.exec-environments`       |
+| Environment variable | Equivalent TOML field |
+|---|---|
+| `PIXI_CACHE_CONDA_PACKAGES_DIR` | `cache.conda-packages` |
+| `PIXI_CACHE_REPODATA_DIR` | `cache.repodata` |
+| `PIXI_CACHE_PYPI_WHEELS_DIR` | `cache.pypi-wheels` |
+| `PIXI_CACHE_PYPI_MAPPING_DIR` | `cache.pypi-mapping` |
+| `PIXI_CACHE_EXEC_ENVIRONMENTS_DIR` | `cache.exec-environments` |
 | `PIXI_CACHE_BUILD_TOOL_ENVIRONMENTS_DIR` | `cache.build-tool-environments` |
-| `PIXI_CACHE_DETACHED_ENVIRONMENTS_DIR`   | `cache.detached-environments`   |
+| `PIXI_CACHE_DETACHED_ENVIRONMENTS_DIR` | `cache.detached-environments` |
 
 **Redirect policy override.**
 
-- `PIXI_CACHE_NETFS_REDIRECT` = `auto` | `always` | `never` — overrides `[cache.netfs-redirect]`. An unrecognized value
-  is logged and ignored (config falls through).
+- `PIXI_CACHE_NETFS_REDIRECT` = `auto` | `always` | `never` — overrides
+    `[cache.netfs-redirect]`. An unrecognized value is logged and ignored
+    (config falls through).
 
-**Detection escape hatches.** These force the network-filesystem detection itself rather than the policy. They're
-intended for tests, CI, and one-off debugging:
+**Detection escape hatches.** These force the network-filesystem detection
+itself rather than the policy. They're intended for tests, CI, and one-off
+debugging:
 
 - `PIXI_DISABLE_NETFS_REDIRECT=1` — treat all paths as local; never redirect.
-- `PIXI_FORCE_NETFS_REDIRECT=1` — treat all paths as netfs; redirect kinds that prefer local storage.
+- `PIXI_FORCE_NETFS_REDIRECT=1` — treat all paths as netfs; redirect kinds
+    that prefer local storage.
 
-For persistent behavior, prefer `[cache.netfs-redirect]` or `PIXI_CACHE_NETFS_REDIRECT`.
+For persistent behavior, prefer `[cache.netfs-redirect]` or
+`PIXI_CACHE_NETFS_REDIRECT`.
 
 ## Experimental
 
@@ -535,8 +567,9 @@ pixi config set experimental.use-environment-activation-cache true --global
 pixi config set experimental.use-environment-activation-cache true --local
 ```
 
-This will cache the environment activation in the `.pixi/activation-env-v0` folder in the workspace root. It will create
-a json file for each environment that is activated, and it will be used to activate the environment in the future.
+This will cache the environment activation in the `.pixi/activation-env-v0` folder in the workspace root.
+It will create a json file for each environment that is activated, and it will be used to activate the environment in
+the future.
 
 ```bash
 > tree .pixi/activation-env-v0/
@@ -549,7 +582,8 @@ a json file for each environment that is activated, and it will be used to activ
 ```
 
 - The `hash` is a hash of the data on that environment in the `pixi.lock`, plus some important information on the
-  environment activation. Like `[activation.scripts]` and `[activation.env]` from the manifest file.
+  environment activation.
+  Like `[activation.scripts]` and `[activation.env]` from the manifest file.
 - The `environment_variables` are the environment variables that are set when activating the environment.
 
 You can ignore the cache by running:
@@ -566,19 +600,22 @@ Set the configuration with:
 use-environment-activation-cache = true
 ```
 
-!!! note "Why is this experimental?" This feature is experimental because the cache invalidation is very tricky, and we
-don't want to disturb users that are not affected by activation times.
+!!! note "Why is this experimental?"
+This feature is experimental because the cache invalidation is very tricky,
+and we don't want to disturb users that are not affected by activation times.
 
 ## Mirror configuration
 
-You can configure mirrors for conda channels. We expect that mirrors are exact copies of the original channel. The
-implementation will look for the mirror key (a URL) in the `mirrors` section of the configuration file and replace the
+You can configure mirrors for conda channels. We expect that mirrors are exact
+copies of the original channel. The implementation will look for the mirror key
+(a URL) in the `mirrors` section of the configuration file and replace the
 original URL with the mirror URL.
 
 To also include the original URL, you have to repeat it in the list of mirrors.
 
-The mirrors are prioritized based on the order of the list. We attempt to fetch the repodata (the most important file)
-from the first mirror in the list. The repodata contains all the SHA256 hashes of the individual packages, so it is
+The mirrors are prioritized based on the order of the list. We attempt to fetch
+the repodata (the most important file) from the first mirror in the list. The
+repodata contains all the SHA256 hashes of the individual packages, so it is
 important to get this file from a trusted source.
 
 You can also specify mirrors for an entire "host", e.g.
@@ -593,14 +630,16 @@ You can also specify mirrors for an entire "host", e.g.
 ]
 ```
 
-This will forward all request to channels on anaconda.org to prefix.dev. Channels that are not currently mirrored on
-prefix.dev will fail in the above example. You can override the behavior for specific channels (like conda-forge's label
-channels) by providing a longer prefix that points to itself.
+This will forward all request to channels on anaconda.org to prefix.dev.
+Channels that are not currently mirrored on prefix.dev will fail in the above example.
+You can override the behavior for specific channels (like conda-forge's label channels)
+by providing a longer prefix that points to itself.
 
 ### OCI Mirrors
 
-You can also specify mirrors on the OCI registry. There is a public mirror on the Github container registry (ghcr.io)
-that is maintained by the conda-forge team. You can use it like this:
+You can also specify mirrors on the OCI registry. There is a public mirror on
+the Github container registry (ghcr.io) that is maintained by the conda-forge
+team. You can use it like this:
 
 ```toml title="config.toml"
 [mirrors]
@@ -609,13 +648,14 @@ that is maintained by the conda-forge team. You can use it like this:
 ]
 ```
 
-The GHCR mirror also contains `bioconda` packages. You can search the
-[available packages on Github](https://github.com/orgs/channel-mirrors/packages).
+The GHCR mirror also contains `bioconda` packages. You can search the [available
+packages on Github](https://github.com/orgs/channel-mirrors/packages).
 
 ### Mirrors for PyPi resolving and PyPi package downloading
 
-The mirrors also affect the PyPi resolving and downloading steps of `uv`. You can set mirrors for the main pypi index
-and extra indices. But the base part of downloading urls may vary from their index urls. For example, the default pypi
-index is `https://pypi.org/simple`, and the package downloading urls are in the form of
-`https://files.pythonhosted.org/packages/<h1>/<h2>/<hash>/<package>.whl`. You need two mirror config entries for
-`https://pypi.org/simple` and `https://files.pythonhosted.org/packages`.
+The mirrors also affect the PyPi resolving and downloading steps of `uv`.
+You can set mirrors for the main pypi index and extra indices. But the base part of
+downloading urls may vary from their index urls. For example, the default pypi index
+is `https://pypi.org/simple`, and the package downloading urls are in the form of
+`https://files.pythonhosted.org/packages/<h1>/<h2>/<hash>/<package>.whl`. You need two mirror
+config entries for `https://pypi.org/simple` and `https://files.pythonhosted.org/packages`.

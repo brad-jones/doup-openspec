@@ -1,10 +1,10 @@
 > Official Pixi documentation snapshot: v0.71.1. Retrieved 2026-10-07.
-> [Upstream source](https://github.com/prefix-dev/pixi/blob/v0.71.1/docs/workspace/advanced_tasks.md) ·
-> [Rendered documentation](https://pixi.prefix.dev/latest/workspace/advanced_tasks/) Included examples are expanded;
-> relative links point to the official website.
+> [Upstream source](https://github.com/prefix-dev/pixi/blob/v0.71.1/docs/workspace/advanced_tasks.md) · [Rendered documentation](https://pixi.prefix.dev/latest/workspace/advanced_tasks/)
+> Included examples are expanded; relative links point to the official website.
 
-When building a package, you often have to do more than just run the code. Steps like formatting, linting, compiling,
-testing, benchmarking, etc. are often part of a workspace. With Pixi tasks, this should become much easier to do.
+When building a package, you often have to do more than just run the code.
+Steps like formatting, linting, compiling, testing, benchmarking, etc. are often part of a workspace.
+With Pixi tasks, this should become much easier to do.
 
 Here are some quick examples
 
@@ -12,16 +12,16 @@ Here are some quick examples
 [tasks]
 # Commands as lists so you can also add documentation in between.
 configure = { cmd = [
-  "cmake",
-  # Use the cross-platform Ninja generator
-  "-G",
-  "Ninja",
-  # The source is in the root directory
-  "-S",
-  ".",
-  # We wanna build in the .build directory
-  "-B",
-  ".build",
+    "cmake",
+    # Use the cross-platform Ninja generator
+    "-G",
+    "Ninja",
+    # The source is in the root directory
+    "-S",
+    ".",
+    # We wanna build in the .build directory
+    "-B",
+    ".build",
 ] }
 
 # Add task descriptions, to be surfaced when the tasks are listed
@@ -45,14 +45,13 @@ test = { cmd = "pytest", default-environment = "test" }
 
 ## Depends on
 
-Just like packages can depend on other packages, our tasks can depend on other tasks. This allows for complete pipelines
-to be run with a single command.
+Just like packages can depend on other packages, our tasks can depend on other tasks.
+This allows for complete pipelines to be run with a single command.
 
 An obvious example is **compiling** before **running** an application.
 
 Checkout our [`cpp_sdl` example](https://github.com/prefix-dev/pixi/tree/main/examples/cpp-sdl) for a running example.
-In that package we have some tasks that depend on each other, so we can assure that when you run `pixi run start`
-everything is set up as expected.
+In that package we have some tasks that depend on each other, so we can assure that when you run `pixi run start` everything is set up as expected.
 
 ```fish
 pixi task add configure "cmake -G Ninja -S . -B .build"
@@ -93,12 +92,12 @@ fmt = "ruff"
 lint = "pylint"
 ```
 
-!!! tip "Hiding Tasks" Tasks can be hidden from user facing commands by [naming them](#task-names) with an `_` prefix.
+!!! tip "Hiding Tasks"
+    Tasks can be hidden from user facing commands by [naming them](#task-names) with an `_` prefix.
 
 ### Shorthand Syntax
 
-Pixi supports a shorthand syntax for defining tasks that only depend on other tasks. Instead of using the more verbose
-`depends-on` field, you can define a task directly as an array of dependencies.
+Pixi supports a shorthand syntax for defining tasks that only depend on other tasks. Instead of using the more verbose `depends-on` field, you can define a task directly as an array of dependencies.
 
 Executing:
 
@@ -147,29 +146,30 @@ depends-on = [
 ]
 ```
 
-This allows you to run tasks in different environments as part of a single pipeline. When you run the main task, Pixi
-ensures each dependent task uses its specified environment:
+This allows you to run tasks in different environments as part of a single pipeline.
+When you run the main task, Pixi ensures each dependent task uses its specified environment:
 
 ```shell
 pixi run test-all
 ```
 
-The environment specified for a task dependency takes precedence over the environment specified via the CLI
-`--environment` flag. This means even if you run `pixi run test-all --environment py312`, the first dependency will
-still run in the `py311` environment as specified in the TOML file.
+The environment specified for a task dependency takes precedence over the environment specified via
+the CLI `--environment` flag. This means even if you run `pixi run test-all --environment py312`,
+the first dependency will still run in the `py311` environment as specified in the TOML file.
 
-In the example above, the `test-all` task runs the `test` task in both Python 3.11 and 3.12 environments, allowing you
-to verify compatibility across different Python versions with a single command.
+In the example above, the `test-all` task runs the `test` task in both Python 3.11 and 3.12 environments,
+allowing you to verify compatibility across different Python versions with a single command.
 
 ## Working directory
 
 Pixi tasks support the definition of a working directory.
 
-`cwd` stands for Current Working Directory. The directory is relative to the Pixi workspace root, where the `pixi.toml`
-file is located.
+`cwd` stands for Current Working Directory.
+The directory is relative to the Pixi workspace root, where the `pixi.toml` file is located.
 
-By default, tasks are executed from the Pixi workspace root. To change this, use the `--cwd` flag. For example, consider
-a Pixi workspace structured as follows:
+By default, tasks are executed from the Pixi workspace root.
+To change this, use the `--cwd` flag.
+For example, consider a Pixi workspace structured as follows:
 
 ```shell
 ├── pixi.toml
@@ -192,10 +192,7 @@ bar = { cmd = "python bar.py", cwd = "scripts" }
 
 ## Default environment
 
-You can set the default Pixi
-[environment](https://pixi.prefix.dev/latest/workspace/tutorials/multi_environment/#adding-an-environment) used by a
-task using the `default-environment` field:
-
+You can set the default Pixi [environment](https://pixi.prefix.dev/latest/workspace/tutorials/multi_environment/#adding-an-environment) used by a task using the `default-environment` field:
 ```toml title="pixi.toml"
 [feature.test.dependencies]
 pytest = "*"
@@ -208,29 +205,25 @@ test = { cmd = "pytest", default-environment = "test" }
 ```
 
 The default environment can be overridden as usual with the `--environment` argument:
-
 ```shell
 pixi run -e other_environment test
 ```
 
 ## Task Arguments
 
-Tasks can accept arguments that can be referenced in the command. This provides more flexibility and reusability for
-your tasks.
+Tasks can accept arguments that can be referenced in the command. This provides more flexibility and reusability for your tasks.
 
 ### Why Use Task Arguments?
 
 Task arguments make your tasks more versatile and maintainable:
 
-- **Reusability**: Create generic tasks that can work with different inputs rather than duplicating tasks for each
-  specific case
+- **Reusability**: Create generic tasks that can work with different inputs rather than duplicating tasks for each specific case
 - **Flexibility**: Change behavior at runtime without modifying your pixi.toml file
 - **Clarity**: Make your task intentions clear by explicitly defining what values can be customized
 - **Validation**: Define required arguments to ensure tasks are called correctly
 - **Default values**: Set sensible defaults while allowing overrides when needed
 
-For example, instead of creating separate build tasks for development and production modes, you can create a single
-parameterized task that handles both cases.
+For example, instead of creating separate build tasks for development and production modes, you can create a single parameterized task that handles both cases.
 
 Arguments can be:
 
@@ -262,8 +255,8 @@ args = ["service", { "arg" = "environment", "default" = "staging" }]
 cmd = "echo Deploying {{ service }} to {{ environment }}"
 ```
 
-!!! note "Argument naming restrictions" Argument names cannot contain dashes (`-`) due to them being seen as a minus
-sign in MiniJinja. Use underscores (`_`) or camelCase instead.
+!!! note "Argument naming restrictions"
+    Argument names cannot contain dashes (`-`) due to them being seen as a minus sign in MiniJinja. Use underscores (`_`) or camelCase instead.
 
 ### Using Task Arguments
 
@@ -288,12 +281,9 @@ pixi run deploy auth-service
 pixi run deploy auth-service production
 ✨ Pixi task (deploy in default): echo Deploying auth-service to production
 ```
-
 ### Passing Extra Arguments with `--`
 
-When a task defines typed `args`, all command-line values are matched against those definitions. If you need to pass
-_additional_ flags or arguments directly to the underlying command on top of the typed args, use `--` as a separator.
-Everything after `--` is forwarded verbatim to the command, regardless of the task's `args` definition.
+When a task defines typed `args`, all command-line values are matched against those definitions. If you need to pass *additional* flags or arguments directly to the underlying command on top of the typed args, use `--` as a separator. Everything after `--` is forwarded verbatim to the command, regardless of the task's `args` definition.
 
 ```toml
 [tasks.test]
@@ -320,13 +310,12 @@ pixi run test -- --maxfail=5
 ✨ Pixi task (test in default): pytest tests/unit -v --maxfail=5
 ```
 
-!!! note "Tasks without typed args" For tasks that do **not** define `args`, `--` is passed through to the underlying
-command unchanged. This preserves its meaning for programs that use `--` themselves (e.g. `git log -- somefile`).
+!!! note "Tasks without typed args"
+    For tasks that do **not** define `args`, `--` is passed through to the underlying command unchanged. This preserves its meaning for programs that use `--` themselves (e.g. `git log -- somefile`).
 
 ### Restricting Values with Choices
 
-You can restrict the allowed values of an argument using the `choices` field. If a value is provided that is not in the
-list, Pixi will report an error instead of running the task.
+You can restrict the allowed values of an argument using the `choices` field. If a value is provided that is not in the list, Pixi will report an error instead of running the task.
 
 ```toml title="pixi.toml"
 # Task with choices to restrict allowed values
@@ -371,7 +360,7 @@ You can pass arguments to tasks that are dependencies of other tasks:
 [tasks.install]
 args = [
   { arg = "path", default = "/default/path" }, # Path to manifest
-  { arg = "flag", default = "--normal" }, # Installation flag
+  { arg = "flag", default = "--normal" },      # Installation flag
 ]
 cmd = "echo Installing with manifest {{ path }} and flag {{ flag }}"
 
@@ -423,8 +412,7 @@ pixi run partial-override
 ✨ Pixi task (base-task in default): echo Base task with override1 and default2
 ```
 
-For a dependent task to accept arguments to pass to the dependency, you can use the same syntax as passing arguments to
-the command:
+For a dependent task to accept arguments to pass to the dependency, you can use the same syntax as passing arguments to the command:
 
 ```toml title="pixi.toml"
 [tasks.base-task]
@@ -455,13 +443,13 @@ pixi run partial-override-with-arg cli-arg
 
 ### MiniJinja Templating for Task Arguments
 
-Task commands and env variables defined in the manifest support MiniJinja templating syntax for accessing and formatting
-argument values. This provides powerful flexibility when constructing commands.
+Task commands and env variables defined in the manifest support MiniJinja templating syntax for accessing and formatting argument values. This provides powerful flexibility when constructing commands.
 
-!!! note "Templating and ad-hoc CLI commands" MiniJinja templating is only applied to tasks defined in your manifest
-file (`pixi.toml` / `pyproject.toml`). Ad-hoc commands passed directly to `pixi run` on the command line are **not**
-templated by default, so commands like `pixi run echo '{{ hello }}'` are passed through as-is. Use the `--templated`
-flag to opt in to template rendering for CLI commands:
+!!! note "Templating and ad-hoc CLI commands"
+    MiniJinja templating is only applied to tasks defined in your manifest file (`pixi.toml` / `pyproject.toml`).
+    Ad-hoc commands passed directly to `pixi run` on the command line are **not** templated by default,
+    so commands like `pixi run echo '{{ hello }}'` are passed through as-is.
+    Use the `--templated` flag to opt in to template rendering for CLI commands:
 
     ```shell
     pixi run --templated echo '{{ pixi.platform }}'
@@ -487,7 +475,9 @@ task2 = { cmd = "echo {{ text | lower if 'hoi' in text }}", args = [
 # With `a` and `b` being strings, they will be appended and then printed.
 task3 = { cmd = "echo {{ a + b }}", args = ["a", { arg = "b", default = "!" }] }
 # If the string "win" is in arg `platform`, "windows" will be printed, otherwise "unix".
-task4 = { cmd = """echo {% if "win" in platform  %}windows{% else %}unix{% endif %}""", args = ["platform"] }
+task4 = { cmd = """echo {% if "win" in platform  %}windows{% else %}unix{% endif %}""", args = [
+  "platform",
+] }
 # `names` will be split by whitespace and then every name will be printed separately
 task5 = { cmd = "{% for name in names | split %} echo {{ name }};{% endfor %}", args = [
   "names",
@@ -496,20 +486,19 @@ task5 = { cmd = "{% for name in names | split %} echo {{ name }};{% endfor %}", 
 
 #### Pixi Variables
 
-In addition to task arguments, Pixi automatically provides a `pixi` object in the MiniJinja context with system
-variables:
+In addition to task arguments, Pixi automatically provides a `pixi` object in the MiniJinja context with system variables:
 
-| Variable                | Description                                                      | Example Value                     |
-| ----------------------- | ---------------------------------------------------------------- | --------------------------------- |
-| `pixi.platform`         | The platform name for the environment in which the task will run | `linux-64`, `osx-arm64`, `win-64` |
-| `pixi.environment.name` | The name of the current environment (when available)             | `default`, `prod`, `test`         |
-| `pixi.manifest_path`    | Absolute path to the manifest file                               | `/path/to/project/pixi.toml`      |
-| `pixi.version`          | The version of pixi being used                                   | `0.59.0`                          |
-| `pixi.init_cwd`         | The current working directory when pixi was invoked              | `/path/to/cwd`                    |
-| `pixi.is_win`           | Boolean flag indicating if the platform is Windows               | `true` or `false`                 |
-| `pixi.is_unix`          | Boolean flag indicating if the platform is Unix-like             | `true` or `false`                 |
-| `pixi.is_linux`         | Boolean flag indicating if the platform is Linux                 | `true` or `false`                 |
-| `pixi.is_osx`           | Boolean flag indicating if the platform is macOS                 | `true` or `false`                 |
+| Variable | Description | Example Value |
+|----------|-------------|---------------|
+| `pixi.platform` | The platform name for the environment in which the task will run | `linux-64`, `osx-arm64`, `win-64` |
+| `pixi.environment.name` | The name of the current environment (when available) | `default`, `prod`, `test` |
+| `pixi.manifest_path` | Absolute path to the manifest file | `/path/to/project/pixi.toml` |
+| `pixi.version` | The version of pixi being used | `0.59.0` |
+| `pixi.init_cwd` | The current working directory when pixi was invoked | `/path/to/cwd` |
+| `pixi.is_win` | Boolean flag indicating if the platform is Windows | `true` or `false` |
+| `pixi.is_unix` | Boolean flag indicating if the platform is Unix-like | `true` or `false` |
+| `pixi.is_linux` | Boolean flag indicating if the platform is Linux | `true` or `false` |
+| `pixi.is_osx` | Boolean flag indicating if the platform is macOS | `true` or `false` |
 
 These variables are particularly useful for creating platform-specific or environment-aware tasks:
 
@@ -537,16 +526,14 @@ The pixi variables can also be combined with task arguments:
 ```toml title="pixi.toml"
 [tasks]
 deploy = {
-  cmd = "deploy.sh --platform {{ pixi.platform }} --env {{ environment }} --version {{ pixi.version }}",
-  args = [{ arg = "environment", default = "staging" }],
+    cmd = "deploy.sh --platform {{ pixi.platform }} --env {{ environment }} --version {{ pixi.version }}",
+    args = [{ arg = "environment", default = "staging" }]
 }
 ```
 
-When running tasks with typed arguments, the platform will automatically reflect the best platform for the environment
-where the task executes.
+When running tasks with typed arguments, the platform will automatically reflect the best platform for the environment where the task executes.
 
-For more information about available filters and template syntax, see the
-[MiniJinja documentation](https://docs.rs/minijinja/latest/minijinja/filters/index.html).
+For more information about available filters and template syntax, see the [MiniJinja documentation](https://docs.rs/minijinja/latest/minijinja/filters/index.html).
 
 ## Task Names
 
@@ -554,8 +541,7 @@ A task name follows these rules:
 
 - **No spaces** are allowed in the name.
 - Must **be unique** within the table.
-- [`_`](https://pixi.prefix.dev/latest/workspace/advanced_tasks/%22underscores%22) at the start of the name will
-  **hide** the task from the `pixi task list` command.
+- [`_`](https://pixi.prefix.dev/latest/workspace/advanced_tasks/%22underscores%22) at the start of the name will **hide** the task from the `pixi task list` command.
 
 Hiding tasks can be useful if your workspace defines many tasks but your users only need to use a subset of them.
 
@@ -586,14 +572,14 @@ When you specify `inputs` and/or `outputs` to a task, Pixi will reuse the result
 For the cache, Pixi checks that the following are true:
 
 - No package in the environment has changed.
-- The selected inputs and outputs are the same as the last time the task was run. We compute fingerprints of all the
-  files selected by the globs and compare them to the last time the task was run.
+- The selected inputs and outputs are the same as the last time the task was
+  run. We compute fingerprints of all the files selected by the globs and
+  compare them to the last time the task was run.
 - The command is the same as the last time the task was run.
 
 If all of these conditions are met, Pixi will not run the task again and instead use the existing result.
 
-Inputs and outputs can be specified as globs, which will be expanded to all matching files. You can also use MiniJinja
-templates in your `inputs` and `outputs` fields to parameterize the paths, making tasks more reusable:
+Inputs and outputs can be specified as globs, which will be expanded to all matching files. You can also use MiniJinja templates in your `inputs` and `outputs` fields to parameterize the paths, making tasks more reusable:
 
 ```toml title="pixi.toml"
 [tasks]
@@ -623,9 +609,7 @@ process-file = { cmd = "python process.py inputs/{{ filename }}.txt --output out
 ] }
 ```
 
-When using template variables in inputs/outputs, Pixi expands the templates using the provided arguments or environment
-variables, and uses the resolved paths for caching decisions. This allows you to create generic tasks that can handle
-different files without duplicating task configurations:
+When using template variables in inputs/outputs, Pixi expands the templates using the provided arguments or environment variables, and uses the resolved paths for caching decisions. This allows you to create generic tasks that can handle different files without duplicating task configurations:
 
 ```shell
 # First run processes the file and caches the result
@@ -647,17 +631,13 @@ pixi run -v start
 
 ## Environment Variables
 
-You can set environment variables directly for a task, as well as by other means. See
-[the environment variable priority documentation](https://pixi.prefix.dev/latest/workspace/reference/environment_variables/#environment-variable-priority)
-for full details of ways to set environment variables, and how those ways interact with each other.
+You can set environment variables directly for a task, as well as by other means.
+See [the environment variable priority documentation](https://pixi.prefix.dev/latest/workspace/reference/environment_variables/#environment-variable-priority) for full details of ways to set environment variables,
+and how those ways interact with each other.
 
 Notes on environment variables in tasks:
-
-- Values set via `tasks.<name>.env` are interpreted by `deno_task_shell` when the task runs. Shell-style expansions like
-  `env = { VAR = "$FOO" }` therefore work the same on all operating systems.
-- Templating is allowed in env variables, when you have something like `{ cmd="pytest", env={ BACKEND="{{ backend }}" },
-  args=[{arg="backend", default="numpy"}] }`. The arg `{{ backend }}` value is interpreted by the `backend` values
-  passed in.
+- Values set via `tasks.<name>.env` are interpreted by `deno_task_shell` when the task runs. Shell-style expansions like `env = { VAR = "$FOO" }` therefore work the same on all operating systems.
+- Templating is allowed in env variables, when you have something like `{ cmd="pytest", env={ BACKEND="{{ backend }}" }, args=[{arg="backend", default="numpy"}] }`. The arg `{{ backend }}` value is interpreted by the `backend` values passed in.
 
 !!! warning
 
@@ -701,29 +681,30 @@ Notes on environment variables in tasks:
 
 ## Clean environment
 
-You can make sure the environment of a task is "Pixi only". Here Pixi will only include the minimal required environment
-variables for your platform to run the command in. The environment will contain all variables set by the conda
-environment like `"CONDA_PREFIX"`. It will however include some default values from the shell, like: `"DISPLAY"`,
-`"LC_ALL"`, `"LC_TIME"`, `"LC_NUMERIC"`, `"LC_MEASUREMENT"`, `"SHELL"`, `"USER"`, `"USERNAME"`, `"LOGNAME"`, `"HOME"`,
-`"HOSTNAME"`,`"TMPDIR"`, `"XPC_SERVICE_NAME"`, `"XPC_FLAGS"`
+You can make sure the environment of a task is "Pixi only".
+Here Pixi will only include the minimal required environment variables for your platform to run the command in.
+The environment will contain all variables set by the conda environment like `"CONDA_PREFIX"`.
+It will however include some default values from the shell, like:
+`"DISPLAY"`, `"LC_ALL"`, `"LC_TIME"`, `"LC_NUMERIC"`, `"LC_MEASUREMENT"`, `"SHELL"`, `"USER"`, `"USERNAME"`, `"LOGNAME"`, `"HOME"`, `"HOSTNAME"`,`"TMPDIR"`, `"XPC_SERVICE_NAME"`, `"XPC_FLAGS"`
 
 ```toml
 [tasks]
 clean_command = { cmd = "python run_in_isolated_env.py", clean-env = true }
 ```
-
 This setting can also be set from the command line with `pixi run --clean-env TASK_NAME`.
 
-!!! warning "`clean-env` not supported on Windows" On Windows it's hard to create a "clean environment" as `conda-forge`
-doesn't ship Windows compilers and Windows needs a lot of base variables. Making this feature not worthy of implementing
-as the amount of edge cases will make it unusable.
+!!! warning "`clean-env` not supported on Windows"
+    On Windows it's hard to create a "clean environment" as `conda-forge` doesn't ship Windows compilers and Windows needs a lot of base variables.
+    Making this feature not worthy of implementing as the amount of edge cases will make it unusable.
+
+
 
 ## Our task runner: deno_task_shell
 
-To support the different OS's (Windows, OSX and Linux), Pixi integrates a shell that can run on all of them. This is
-[`deno_task_shell`](https://deno.land/manual@v1.35.0/tools/task_runner#built-in-commands). The task shell is a limited
-implementation of a bourne-shell interface. Task command lines and the values of `tasks.<name>.env` are parsed and
-expanded by this shell.
+To support the different OS's (Windows, OSX and Linux), Pixi integrates a shell that can run on all of them.
+This is [`deno_task_shell`](https://deno.land/manual@v1.35.0/tools/task_runner#built-in-commands).
+The task shell is a limited implementation of a bourne-shell interface.
+Task command lines and the values of `tasks.<name>.env` are parsed and expanded by this shell.
 
 ### Built-in commands
 
@@ -731,12 +712,13 @@ Next to running actual executable like `./myprogram`, `cmake` or `python` the sh
 
 - `cp`: Copies files.
 - `mv`: Moves files.
-- `rm`: Remove files or directories. Ex: `rm -rf [FILE]...` - Commonly used to recursively delete files or directories.
-- `mkdir`: Makes directories. Ex. `mkdir -p DIRECTORY...` - Commonly used to make a directory and all its parents with
-  no error if it exists.
+- `rm`: Remove files or directories.
+  Ex: `rm -rf [FILE]...` - Commonly used to recursively delete files or directories.
+- `mkdir`: Makes directories.
+  Ex. `mkdir -p DIRECTORY...` - Commonly used to make a directory and all its parents with no error if it exists.
 - `pwd`: Prints the name of the current/working directory.
-- `sleep`: Delays for a specified amount of time. Ex. `sleep 1` to sleep for 1 second, `sleep 0.5` to sleep for half a
-  second, or `sleep 1m` to sleep a minute
+- `sleep`: Delays for a specified amount of time.
+  Ex. `sleep 1` to sleep for 1 second, `sleep 0.5` to sleep for half a second, or `sleep 1m` to sleep a minute
 - `echo`: Displays a line of text.
 - `cat`: Concatenates files and outputs them on stdout. When no arguments are provided, it reads and outputs stdin.
 - `exit`: Causes the shell to exit.
@@ -775,8 +757,8 @@ Next to running actual executable like `./myprogram`, `cmake` or `python` the sh
 
 ### Multi-line tasks
 
-A task command can span multiple lines by using TOML's triple-quoted string syntax. Each newline is treated by
-`deno_task_shell` as a command separator, equivalent to `;`:
+A task command can span multiple lines by using TOML's triple-quoted string syntax.
+Each newline is treated by `deno_task_shell` as a command separator, equivalent to `;`:
 
 ```toml title="pixi.toml"
 [tasks]
@@ -787,9 +769,8 @@ cp target/release/myapp dist/
 """
 ```
 
-A failing command does **not** abort the task by default; the next line still runs. If you want fail-fast behavior,
-either chain commands with `&&` or enable it explicitly with `set -e` (also written as `set -o errexit`) at the top of
-the task:
+A failing command does **not** abort the task by default; the next line still runs.
+If you want fail-fast behavior, either chain commands with `&&` or enable it explicitly with `set -e` (also written as `set -o errexit`) at the top of the task:
 
 ```toml title="pixi.toml"
 [tasks]
@@ -803,9 +784,9 @@ cp target/release/myapp dist/
 
 You can toggle the option on and off within a task with `set +e` / `set -e` for specific sections.
 
-Long commands can be split across multiple lines with a trailing backslash (`\`), the same line-continuation rule as
-bash. Use TOML's literal multi-line string (`'''...'''`) so the backslash reaches the shell verbatim. Inside a basic
-multi-line string (`"""..."""`) TOML itself treats a trailing backslash as a line continuation and silently drops it:
+Long commands can be split across multiple lines with a trailing backslash (`\`), the same line-continuation rule as bash.
+Use TOML's literal multi-line string (`'''...'''`) so the backslash reaches the shell verbatim.
+Inside a basic multi-line string (`"""..."""`) TOML itself treats a trailing backslash as a line continuation and silently drops it:
 
 ```toml title="pixi.toml"
 [tasks]
@@ -820,8 +801,8 @@ More info in [`deno_task_shell` documentation](https://deno.land/manual@v1.35.0/
 
 ## Best Practices
 
-Task can be very handy and may even replace simple Makefiles. There are a few principles that can make tasks more
-useful.
+Task can be very handy and may even replace simple Makefiles.
+There are a few principles that can make tasks more useful.
 
 ### Use a `description`
 
@@ -834,7 +815,8 @@ build = { cmd = "build", description = "Build everything" }
 test = { cmd = "test", description = "Run all tests" }
 ```
 
-Now, the command `pixi task list` will not only list all task names but also the their descriptions.
+Now, the command `pixi task list` will not only list all task names but also
+the their descriptions.
 
 ```shell
 pixi task list
@@ -847,9 +829,10 @@ echo   Friendly greeting to a Pixi user
 test   Run all tests
 ```
 
-Each task is annotated with how the current machine runs its environment: _by design_ when the machine satisfies the
-platform the environment was resolved for, or _by accident_ when it only meets the resolved packages' minimum
-requirements.
+Each task is annotated with how the current machine runs its environment:
+*by design* when the machine satisfies the platform the environment was
+resolved for, or *by accident* when it only meets the resolved packages'
+minimum requirements.
 
 This list can be very helpful to quickly find the right tasks.
 
@@ -858,23 +841,24 @@ This list can be very helpful to quickly find the right tasks.
 Tasks can get quite long:
 
 ```toml title="pixi.toml"
-echo-arg = { cmd = "echo {{ ARGUMENT }}", args = [
-  { "arg" = "ARGUMENT", "default" = "hello" },
-], description = "Display the given argument" }
+echo-arg = { cmd = "echo {{ ARGUMENT }}", args = [{"arg" = "ARGUMENT", "default" = "hello"}], description = "Display the given argument" }
 ```
 
-While it is possible to add line breaks inside the task in your `pixi.toml` to make the task more readable:
+While it is possible to add line breaks inside the task in your `pixi.toml` to
+make the task more readable:
 
 ```toml title="pixi.toml"
 echo-arg = {
-  cmd = "echo {{ ARGUMENT }}",
-  args = [{ "arg" = "ARGUMENT", "default" = "hello" }],
-  description = "Display the given argument",
+    cmd = "echo {{ ARGUMENT }}",
+    args = [{"arg" = "ARGUMENT", "default" = "hello"}],
+    description = "Display the given argument"
 }
 ```
 
-it will not work in `pyproject.toml` because it supports only TOML 1.0, that doesn't allow line breaks inside the task
-specification. Other tools can't parse the `pyproject.toml` anymore. So if you use an editable dependency:
+it will not work in `pyproject.toml` because it supports only TOML 1.0,
+that doesn't allow line breaks inside the task specification.
+Other tools can't parse the `pyproject.toml` anymore.
+So if you use an editable dependency:
 
 ```toml title="pyproject.toml"
 [tool.pixi.pypi-dependencies]
@@ -896,8 +880,8 @@ There is an alternative syntax, adding the task name to the table header:
 ```toml title="pyproject.toml"
 [tool.pixi.tasks.echo-arg]
 cmd = "echo {{ ARGUMENT }}"
-args = [{ "arg" = "ARGUMENT", "default" = "hello" }]
+args = [{"arg" = "ARGUMENT", "default" = "hello"}]
 description = "Display the given argument"
 ```
 
-This is valid TOML 1.0 syntax and makes more complex task better readable.
+This is valid  TOML 1.0 syntax and makes more complex task better readable.

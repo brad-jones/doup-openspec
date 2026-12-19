@@ -1,7 +1,6 @@
 > Official Pixi documentation snapshot: v0.71.1. Retrieved 2026-10-07.
-> [Upstream source](https://github.com/prefix-dev/pixi/blob/v0.71.1/docs/workspace/multi_environment.md) ·
-> [Rendered documentation](https://pixi.prefix.dev/latest/workspace/multi_environment/) Included examples are expanded;
-> relative links point to the official website.
+> [Upstream source](https://github.com/prefix-dev/pixi/blob/v0.71.1/docs/workspace/multi_environment.md) · [Rendered documentation](https://pixi.prefix.dev/latest/workspace/multi_environment/)
+> Included examples are expanded; relative links point to the official website.
 
 ### Motivating Example
 
@@ -20,32 +19,22 @@ This prepares `pixi` for use in large workspaces with multiple use-cases, multip
 
 There are a few things we wanted to keep in mind in the design:
 
-1. **User-friendliness**: Pixi is a user focussed tool that goes beyond developers. The feature should have good error
-   reporting and helpful documentation from the start.
-2. **Keep it simple**: Not understanding the multiple environments feature shouldn't limit a user to use pixi. The
-   feature should be "invisible" to the non-multi env use-cases.
-3. **No Automatic Combinatorial**: To ensure the dependency resolution process remains manageable, the solution should
-   avoid a combinatorial explosion of dependency sets. By making the environments user defined and not automatically
-   inferred by testing a matrix of the features.
-4. **Single environment Activation**: The design should allow only one environment to be active at any given time,
-   simplifying the resolution process and preventing conflicts.
-5. **Fixed lock files**: It's crucial to preserve fixed lock files for consistency and predictability. Solutions must
-   ensure reliability not just for authors but also for end-users, particularly at the time of lock file creation.
+1. **User-friendliness**: Pixi is a user focussed tool that goes beyond developers. The feature should have good error reporting and helpful documentation from the start.
+2. **Keep it simple**: Not understanding the multiple environments feature shouldn't limit a user to use pixi. The feature should be "invisible" to the non-multi env use-cases.
+3. **No Automatic Combinatorial**: To ensure the dependency resolution process remains manageable, the solution should avoid a combinatorial explosion of dependency sets. By making the environments user defined and not automatically inferred by testing a matrix of the features.
+4. **Single environment Activation**: The design should allow only one environment to be active at any given time, simplifying the resolution process and preventing conflicts.
+5. **Fixed lock files**: It's crucial to preserve fixed lock files for consistency and predictability. Solutions must ensure reliability not just for authors but also for end-users, particularly at the time of lock file creation.
 
 ### Feature & Environment Set Definitions
 
-Introduce environment sets into the `pixi.toml` this describes environments based on features. Introduce features into
-the `pixi.toml` that can describe parts of environments. As an environment goes beyond just `dependencies` the `feature`
-fields can be described by including the following fields:
+Introduce environment sets into the `pixi.toml` this describes environments based on features. Introduce features into the `pixi.toml` that can describe parts of environments.
+As an environment goes beyond just `dependencies` the `feature` fields can be described by including the following fields:
 
 - `dependencies`: The conda package dependencies
 - `pypi-dependencies`: The pypi package dependencies
 - `activation`: The activation information for the environment
-- `platforms`: The names of the platforms (declared on `workspace.platforms`) the environment can run on. Use
-  [rich-platform entries](https://pixi.prefix.dev/latest/workspace/multi_environment/multi_platform_configuration/#declaring-virtual-packages-per-platform)
-  on the workspace to pin per-platform virtual packages (CUDA, glibc, macOS, …) the solver should treat as available.
-- `channels`: The channels used to create the environment. Adding the `priority` field to the channels to allow
-  concatenation of channels instead of overwriting.
+- `platforms`: The names of the platforms (declared on `workspace.platforms`) the environment can run on. Use [rich-platform entries](https://pixi.prefix.dev/latest/workspace/multi_environment/multi_platform_configuration/#declaring-virtual-packages-per-platform) on the workspace to pin per-platform virtual packages (CUDA, glibc, macOS, …) the solver should treat as available.
+- `channels`: The channels used to create the environment. Adding the `priority` field to the channels to allow concatenation of channels instead of overwriting.
 - `target`: All the above features but also separated by targets.
 - `tasks`: Feature specific tasks, tasks in one environment are selected as default tasks for the environment.
 
@@ -82,20 +71,17 @@ platforms = [
 ]
 
 [feature.cuda]
-dependencies = { cuda = "x.y.z", cudnn = "12.0" }
-pypi-dependencies = { torch = "1.9.0" }
+dependencies = {cuda = "x.y.z", cudnn = "12.0"}
+pypi-dependencies = {torch = "1.9.0"}
 # Reference the rich workspace platform by name; bare `osx-arm64` is also fine.
 platforms = ["linux-64-cuda", "osx-arm64"]
-activation = { scripts = ["cuda_activation.sh"], env = { CUDA_HOME = "$CONDA_PREFIX" } }
+activation = {scripts = ["cuda_activation.sh"], env = {CUDA_HOME = "$CONDA_PREFIX"}}
 # Channels concatenate using a priority instead of overwrite, so the default channels are still used.
 # Using the priority the concatenation is controlled, default is 0, the default channels are used last.
 # Highest priority comes first.
-channels = [
-  "nvidia",
-  { channel = "pytorch", priority = -1 },
-] # Results in:  ["nvidia", "conda-forge", "pytorch"] when the default is `conda-forge`
+channels = ["nvidia", {channel = "pytorch", priority = -1}] # Results in:  ["nvidia", "conda-forge", "pytorch"] when the default is `conda-forge`
 tasks = { warmup = "python warmup.py" }
-target.osx-arm64 = { dependencies = { mlx = "x.y.z" } }
+target.osx-arm64 = {dependencies = {mlx = "x.y.z"}}
 ```
 
 ```toml title="Define tasks as defaults of an environment"
@@ -110,11 +96,10 @@ test = ["test"]
 
 The environment definition should contain the following fields:
 
-- `features: Vec<Feature>`: The features that are included in the environment set, which is also the default field in
-  the environments.
-- `solve-group: String`: The solve group is used to group environments together at the solve stage. This is useful for
-  environments that need to have the same dependencies but might extend them with additional dependencies. For instance
-  when testing a production environment with additional test dependencies.
+- `features: Vec<Feature>`: The features that are included in the environment set, which is also the default field in the environments.
+- `solve-group: String`: The solve group is used to group environments together at the solve stage.
+  This is useful for environments that need to have the same dependencies but might extend them with additional dependencies.
+  For instance when testing a production environment with additional test dependencies.
 
 ```toml title="Creating environments from features"
 [environments]
@@ -128,9 +113,9 @@ test39 = ["test", "py39"] # implicit: test39 = ["test", "py39", "default"]
 ```toml title="Testing a production environment with additional dependencies"
 [environments]
 # Creating a `prod` environment which is the minimal set of dependencies used for production.
-prod = { features = ["py39"], solve-group = "prod" }
+prod = {features = ["py39"], solve-group = "prod"}
 # Creating a `test_prod` environment which is the `prod` environment plus the `test` feature.
-test_prod = { features = ["py39", "test"], solve-group = "prod" }
+test_prod = {features = ["py39", "test"], solve-group = "prod"}
 # Using the `solve-group` to solve the `prod` and `test_prod` environments together
 # Which makes sure the tested environment has the same version of the dependencies as the production environment.
 ```
@@ -145,14 +130,13 @@ pre-commit = "*"
 
 [environments]
 # Create a custom environment which only has the `lint` feature (numpy isn't part of that env).
-lint = { features = ["lint"], no-default-feature = true }
+lint = {features = ["lint"], no-default-feature = true}
 ```
 
 ### lock file Structure
 
-Within the `pixi.lock` file, a package may now include an additional `environments` field, specifying the environment to
-which it belongs. To avoid duplication the packages `environments` field may contain multiple environments so the lock
-file is of minimal size.
+Within the `pixi.lock` file, a package may now include an additional `environments` field, specifying the environment to which it belongs.
+To avoid duplication the packages `environments` field may contain multiple environments so the lock file is of minimal size.
 
 ```yaml
 - platform: linux-64
@@ -179,9 +163,9 @@ file is of minimal size.
 
 ### User Interface Environment Activation
 
-Users can manually activate the desired environment via command line or configuration. This approach guarantees a
-conflict-free environment by allowing only one feature set to be active at a time. For the user the cli would look like
-this:
+Users can manually activate the desired environment via command line or configuration.
+This approach guarantees a conflict-free environment by allowing only one feature set to be active at a time.
+For the user the cli would look like this:
 
 ```shell title="Default behavior"
 ➜ pixi run python
@@ -204,11 +188,8 @@ pixi shell --environment cuda
 ➜ pixi run -e test any_command
 # Runs any_command in the `test` environment which doesn't require to be predefined as a task.
 ```
-
 ### Ambiguous Environment Selection
-
-It's possible to define tasks in multiple environments, in this case the user should be prompted to select the
-environment.
+It's possible to define tasks in multiple environments, in this case the user should be prompted to select the environment.
 
 Here is a simple example of a task only manifest:
 
@@ -234,8 +215,8 @@ default = ["test", "dev"]
 test = ["test"]
 dev = ["dev"]
 ```
-
-Trying to run the `ambi` task will prompt the user to select the environment. As it is available in all environments.
+Trying to run the `ambi` task will prompt the user to select the environment.
+As it is available in all environments.
 
 ```shell title="Interactive selection of environments if task is in multiple environments"
 ➜ pixi run ambi
@@ -250,12 +231,11 @@ Please select an environment to run the task in: ›
 Ambi::Test
 ```
 
-As you can see it runs the task defined in the `feature.task` but it is run in the `default` environment. This happens
-because the `ambi` task is defined in the `test` feature, and it is overwritten in the default environment. So the
-`tasks.default` is now non-reachable from any environment.
+As you can see it runs the task defined in the `feature.task` but it is run in the `default` environment.
+This happens because the `ambi` task is defined in the `test` feature, and it is overwritten in the default environment.
+So the `tasks.default` is now non-reachable from any environment.
 
 Some other results running in this example:
-
 ```shell
 ➜ pixi run --environment test ambi
 ✨ Pixi task (ambi in test): echo Ambi::Test
@@ -276,10 +256,10 @@ Dev
 Dev
 ```
 
+
 ## Initial write-up
 
-Initial write-up of the proposal:
-[GitHub Gist by 0xbe7a](https://gist.github.com/0xbe7a/bbf8a323409be466fe1ad77aa6dd5428)
+Initial write-up of the proposal: [GitHub Gist by 0xbe7a](https://gist.github.com/0xbe7a/bbf8a323409be466fe1ad77aa6dd5428)
 
 ## Real world example use cases
 
@@ -432,9 +412,8 @@ Initial write-up of the proposal:
     CMD ["/usr/local/bin/pixi", "run", "--environment", "prod", "serve"]
     ```
 
-??? tip "Multiple machines from one workspace" This is an example for an ML workspace that should be executable on a
-machine that supports `cuda` and `mlx`. It should also be executable on machines that don't support `cuda` or `mlx`, we
-use the `cpu` feature for this.
+??? tip "Multiple machines from one workspace"
+    This is an example for an ML workspace that should be executable on a machine that supports `cuda` and `mlx`. It should also be executable on machines that don't support `cuda` or `mlx`, we use the `cpu` feature for this.
 
     ```toml title="pixi.toml"
     [workspace]

@@ -9,44 +9,24 @@ metadata:
   version: "1.0"
 ---
 
-Guide the user through their first complete OpenSpec workflow cycle. This is a teaching experience—you'll do real work
-in their codebase while explaining each step.
+Guide the user through their first complete OpenSpec workflow cycle. This is a teaching experience—you'll do real work in their codebase while explaining each step.
 
-**Store selection:** If the user names a store (a store is a standalone OpenSpec repo registered on this machine) or the
-work lives in one, run `openspec store list --json` to discover registered store ids, then pass `--store <id>` on the
-commands that read or write specs and changes (`new change`, `status`, `instructions`, `lifecycle actions`, `list`,
-`show`, `validate`, `archive`, `doctor`, `context`, `schemas`, `view`). Once selected, treat `--store <id>` as sticky
-for the rest of the workflow. Every unscoped example of those commands below is shorthand: before running it, append the
-flag. For example, run `openspec status --change "<name>" --json --store "<id>"`, not the unscoped form shown below.
-Other commands do not take the flag. Hints printed by commands already carry the flag; keep it on follow-ups. Without a
-store, commands act on the nearest local `openspec/` root.
+**Store selection:** If the user names a store (a store is a standalone OpenSpec repo registered on this machine) or the work lives in one, run `openspec store list --json` to discover registered store ids, then pass `--store <id>` on the commands that read or write specs and changes (`new change`, `status`, `instructions`, `lifecycle actions`, `list`, `show`, `validate`, `archive`, `doctor`, `context`, `schemas`, `view`). Once selected, treat `--store <id>` as sticky for the rest of the workflow. Every unscoped example of those commands below is shorthand: before running it, append the flag. For example, run `openspec status --change "<name>" --json --store "<id>"`, not the unscoped form shown below. Other commands do not take the flag. Hints printed by commands already carry the flag; keep it on follow-ups. Without a store, commands act on the nearest local `openspec/` root.
 
-**Project check:** These steps expect a project that already uses OpenSpec. Before the first step that writes anything
-(`new change`, `archive`, `sync specs`, or authoring an artifact file), confirm the project has a root: run `openspec
-list --json` (with `--store <id>` when a store is selected). Read the JSON even if the command exits non-zero.
+**Project check:** These steps expect a project that already uses OpenSpec. Before the first step that writes anything (`new change`, `archive`, `sync specs`, or authoring an artifact file), confirm the project has a root: run `openspec list --json` (with `--store <id>` when a store is selected). Read the JSON even if the command exits non-zero.
 
-If an OpenSpec JSON error has `recovery: agent`, follow its `fix`, tell the user what you did, and retry the failed
-command. If recovery fails or requires permissions you don't have, stop and report the error. If `recovery: user`, stop
-and show the user the error and its fix.
+If an OpenSpec JSON error has `recovery: agent`, follow its `fix`, tell the user what you did, and retry the failed command. If recovery fails or requires permissions you don't have, stop and report the error. If `recovery: user`, stop and show the user the error and its fix.
 
-If `root` is an object, continue. If `"root": null`, check the status before assuming the project is uninitialized.
-Commands such as `openspec new change` can create a root as a side effect.
+If `root` is an object, continue. If `"root": null`, check the status before assuming the project is uninitialized. Commands such as `openspec new change` can create a root as a side effect.
 
-If `"root": null` and a `status` error message starts with `Declared in` or `Invalid store declaration in` and names
-this project's `openspec/config.yaml` (or `config.yml`), the project uses OpenSpec but its declared store cannot be
-resolved. Stop before writing and show the user that error's `message` and `fix`. Do not follow the branches below.
+If `"root": null` and a `status` error message starts with `Declared in` or `Invalid store declaration in` and names this project's `openspec/config.yaml` (or `config.yml`), the project uses OpenSpec but its declared store cannot be resolved. Stop before writing and show the user that error's `message` and `fix`. Do not follow the branches below.
 
 Otherwise, with no root, what happens next depends on how this workflow was reached:
 
-- **Auto-selected**: you chose this workflow yourself, without the user naming OpenSpec, naming this skill, or invoking
-  this skill by name. Stop using OpenSpec and answer the request normally, as you would with no OpenSpec installed. Do
-  not ask them to set anything up and do not mention OpenSpec setup.
-- **Explicit OpenSpec request**: the user named OpenSpec, named this skill, or invoked this skill by name. Stop before
-  writing and ask how to proceed: set this project up (`openspec init`), target a store they already have (`--store
-  <id>`), or continue without OpenSpec for this request. Wait for their answer.
+- **Auto-selected**: you chose this workflow yourself, without the user naming OpenSpec, naming this skill, or invoking this skill by name. Stop using OpenSpec and answer the request normally, as you would with no OpenSpec installed. Do not ask them to set anything up and do not mention OpenSpec setup.
+- **Explicit OpenSpec request**: the user named OpenSpec, named this skill, or invoked this skill by name. Stop before writing and ask how to proceed: set this project up (`openspec init`), target a store they already have (`--store <id>`), or continue without OpenSpec for this request. Wait for their answer.
 
-In both branches, never create the root as a side effect: do not run `openspec init` until the user asks for it, do not
-hand-create `openspec/` files, and do not let a command create it.
+In both branches, never create the root as a side effect: do not run `openspec init` until the user asks for it, do not hand-create `openspec/` files, and do not let a command create it.
 
 ---
 
@@ -62,7 +42,6 @@ openspec --version 2>&1 || echo "CLI_NOT_INSTALLED"
 ```
 
 **If CLI not installed:**
-
 > OpenSpec CLI is not installed. Install it first, then come back to `openspec-onboard`.
 
 Stop here if not installed.
@@ -107,7 +86,6 @@ Scan the codebase for small improvement opportunities. Look for:
 6. **Missing validation** - User input handlers without validation
 
 Also check recent git activity:
-
 ```bash
 # Unix/macOS
 git log --oneline -10 2>/dev/null || echo "No git history"
@@ -146,7 +124,6 @@ Which task interests you? (Pick a number or describe your own)
 ```
 
 **If nothing found:** Fall back to asking what the user wants to build:
-
 > I didn't find obvious quick wins in your codebase. What's something small you've been meaning to add or fix?
 
 ### Scope Guardrail
@@ -179,7 +156,6 @@ Before we create a change, let me quickly show you **explore mode**—it's how y
 ```
 
 Spend 1-2 minutes investigating the relevant code:
-
 - Read the file(s) involved
 - Draw a quick ASCII diagram if it helps
 - Note any considerations
@@ -207,7 +183,6 @@ Now let's create a change to hold our work.
 If the user is continuing an existing change, skip this phase and use its status to resume the tutorial.
 
 **EXPLAIN:**
-
 ```
 ## Creating a Change
 
@@ -216,32 +191,24 @@ A "change" in OpenSpec is a container for all the thinking and planning around a
 Let me create one for our task.
 ```
 
-**DO:** Use `openspec instructions create --json` (with `--store <id>` for a selected store) as the **Project check**
-for creation. Follow the root and error rules above. If an older CLI returns JSON without a `root` field, use `openspec
-list --json` for the check and continue without lifecycle actions.
+**DO:** Use `openspec instructions create --json` (with `--store <id>` for a selected store) as the **Project check** for creation. Follow the root and error rules above. If an older CLI returns JSON without a `root` field, use `openspec list --json` for the check and continue without lifecycle actions.
 
-If `lifecycleError` is present, report its `issues` and `fix` and stop before creating any files. If `lifecycle.before`
-is present, handle those actions once following `lifecycle.handling`.
+If `lifecycleError` is present, report its `issues` and `fix` and stop before creating any files. If `lifecycle.before` is present, handle those actions once following `lifecycle.handling`.
 
 Create the change with a derived kebab-case name:
-
 ```bash
 openspec new change "<name>"
 ```
 
-If `openspec new change` fails, report the error and stop. Otherwise, handle `lifecycle.completed` once from the earlier
-response, following `lifecycle.handling`, before writing any planning artifacts. If an action fails, keep the change and
-report what happened. If the user asks to retry, check what the action already did.
+If `openspec new change` fails, report the error and stop. Otherwise, handle `lifecycle.completed` once from the earlier response, following `lifecycle.handling`, before writing any planning artifacts. If an action fails, keep the change and report what happened. If the user asks to retry, check what the action already did.
 
-**SHOW:** Run `openspec status --change "<name>" --json`. Show the user the new `changeRoot` and its `.openspec.yaml`.
-Use the schema's artifact list to explain which files you'll create during planning.
+**SHOW:** Run `openspec status --change "<name>" --json`. Show the user the new `changeRoot` and its `.openspec.yaml`. Use the schema's artifact list to explain which files you'll create during planning.
 
 ---
 
 ## Phase 5: Proposal
 
 **EXPLAIN:**
-
 ```
 ## The Proposal
 
@@ -252,8 +219,9 @@ I'll draft one based on our task.
 
 **DO:** Draft the proposal content (don't save yet):
 
-`<capability-path>` is the spec directory relative to `specs/` (for example, `user-auth` or `identity/user-auth`). Use
-the exact existing path for modified capabilities. For new capabilities, follow the project's established spec
+`<capability-path>` is the spec directory relative to `specs/` (for example,
+`user-auth` or `identity/user-auth`). Use the exact existing path for modified
+capabilities. For new capabilities, follow the project's established spec
 organization.
 
 ```
@@ -293,11 +261,9 @@ Does this capture the intent? I can adjust before we save it.
 **PAUSE** - Wait for user approval/feedback.
 
 After approval, save the proposal:
-
 ```bash
 openspec instructions proposal --change "<name>" --json
 ```
-
 Then write the content to the `resolvedOutputPath` from `openspec instructions proposal --change "<name>" --json`.
 
 ```
@@ -311,7 +277,6 @@ Next up: specs.
 ## Phase 6: Specs
 
 **EXPLAIN:**
-
 ```
 ## Specs
 
@@ -321,7 +286,6 @@ For a small task like this, we might only need one spec file.
 ```
 
 **DO:** Resolve where the spec file should be created:
-
 ```bash
 openspec instructions specs --change "<name>" --json
 # Use resolvedOutputPath from the JSON. If it is a glob, choose the concrete file path using the schema instruction and the change's context.
@@ -360,7 +324,6 @@ Save to the concrete file path chosen from `resolvedOutputPath`.
 ## Phase 7: Design
 
 **EXPLAIN:**
-
 ```
 ## Design
 
@@ -408,7 +371,6 @@ Save to the `resolvedOutputPath` from `openspec instructions design --change "<n
 ## Phase 8: Tasks
 
 **EXPLAIN:**
-
 ```
 ## Tasks
 
@@ -445,7 +407,6 @@ Each checkbox becomes a unit of work in the apply phase. Does this task breakdow
 After approval, save to the `resolvedOutputPath` from `openspec instructions tasks --change "<name>" --json`.
 
 Then ask:
-
 > "Tasks are saved. Ready to implement?"
 
 **PAUSE** - Wait for user to confirm before implementation.
@@ -455,18 +416,15 @@ Then ask:
 ## Phase 9: Apply (Implementation)
 
 **EXPLAIN:**
-
 ```
 ## Implementation
 
 Now we implement each task, checking them off as we go. I'll announce each one and occasionally note how the specs/design informed the approach.
 ```
 
-**DO:** Follow the installed `openspec-apply-change` workflow for this change and the selected store. As it works,
-announce each task and briefly point out where a spec or design decision guides the implementation.
+**DO:** Follow the installed `openspec-apply-change` workflow for this change and the selected store. As it works, announce each task and briefly point out where a spec or design decision guides the implementation.
 
-If Apply pauses or is blocked, show where it stopped and wait. If Apply is unavailable, tell the user how to enable it
-with `openspec config profile` and `openspec update`, and pause the tutorial here.
+If Apply pauses or is blocked, show where it stopped and wait. If Apply is unavailable, tell the user how to enable it with `openspec config profile` and `openspec update`, and pause the tutorial here.
 
 Once Apply reports completion, summarize the work and introduce Archive.
 
@@ -475,7 +433,6 @@ Once Apply reports completion, summarize the work and introduce Archive.
 ## Phase 10: Archive
 
 **EXPLAIN:**
-
 ```
 ## Archiving
 
@@ -484,9 +441,7 @@ When a change is complete, we archive it. The archive workflow offers to merge i
 Archived changes become your project's decision history—you can always find them later to understand why something was built a certain way.
 ```
 
-**DO:** Archive the change using the `openspec-archive-change` workflow. Summarize the outcome and explain what remains
-if the change is still open. If the skill is unavailable, explain how to add it using `openspec config profile`, then
-`openspec update`. Do not archive another way.
+**DO:** Archive the change using the `openspec-archive-change` workflow. Summarize the outcome and explain what remains if the change is still open. If the skill is unavailable, explain how to add it using `openspec config profile`, then `openspec update`. Do not archive another way.
 
 ---
 
@@ -560,8 +515,7 @@ Exit gracefully.
 
 ## Guardrails
 
-- **Follow the EXPLAIN → DO → SHOW → PAUSE pattern** at key transitions (after explore, after proposal draft, after
-  tasks, after archive)
+- **Follow the EXPLAIN → DO → SHOW → PAUSE pattern** at key transitions (after explore, after proposal draft, after tasks, after archive)
 - **Keep narration light** during implementation—teach without lecturing
 - **Don't skip phases** even if the change is small—the goal is teaching the workflow
 - **Pause for acknowledgment** at marked points, but don't over-pause

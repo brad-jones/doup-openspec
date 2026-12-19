@@ -2,14 +2,14 @@
 
 ## Choose the manifest
 
-1. Check whether the directory already has a Pixi manifest. For an existing workspace, read it and continue with the
-   relevant workflow.
-2. For a new multi-language workspace, use `pixi.toml`. For a Python package already using `pyproject.toml`, keep that
-   file and add Pixi configuration there.
+1. Check whether the directory already has a Pixi manifest. For an existing
+   workspace, read it and continue with the relevant workflow.
+2. For a new multi-language workspace, use `pixi.toml`. For a Python package
+   already using `pyproject.toml`, keep that file and add Pixi configuration there.
 3. Choose the platforms the project actually supports and retain required channels.
 
-`pixi init` can update an existing pyproject.toml and create helper files such as .gitignore and .gitattributes. Inspect
-its resulting diff.
+`pixi init` can update an existing pyproject.toml and create helper files such as
+.gitignore and .gitattributes. Inspect its resulting diff.
 
 ```bash
 # New workspace with the standard manifest
@@ -22,8 +22,8 @@ pixi init my-python-project --format pyproject
 pixi init --format pyproject
 ```
 
-Pass repeated `--platform` flags when specific supported platforms are needed. Do not initialize a second manifest to
-work around an existing one.
+Pass repeated `--platform` flags when specific supported platforms are needed.
+Do not initialize a second manifest to work around an existing one.
 
 ## Import an existing environment
 
@@ -35,7 +35,8 @@ pixi init imported-project --import environment.yml
 pixi import environment.yml --environment imported
 ```
 
-Run `pixi import --help` before choosing a format or combining `--environment` with `--feature`.
+Run `pixi import --help` before choosing a format or
+combining `--environment` with `--feature`.
 
 ## Add dependencies and a first task
 
@@ -47,12 +48,13 @@ pixi task add check 'python -c "import numpy; print(numpy.__version__)"'
 pixi run check
 ```
 
-The last command synchronizes the environment and runs the task. There is no need to install separately before it.
-Review the manifest and generated pixi.lock; keep .pixi environment directories out of version control.
+The last command synchronizes the environment and runs the task. There is no need
+to install separately before it. Review the manifest and generated pixi.lock;
+keep .pixi environment directories out of version control.
 
 ## References
 
 - CLI options: `pixi init --help`
-- [Making a workspace](../references/official/first-workspace.md)
-- [Using pyproject.toml](../references/official/pyproject.md)
-- [Manifest schema and discovery](../references/official/manifest.md)
+- [Making a workspace](<../references/official/first-workspace.md>)
+- [Using pyproject.toml](<../references/official/pyproject.md>)
+- [Manifest schema and discovery](<../references/official/manifest.md>)

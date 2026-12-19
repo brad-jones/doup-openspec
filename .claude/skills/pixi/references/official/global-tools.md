@@ -1,37 +1,34 @@
 > Official Pixi documentation snapshot: v0.71.1. Retrieved 2026-10-07.
-> [Upstream source](https://github.com/prefix-dev/pixi/blob/v0.71.1/docs/global_tools/introduction.md) ·
-> [Rendered documentation](https://pixi.prefix.dev/latest/global_tools/introduction/) Included examples are expanded;
-> relative links point to the official website.
+> [Upstream source](https://github.com/prefix-dev/pixi/blob/v0.71.1/docs/global_tools/introduction.md) · [Rendered documentation](https://pixi.prefix.dev/latest/global_tools/introduction/)
+> Included examples are expanded; relative links point to the official website.
 
 # Global Tools
 
 <div style="text-align:center">
-  <video autoplay muted loop>
-    <source src="https://github.com/user-attachments/assets/e94dc06f-75ae-4aa0-8830-7cb190d3f367" type="video/webm" />
-    <p>Pixi global demo</p>
-  </video>
+ <video autoplay muted loop>
+  <source src="https://github.com/user-attachments/assets/e94dc06f-75ae-4aa0-8830-7cb190d3f367" type="video/webm" />
+  <p>Pixi global demo</p>
+ </video>
 </div>
 
 With `pixi global`, users can manage globally installed tools in a way that makes them available from any directory.
-This means that the Pixi environment will be placed in a global location, and the tools will be exposed to the system
-`PATH`, allowing you to run them from the command line. Some packages, especially those with graphical user interfaces,
-will also add start menu entries.
+This means that the Pixi environment will be placed in a global location, and the tools will be exposed to the system `PATH`, allowing you to run them from the command line.
+Some packages, especially those with graphical user interfaces, will also add start menu entries.
 
 ## Basic Usage
 
-Running the following command installs [`rattler-build`](https://prefix-dev.github.io/rattler-build/latest/) on your
-system.
+Running the following command installs [`rattler-build`](https://prefix-dev.github.io/rattler-build/latest/) on your system.
 
 ```bash
 pixi global install rattler-build
 ```
 
-What's great about `pixi global` is that, by default, it isolates each package in its own environment, exposing only the
-necessary entry points. This means you don't have to worry about removing a package and accidentally breaking seemingly
-unrelated packages. This behavior is quite similar to that of [`pipx`](https://pipx.pypa.io/latest/installation/).
+What's great about `pixi global` is that, by default, it isolates each package in its own environment, exposing only the necessary entry points.
+This means you don't have to worry about removing a package and accidentally breaking seemingly unrelated packages.
+This behavior is quite similar to that of [`pipx`](https://pipx.pypa.io/latest/installation/).
 
-However, there are times when you may want multiple dependencies in the same environment. For instance, while `ipython`
-is really useful on its own, it becomes much more useful when `numpy` and `matplotlib` are available when using it.
+However, there are times when you may want multiple dependencies in the same environment.
+For instance, while `ipython` is really useful on its own, it becomes much more useful when `numpy` and `matplotlib` are available when using it.
 
 Let's execute the following command:
 
@@ -47,8 +44,8 @@ Importing `numpy` and `matplotlib` now works as expected.
 ipython -c 'import numpy; import matplotlib'
 ```
 
-At some point, you might want to install multiple versions of the same package on your system. Since they will be all
-available on the system `PATH`, they need to be exposed under different names.
+At some point, you might want to install multiple versions of the same package on your system.
+Since they will be all available on the system `PATH`, they need to be exposed under different names.
 
 Let's check out the following command:
 
@@ -56,8 +53,8 @@ Let's check out the following command:
 pixi global install --expose py3=python "python=3.12"
 ```
 
-By specifying `--expose` we specified that we want to expose the executable `python` under the name `py3`. The package
-`python` has more executables, but since we specified `--exposed` they are not auto-exposed.
+By specifying `--expose` we specified that we want to expose the executable `python` under the name `py3`.
+The package `python` has more executables, but since we specified `--exposed` they are not auto-exposed.
 
 You can run `py3` to start the python interpreter.
 
@@ -67,9 +64,9 @@ py3 -c "print('Hello World')"
 
 ## Install Dependencies From Source
 
-Pixi global also allows you to install
-[Pixi packages](https://pixi.prefix.dev/latest/global_tools/build/getting_started/). Let's assume there's a C++ package
-we'd like to install globally from source. First, it needs to have a package manifest:
+Pixi global also allows you to install [Pixi packages](https://pixi.prefix.dev/latest/global_tools/build/getting_started/).
+Let's assume there's a C++ package we'd like to install globally from source.
+First, it needs to have a package manifest:
 
 ```toml title="pixi.toml"
 [package]
@@ -139,11 +136,12 @@ pixi global install --path /path/to/package foobar
 
 ## Shell Completions
 
-When you work in a terminal, you are using a shell and shells can process completions of command line tools. The process
-works like this: you type "git -" in your terminal and press `<TAB>`. Then, your shell will present you all the flags
-`git` offers. However, that only works if you have the completions installed for the tool in question. If the tool you
-installed via `pixi global` contains completions they will be automatically installed. At the moment, only Linux and
-macOS are supported.
+When you work in a terminal, you are using a shell and shells can process completions of command line tools.
+The process works like this: you type "git -" in your terminal and press `<TAB>`.
+Then, your shell will present you all the flags `git` offers.
+However, that only works if you have the completions installed for the tool in question.
+If the tool you installed via `pixi global` contains completions they will be automatically installed.
+At the moment, only Linux and macOS are supported.
 
 First install a tool with `pixi global`:
 
@@ -151,8 +149,7 @@ First install a tool with `pixi global`:
 pixi global install git
 ```
 
-The completions can be found under
-[`$PIXI_HOME`](https://pixi.prefix.dev/latest/global_tools/reference/environment_variables/)`/completions`.
+The completions can be found under [`$PIXI_HOME`](https://pixi.prefix.dev/latest/global_tools/reference/environment_variables/)`/completions`.
 
 You can then load the completions in the startup script of your shell:
 
@@ -198,7 +195,7 @@ This command generates the following entry in the manifest:
 ```toml
 [envs.pixi-pack]
 channels = ["conda-forge"]
-dependencies = { pixi-pack = "*" }
+dependencies= { pixi-pack = "*" }
 exposed = { pixi-pack = "pixi-pack" }
 
 [envs.rattler-build]
@@ -238,8 +235,9 @@ These commands will be available globally, making it easy to access your preferr
 
 ## Install Packages For a Different Platform
 
-You can install packages for a different platform using the `--platform` flag. This is useful when you want to install
-packages for a different platform, such as `osx-64` packages on `osx-arm64`. For example, running this on `osx-arm64`:
+You can install packages for a different platform using the `--platform` flag.
+This is useful when you want to install packages for a different platform, such as `osx-64` packages on `osx-arm64`.
+For example, running this on `osx-arm64`:
 
 ```shell
 pixi global install --platform osx-64 python
@@ -259,15 +257,12 @@ dependencies = { python = "*" }
 
 ### Opt Out of `CONDA_PREFIX`
 
-Pixi activates the target environment before running a globally exposed executable, which usually sets `CONDA_PREFIX` to
-that environment's path. Some tools inspect `CONDA_PREFIX` and expect it to point to a standard Conda installation,
-which can lead to confusing behavior when the tool runs from a Pixi-managed prefix.
+Pixi activates the target environment before running a globally exposed executable, which usually sets `CONDA_PREFIX` to that environment's path.
+Some tools inspect `CONDA_PREFIX` and expect it to point to a standard Conda installation, which can lead to confusing behavior when the tool runs from a Pixi-managed prefix.
 
-Package authors can opt out of exporting `CONDA_PREFIX` by shipping a marker file at
-`etc/pixi/<executable>/global-ignore-conda-prefix` inside the environment (for example
-`etc/pixi/borg/global-ignore-conda-prefix` for an executable named `borg`). When this file is present for the exposed
-executable, Pixi removes `CONDA_PREFIX` from the environment variables, letting the tool behave as if no Conda
-environment is active.
+Package authors can opt out of exporting `CONDA_PREFIX` by shipping a marker file at `etc/pixi/<executable>/global-ignore-conda-prefix` inside the environment (for example `etc/pixi/borg/global-ignore-conda-prefix` for an executable named `borg`).
+When this file is present for the exposed executable, Pixi removes `CONDA_PREFIX` from the environment variables,
+letting the tool behave as if no Conda environment is active.
 
 Here's a minimal `recipe.yaml` snippet that adds the marker while building the package with executable `borg`:
 
@@ -278,5 +273,4 @@ build:
     - touch $PREFIX/etc/pixi/borg/global-ignore-conda-prefix
 ```
 
-After installing such a package with `pixi global install`, the exposed executable no longer sees `CONDA_PREFIX` and can
-fall back to its default behavior.
+After installing such a package with `pixi global install`, the exposed executable no longer sees `CONDA_PREFIX` and can fall back to its default behavior.
