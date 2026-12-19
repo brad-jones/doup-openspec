@@ -15,7 +15,7 @@ jaq = ">=3.2.0,<4"
 lefthook = ">=2.3.3,<3"
 openspec = ">=2.4.1,<3"
 task = ">=3.55.0,<4"
-jactionlint = ">=2.7.2,<3"
+arbitre = ">=3.1.0,<4"
 shellcheck = ">=0.11.0,<0.12"
 
 [target.unix.activation.env]
