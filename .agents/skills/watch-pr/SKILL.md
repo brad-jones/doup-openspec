@@ -40,15 +40,17 @@ Never merge the PR, that is the user's decision.
 Commits are signed via 1Password, which times out when the user is not at the keyboard. If `git commit` fails on
 signing, retry it unsigned with `git -c commit.gpgsign=false commit ...`. Unsigned is fine, don't stop to wait.
 
-The SSH remote goes through 1Password too, so if `git push` fails the same way, push over HTTPS using the user's token
-without touching the configured remote or writing the token anywhere:
+The SSH remote goes through 1Password too, so if `git push` fails the same way, push over HTTPS with the user's token.
+Hand the token to git through `gh`'s credential helper in the environment, never in the URL or arguments, as those show
+up in process listings:
 
 ```bash
-git push "https://x-access-token:$(gh auth token -u brad-jones)@github.com/<owner>/<repo>.git" HEAD:<branch>
+GH_TOKEN="$(gh auth token -u brad-jones)" git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+  push https://github.com/<owner>/<repo>.git HEAD:<branch>
 ```
 
-Use this for every push in the loop when SSH is unavailable. Never echo the token or put it in a commit, a file or the
-git config.
+Use this for every push in the loop when SSH is unavailable. Never echo the token or put it in a commit, a file, the git
+config or the remote.
 
 ## 2. Create the PR
 
