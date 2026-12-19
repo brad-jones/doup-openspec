@@ -41,6 +41,18 @@ func (s *dockerStrategy) localImage(ctx context.Context, ref string) (string, bo
 	return inspected.ID, true, nil
 }
 
+// imageLabels are the labels of the image the daemon has for ref, from its config.
+func (s *dockerStrategy) imageLabels(ctx context.Context, ref string) (map[string]string, error) {
+	inspected, err := s.client.ImageInspect(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if inspected.Config == nil {
+		return nil, nil
+	}
+	return inspected.Config.Labels, nil
+}
+
 // registryAuth is the encoded credentials for image's registry, as the docker CLI would use them
 // (`$DOCKER_CONFIG/config.json`: `auths`, `credsStore` & `credHelpers`), empty to pull anonymously.
 func (s *dockerStrategy) registryAuth(ctx context.Context, image string) string {

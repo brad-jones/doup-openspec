@@ -32,7 +32,7 @@
 
 ## 2. Image labels (`doup_sandbox`)
 
-- [ ] 2.1 Add `Runtime.ImageLabels(ctx, image)` & the strategy's `imageLabels` per design D4 (Docker: `ImageInspect`'s
+- [x] 2.1 Add `Runtime.ImageLabels(ctx, image)` & the strategy's `imageLabels` per design D4 (Docker: `ImageInspect`'s
       config labels, empty without any), sharing `ensureImage`'s pull & never pulling a local image ID. Cover it in the
       fake strategy unit tests (pull shared, local ID not pulled, missing image is an image pull error) & in `tests/e2e`
       with a labelled image built by the test. Document it in the module's README. Verify `pixi run -- go test
