@@ -26,6 +26,14 @@ type FetchReleaseNotesParams struct {
 	To string `json:"to"`
 }
 
+// ResolveSourcesParams are the params of resolveSources.
+type ResolveSourcesParams struct {
+	// A dependency, as `discoverDeps` returned it.
+	Dependency Dependency `json:"dependency"`
+	// The versions `fetchReleaseNotes` returned without a body.
+	Versions []string `json:"versions"`
+}
+
 // ApplyUpdatesParams are the params of applyUpdates.
 type ApplyUpdatesParams struct {
 	// A dependency, as `discoverDeps` returned it.
@@ -65,8 +73,25 @@ type Exports interface {
 	// Fetches a dependency's release notes.
 	//
 	// Returns a note for every version after the dependency's current version,
-	// up to & including `to`.
+	// up to & including `to`. A note's body is null when the version was
+	// published but the plugin has no notes for it: the host then asks
+	// `resolveSources` where they can be found, & the plugin's notes plugins.
 	FetchReleaseNotes(ctx context.Context, params FetchReleaseNotesParams) ([]ReleaseNote, error)
+	// Says where release notes the plugin has none for can be found. Optional.
+	//
+	// Optional: a plugin that doesn't implement it fails with `Unsupported`, &
+	// the versions are left without notes.
+	//
+	// Called by the host with the versions `fetchReleaseNotes` returned without
+	// a body, it returns where their notes can be found: sources, each naming
+	// one of the plugin's notes plugins (see the label in this document's
+	// description), holding a source in the form that notes plugin documents,
+	// & listing the versions it covers, each one of `versions` exactly as
+	// given. A version is in at most one source, & a version no source covers
+	// is left without notes. Sources may differ by version, eg: when a
+	// dependency moved repositories. The host then calls each source's notes
+	// plugin once, with its source & versions.
+	ResolveSources(ctx context.Context, params ResolveSourcesParams) ([]ReleaseSource, error)
 	// Updates a dependency in the workspace.
 	//
 	// Updates every occurrence of the dependency in the workspace to `to`, by
@@ -196,6 +221,20 @@ func exportsTable(impl Exports) *doupjsonrpc.Table {
 						return nil, err
 					}
 					return impl.FetchReleaseNotes(ctx, params)
+				},
+			},
+			{
+				Name:           "resolveSources",
+				Kind:           doupjsonrpc.Request,
+				ParamStructure: doupjsonrpc.ByName,
+				Params:         []string{"dependency", "versions"},
+				Required:       []string{"dependency", "versions"},
+				Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+					var params ResolveSourcesParams
+					if err := doupjsonrpc.DecodeParams(raw, &params); err != nil {
+						return nil, err
+					}
+					return impl.ResolveSources(ctx, params)
 				},
 			},
 			{

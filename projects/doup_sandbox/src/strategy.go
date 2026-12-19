@@ -59,6 +59,8 @@ type strategy interface {
 	session() string
 	// ensureImage pulls ref unless it's already there.
 	ensureImage(ctx context.Context, ref string) error
+	// imageLabels are the labels of the image there is for ref, which is already there. It never pulls.
+	imageLabels(ctx context.Context, ref string) (map[string]string, error)
 	// localImage is the local identity (a `sha256:` content digest) of the image there is for ref, false when there
 	// is none. It never pulls.
 	localImage(ctx context.Context, ref string) (string, bool, error)

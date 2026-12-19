@@ -34,6 +34,8 @@ type (
 	Platform = src.Platform
 	// PlatformContainer is a running platform plugin.
 	PlatformContainer = src.PlatformContainer
+	// NotesContainer is a running notes plugin of an ecosystem, see Ecosystem.Notes.
+	NotesContainer = src.NotesContainer
 )
 
 // The errors, recognised with errors.As & errors.Is.
@@ -45,6 +47,10 @@ type (
 	PluginError            = src.PluginError
 	InvalidResponseError   = src.InvalidResponseError
 	CrashedError           = src.CrashedError
+	// UnknownNotesPluginError is a notes plugin an ecosystem's image doesn't declare.
+	UnknownNotesPluginError = src.UnknownNotesPluginError
+	// InvalidNotesPluginError is a notes plugin label whose value isn't an image pinned by digest.
+	InvalidNotesPluginError = src.InvalidNotesPluginError
 	// ErrorKind is the kind of a PluginError.
 	ErrorKind = src.ErrorKind
 )
@@ -84,6 +90,8 @@ const (
 	ProxyPort  = src.ProxyPort
 	// CAPath is where a container finds the proxy's CA certificate.
 	CAPath = src.CAPath
+	// NotesLabelPrefix starts the labels an ecosystem's image declares its notes plugins with.
+	NotesLabelPrefix = src.NotesLabelPrefix
 	// ToolTimeout bounds a tool's run, its pull included.
 	ToolTimeout = src.ToolTimeout
 )

@@ -19,6 +19,9 @@ const (
 
 	// RoleEcosystem is a plugin of the config's `ecosystems`, eg: bun.
 	RoleEcosystem PluginRole = "ecosystem"
+
+	// RoleNotes is a notes plugin an ecosystem plugin's image declares in a `dev.doup.notes.<name>` label, eg: github.
+	RoleNotes PluginRole = "notes"
 )
 
 // ScriptLanguage is the language of a script plugin, chosen by the script's extension.
@@ -118,7 +121,7 @@ func (r PluginRef) Name() string {
 	}
 	repository := r.Image.Repository
 	if short, ok := strings.CutPrefix(repository, OfficialNamespace+"/"); ok {
-		for _, role := range []PluginRole{RolePlatform, RoleEcosystem} {
+		for _, role := range []PluginRole{RolePlatform, RoleEcosystem, RoleNotes} {
 			if name, ok := strings.CutPrefix(short, string(role)+"-"); ok && name != "" {
 				short = name
 				break
@@ -187,7 +190,7 @@ func ParsePluginRef(use string, role PluginRole) (PluginRef, error) {
 		return PluginRef{Use: use, Script: &ScriptRef{Path: use, Language: language}}, nil
 	}
 
-	if role != RolePlatform && role != RoleEcosystem {
+	if role != RolePlatform && role != RoleEcosystem && role != RoleNotes {
 		return fail(fmt.Sprintf("%q is not a plugin role", role))
 	}
 

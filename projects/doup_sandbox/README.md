@@ -131,6 +131,11 @@ ID), with `ok` false when the runtime doesn't have it. It never pulls. A `Spec`'
 removed, or lost its tag & was cleaned up, the call fails with an `*ImagePullError` naming it. An identity never comes
 to name another image when its tag is moved.
 
+**Image labels.** `Runtime.ImageLabels(ctx, image)` gives the labels of an image, a reference or a local identity, eg:
+the `dev.doup.notes.<name>` labels an ecosystem plugin declares its notes plugins with. It pulls the image first when
+the runtime doesn't have it, sharing that pull with containers of the image, & never pulls a local identity. A failed
+pull or inspection is an `*ImagePullError`, & an image without labels has none.
+
 ### Hardening
 
 Every container, the gateway included, drops **every** Linux capability (`--cap-drop ALL`) & can't gain privileges

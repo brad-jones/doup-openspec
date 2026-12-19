@@ -30,6 +30,10 @@ type fakeStrategy struct {
 	prefix    netip.Prefix
 	// images are the local images it has, by reference (an ID is a reference to itself).
 	images map[string]string
+	// labels are the labels of images, by reference.
+	labels map[string]map[string]string
+	// pullErr fails every ensureImage.
+	pullErr error
 
 	mu         sync.Mutex
 	calls      []string
@@ -39,7 +43,10 @@ type fakeStrategy struct {
 
 func newFakeStrategy() *fakeStrategy {
 	return &fakeStrategy{
-		scripts: map[string]fakeScript{}, images: map[string]string{}, prefix: netip.MustParsePrefix("172.18.0.2/16"),
+		scripts: map[string]fakeScript{},
+		images:  map[string]string{},
+		labels:  map[string]map[string]string{},
+		prefix:  netip.MustParsePrefix("172.18.0.2/16"),
 	}
 }
 
@@ -60,7 +67,14 @@ func (f *fakeStrategy) session() string { return "fake-session" }
 
 func (f *fakeStrategy) ensureImage(_ context.Context, ref string) error {
 	f.record("ensureImage " + ref)
-	return nil
+	return f.pullErr
+}
+
+func (f *fakeStrategy) imageLabels(_ context.Context, ref string) (map[string]string, error) {
+	f.record("imageLabels " + ref)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.labels[ref], nil
 }
 
 func (f *fakeStrategy) localImage(_ context.Context, ref string) (string, bool, error) {

@@ -15,7 +15,7 @@ import (
 type releaseNotes struct {
 	target string
 	once   sync.Once
-	notes  []doupplugin.ReleaseNote
+	notes  []doupplugin.EcosystemReleaseNote
 	err    error
 }
 
@@ -110,7 +110,11 @@ func dependencyKey(u *PlannedUpdate) string {
 }
 
 // fetch fetches the notes once, from the dependency's ecosystem, at most `concurrency.plugin_calls` at once.
-func (n *releaseNotes) fetch(ctx context.Context, p *repo, u *PlannedUpdate) ([]doupplugin.ReleaseNote, error) {
+func (n *releaseNotes) fetch(
+	ctx context.Context,
+	p *repo,
+	u *PlannedUpdate,
+) ([]doupplugin.EcosystemReleaseNote, error) {
 	n.once.Do(func() {
 		n.err = p.pluginCalls.with(ctx, func() (err error) {
 			n.notes, err = p.ecosystem(u.Plugin).container.FetchReleaseNotes(ctx, u.Dependency, n.target)
@@ -119,7 +123,10 @@ func (n *releaseNotes) fetch(ctx context.Context, p *repo, u *PlannedUpdate) ([]
 		if n.err != nil {
 			p.logger.WarnContext(ctx, "couldn't fetch release notes, the pull request will say so",
 				"plugin", u.Plugin, "dependency", u.Dependency.Name, "error", n.err)
+			return
 		}
+		// Outside the fetch's slot, as filling in takes slots of its own.
+		p.fillNotes(ctx, u, n.notes)
 	})
 	return n.notes, n.err
 }
@@ -201,7 +208,7 @@ func (p *repo) applyUpdate(ctx context.Context, id ActionID, a *Action, notes ma
 }
 
 // contentOf is the content of an update's pull request, whose body links to u.OtherPR.
-func (p *repo) contentOf(u *PlannedUpdate, notes []doupplugin.ReleaseNote, notesErr error,
+func (p *repo) contentOf(u *PlannedUpdate, notes []doupplugin.EcosystemReleaseNote, notesErr error,
 	rebuilt Reason,
 ) doupplugin.PullRequestContent {
 	pair := int64(0)

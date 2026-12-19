@@ -1,6 +1,6 @@
-// Command fixture is the plugin doup_host's e2e tests run, built into two images, one per role (its only
-// argument). It is one plugin on doup_plugin whose behaviour is driven by commands: a JSON object given as a
-// dependency's name (ecosystem) or a head branch prefix (platform), or in the DISCOVER env var for discoverDeps. See
+// Command fixture is the plugin doup_host's e2e tests run, built into one image per role (its only argument). It is
+// one plugin on doup_plugin whose behaviour is driven by commands: a JSON object given as a dependency's name
+// (ecosystem), a head branch prefix (platform) or a source (notes), or in the DISCOVER env var for discoverDeps. See
 // command for the commands.
 package main
 
@@ -50,6 +50,13 @@ func main() {
 				logger: slog.New(doupplugin.PlatformLogHandler(host, debug)),
 			}}
 		})
+	case "notes":
+		err = doupplugin.ServeNotes(func(host doupplugin.NotesImports) doupplugin.NotesExports {
+			return &notes{plugin: &plugin{
+				version: host.HostVersion, rawLog: notesLog(host),
+				logger: slog.New(doupplugin.NotesLogHandler(host, debug)),
+			}}
+		})
 	default:
 		err = fmt.Errorf("unknown role %q", role)
 	}
@@ -71,6 +78,14 @@ func platformLog(host doupplugin.PlatformImports) func(context.Context, string, 
 	return func(ctx context.Context, level, message string, attrs map[string]any) error {
 		return host.HostLog(ctx, doupplugin.PlatformHostLogParams{
 			Level: doupplugin.PlatformHostLogLevel(level), Message: message, Attributes: attrs,
+		})
+	}
+}
+
+func notesLog(host doupplugin.NotesImports) func(context.Context, string, string, map[string]any) error {
+	return func(ctx context.Context, level, message string, attrs map[string]any) error {
+		return host.HostLog(ctx, doupplugin.NotesHostLogParams{
+			Level: doupplugin.NotesHostLogLevel(level), Message: message, Attributes: attrs,
 		})
 	}
 }
@@ -330,9 +345,23 @@ func (e *ecosystem) LookupVersions(ctx context.Context, params doupplugin.Lookup
 	return &doupplugin.Versions{Next: reply}, nil
 }
 
-func (e *ecosystem) FetchReleaseNotes(context.Context, doupplugin.FetchReleaseNotesParams,
-) ([]doupplugin.ReleaseNote, error) {
-	return []doupplugin.ReleaseNote{}, nil
+func (e *ecosystem) FetchReleaseNotes(context.Context, doupplugin.EcosystemFetchReleaseNotesParams,
+) ([]doupplugin.EcosystemReleaseNote, error) {
+	return []doupplugin.EcosystemReleaseNote{}, nil
+}
+
+// ResolveSources points every version at the notes plugin `fixture`, with the dependency's command as the source,
+// for a dependency whose name is a command. It is unsupported for any other.
+func (e *ecosystem) ResolveSources(_ context.Context, params doupplugin.ResolveSourcesParams,
+) ([]doupplugin.ReleaseSource, error) {
+	if _, ok := parse(params.Dependency.Name); !ok {
+		return nil, doupplugin.NewError(doupplugin.ErrUnsupported, "resolveSources is not implemented", nil)
+	}
+	var source map[string]any
+	if err := json.Unmarshal([]byte(params.Dependency.Name), &source); err != nil {
+		return nil, doupplugin.NewError(doupplugin.ErrInvalidInput, "the dependency's command", err)
+	}
+	return []doupplugin.ReleaseSource{{Notes: "fixture", Source: source, Versions: params.Versions}}, nil
 }
 
 // ApplyUpdates runs the dependency's command, writing its reply to the workspace file named by to, when given.
@@ -421,4 +450,28 @@ func serveMalformed(answer string) {
 		return &doupjsonrpc.Table{Methods: methods}
 	})
 	<-conn.Done()
+}
+
+// notes is the notes role: a source is a command, whose reply is the body of every version's note.
+type notes struct{ *plugin }
+
+func (n *notes) FetchReleaseNotes(ctx context.Context, params doupplugin.NotesFetchReleaseNotesParams,
+) ([]doupplugin.NotesReleaseNote, error) {
+	raw, err := json.Marshal(params.Source)
+	if err != nil {
+		return nil, doupplugin.NewError(doupplugin.ErrInvalidInput, "the source", err)
+	}
+	c, ok := parse(string(raw))
+	if !ok {
+		return nil, doupplugin.NewError(doupplugin.ErrInvalidInput, "the source isn't a command", nil)
+	}
+	reply, err := n.do(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]doupplugin.NotesReleaseNote, 0, len(params.Versions))
+	for _, v := range params.Versions {
+		out = append(out, doupplugin.NotesReleaseNote{Version: v, URL: "https://example.com/" + v, Body: reply})
+	}
+	return out, nil
 }

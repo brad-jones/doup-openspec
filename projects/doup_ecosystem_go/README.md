@@ -45,8 +45,8 @@ releases; a dependency requiring newer Go waits for that separate change.
 
 Notes cover every published version from the current version (exclusive) through the target. Go notes come from official
 release pages and patch history. For supported GitHub origins the order is module-tagged release, module changelog then
-repository changelog. A missing publication gets a version link and `No release notes published`; service failures and
-malformed data fail the call instead.
+repository changelog. A missing publication gets a version link and a null body, which doup shows as no release notes
+found; service failures and malformed data fail the call instead.
 
 ## Applying an update
 

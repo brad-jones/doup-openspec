@@ -18,6 +18,7 @@ const (
 
 	RolePlatform  = src.RolePlatform
 	RoleEcosystem = src.RoleEcosystem
+	RoleNotes     = src.RoleNotes
 
 	LanguageTypeScript = src.LanguageTypeScript
 	LanguagePython     = src.LanguagePython

@@ -20,7 +20,7 @@ import (
 // container is one running plugin process & the connection to it.
 type container struct {
 	p    *plugin
-	ws   *Workspace // nil for a platform
+	ws   *Workspace // nil for a platform or notes plugin
 	proc *doupsandbox.Process
 	conn *doupjsonrpc.Conn
 	// scratch is its `/container-init`, empty unless its workspace is writable.
@@ -97,6 +97,9 @@ func (p *plugin) start(ctx context.Context, ws *Workspace) (_ *container, err er
 	case rolePlatform:
 		c.conn = doupplugin.NewPlatformPeer(stream,
 			func(*doupplugin.PlatformExportsClient) doupplugin.PlatformImports { return &platformImports{c} })
+	case roleNotes:
+		c.conn = doupplugin.NewNotesPeer(stream,
+			func(*doupplugin.NotesExportsClient) doupplugin.NotesImports { return &notesImports{c} })
 	}
 	go c.watch()
 
@@ -174,6 +177,18 @@ func (i *platformImports) HostVersion(context.Context) (string, error) {
 }
 
 func (i *platformImports) HostLog(ctx context.Context, params doupplugin.PlatformHostLogParams) error {
+	i.c.log(ctx, string(params.Level), params.Message, params.Attributes)
+	return nil
+}
+
+// notesImports are the host's methods a notes container calls.
+type notesImports struct{ c *container }
+
+func (i *notesImports) HostVersion(context.Context) (string, error) {
+	return i.c.p.h.opts.Version, nil
+}
+
+func (i *notesImports) HostLog(ctx context.Context, params doupplugin.NotesHostLogParams) error {
 	i.c.log(ctx, string(params.Level), params.Message, params.Attributes)
 	return nil
 }

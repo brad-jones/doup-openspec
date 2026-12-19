@@ -11,9 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The committed bindings in gen/ecosystem & gen/platform must be what doup_bindgen generates from the documents.
+// The committed bindings in gen/ecosystem, gen/platform & gen/notes must be what doup_bindgen generates from the
+// documents.
 func TestGeneratedBindingsAreFresh(t *testing.T) {
-	for _, role := range []string{"ecosystem", "platform"} {
+	for _, role := range []string{"ecosystem", "platform", "notes"} {
 		t.Run(role, func(t *testing.T) {
 			// Generated beside the committed package, so the document's path relative to it, in each file's header, is
 			// the same.

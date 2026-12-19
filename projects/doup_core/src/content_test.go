@@ -26,15 +26,15 @@ func serdeUpdate(kind UpdateKind, to, other string) *PlannedUpdate {
 		&d.Dependency, kind), Other: other}
 }
 
-func notes(versions ...string) []doupplugin.ReleaseNote {
-	out := make([]doupplugin.ReleaseNote, len(versions))
+func notes(versions ...string) []doupplugin.EcosystemReleaseNote {
+	out := make([]doupplugin.EcosystemReleaseNote, len(versions))
 	for i, v := range versions {
-		out[i] = doupplugin.ReleaseNote{Version: v, URL: "https://example.com/" + v, Body: "Notes of " + v}
+		out[i] = doupplugin.EcosystemReleaseNote{Version: v, URL: "https://example.com/" + v, Body: new("Notes of " + v)}
 	}
 	return out
 }
 
-func versionsOf(notes []doupplugin.ReleaseNote) []string {
+func versionsOf(notes []doupplugin.EcosystemReleaseNote) []string {
 	out := make([]string, len(notes))
 	for i, n := range notes {
 		out[i] = n.Version
@@ -88,8 +88,8 @@ func TestValuesAreShownSafely(t *testing.T) {
 
 func TestNoteHeadingsAreEscaped(t *testing.T) {
 	assert.Equal(t, `<a href="https://x/?a=1&amp;b=2">&lt;b&gt;</a>`,
-		noteHeading(doupplugin.ReleaseNote{Version: "<b>", URL: "https://x/?a=1&b=2"}))
-	assert.Equal(t, "1.0.0", noteHeading(doupplugin.ReleaseNote{Version: "1.0.0", URL: "javascript:alert(1)"}),
+		noteHeading(doupplugin.EcosystemReleaseNote{Version: "<b>", URL: "https://x/?a=1&b=2"}))
+	assert.Equal(t, "1.0.0", noteHeading(doupplugin.EcosystemReleaseNote{Version: "1.0.0", URL: "javascript:alert(1)"}),
 		"only web addresses are linked")
 }
 
@@ -119,12 +119,22 @@ func TestCollapsibleNotes(t *testing.T) {
 }
 
 // Scenario: "Too many notes".
+// Scenario: "No notes found": a null or blank body is still a section, headed by its version & URL.
+func TestVersionsWithoutNotes(t *testing.T) {
+	ns := notes("1.3.0", "1.4.0")
+	ns[0].Body, ns[1].Body = nil, new(" \n")
+	body := prBody(serdeUpdate(Next, "1.4.0", ""), ns, nil, nil)
+	for _, v := range []string{"1.3.0", "1.4.0"} {
+		assert.Contains(t, body, `<summary><a href="https://example.com/`+v+`">`+v+`</a></summary>`+"\n\n"+noNotes)
+	}
+}
+
 func TestTooManyNotes(t *testing.T) {
-	var many []doupplugin.ReleaseNote
+	var many []doupplugin.EcosystemReleaseNote
 	for i := range 500 {
-		many = append(many, doupplugin.ReleaseNote{
+		many = append(many, doupplugin.EcosystemReleaseNote{
 			Version: fmt.Sprintf("1.%d.0", i), URL: fmt.Sprintf("https://example.com/%d", i),
-			Body: strings.Repeat("x", 2000),
+			Body: new(strings.Repeat("x", 2000)),
 		})
 	}
 	body := prBody(serdeUpdate(Next, "1.499.0", ""), many, nil, nil)
@@ -142,8 +152,12 @@ func TestHugeNotesAndOccurrencesStillFit(t *testing.T) {
 			ManifestPath: fmt.Sprintf("crates/%d/Cargo.toml", i), CurrentVersion: "1",
 		})
 	}
-	body := prBody(u, []doupplugin.ReleaseNote{{Version: "1.4.0", URL: "https://x", Body: strings.Repeat("y", 100_000)}},
-		nil, nil)
+	body := prBody(
+		u,
+		[]doupplugin.EcosystemReleaseNote{{Version: "1.4.0", URL: "https://x", Body: new(strings.Repeat("y", 100_000))}},
+		nil,
+		nil,
+	)
 	assert.LessOrEqual(t, len(body), MaxBodyLen)
 	assert.Regexp(t, `_\d+ more left out\._`, body)
 	assert.NotContains(t, body, "yyyy", "a note too big for the body becomes a link")

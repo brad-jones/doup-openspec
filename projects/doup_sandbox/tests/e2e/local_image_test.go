@@ -110,3 +110,26 @@ func TestRunningARemovedLocalImageFailsWithoutPulling(t *testing.T) {
 	require.ErrorAs(t, err, &pullErr)
 	assert.Equal(t, id, pullErr.Image)
 }
+
+// Scenarios: "Labelled image" & "Local identity" (on Docker, from the image's config).
+func TestImageLabels(t *testing.T) {
+	rt := open(t, noReaper)
+	tag := localTag(t)
+	cmd := exec.Command("docker", "build", "--quiet", "--tag", tag,
+		"--label", "dev.doup.notes.github=ghcr.io/acme/notes-github@sha256:"+strings.Repeat("ab", 32), "-")
+	cmd.Stdin = strings.NewReader("FROM " + image + "\n")
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "docker build: %s", out)
+	t.Cleanup(func() { _ = exec.Command("docker", "rmi", "--force", tag).Run() })
+
+	labels, err := rt.ImageLabels(timeout(t, time.Minute), tag)
+	require.NoError(t, err)
+	assert.Equal(t, "ghcr.io/acme/notes-github@sha256:"+strings.Repeat("ab", 32), labels["dev.doup.notes.github"])
+
+	id, ok, err := rt.LocalImage(timeout(t, time.Minute), tag)
+	require.NoError(t, err)
+	require.True(t, ok)
+	byID, err := rt.ImageLabels(timeout(t, time.Minute), id)
+	require.NoError(t, err)
+	assert.Equal(t, labels, byID)
+}

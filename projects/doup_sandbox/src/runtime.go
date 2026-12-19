@@ -164,6 +164,30 @@ func (r *Runtime) LocalImage(ctx context.Context, ref string) (id string, ok boo
 	return r.strategy.localImage(ctx, ref)
 }
 
+// ImageLabels are the labels of image, given as a reference or a local identity, eg: `dev.doup.notes.github`. The
+// image is pulled first when the runtime doesn't have it, as a container's image would be, sharing that pull. A local
+// identity is never pulled. An image without labels has none, not an error.
+func (r *Runtime) ImageLabels(ctx context.Context, image string) (labels map[string]string, err error) {
+	if err := r.checkOpen(); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(image) == "" {
+		return nil, &InvalidSpecError{Reason: "an image must be given"}
+	}
+	if err := r.ensureImage(ctx, image); err != nil {
+		return nil, err
+	}
+	ctx, _, end := r.startSpan(ctx, "image.labels", attrImage.String(image))
+	defer end(&err)
+	if labels, err = r.strategy.imageLabels(ctx, image); err != nil {
+		return nil, &ImagePullError{Image: image, Err: &inspectError{err}}
+	}
+	if labels == nil {
+		labels = map[string]string{}
+	}
+	return labels, nil
+}
+
 // warn logs a cleanup failure that doesn't fail the call.
 func (r *Runtime) warn(ctx context.Context, msg string, args ...any) {
 	r.logger.WarnContext(ctx, msg, args...)

@@ -489,11 +489,12 @@ tasks:
       - go run ./projects/doup_bindgen/cmd --target go --out projects/doup_proxy/gen/management projects/doup_proxy/proxy.openrpc.yaml
 
   generate:doup_plugin:
-    desc: Regenerate doup_plugin's Go bindings, from its ecosystem & platform documents, into projects/doup_plugin/gen/.
+    desc: Regenerate doup_plugin's Go bindings, from its ecosystem, platform & notes documents, into projects/doup_plugin/gen/.
     deps: [generate:doup_openrpc]
     sources:
       - projects/doup_plugin/ecosystem.openrpc.yaml
       - projects/doup_plugin/platform.openrpc.yaml
+      - projects/doup_plugin/notes.openrpc.yaml
       - projects/doup_bindgen/lib.go
       - projects/doup_bindgen/cmd/**/*
       - projects/doup_bindgen/src/**/*
@@ -503,7 +504,7 @@ tasks:
     generates:
       - projects/doup_plugin/gen/**/*
     cmds:
-      - for: [ecosystem, platform]
+      - for: [ecosystem, platform, notes]
         cmd: >-
           go run ./projects/doup_bindgen/cmd --target go
           --out projects/doup_plugin/gen/{{.ITEM}}
