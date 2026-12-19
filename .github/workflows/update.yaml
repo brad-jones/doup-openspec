@@ -37,6 +37,6 @@ jobs:
           permission-pull-requests: write
 
       - name: 🚀 Update Dependencies with Doup
-        uses: brad-jones/doup-openspec@52536d50ac704649e25dbc26660e0f996133f627 # v0.1.4
+        uses: brad-jones/doup-openspec@2cd8dd657690810e2209082ce6e771c87369a1f5 # v0.1.5
         with:
           token: ${{ steps.app-token.outputs.token }}
