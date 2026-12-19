@@ -68,9 +68,13 @@ no topic, you MUST ask the user for one, since there is nothing to work from.
 
 2. **Prepare the branch**
 
-   The final step pushes a PR, so the work needs a feature branch. If you are already on one (eg: a worktree), use it
-   and do **not** create another. Only on the repository's default branch (`gh repo view --json defaultBranchRef -q
-   .defaultBranchRef.name`), create a branch named after the change first.
+   The final step pushes a PR, so the work needs a feature branch, and everything on it gets pushed. Find the default
+   branch with `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`. If you are already on a feature branch
+   (eg: a worktree), reuse it only when it is clean for this run: `git --no-pager log <default>..HEAD` shows no commits,
+   or only commits that belong to this topic, and `gh pr view` finds no PR, or only one for this same topic. Otherwise
+   it may carry unrelated work or back another PR, so create a fresh branch named after the change from the default
+   branch instead, and if you cannot (eg: the worktree is pinned to that branch), stop and tell the user. On the default
+   branch, create a branch named after the change first. Never create a second branch when the current one qualifies.
 
    Check `git --no-pager status --short`. Unrelated uncommitted work must not end up in this PR: if there is any, stop
    and tell the user.
