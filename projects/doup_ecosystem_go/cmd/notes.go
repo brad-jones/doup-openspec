@@ -19,9 +19,7 @@ import (
 	"golang.org/x/net/html"
 )
 
-const missingNotes = "No release notes published"
-
-func (p *plugin) notes(ctx context.Context, g *dependency, to string) ([]sdk.ReleaseNote, error) {
+func (p *plugin) notes(ctx context.Context, g *dependency, to string) ([]sdk.EcosystemReleaseNote, error) {
 	if !g.advances(to) {
 		return nil, sdk.NewError(sdk.ErrInvalidInput, "invalid release interval", nil)
 	}
@@ -31,8 +29,8 @@ func (p *plugin) notes(ctx context.Context, g *dependency, to string) ([]sdk.Rel
 	if !semver.IsValid(to) {
 		return nil, sdk.NewError(sdk.ErrInvalidInput, "invalid module release", nil)
 	}
-	byVersion := map[string]sdk.ReleaseNote{}
-	repos := map[string]map[string]sdk.ReleaseNote{}
+	byVersion := map[string]sdk.EcosystemReleaseNote{}
+	repos := map[string]map[string]sdk.EcosystemReleaseNote{}
 	for name := g.Name; name != ""; name = successor(name) {
 		tags, err := p.tags(ctx, name)
 		if err != nil {
@@ -62,15 +60,15 @@ func (p *plugin) notes(ctx context.Context, g *dependency, to string) ([]sdk.Rel
 	if _, ok := byVersion[to]; !ok {
 		return nil, sdk.NewError(sdk.ErrInvalidInput, "unknown target release", nil)
 	}
-	out := make([]sdk.ReleaseNote, 0, len(byVersion))
+	out := make([]sdk.EcosystemReleaseNote, 0, len(byVersion))
 	for _, n := range byVersion {
 		out = append(out, n)
 	}
-	slices.SortFunc(out, func(a, b sdk.ReleaseNote) int { return semver.Compare(a.Version, b.Version) })
+	slices.SortFunc(out, func(a, b sdk.EcosystemReleaseNote) int { return semver.Compare(a.Version, b.Version) })
 	return out, nil
 }
 
-func (p *plugin) goNotes(ctx context.Context, from, to string) ([]sdk.ReleaseNote, error) {
+func (p *plugin) goNotes(ctx context.Context, from, to string) ([]sdk.EcosystemReleaseNote, error) {
 	all, err := p.releases(ctx)
 	if err != nil {
 		return nil, err
@@ -79,7 +77,7 @@ func (p *plugin) goNotes(ctx context.Context, from, to string) ([]sdk.ReleaseNot
 		return nil, sdk.NewError(sdk.ErrInvalidInput, "unknown Go release", nil)
 	}
 	var history *html.Node
-	var notes []sdk.ReleaseNote
+	var notes []sdk.EcosystemReleaseNote
 	for _, v := range all {
 		if compare("go", v, from) <= 0 || compare("go", v, to) > 0 {
 			continue
@@ -111,7 +109,7 @@ func (p *plugin) goNotes(ctx context.Context, from, to string) ([]sdk.ReleaseNot
 		if patch {
 			addr += "#go" + v
 		}
-		note := sdk.ReleaseNote{Version: v, URL: addr, Body: missingNotes}
+		note := sdk.EcosystemReleaseNote{Version: v, URL: addr}
 		for n := range root.Descendants() {
 			if n.Type != html.ElementNode {
 				continue
@@ -123,19 +121,18 @@ func (p *plugin) goNotes(ctx context.Context, from, to string) ([]sdk.ReleaseNot
 			} else if n.Data != "article" {
 				continue
 			}
-			var text strings.Builder
+			var content strings.Builder
 			for node := range n.Descendants() {
 				if node.Type == html.TextNode && node.Parent.Data != "script" && node.Parent.Data != "style" {
-					text.WriteString(node.Data)
-					text.WriteByte(' ')
+					content.WriteString(node.Data)
+					content.WriteByte(' ')
 				}
 			}
-			if body := strings.Join(strings.Fields(text.String()), " "); body != "" {
-				note.Body = body
+			if body := strings.Join(strings.Fields(content.String()), " "); body != "" {
+				note.Body = new(truncate(body, note.URL, false))
 			}
 			break
 		}
-		note.Body = truncate(note.Body, note.URL, false)
 		notes = append(notes, note)
 	}
 	return notes, nil
@@ -204,8 +201,8 @@ func ghFailure(resp *github.Response, err error) error {
 	return sdk.NewError(sdk.ErrHTTP, "GitHub release request failed", nil)
 }
 
-func listNotes(ctx context.Context, c *github.Client, r repository) (map[string]sdk.ReleaseNote, error) {
-	out := map[string]sdk.ReleaseNote{}
+func listNotes(ctx context.Context, c *github.Client, r repository) (map[string]sdk.EcosystemReleaseNote, error) {
+	out := map[string]sdk.EcosystemReleaseNote{}
 	opt := &github.ListOptions{PerPage: 100}
 	for {
 		releases, resp, err := c.Repositories.ListReleases(ctx, r.owner, r.name, opt)
@@ -225,7 +222,7 @@ func listNotes(ctx context.Context, c *github.Client, r repository) (map[string]
 			if rel.GetHTMLURL() == "" {
 				return nil, sdk.NewError(sdk.ErrInvalidResponse, "missing release URL", nil)
 			}
-			out[rel.GetTagName()] = sdk.ReleaseNote{URL: rel.GetHTMLURL(), Body: rel.GetBody()}
+			out[rel.GetTagName()] = sdk.EcosystemReleaseNote{URL: rel.GetHTMLURL(), Body: new(rel.GetBody())}
 		}
 		if resp.NextPage == 0 {
 			return out, nil
@@ -240,9 +237,9 @@ func listNotes(ctx context.Context, c *github.Client, r repository) (map[string]
 func (p *plugin) moduleNote(
 	ctx context.Context,
 	name, v string,
-	repos map[string]map[string]sdk.ReleaseNote,
-) (sdk.ReleaseNote, error) {
-	note := sdk.ReleaseNote{Version: v, URL: "https://pkg.go.dev/" + name + "@" + v, Body: missingNotes}
+	repos map[string]map[string]sdk.EcosystemReleaseNote,
+) (sdk.EcosystemReleaseNote, error) {
+	note := sdk.EcosystemReleaseNote{Version: v, URL: "https://pkg.go.dev/" + name + "@" + v}
 	r, err := p.repository(ctx, name, v)
 	if err != nil || r.owner == "" {
 		return note, err
@@ -265,7 +262,7 @@ func (p *plugin) moduleNote(
 	tag := path.Join(r.dir, strings.TrimSuffix(v, "+incompatible"))
 	if rel, ok := repos[key][tag]; ok {
 		rel.Version = v
-		rel.Body = truncate(rel.Body, rel.URL, false)
+		rel.Body = new(truncate(*rel.Body, rel.URL, false))
 		return rel, nil
 	}
 	ref := tag
@@ -307,7 +304,7 @@ func (p *plugin) moduleNote(
 		}
 		if body, anchor := section(text, strings.TrimSuffix(v, "+incompatible")); body != "" {
 			note.URL = content.GetHTMLURL() + "#" + anchor
-			note.Body = truncate(body, note.URL, incomplete)
+			note.Body = new(truncate(body, note.URL, incomplete))
 			break
 		}
 	}

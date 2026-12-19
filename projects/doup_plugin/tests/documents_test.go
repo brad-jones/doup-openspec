@@ -43,24 +43,29 @@ var pluginErrors = []string{
 	"Unsupported", "Other",
 }
 
-// Both documents declare the same plugin errors, & the same `host.version` & `host.log`.
+// Every document declares the same plugin errors, & the same `host.version` & `host.log`.
 func TestDocumentsAreConsistent(t *testing.T) {
 	eco := rawDocument(t, doupplugin.EcosystemDocumentJSON)
 	plat := rawDocument(t, doupplugin.PlatformDocumentJSON)
+	notes := rawDocument(t, doupplugin.NotesDocumentJSON)
 
 	for _, name := range pluginErrors {
 		require.Contains(t, eco.Components.Errors, name)
-		assert.Equal(t, eco.Components.Errors[name], plat.Components.Errors[name], "error %s", name)
+		assert.Equal(t, eco.Components.Errors[name], plat.Components.Errors[name], "platform error %s", name)
+		assert.Equal(t, eco.Components.Errors[name], notes.Components.Errors[name], "notes error %s", name)
 	}
 	assert.Len(t, plat.Components.Errors, len(pluginErrors), "the platform declares no other errors")
+	assert.Len(t, notes.Components.Errors, len(pluginErrors), "notes declare no other errors")
 	assert.Equal(t, eco.Components.Schemas["PluginErrorData"], plat.Components.Schemas["PluginErrorData"])
+	assert.Equal(t, eco.Components.Schemas["PluginErrorData"], notes.Components.Schemas["PluginErrorData"])
 
 	for _, name := range []string{"host.version", "host.log"} {
-		assert.Equal(t, method(t, eco.Imports, name), method(t, plat.Imports, name), "import %s", name)
+		assert.Equal(t, method(t, eco.Imports, name), method(t, plat.Imports, name), "platform import %s", name)
+		assert.Equal(t, method(t, eco.Imports, name), method(t, notes.Imports, name), "notes import %s", name)
 	}
 
 	// Every export declares every plugin error.
-	for _, d := range []document{eco, plat} {
+	for _, d := range []document{eco, plat, notes} {
 		for _, m := range d.Exports {
 			if m["name"] == "rpc.discover" {
 				continue
@@ -78,10 +83,24 @@ func TestDocumentsAreConsistent(t *testing.T) {
 	}
 }
 
+// Scenarios: Imports (a notes plugin can't run tools) & Notes role (what the notes document exports & imports).
+func TestNotesDocument(t *testing.T) {
+	notes := rawDocument(t, doupplugin.NotesDocumentJSON)
+	var imports, exports []string
+	for _, m := range notes.Imports {
+		imports = append(imports, m["name"].(string))
+	}
+	for _, m := range notes.Exports {
+		exports = append(exports, m["name"].(string))
+	}
+	assert.Equal(t, []string{"host.version", "host.log"}, imports)
+	assert.Equal(t, []string{"fetchReleaseNotes", "rpc.discover"}, exports)
+}
+
 func loadDocuments(t *testing.T) map[string]*doupopenrpc.Document {
 	t.Helper()
 	docs := map[string]*doupopenrpc.Document{}
-	for _, role := range []string{"ecosystem", "platform"} {
+	for _, role := range []string{"ecosystem", "platform", "notes"} {
 		doc, err := doupopenrpc.Load("../" + role + ".openrpc.yaml")
 		require.NoError(t, err)
 		docs[role] = doc
@@ -100,24 +119,30 @@ func TestParamsByName(t *testing.T) {
 
 // Every example's params & result match the method's schemas.
 //
-// The rest of the plugin-interface/ecosystem & plugin-interface/platform scenarios are the behaviour each plugin
+// The rest of the plugin-interface/ecosystem, plugin-interface/platform & plugin-interface/notes scenarios are the
+// behaviour each plugin
 // implements, tested by the plugins themselves: none ship with this module. The documents' examples illustrate some:
 //
 //   - discoverDeps: One dependency in two manifests
 //   - lookupVersions: Next & latest
-//   - fetchReleaseNotes: Notes up to the target
+//   - fetchReleaseNotes: Notes up to the target; Version without notes
+//   - resolveSources: One source
 //   - applyUpdates: Update in place
+//   - notes fetchReleaseNotes: Some versions found
 //
 // The others are:
 //
 //   - ecosystem: Same name, two registries; Malformed manifest; Locked occurrence; Lowest locked version;
 //     Latest is next
+//   - ecosystem resolveSources: Sources differ by version; No source known; Not implemented
+//   - notes: Nothing found; Unusable source; Rate limited
 //   - platform: Round trip; Not made by doup; Long body; Created; Updated; Closed with a comment; Comment fails;
 //     Already closed; By prefix; Exact branches; Branches found; Two authors; Merged branch; Unrelated histories
 func TestExamplesMatchTheirSchemas(t *testing.T) {
 	docs := loadDocuments(t)
 	for role, documentJSON := range map[string]string{
 		"ecosystem": doupplugin.EcosystemDocumentJSON, "platform": doupplugin.PlatformDocumentJSON,
+		"notes": doupplugin.NotesDocumentJSON,
 	} {
 		raw := rawDocument(t, documentJSON)
 		doc := docs[role]

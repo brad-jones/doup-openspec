@@ -78,7 +78,10 @@ func (p *plugin) LookupVersions(ctx context.Context, params sdk.LookupVersionsPa
 	return p.lookup(ctx, group, "")
 }
 
-func (p *plugin) FetchReleaseNotes(ctx context.Context, params sdk.FetchReleaseNotesParams) ([]sdk.ReleaseNote, error) {
+func (p *plugin) FetchReleaseNotes(
+	ctx context.Context,
+	params sdk.EcosystemFetchReleaseNotesParams,
+) ([]sdk.EcosystemReleaseNote, error) {
 	if p.invalid != nil {
 		return nil, p.invalid
 	}
@@ -87,6 +90,11 @@ func (p *plugin) FetchReleaseNotes(ctx context.Context, params sdk.FetchReleaseN
 		return nil, err
 	}
 	return p.notes(ctx, group, params.To)
+}
+
+// ResolveSources is unsupported: the plugin has no notes plugins yet, so a version without notes stays without.
+func (p *plugin) ResolveSources(context.Context, sdk.ResolveSourcesParams) ([]sdk.ReleaseSource, error) {
+	return nil, sdk.NewError(sdk.ErrUnsupported, "resolveSources is not implemented", nil)
 }
 
 func (p *plugin) ApplyUpdates(ctx context.Context, params sdk.ApplyUpdatesParams) error {

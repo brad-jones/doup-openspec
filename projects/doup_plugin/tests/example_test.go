@@ -42,9 +42,13 @@ func (p *npm) LookupVersions(context.Context, doupplugin.LookupVersionsParams) (
 	return nil, nil // Up to date.
 }
 
-func (p *npm) FetchReleaseNotes(context.Context, doupplugin.FetchReleaseNotesParams,
-) ([]doupplugin.ReleaseNote, error) {
-	return []doupplugin.ReleaseNote{}, nil
+func (p *npm) FetchReleaseNotes(context.Context, doupplugin.EcosystemFetchReleaseNotesParams,
+) ([]doupplugin.EcosystemReleaseNote, error) {
+	return []doupplugin.EcosystemReleaseNote{}, nil
+}
+
+func (p *npm) ResolveSources(context.Context, doupplugin.ResolveSourcesParams) ([]doupplugin.ReleaseSource, error) {
+	return nil, doupplugin.NewError(doupplugin.ErrUnsupported, "npm has no notes plugins", nil) // Optional.
 }
 
 func (p *npm) ApplyUpdates(ctx context.Context, params doupplugin.ApplyUpdatesParams) error {

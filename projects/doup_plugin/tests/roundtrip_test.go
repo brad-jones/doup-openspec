@@ -70,9 +70,14 @@ func (p ecosystemPlugin) LookupVersions(_ context.Context, params doupplugin.Loo
 	return answer[*doupplugin.Versions](p.r, "lookupVersions", params)
 }
 
-func (p ecosystemPlugin) FetchReleaseNotes(_ context.Context, params doupplugin.FetchReleaseNotesParams,
-) ([]doupplugin.ReleaseNote, error) {
-	return answer[[]doupplugin.ReleaseNote](p.r, "fetchReleaseNotes", params)
+func (p ecosystemPlugin) FetchReleaseNotes(_ context.Context, params doupplugin.EcosystemFetchReleaseNotesParams,
+) ([]doupplugin.EcosystemReleaseNote, error) {
+	return answer[[]doupplugin.EcosystemReleaseNote](p.r, "fetchReleaseNotes", params)
+}
+
+func (p ecosystemPlugin) ResolveSources(_ context.Context, params doupplugin.ResolveSourcesParams,
+) ([]doupplugin.ReleaseSource, error) {
+	return answer[[]doupplugin.ReleaseSource](p.r, "resolveSources", params)
 }
 
 func (p ecosystemPlugin) ApplyUpdates(_ context.Context, params doupplugin.ApplyUpdatesParams) error {
@@ -183,6 +188,49 @@ func newEcosystemPair(t *testing.T) *ecosystemPair {
 	return p
 }
 
+type notesPlugin struct{ r *recorder }
+
+func (p notesPlugin) FetchReleaseNotes(_ context.Context, params doupplugin.NotesFetchReleaseNotesParams,
+) ([]doupplugin.NotesReleaseNote, error) {
+	return answer[[]doupplugin.NotesReleaseNote](p.r, "fetchReleaseNotes", params)
+}
+
+type notesHost struct{ r *recorder }
+
+func (h notesHost) HostVersion(context.Context) (string, error) {
+	return answer[string](h.r, "host.version", noParams())
+}
+
+func (h notesHost) HostLog(_ context.Context, params doupplugin.NotesHostLogParams) error {
+	_, err := answer[any](h.r, "host.log", params)
+	return err
+}
+
+type notesPair struct {
+	plugin, host *recorder
+	client       *doupplugin.NotesExportsClient
+	imports      doupplugin.NotesImports
+}
+
+func newNotesPair(t *testing.T) *notesPair {
+	t.Helper()
+	hostEnd, pluginEnd := net.Pipe()
+	p := &notesPair{plugin: newRecorder(), host: newRecorder()}
+	ready := make(chan struct{})
+	component := doupplugin.NewNotesComponent(pluginEnd, func(imports doupplugin.NotesImports) doupplugin.NotesExports {
+		p.imports = imports
+		close(ready)
+		return notesPlugin{p.plugin}
+	})
+	peer := doupplugin.NewNotesPeer(hostEnd, func(c *doupplugin.NotesExportsClient) doupplugin.NotesImports {
+		p.client = c
+		return notesHost{p.host}
+	})
+	<-ready
+	t.Cleanup(func() { _, _ = peer.Close(), component.Close() })
+	return p
+}
+
 type platformPair struct {
 	plugin, host *recorder
 	client       *doupplugin.PlatformExportsClient
@@ -247,7 +295,10 @@ func TestEcosystemExamplesRoundTrip(t *testing.T) {
 			return p.client.LookupVersions(ctx, decode[doupplugin.LookupVersionsParams](t, params))
 		},
 		"fetchReleaseNotes": func(ctx context.Context, params map[string]any) (any, error) {
-			return p.client.FetchReleaseNotes(ctx, decode[doupplugin.FetchReleaseNotesParams](t, params))
+			return p.client.FetchReleaseNotes(ctx, decode[doupplugin.EcosystemFetchReleaseNotesParams](t, params))
+		},
+		"resolveSources": func(ctx context.Context, params map[string]any) (any, error) {
+			return p.client.ResolveSources(ctx, decode[doupplugin.ResolveSourcesParams](t, params))
 		},
 		"applyUpdates": func(ctx context.Context, params map[string]any) (any, error) {
 			return nil, p.client.ApplyUpdates(ctx, decode[doupplugin.ApplyUpdatesParams](t, params))
@@ -295,6 +346,22 @@ func TestPlatformExamplesRoundTrip(t *testing.T) {
 	}, p.host)
 }
 
+func TestNotesExamplesRoundTrip(t *testing.T) {
+	p := newNotesPair(t)
+	raw := rawDocument(t, doupplugin.NotesDocumentJSON)
+	roundTrip(t, raw.Exports, map[string]call{
+		"fetchReleaseNotes": func(ctx context.Context, params map[string]any) (any, error) {
+			return p.client.FetchReleaseNotes(ctx, decode[doupplugin.NotesFetchReleaseNotesParams](t, params))
+		},
+	}, p.plugin)
+	roundTrip(t, raw.Imports, map[string]call{
+		"host.version": func(ctx context.Context, _ map[string]any) (any, error) { return p.imports.HostVersion(ctx) },
+		"host.log": func(ctx context.Context, params map[string]any) (any, error) {
+			return nil, p.imports.HostLog(ctx, decode[doupplugin.NotesHostLogParams](t, params))
+		},
+	}, p.host)
+}
+
 // Scenario: Discover.
 func TestDiscover(t *testing.T) {
 	eco := newEcosystemPair(t)
@@ -306,6 +373,12 @@ func TestDiscover(t *testing.T) {
 	doc, err = plat.client.Discover(t.Context())
 	require.NoError(t, err)
 	assert.JSONEq(t, doupplugin.PlatformDocumentJSON, string(doc))
+
+	// Scenario: Notes role.
+	notes := newNotesPair(t)
+	doc, err = notes.client.Discover(t.Context())
+	require.NoError(t, err)
+	assert.JSONEq(t, doupplugin.NotesDocumentJSON, string(doc))
 }
 
 // Scenario: Host version.

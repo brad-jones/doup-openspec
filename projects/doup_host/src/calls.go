@@ -121,9 +121,14 @@ func (e *EcosystemContainer) LookupVersions(ctx context.Context, dep doupplugin.
 
 // FetchReleaseNotes returns a note for each version of a dependency after its current one, up to to.
 func (e *EcosystemContainer) FetchReleaseNotes(ctx context.Context, dep doupplugin.Dependency, to string,
-) ([]doupplugin.ReleaseNote, error) {
-	var notes []doupplugin.ReleaseNote
-	return notes, e.c.call(ctx, "fetchReleaseNotes", doupplugin.FetchReleaseNotesParams{Dependency: dep, To: to}, &notes)
+) ([]doupplugin.EcosystemReleaseNote, error) {
+	var notes []doupplugin.EcosystemReleaseNote
+	return notes, e.c.call(
+		ctx,
+		"fetchReleaseNotes",
+		doupplugin.EcosystemFetchReleaseNotesParams{Dependency: dep, To: to},
+		&notes,
+	)
 }
 
 // ApplyUpdates updates a dependency in the workspace to to. It fails with ErrReadOnlyWorkspace on a read-only

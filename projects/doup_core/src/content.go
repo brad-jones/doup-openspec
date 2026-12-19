@@ -35,7 +35,7 @@ func closeComment(reason Reason) string {
 // prBody is the markdown body of an update's pull request, at most MaxBodyLen bytes long. notes are the dependency's
 // release notes, notesErr why they couldn't be fetched, & rebuilt why an open pull request is being rebuilt (nil when
 // it isn't).
-func prBody(u *PlannedUpdate, notes []doupplugin.ReleaseNote, notesErr error, rebuilt Reason) string {
+func prBody(u *PlannedUpdate, notes []doupplugin.EcosystemReleaseNote, notesErr error, rebuilt Reason) string {
 	footer := "\n---\n\nThis pull request is managed by " + doupLink + ". doup rebuilds it when a newer version is " +
 		"out, when doup or its plugins change, or when the default branch moves on, & closes it once it isn't " +
 		"needed. Close it to decline this version: doup won't propose it again. Pushing to its branch stops doup " +
@@ -127,7 +127,7 @@ func bodyHead(u *PlannedUpdate, rebuilt Reason, occurrences []doupplugin.Occurre
 
 // fitNotes renders notes (newest first) in collapsible sections, the newest open, within budget bytes. Once a note no
 // longer fits, it & every older note become links, & any that don't fit even then are counted.
-func fitNotes(notes []doupplugin.ReleaseNote, budget int) string {
+func fitNotes(notes []doupplugin.EcosystemReleaseNote, budget int) string {
 	var b strings.Builder
 	i := 0
 	for ; i < len(notes); i++ {
@@ -155,17 +155,32 @@ func fitNotes(notes []doupplugin.ReleaseNote, budget int) string {
 	return b.String()
 }
 
-func noteSection(note doupplugin.ReleaseNote, open bool) string {
+func noteSection(note doupplugin.EcosystemReleaseNote, open bool) string {
 	details := "<details>"
 	if open {
 		details = "<details open>"
 	}
-	return details + "\n<summary>" + noteHeading(note) + "</summary>\n\n" + strings.TrimSpace(note.Body) +
-		"\n\n</details>\n\n"
+	return details + "\n<summary>" + noteHeading(note) + "</summary>\n\n" + noteBody(note) + "\n\n</details>\n\n"
+}
+
+// noNotes is the body of a version no plugin found release notes for.
+const noNotes = "_No release notes were found for this version._"
+
+// noteBody is a note's body, trimmed, or noNotes when it has none.
+func noteBody(note doupplugin.EcosystemReleaseNote) string {
+	if !hasBody(note) {
+		return noNotes
+	}
+	return strings.TrimSpace(*note.Body)
+}
+
+// hasBody is whether a note holds any notes: a null or blank body holds none.
+func hasBody(note doupplugin.EcosystemReleaseNote) bool {
+	return note.Body != nil && strings.TrimSpace(*note.Body) != ""
 }
 
 // noteHeading is a note's version, as HTML, linking to its URL when that is a web address.
-func noteHeading(note doupplugin.ReleaseNote) string {
+func noteHeading(note doupplugin.EcosystemReleaseNote) string {
 	version := html.EscapeString(note.Version)
 	if strings.HasPrefix(note.URL, "https://") || strings.HasPrefix(note.URL, "http://") {
 		return `<a href="` + html.EscapeString(note.URL) + `">` + version + "</a>"

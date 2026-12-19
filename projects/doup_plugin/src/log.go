@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/brad-jones/doup-openspec/projects/doup_plugin/gen/ecosystem"
+	"github.com/brad-jones/doup-openspec/projects/doup_plugin/gen/notes"
 	"github.com/brad-jones/doup-openspec/projects/doup_plugin/gen/platform"
 )
 
@@ -29,6 +30,15 @@ func PlatformLogHandler(host platform.Imports, opts *slog.HandlerOptions) slog.H
 	return newLogHandler(opts, func(ctx context.Context, level, message string, attrs map[string]any) error {
 		return host.HostLog(ctx, platform.HostLogParams{
 			Level: platform.HostLogLevel(level), Message: message, Attributes: attrs,
+		})
+	})
+}
+
+// NotesLogHandler is EcosystemLogHandler for a notes plugin.
+func NotesLogHandler(host notes.Imports, opts *slog.HandlerOptions) slog.Handler {
+	return newLogHandler(opts, func(ctx context.Context, level, message string, attrs map[string]any) error {
+		return host.HostLog(ctx, notes.HostLogParams{
+			Level: notes.HostLogLevel(level), Message: message, Attributes: attrs,
 		})
 	})
 }

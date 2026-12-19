@@ -1,10 +1,12 @@
-// Package doupplugin defines doup's plugin interfaces, ecosystem & platform, each an extended OpenRPC document, &
+// Package doupplugin defines doup's plugin interfaces, ecosystem, platform & notes, each an extended OpenRPC document,
+// &
 // re-exports their Go bindings together with a small SDK for writing plugins in Go. A plugin depends on this module,
 // doup_jsonrpc & jsonrpc2 only, never on the host. See README.md.
 //
-// The bindings of both documents declare the same names, so entry points & the types both documents declare carry
-// their role as a prefix, eg: EcosystemExports & PlatformHostLogParams. A type only one document declares keeps its
-// name, eg: Dependency & PullRequest. The plugin errors are declared once, as both documents share their codes.
+// The bindings of the documents declare the same names, so entry points & the types more than one document declares
+// carry their role as a prefix, eg: EcosystemExports, PlatformHostLogParams & NotesReleaseNote. A type only one
+// document declares keeps its name, eg: Dependency & PullRequest. The plugin errors are declared once, as every
+// document shares their codes.
 package doupplugin
 
 import (
@@ -13,6 +15,7 @@ import (
 
 	doupjsonrpc "github.com/brad-jones/doup-openspec/projects/doup_jsonrpc"
 	"github.com/brad-jones/doup-openspec/projects/doup_plugin/gen/ecosystem"
+	"github.com/brad-jones/doup-openspec/projects/doup_plugin/gen/notes"
 	"github.com/brad-jones/doup-openspec/projects/doup_plugin/gen/platform"
 	"github.com/brad-jones/doup-openspec/projects/doup_plugin/src"
 )
@@ -26,23 +29,25 @@ type (
 	// EcosystemExportsClient calls an ecosystem plugin's methods, from the host.
 	EcosystemExportsClient = ecosystem.ExportsClient
 
-	Dependency              = ecosystem.Dependency
-	Occurrence              = ecosystem.Occurrence
-	Versions                = ecosystem.Versions
-	ReleaseNote             = ecosystem.ReleaseNote
-	RunRequest              = ecosystem.RunRequest
-	RunOutput               = ecosystem.RunOutput
-	RunInvalidRequestData   = ecosystem.RunInvalidRequestData
-	RunFailedData           = ecosystem.RunFailedData
-	RunExitedData           = ecosystem.RunExitedData
-	LookupVersionsParams    = ecosystem.LookupVersionsParams
-	FetchReleaseNotesParams = ecosystem.FetchReleaseNotesParams
-	ApplyUpdatesParams      = ecosystem.ApplyUpdatesParams
-	HostRunParams           = ecosystem.HostRunParams
+	Dependency            = ecosystem.Dependency
+	Occurrence            = ecosystem.Occurrence
+	Versions              = ecosystem.Versions
+	ReleaseSource         = ecosystem.ReleaseSource
+	RunRequest            = ecosystem.RunRequest
+	RunOutput             = ecosystem.RunOutput
+	RunInvalidRequestData = ecosystem.RunInvalidRequestData
+	RunFailedData         = ecosystem.RunFailedData
+	RunExitedData         = ecosystem.RunExitedData
+	LookupVersionsParams  = ecosystem.LookupVersionsParams
+	ResolveSourcesParams  = ecosystem.ResolveSourcesParams
+	ApplyUpdatesParams    = ecosystem.ApplyUpdatesParams
+	HostRunParams         = ecosystem.HostRunParams
 
-	EcosystemPluginErrorData = ecosystem.PluginErrorData
-	EcosystemHostLogParams   = ecosystem.HostLogParams
-	EcosystemHostLogLevel    = ecosystem.HostLogLevel
+	EcosystemReleaseNote             = ecosystem.ReleaseNote
+	EcosystemFetchReleaseNotesParams = ecosystem.FetchReleaseNotesParams
+	EcosystemPluginErrorData         = ecosystem.PluginErrorData
+	EcosystemHostLogParams           = ecosystem.HostLogParams
+	EcosystemHostLogLevel            = ecosystem.HostLogLevel
 )
 
 // The levels of an ecosystem plugin's `host.log`.
@@ -125,7 +130,50 @@ func NewPlatformPeer(stream io.ReadWriteCloser, newImports func(*PlatformExports
 	return platform.NewPeer(stream, newImports, opts...)
 }
 
-// The errors the plugin methods declare, shared by both interfaces, recognised with errors.Is. Answer a call with one
+// The notes interface, described by notes.openrpc.yaml.
+type (
+	// NotesExports are the methods a notes plugin implements & the host calls.
+	NotesExports = notes.Exports
+	// NotesImports are the methods the host implements & a notes plugin calls.
+	NotesImports = notes.Imports
+	// NotesExportsClient calls a notes plugin's methods, from the host.
+	NotesExportsClient = notes.ExportsClient
+
+	NotesReleaseNote             = notes.ReleaseNote
+	NotesFetchReleaseNotesParams = notes.FetchReleaseNotesParams
+	NotesPluginErrorData         = notes.PluginErrorData
+	NotesHostLogParams           = notes.HostLogParams
+	NotesHostLogLevel            = notes.HostLogLevel
+)
+
+// The levels of a notes plugin's `host.log`.
+const (
+	NotesHostLogLevelDebug = notes.HostLogLevelDebug
+	NotesHostLogLevelInfo  = notes.HostLogLevelInfo
+	NotesHostLogLevelWarn  = notes.HostLogLevelWarn
+	NotesHostLogLevelError = notes.HostLogLevelError
+)
+
+// NotesDocumentJSON is the notes interface's document, as JSON.
+const NotesDocumentJSON = notes.DocumentJSON
+
+// NewNotesComponent serves a notes plugin's side of the interface over stream, eg: doupjsonrpc.Stdio(). Most plugins
+// use ServeNotes instead.
+func NewNotesComponent(stream io.ReadWriteCloser, newExports func(NotesImports) NotesExports,
+	opts ...doupjsonrpc.Option,
+) *doupjsonrpc.Conn {
+	return notes.NewComponent(stream, newExports, opts...)
+}
+
+// NewNotesPeer serves the host's side of the notes interface over stream, eg: the stdin & stdout of a plugin's
+// container.
+func NewNotesPeer(stream io.ReadWriteCloser, newImports func(*NotesExportsClient) NotesImports,
+	opts ...doupjsonrpc.Option,
+) *doupjsonrpc.Conn {
+	return notes.NewPeer(stream, newImports, opts...)
+}
+
+// The errors the plugin methods declare, shared by every interface, recognised with errors.Is. Answer a call with one
 // through NewError.
 var (
 	ErrInvalidConfig    = ecosystem.ErrInvalidConfig
@@ -160,6 +208,12 @@ func ServePlatform(newExports func(PlatformImports) PlatformExports) error {
 	return src.ServePlatform(newExports)
 }
 
+// ServeNotes serves a notes plugin on the process's standard input & output until its standard input closes, then
+// returns nil, or the connection's error when it ended any other way.
+func ServeNotes(newExports func(NotesImports) NotesExports) error {
+	return src.ServeNotes(newExports)
+}
+
 // EcosystemLogHandler is a slog.Handler that sends each record to the host as `host.log`. Log with the ctx of the call
 // being handled, & the record carries that call's trace context. Only opts' Level & ReplaceAttr are used.
 func EcosystemLogHandler(host EcosystemImports, opts *slog.HandlerOptions) slog.Handler {
@@ -170,6 +224,12 @@ func EcosystemLogHandler(host EcosystemImports, opts *slog.HandlerOptions) slog.
 // being handled, & the record carries that call's trace context. Only opts' Level & ReplaceAttr are used.
 func PlatformLogHandler(host PlatformImports, opts *slog.HandlerOptions) slog.Handler {
 	return src.PlatformLogHandler(host, opts)
+}
+
+// NotesLogHandler is a slog.Handler that sends each record to the host as `host.log`. Log with the ctx of the call
+// being handled, & the record carries that call's trace context. Only opts' Level & ReplaceAttr are used.
+func NotesLogHandler(host NotesImports, opts *slog.HandlerOptions) slog.Handler {
+	return src.NotesLogHandler(host, opts)
 }
 
 // NewError returns an error of kind, eg: ErrNotFound, to answer a call with. Its message only describes its own

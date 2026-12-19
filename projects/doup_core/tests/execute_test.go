@@ -196,8 +196,8 @@ func TestReleaseNotesAreFetchedOnce(t *testing.T) {
 	w := newWorld()
 	w.versions["serde"] = &doupplugin.Versions{Next: "1.4.0", Latest: new("2.0.0")}
 	for _, v := range []string{"1.3.0", "1.4.0", "2.0.0"} {
-		w.notes["serde"] = append(w.notes["serde"], doupplugin.ReleaseNote{
-			Version: v, URL: "https://example.com/" + v, Body: "Notes of " + v,
+		w.notes["serde"] = append(w.notes["serde"], doupplugin.EcosystemReleaseNote{
+			Version: v, URL: "https://example.com/" + v, Body: new("Notes of " + v),
 		})
 	}
 

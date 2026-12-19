@@ -14,6 +14,7 @@ import (
 
 	doupjsonrpc "github.com/brad-jones/doup-openspec/projects/doup_jsonrpc"
 	"github.com/brad-jones/doup-openspec/projects/doup_plugin/gen/ecosystem"
+	"github.com/brad-jones/doup-openspec/projects/doup_plugin/gen/notes"
 	"github.com/brad-jones/doup-openspec/projects/doup_plugin/gen/platform"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -126,6 +127,10 @@ func (p *plugin) FetchReleaseNotes(
 ) ([]ecosystem.ReleaseNote, error) {
 	return []ecosystem.ReleaseNote{}, nil
 }
+
+func (p *plugin) ResolveSources(context.Context, ecosystem.ResolveSourcesParams) ([]ecosystem.ReleaseSource, error) {
+	return nil, NewError(ecosystem.ErrUnsupported, "unsupported", nil)
+}
 func (p *plugin) ApplyUpdates(context.Context, ecosystem.ApplyUpdatesParams) error { return nil }
 
 // Scenarios: Logging while handling a call, & Log record (level `warn`, a message & `manifest: Cargo.toml`).
@@ -175,6 +180,64 @@ func TestServePlatformEndsOnEOF(t *testing.T) {
 		served <- servePlatform(pluginEnd, func(platform.Imports) platform.Exports { return platformPlugin{} })
 	}()
 	require.NoError(t, hostEnd.Close())
+	select {
+	case err := <-served:
+		assert.NoError(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("serving didn't end")
+	}
+}
+
+// notesHost is the host's side of the notes interface, recording what the plugin logs.
+type notesHost struct{ logs chan notes.HostLogParams }
+
+func (h *notesHost) HostVersion(context.Context) (string, error) { return "1.2.3", nil }
+func (h *notesHost) HostLog(ctx context.Context, params notes.HostLogParams) error {
+	meta, _ := doupjsonrpc.MetaFrom(ctx)
+	params.Attributes["traceparent"] = meta.Traceparent
+	h.logs <- params
+	return nil
+}
+
+// notesPlugin logs through the SDK's handler while handling fetchReleaseNotes.
+type notesPlugin struct{ logger *slog.Logger }
+
+func (p *notesPlugin) FetchReleaseNotes(ctx context.Context, params notes.FetchReleaseNotesParams,
+) ([]notes.ReleaseNote, error) {
+	p.logger.InfoContext(ctx, "listing releases", "versions", len(params.Versions))
+	return []notes.ReleaseNote{}, nil
+}
+
+// A notes plugin served by the SDK logs through NotesLogHandler, with the call's trace context, & stops serving once
+// the host closes its end.
+func TestServeNotesAndLog(t *testing.T) {
+	hostEnd, pluginEnd := net.Pipe()
+	served := make(chan error, 1)
+	go func() {
+		served <- serveNotes(pluginEnd, func(imports notes.Imports) notes.Exports {
+			return &notesPlugin{logger: slog.New(NotesLogHandler(imports, nil))}
+		})
+	}()
+	h := &notesHost{logs: make(chan notes.HostLogParams, 1)}
+	var client *notes.ExportsClient
+	conn := notes.NewPeer(hostEnd, func(c *notes.ExportsClient) notes.Imports {
+		client = c
+		return h
+	})
+
+	const traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+	ctx := doupjsonrpc.WithMeta(context.Background(), doupjsonrpc.Meta{Traceparent: traceparent})
+	_, err := client.FetchReleaseNotes(ctx, notes.FetchReleaseNotesParams{
+		Source: map[string]any{"repository": "https://example.com/acme/x"}, Versions: []string{"1.3.0"},
+	})
+	require.NoError(t, err)
+
+	got := <-h.logs
+	assert.Equal(t, notes.HostLogLevelInfo, got.Level)
+	assert.Equal(t, "listing releases", got.Message)
+	assert.Equal(t, map[string]any{"versions": float64(1), "traceparent": traceparent}, got.Attributes)
+
+	require.NoError(t, conn.Close())
 	select {
 	case err := <-served:
 		assert.NoError(t, err)

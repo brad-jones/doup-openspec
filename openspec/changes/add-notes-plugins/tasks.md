@@ -2,18 +2,18 @@
 
 ## 1. Plugin interfaces (`doup_plugin`, `doup_config`)
 
-- [ ] 1.1 Add `RoleNotes` (`notes`) to doup_config's `PluginRole`: `ParsePluginRef` accepts it, a short name expands to
+- [x] 1.1 Add `RoleNotes` (`notes`) to doup_config's `PluginRole`: `ParsePluginRef` accepts it, a short name expands to
       `ghcr.io/brad-jones/doup-openspec/notes-<name>` & `PluginRef.Name` strips `notes-` (design D5). Re-export it from
       `lib.go`, cover it in `src/plugin_ref_test.go` (short name with digest, name derivation) & document it in the
       module's README. Verify `pixi run -- go test ./projects/doup_config/...`.
-- [ ] 1.2 Edit `projects/doup_plugin/ecosystem.openrpc.yaml` per design D3: `ReleaseNote.body` nullable, the optional
+- [x] 1.2 Edit `projects/doup_plugin/ecosystem.openrpc.yaml` per design D3: `ReleaseNote.body` nullable, the optional
       `resolveSources` export with `ReleaseSource`, an example for it & for a note without a body, & the
       `dev.doup.notes.<name>` label in the document's description.
-- [ ] 1.3 Write `projects/doup_plugin/notes.openrpc.yaml` per design D3 (same protocol, error kinds & codes,
+- [x] 1.3 Write `projects/doup_plugin/notes.openrpc.yaml` per design D3 (same protocol, error kinds & codes,
       `host.version` & `host.log`, no `host.run`), with an example. Add it to `generate:doup_plugin`'s `sources:` & its
       `for:` list in `Taskfile.yaml`, & run `pixi run -- task generate:doup_plugin`. Verify `gen/notes` exists & `git
       status` shows only the expected `gen/` changes.
-- [ ] 1.4 Re-export the notes bindings from `lib.go` & rename the types both the ecosystem & notes documents declare
+- [x] 1.4 Re-export the notes bindings from `lib.go` & rename the types both the ecosystem & notes documents declare
       (`EcosystemReleaseNote`, `NotesReleaseNote`, `EcosystemFetchReleaseNotesParams`, `NotesFetchReleaseNotesParams`)
       per ADR-0024's rule. Add `ServeNotes` & `NotesLogHandler` to `src/` & `lib.go`. Update every user of the renamed
       types (`doup_host`, `doup_core`, `doup_ecosystem_go`, tests & the README example), & give every implementation of
@@ -24,7 +24,7 @@
       update its tests that expect `No release notes published` (`tests/e2e/lookup_test.go`) & its README & verify `pixi
       run -- go test ./projects/doup_ecosystem_go/cmd/...` & `pixi run -- go test -count=1
       ./projects/doup_ecosystem_go/tests/e2e/...` (needs Docker).
-- [ ] 1.5 Extend `doup_plugin/tests` (D7): the three documents declare the same plugin errors, `host.version` &
+- [x] 1.5 Extend `doup_plugin/tests` (D7): the three documents declare the same plugin errors, `host.version` &
       `host.log`, & pass params by name; the notes document imports no `host.run`; the new examples match their schemas
       & round trip between generated peers & components; freshness covers `gen/notes`; `src/sdk_test.go` covers
       `ServeNotes` ending on EOF & `NotesLogHandler`. Update the README's interface tables, public API & tests sections.

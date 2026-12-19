@@ -38,7 +38,7 @@ type world struct {
 	// discoverErr fails an ecosystem's discovery, by plugin name.
 	discoverErr map[string]error
 	// notes are each dependency's release notes, by name.
-	notes map[string][]doupplugin.ReleaseNote
+	notes map[string][]doupplugin.EcosystemReleaseNote
 	// notesErr fails every release notes lookup.
 	notesErr error
 	// noChange makes applying an update change nothing.
@@ -103,7 +103,7 @@ func newWorld() *world {
 		lookupErr:    map[string]error{},
 		loadErr:      map[string]error{},
 		discoverErr:  map[string]error{},
-		notes:        map[string][]doupplugin.ReleaseNote{},
+		notes:        map[string][]doupplugin.EcosystemReleaseNote{},
 		prs:          map[string][]*fakePR{},
 		notesFetched: map[string]int{},
 	}
@@ -222,7 +222,7 @@ func (c *fakeEcoContainer) LookupVersions(ctx context.Context, dep doupplugin.De
 }
 
 func (c *fakeEcoContainer) FetchReleaseNotes(_ context.Context, dep doupplugin.Dependency, _ string,
-) ([]doupplugin.ReleaseNote, error) {
+) ([]doupplugin.EcosystemReleaseNote, error) {
 	c.w.mu.Lock()
 	defer c.w.mu.Unlock()
 	c.w.notesFetched[dep.Name]++

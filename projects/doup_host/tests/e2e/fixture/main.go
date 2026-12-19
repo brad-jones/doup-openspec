@@ -330,9 +330,15 @@ func (e *ecosystem) LookupVersions(ctx context.Context, params doupplugin.Lookup
 	return &doupplugin.Versions{Next: reply}, nil
 }
 
-func (e *ecosystem) FetchReleaseNotes(context.Context, doupplugin.FetchReleaseNotesParams,
-) ([]doupplugin.ReleaseNote, error) {
-	return []doupplugin.ReleaseNote{}, nil
+func (e *ecosystem) FetchReleaseNotes(context.Context, doupplugin.EcosystemFetchReleaseNotesParams,
+) ([]doupplugin.EcosystemReleaseNote, error) {
+	return []doupplugin.EcosystemReleaseNote{}, nil
+}
+
+// ResolveSources is unsupported.
+func (e *ecosystem) ResolveSources(context.Context, doupplugin.ResolveSourcesParams,
+) ([]doupplugin.ReleaseSource, error) {
+	return nil, doupplugin.NewError(doupplugin.ErrUnsupported, "resolveSources is not implemented", nil)
 }
 
 // ApplyUpdates runs the dependency's command, writing its reply to the workspace file named by to, when given.

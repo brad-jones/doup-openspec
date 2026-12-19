@@ -51,10 +51,32 @@ func (c *ExportsClient) LookupVersions(ctx context.Context, params LookupVersion
 // Fetches a dependency's release notes.
 //
 // Returns a note for every version after the dependency's current version,
-// up to & including `to`.
+// up to & including `to`. A note's body is null when the version was
+// published but the plugin has no notes for it: the host then asks
+// `resolveSources` where they can be found, & the plugin's notes plugins.
 func (c *ExportsClient) FetchReleaseNotes(ctx context.Context, params FetchReleaseNotesParams) ([]ReleaseNote, error) {
 	var result []ReleaseNote
 	err := c.conn.Call(ctx, "fetchReleaseNotes", params, &result)
+	return result, err
+}
+
+// Says where release notes the plugin has none for can be found. Optional.
+//
+// Optional: a plugin that doesn't implement it fails with `Unsupported`, &
+// the versions are left without notes.
+//
+// Called by the host with the versions `fetchReleaseNotes` returned without
+// a body, it returns where their notes can be found: sources, each naming
+// one of the plugin's notes plugins (see the label in this document's
+// description), holding a source in the form that notes plugin documents,
+// & listing the versions it covers, each one of `versions` exactly as
+// given. A version is in at most one source, & a version no source covers
+// is left without notes. Sources may differ by version, eg: when a
+// dependency moved repositories. The host then calls each source's notes
+// plugin once, with its source & versions.
+func (c *ExportsClient) ResolveSources(ctx context.Context, params ResolveSourcesParams) ([]ReleaseSource, error) {
+	var result []ReleaseSource
+	err := c.conn.Call(ctx, "resolveSources", params, &result)
 	return result, err
 }
 

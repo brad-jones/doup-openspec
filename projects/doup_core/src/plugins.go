@@ -53,7 +53,11 @@ type Ecosystem interface {
 type EcosystemContainer interface {
 	DiscoverDeps(ctx context.Context) ([]doupplugin.Dependency, error)
 	LookupVersions(ctx context.Context, dep doupplugin.Dependency) (*doupplugin.Versions, error)
-	FetchReleaseNotes(ctx context.Context, dep doupplugin.Dependency, to string) ([]doupplugin.ReleaseNote, error)
+	FetchReleaseNotes(
+		ctx context.Context,
+		dep doupplugin.Dependency,
+		to string,
+	) ([]doupplugin.EcosystemReleaseNote, error)
 	ApplyUpdates(ctx context.Context, dep doupplugin.Dependency, to string) error
 	Close(ctx context.Context) error
 }

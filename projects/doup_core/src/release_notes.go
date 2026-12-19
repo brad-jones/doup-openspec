@@ -17,14 +17,14 @@ func parseVersion(version string) (*semver.Version, bool) {
 // notesUpTo are the notes worth showing for an update to target, newest first. Notes for versions newer than target
 // are dropped, as a dependency's notes are fetched once, up to its newest update, & shared by its updates. Notes whose
 // version, or target, can't be read as a version are kept, after the rest, in the order they were given.
-func notesUpTo(notes []doupplugin.ReleaseNote, target string) []doupplugin.ReleaseNote {
+func notesUpTo(notes []doupplugin.EcosystemReleaseNote, target string) []doupplugin.EcosystemReleaseNote {
 	targetVersion, targetOK := parseVersion(target)
 	type parsed struct {
-		note    doupplugin.ReleaseNote
+		note    doupplugin.EcosystemReleaseNote
 		version *semver.Version
 	}
 	var known []parsed
-	var unknown []doupplugin.ReleaseNote
+	var unknown []doupplugin.EcosystemReleaseNote
 	for _, note := range notes {
 		version, ok := parseVersion(note.Version)
 		if !ok || !targetOK {
@@ -37,7 +37,7 @@ func notesUpTo(notes []doupplugin.ReleaseNote, target string) []doupplugin.Relea
 		known = append(known, parsed{note, version})
 	}
 	slices.SortStableFunc(known, func(a, b parsed) int { return b.version.Compare(a.version) })
-	out := make([]doupplugin.ReleaseNote, 0, len(known)+len(unknown))
+	out := make([]doupplugin.EcosystemReleaseNote, 0, len(known)+len(unknown))
 	for _, k := range known {
 		out = append(out, k.note)
 	}
