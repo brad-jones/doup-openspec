@@ -6,6 +6,7 @@ import (
 
 	doupjsonrpc "github.com/brad-jones/doup-openspec/projects/doup_jsonrpc"
 	"github.com/brad-jones/doup-openspec/projects/doup_plugin/gen/ecosystem"
+	"github.com/brad-jones/doup-openspec/projects/doup_plugin/gen/notes"
 	"github.com/brad-jones/doup-openspec/projects/doup_plugin/gen/platform"
 )
 
@@ -21,12 +22,21 @@ func ServePlatform(newExports func(platform.Imports) platform.Exports) error {
 	return servePlatform(doupjsonrpc.Stdio(), newExports)
 }
 
+// ServeNotes serves a notes plugin, as ServeEcosystem does an ecosystem plugin.
+func ServeNotes(newExports func(notes.Imports) notes.Exports) error {
+	return serveNotes(doupjsonrpc.Stdio(), newExports)
+}
+
 func serveEcosystem(stream io.ReadWriteCloser, newExports func(ecosystem.Imports) ecosystem.Exports) error {
 	return wait(ecosystem.NewComponent(stream, newExports))
 }
 
 func servePlatform(stream io.ReadWriteCloser, newExports func(platform.Imports) platform.Exports) error {
 	return wait(platform.NewComponent(stream, newExports))
+}
+
+func serveNotes(stream io.ReadWriteCloser, newExports func(notes.Imports) notes.Exports) error {
+	return wait(notes.NewComponent(stream, newExports))
 }
 
 // wait waits for conn to end, which is a success when the host closed its end.

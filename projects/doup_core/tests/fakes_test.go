@@ -38,9 +38,23 @@ type world struct {
 	// discoverErr fails an ecosystem's discovery, by plugin name.
 	discoverErr map[string]error
 	// notes are each dependency's release notes, by name.
-	notes map[string][]doupplugin.ReleaseNote
+	notes map[string][]doupplugin.EcosystemReleaseNote
 	// notesErr fails every release notes lookup.
 	notesErr error
+	// sources are where each dependency's notes without a body are, by dependency name. A dependency without any has
+	// none, & one in noResolve fails as unsupported.
+	sources map[string][]doupplugin.ReleaseSource
+	// noResolve makes resolveSources unsupported, & resolveErr fails it.
+	noResolve  bool
+	resolveErr error
+	// notesPlugins are the notes plugins each ecosystem's image declares, by name: each returns the notes its map
+	// holds for the versions it is asked for, or fails with its err. Asking for any other name fails.
+	notesPlugins map[string]*fakeNotesPlugin
+	// resolved records each resolveSources call, & notesCalls each notes plugin call, as `<plugin> <versions>`.
+	resolved   []string
+	notesCalls []string
+	// notesStarts counts each notes plugin started, by name.
+	notesStarts map[string]int
 	// noChange makes applying an update change nothing.
 	noChange bool
 	// beforeApply runs as an update is applied, before anything is written, & may fail or block it.
@@ -103,10 +117,44 @@ func newWorld() *world {
 		lookupErr:    map[string]error{},
 		loadErr:      map[string]error{},
 		discoverErr:  map[string]error{},
-		notes:        map[string][]doupplugin.ReleaseNote{},
+		notes:        map[string][]doupplugin.EcosystemReleaseNote{},
 		prs:          map[string][]*fakePR{},
 		notesFetched: map[string]int{},
+		sources:      map[string][]doupplugin.ReleaseSource{},
+		notesPlugins: map[string]*fakeNotesPlugin{},
+		notesStarts:  map[string]int{},
 	}
+}
+
+// fakeNotesPlugin is a notes plugin, answering with the notes it holds, by version.
+type fakeNotesPlugin struct {
+	notes map[string]doupplugin.NotesReleaseNote
+	// extra are returned whatever it is asked for.
+	extra []doupplugin.NotesReleaseNote
+	err   error
+}
+
+type fakeNotesContainer struct {
+	w    *world
+	name string
+}
+
+func (n *fakeNotesContainer) FetchReleaseNotes(_ context.Context, _ map[string]any, versions []string,
+) ([]doupplugin.NotesReleaseNote, error) {
+	n.w.mu.Lock()
+	defer n.w.mu.Unlock()
+	n.w.notesCalls = append(n.w.notesCalls, n.name+" "+strings.Join(versions, ","))
+	p := n.w.notesPlugins[n.name]
+	if p.err != nil {
+		return nil, p.err
+	}
+	out := []doupplugin.NotesReleaseNote{}
+	for _, v := range versions {
+		if note, ok := p.notes[v]; ok {
+			out = append(out, note)
+		}
+	}
+	return append(out, p.extra...), nil
 }
 
 // loader is the world's PluginLoader. It resolves plugins as the host would, so an unlocked plugin fails the same way.
@@ -151,7 +199,17 @@ type fakeEcosystem struct {
 	digest string
 }
 
-func (e *fakeEcosystem) Digest() string                 { return e.digest }
+func (e *fakeEcosystem) Digest() string { return e.digest }
+
+func (e *fakeEcosystem) Notes(_ context.Context, name string) (doupcore.NotesContainer, error) {
+	e.w.mu.Lock()
+	defer e.w.mu.Unlock()
+	if _, ok := e.w.notesPlugins[name]; !ok {
+		return nil, &douphost.UnknownNotesPluginError{Ecosystem: e.name, Name: name}
+	}
+	e.w.notesStarts[name]++
+	return &fakeNotesContainer{w: e.w, name: name}, nil
+}
 func (e *fakeEcosystem) Close(context.Context) error    { return nil }
 func (c *fakeEcoContainer) Close(context.Context) error { return nil }
 
@@ -222,7 +280,7 @@ func (c *fakeEcoContainer) LookupVersions(ctx context.Context, dep doupplugin.De
 }
 
 func (c *fakeEcoContainer) FetchReleaseNotes(_ context.Context, dep doupplugin.Dependency, _ string,
-) ([]doupplugin.ReleaseNote, error) {
+) ([]doupplugin.EcosystemReleaseNote, error) {
 	c.w.mu.Lock()
 	defer c.w.mu.Unlock()
 	c.w.notesFetched[dep.Name]++
@@ -230,6 +288,20 @@ func (c *fakeEcoContainer) FetchReleaseNotes(_ context.Context, dep doupplugin.D
 		return nil, c.w.notesErr
 	}
 	return slices.Clone(c.w.notes[dep.Name]), nil
+}
+
+func (c *fakeEcoContainer) ResolveSources(_ context.Context, dep doupplugin.Dependency, versions []string,
+) ([]doupplugin.ReleaseSource, error) {
+	c.w.mu.Lock()
+	defer c.w.mu.Unlock()
+	c.w.resolved = append(c.w.resolved, dep.Name+" "+strings.Join(versions, ","))
+	switch {
+	case c.w.noResolve:
+		return nil, doupplugin.NewError(doupplugin.ErrUnsupported, "unsupported", nil)
+	case c.w.resolveErr != nil:
+		return nil, c.w.resolveErr
+	}
+	return slices.Clone(c.w.sources[dep.Name]), nil
 }
 
 func (c *fakeEcoContainer) ApplyUpdates(ctx context.Context, dep doupplugin.Dependency, to string) error {

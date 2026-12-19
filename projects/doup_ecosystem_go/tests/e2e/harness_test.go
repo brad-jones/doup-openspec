@@ -133,7 +133,7 @@ func TestInvalidConfig(t *testing.T) {
 	dep := sdk.Dependency{Name: "go", Occurrences: []sdk.Occurrence{}}
 	_, a := c.DiscoverDeps(ctx)
 	_, b := c.LookupVersions(ctx, sdk.LookupVersionsParams{Dependency: dep})
-	_, d := c.FetchReleaseNotes(ctx, sdk.FetchReleaseNotesParams{Dependency: dep})
+	_, d := c.FetchReleaseNotes(ctx, sdk.EcosystemFetchReleaseNotesParams{Dependency: dep})
 	e := c.ApplyUpdates(ctx, sdk.ApplyUpdatesParams{Dependency: dep})
 	for _, err := range []error{a, b, d, e} {
 		require.ErrorIs(t, err, sdk.ErrInvalidConfig)

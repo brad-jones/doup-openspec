@@ -56,8 +56,21 @@ type ReleaseNote struct {
 	// the notes of many versions, eg: `CHANGELOG.md`, it should link to the
 	// version's own part of it.
 	URL string `json:"url"`
-	// The notes of this version only, as markdown.
-	Body string `json:"body"`
+	// The notes of this version only, as markdown. Null when the version
+	// was published but the plugin has no notes for it.
+	Body *string `json:"body"`
+}
+
+// Where the release notes of some versions of a dependency can be found.
+type ReleaseSource struct {
+	// The notes plugin to read them with, by the `<name>` of its
+	// `dev.doup.notes.<name>` label on the plugin's image.
+	Notes string `json:"notes"`
+	// Where the notes are, in the form the notes plugin documents, eg: a
+	// repository & a tag prefix. Opaque to the host.
+	Source map[string]any `json:"source"`
+	// The versions this source covers, each one of those `resolveSources` was given, exactly as given.
+	Versions []string `json:"versions"`
 }
 
 // A tool to run through `host.run`.

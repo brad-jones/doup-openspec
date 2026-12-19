@@ -220,7 +220,7 @@ func TestPseudo(t *testing.T) {
 	defer s.Close()
 	c := start(t, root, nil, "GOPROXY="+s.URL)
 	d := dep(t, c, "example.org/lib")
-	notes, err := c.FetchReleaseNotes(t.Context(), sdk.FetchReleaseNotesParams{Dependency: d, To: v})
+	notes, err := c.FetchReleaseNotes(t.Context(), sdk.EcosystemFetchReleaseNotesParams{Dependency: d, To: v})
 	require.NoError(t, err)
 	require.Len(t, notes, 1)
 	require.Equal(t, v, notes[0].Version)

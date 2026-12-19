@@ -9,7 +9,7 @@ const DocumentJSON = `{
   "info": {
     "title": "doup ecosystem plugin",
     "version": "0.1.0",
-    "description": "The interface of a doup ecosystem plugin: a plugin that knows a package\necosystem, eg: cargo or npm. It discovers the dependencies of a workspace,\nlooks up their new versions & release notes, & applies updates, running\ntools through the host when it needs to.\n\nThe plugin runs in its own container, started by the doup host on one\nworkspace, mounted at ` + "`" + `/workspace` + "`" + `. The host calls the plugin's exports & the\nplugin calls the host's imports, over the container's standard input &\noutput. The plugin writes nothing but messages to its standard output, its\ndiagnostics go to its standard error, & it exits once its standard input\ncloses.\n\nThe plugin is configured by the env vars its container starts with, one per\nentry of its config, named after the entry's key upper-cased, eg:\n` + "`" + `github_token` + "`" + ` as ` + "`" + `GITHUB_TOKEN` + "`" + `. A string is given as is, a number as its\ndecimal digits & a boolean as ` + "`" + `true` + "`" + ` or ` + "`" + `false` + "`" + `. The config has the repo\nconfig's shared config merged in & the container has the usual env vars too,\nso a plugin ignores any var it doesn't know. A plugin that can't use its\nconfig either writes why to its standard error & exits non-zero, or fails\nits calls with an ` + "`" + `InvalidConfig` + "`" + ` error.\n\nEvery error a plugin declares carries ` + "`" + `data: { causes: [string] }` + "`" + `, the\nmessages of the error's causes, outermost first. Its own message only\ndescribes its own context, eg: \"failed to read Cargo.toml\".\n",
+    "description": "The interface of a doup ecosystem plugin: a plugin that knows a package\necosystem, eg: cargo or npm. It discovers the dependencies of a workspace,\nlooks up their new versions & release notes, & applies updates, running\ntools through the host when it needs to.\n\nThe plugin runs in its own container, started by the doup host on one\nworkspace, mounted at ` + "`" + `/workspace` + "`" + `. The host calls the plugin's exports & the\nplugin calls the host's imports, over the container's standard input &\noutput. The plugin writes nothing but messages to its standard output, its\ndiagnostics go to its standard error, & it exits once its standard input\ncloses.\n\nThe plugin is configured by the env vars its container starts with, one per\nentry of its config, named after the entry's key upper-cased, eg:\n` + "`" + `github_token` + "`" + ` as ` + "`" + `GITHUB_TOKEN` + "`" + `. A string is given as is, a number as its\ndecimal digits & a boolean as ` + "`" + `true` + "`" + ` or ` + "`" + `false` + "`" + `. The config has the repo\nconfig's shared config merged in & the container has the usual env vars too,\nso a plugin ignores any var it doesn't know. A plugin that can't use its\nconfig either writes why to its standard error & exits non-zero, or fails\nits calls with an ` + "`" + `InvalidConfig` + "`" + ` error.\n\nEvery error a plugin declares carries ` + "`" + `data: { causes: [string] }` + "`" + `, the\nmessages of the error's causes, outermost first. Its own message only\ndescribes its own context, eg: \"failed to read Cargo.toml\".\n\nA plugin may depend on notes plugins, which read the release notes it has\nnone for from where they are published, eg: a forge's releases. It declares\neach in its image, as a label ` + "`" + `dev.doup.notes.<name>` + "`" + `, where ` + "`" + `<name>` + "`" + `\nmatches ` + "`" + `[a-z][a-z0-9-]*` + "`" + ` & is what ` + "`" + `resolveSources` + "`" + ` names it by. The\nlabel's value is the notes plugin's image pinned by digest, eg:\n` + "`" + `ghcr.io/acme/notes-github@sha256:...` + "`" + ` or the short name of an official one,\neg: ` + "`" + `github@sha256:...` + "`" + `, or a local image ID (` + "`" + `sha256:...` + "`" + `). The notes\nplugin runs with the plugin's config, secrets & network, & the host calls\nit, never the plugin.\n",
     "license": {
       "name": "MIT",
       "url": "https://opensource.org/license/mit"
@@ -207,7 +207,7 @@ const DocumentJSON = `{
     {
       "name": "fetchReleaseNotes",
       "summary": "Fetches a dependency's release notes.",
-      "description": "Returns a note for every version after the dependency's current version,\nup to & including ` + "`" + `to` + "`" + `.\n",
+      "description": "Returns a note for every version after the dependency's current version,\nup to & including ` + "`" + `to` + "`" + `. A note's body is null when the version was\npublished but the plugin has no notes for it: the host then asks\n` + "`" + `resolveSources` + "`" + ` where they can be found, & the plugin's notes plugins.\n",
       "tags": [
         {
           "$ref": "#/components/tags/Plugin"
@@ -312,6 +312,162 @@ const DocumentJSON = `{
                 "version": "1.4.0",
                 "url": "https://github.com/serde-rs/serde/releases/tag/v1.4.0",
                 "body": "- Faster deserialization of maps."
+              }
+            ]
+          }
+        },
+        {
+          "name": "fetchReleaseNotesWithoutNotesExample",
+          "description": "` + "`" + `1.3.0` + "`" + ` was published, but the plugin has no notes for it.",
+          "params": [
+            {
+              "name": "dependency",
+              "value": {
+                "name": "serde",
+                "registry": null,
+                "occurrences": [
+                  {
+                    "manifestPath": "Cargo.toml",
+                    "lockPath": "Cargo.lock",
+                    "currentVersion": "1.2.3",
+                    "lockedVersion": "1.2.3"
+                  }
+                ],
+                "currentVersion": "1.2.3"
+              }
+            },
+            {
+              "name": "to",
+              "value": "1.3.0"
+            }
+          ],
+          "result": {
+            "name": "releaseNotes",
+            "value": [
+              {
+                "version": "1.3.0",
+                "url": "https://crates.io/crates/serde/1.3.0",
+                "body": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "resolveSources",
+      "summary": "Says where release notes the plugin has none for can be found. Optional.",
+      "description": "Optional: a plugin that doesn't implement it fails with ` + "`" + `Unsupported` + "`" + `, &\nthe versions are left without notes.\n\nCalled by the host with the versions ` + "`" + `fetchReleaseNotes` + "`" + ` returned without\na body, it returns where their notes can be found: sources, each naming\none of the plugin's notes plugins (see the label in this document's\ndescription), holding a source in the form that notes plugin documents,\n& listing the versions it covers, each one of ` + "`" + `versions` + "`" + ` exactly as\ngiven. A version is in at most one source, & a version no source covers\nis left without notes. Sources may differ by version, eg: when a\ndependency moved repositories. The host then calls each source's notes\nplugin once, with its source & versions.\n",
+      "tags": [
+        {
+          "$ref": "#/components/tags/Plugin"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "dependency",
+          "description": "A dependency, as ` + "`" + `discoverDeps` + "`" + ` returned it.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Dependency"
+          }
+        },
+        {
+          "name": "versions",
+          "description": "The versions ` + "`" + `fetchReleaseNotes` + "`" + ` returned without a body.",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      ],
+      "result": {
+        "name": "sources",
+        "description": "Where the notes of the versions can be found, empty when the plugin doesn't know.",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ReleaseSource"
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidConfig"
+        },
+        {
+          "$ref": "#/components/errors/InvalidInput"
+        },
+        {
+          "$ref": "#/components/errors/InvalidWorkspace"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Http"
+        },
+        {
+          "$ref": "#/components/errors/InvalidResponse"
+        },
+        {
+          "$ref": "#/components/errors/Io"
+        },
+        {
+          "$ref": "#/components/errors/Container"
+        },
+        {
+          "$ref": "#/components/errors/Unsupported"
+        },
+        {
+          "$ref": "#/components/errors/Other"
+        }
+      ],
+      "examples": [
+        {
+          "name": "resolveSourcesExample",
+          "description": "serde's notes are in its GitHub repository.",
+          "params": [
+            {
+              "name": "dependency",
+              "value": {
+                "name": "serde",
+                "registry": null,
+                "occurrences": [
+                  {
+                    "manifestPath": "Cargo.toml",
+                    "lockPath": "Cargo.lock",
+                    "currentVersion": "1.2.3",
+                    "lockedVersion": "1.2.3"
+                  }
+                ],
+                "currentVersion": "1.2.3"
+              }
+            },
+            {
+              "name": "versions",
+              "value": [
+                "1.3.0"
+              ]
+            }
+          ],
+          "result": {
+            "name": "sources",
+            "value": [
+              {
+                "notes": "github",
+                "source": {
+                  "repository": "https://github.com/serde-rs/serde",
+                  "tagPrefix": "v"
+                },
+                "versions": [
+                  "1.3.0"
+                ]
               }
             ]
           }
@@ -725,8 +881,39 @@ const DocumentJSON = `{
             "type": "string"
           },
           "body": {
-            "description": "The notes of this version only, as markdown.",
-            "type": "string"
+            "description": "The notes of this version only, as markdown. Null when the version\nwas published but the plugin has no notes for it.\n",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ReleaseSource": {
+        "description": "Where the release notes of some versions of a dependency can be found.",
+        "type": "object",
+        "required": [
+          "notes",
+          "source",
+          "versions"
+        ],
+        "properties": {
+          "notes": {
+            "description": "The notes plugin to read them with, by the ` + "`" + `<name>` + "`" + ` of its\n` + "`" + `dev.doup.notes.<name>` + "`" + ` label on the plugin's image.\n",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "source": {
+            "description": "Where the notes are, in the form the notes plugin documents, eg: a\nrepository & a tag prefix. Opaque to the host.\n",
+            "type": "object"
+          },
+          "versions": {
+            "description": "The versions this source covers, each one of those ` + "`" + `resolveSources` + "`" + ` was given, exactly as given.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

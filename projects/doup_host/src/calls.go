@@ -121,9 +121,23 @@ func (e *EcosystemContainer) LookupVersions(ctx context.Context, dep doupplugin.
 
 // FetchReleaseNotes returns a note for each version of a dependency after its current one, up to to.
 func (e *EcosystemContainer) FetchReleaseNotes(ctx context.Context, dep doupplugin.Dependency, to string,
-) ([]doupplugin.ReleaseNote, error) {
-	var notes []doupplugin.ReleaseNote
-	return notes, e.c.call(ctx, "fetchReleaseNotes", doupplugin.FetchReleaseNotesParams{Dependency: dep, To: to}, &notes)
+) ([]doupplugin.EcosystemReleaseNote, error) {
+	var notes []doupplugin.EcosystemReleaseNote
+	return notes, e.c.call(
+		ctx,
+		"fetchReleaseNotes",
+		doupplugin.EcosystemFetchReleaseNotesParams{Dependency: dep, To: to},
+		&notes,
+	)
+}
+
+// ResolveSources returns where the notes of versions of a dependency, which FetchReleaseNotes returned without a body,
+// can be found. It is optional: see IsUnsupported.
+func (e *EcosystemContainer) ResolveSources(ctx context.Context, dep doupplugin.Dependency, versions []string,
+) ([]doupplugin.ReleaseSource, error) {
+	var sources []doupplugin.ReleaseSource
+	return sources, e.c.call(ctx, "resolveSources",
+		doupplugin.ResolveSourcesParams{Dependency: dep, Versions: versions}, &sources)
 }
 
 // ApplyUpdates updates a dependency in the workspace to to. It fails with ErrReadOnlyWorkspace on a read-only
@@ -203,3 +217,19 @@ func (p *PlatformContainer) InspectBranches(ctx context.Context, prefix string) 
 
 // Close stops & removes the container. Later calls fail with ErrClosed.
 func (p *PlatformContainer) Close(ctx context.Context) error { return p.c.close(ctx) }
+
+// NotesContainer is a running notes plugin of an ecosystem, see Ecosystem.Notes. Its methods may be called
+// concurrently. It is closed with its ecosystem.
+type NotesContainer struct{ c *container }
+
+// Name is the notes plugin's name, `<ecosystem>/<name>`.
+func (n *NotesContainer) Name() string { return n.c.p.spec.Name }
+
+// FetchReleaseNotes returns a note for each of versions the plugin finds notes for at source, as an ecosystem's
+// ResolveSources returned it.
+func (n *NotesContainer) FetchReleaseNotes(ctx context.Context, source map[string]any, versions []string,
+) ([]doupplugin.NotesReleaseNote, error) {
+	var notes []doupplugin.NotesReleaseNote
+	return notes, n.c.call(ctx, "fetchReleaseNotes",
+		doupplugin.NotesFetchReleaseNotesParams{Source: source, Versions: versions}, &notes)
+}

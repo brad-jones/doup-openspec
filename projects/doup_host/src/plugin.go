@@ -48,6 +48,9 @@ type plugin struct {
 	spec PluginSpec
 	role role
 	net  *pluginNetwork
+	// beforeClose, when set, runs first as the plugin is closed, by its own Close or the host's: an ecosystem's closes
+	// its notes plugins.
+	beforeClose func(context.Context) error
 
 	mu         sync.Mutex
 	closed     bool
@@ -82,6 +85,7 @@ func (p *plugin) close(ctx context.Context) error {
 		return nil
 	}
 	p.closed = true
+	beforeClose := p.beforeClose
 	containers := make([]*container, 0, len(p.containers))
 	for c := range p.containers {
 		containers = append(containers, c)
@@ -89,6 +93,9 @@ func (p *plugin) close(ctx context.Context) error {
 	p.mu.Unlock()
 
 	var errs []error
+	if beforeClose != nil {
+		errs = append(errs, beforeClose(ctx))
+	}
 	for _, c := range containers {
 		errs = append(errs, c.close(ctx))
 	}
@@ -125,8 +132,12 @@ func (h *Host) removeDir(dir string) {
 	}
 }
 
-// Ecosystem is a loaded ecosystem plugin: its sandbox & session. Start a container on each workspace it works on.
-type Ecosystem struct{ p *plugin }
+// Ecosystem is a loaded ecosystem plugin: its sandbox & session, & its notes plugins. Start a container on each
+// workspace it works on.
+type Ecosystem struct {
+	p     *plugin
+	notes *notesPlugins
+}
 
 // LoadEcosystem loads an ecosystem plugin: it makes its sandbox, starting the proxy & opening a session on it when the
 // plugin needs one, & resolves its config. Nothing of the plugin runs until a container is started.
@@ -135,7 +146,15 @@ func (h *Host) LoadEcosystem(ctx context.Context, spec PluginSpec) (*Ecosystem, 
 	if err != nil {
 		return nil, err
 	}
-	return &Ecosystem{p}, nil
+	notes := newNotesPlugins(p)
+	p.mu.Lock()
+	closed := p.closed
+	p.beforeClose = notes.close
+	p.mu.Unlock()
+	if closed { // The host was closed as it loaded.
+		return nil, ErrClosed
+	}
+	return &Ecosystem{p: p, notes: notes}, nil
 }
 
 // Name is the plugin's name.
@@ -151,7 +170,17 @@ func (e *Ecosystem) Start(ctx context.Context, ws Workspace) (*EcosystemContaine
 	return &EcosystemContainer{c}, nil
 }
 
-// Close closes the plugin's containers, its session & its sandbox. Later calls fail with ErrClosed.
+// Notes is the started notes plugin the ecosystem's image declares as `dev.doup.notes.<name>`: an
+// *UnknownNotesPluginError when it declares none, & an *InvalidNotesPluginError when its value isn't an image pinned by
+// digest, nor a local image ID. It runs the ecosystem's config, secrets & network, in a sandbox & session of its own,
+// & is named `<ecosystem>/<name>`. It is loaded & started on first use, apart from the caller's ctx, which only stops
+// the caller waiting, & its result, or failure, is shared by every later call until the ecosystem is closed.
+func (e *Ecosystem) Notes(ctx context.Context, name string) (*NotesContainer, error) {
+	return e.notes.get(ctx, name)
+}
+
+// Close closes the plugin's notes plugins, then its containers, its session & its sandbox. Later calls fail with
+// ErrClosed. Closing the host does the same.
 func (e *Ecosystem) Close(ctx context.Context) error { return e.p.close(ctx) }
 
 // Platform is a loaded platform plugin: its sandbox & session.

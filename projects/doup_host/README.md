@@ -22,23 +22,24 @@ It is a library. The update flow & the CLI use it, & deal in typed calls only.
 
 ## Layout
 
-| Path                 | What it holds                                                                                           |
-| -------------------- | ------------------------------------------------------------------------------------------------------- |
-| `lib.go`             | The public API, re-exported from `src`.                                                                 |
-| `src/host.go`        | `Host`, `Options`, `New` & `Close`, & the host's private dir.                                           |
-| `src/resolve.go`     | `PluginSpec`, `Resolve` & `ResolveUnlocked`: a plugin & the lock file become an image pinned by digest. |
-| `src/proxy.go`       | Starting the proxy on demand as the gateway, driving it, & the imports it calls.                        |
-| `src/idtoken.go`     | GitHub Actions' OIDC ID tokens, the default `Options.IDToken`.                                          |
-| `src/network.go`     | A plugin's sandbox kind, proxy session, secrets & placeholders, config env vars, proxy env & CA.        |
-| `src/plugin.go`      | `Ecosystem` & `Platform`, loaded plugins, & `Workspace` with its observers.                             |
-| `src/container.go`   | Starting a plugin's container, its stderr, its end & closing it, & the host's imports it calls.         |
-| `src/calls.go`       | The typed methods of `EcosystemContainer` & `PlatformContainer`, answers checked & errors mapped.       |
-| `src/run.go`         | `host.run`: the update slot, request checks & running a tool, reporting & logging its output.           |
-| `src/lines.go`       | Cleaning a tool's output lines of terminal control sequences.                                           |
-| `src/telemetry.go`   | Spans, trace context in `_meta`, plugins' logs & stderr, & masking secrets.                             |
-| `src/errors.go`      | The errors.                                                                                             |
-| `tests/e2e/`         | End to end tests against a real Docker daemon & the real proxy image.                                   |
-| `tests/e2e/fixture/` | The plugin the e2e tests run, built into one image per role.                                            |
+| Path                 | What it holds                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `lib.go`             | The public API, re-exported from `src`.                                                                             |
+| `src/host.go`        | `Host`, `Options`, `New` & `Close`, & the host's private dir.                                                       |
+| `src/resolve.go`     | `PluginSpec`, `Resolve` & `ResolveUnlocked`: a plugin & the lock file become an image pinned by digest.             |
+| `src/proxy.go`       | Starting the proxy on demand as the gateway, driving it, & the imports it calls.                                    |
+| `src/idtoken.go`     | GitHub Actions' OIDC ID tokens, the default `Options.IDToken`.                                                      |
+| `src/network.go`     | A plugin's sandbox kind, proxy session, secrets & placeholders, config env vars, proxy env & CA.                    |
+| `src/plugin.go`      | `Ecosystem` & `Platform`, loaded plugins, & `Workspace` with its observers.                                         |
+| `src/container.go`   | Starting a plugin's container, its stderr, its end & closing it, & the host's imports it calls.                     |
+| `src/calls.go`       | The typed methods of `EcosystemContainer`, `PlatformContainer` & `NotesContainer`, answers checked & errors mapped. |
+| `src/notes.go`       | An ecosystem's notes plugins: their labels, & each loaded & started once, when first asked for.                     |
+| `src/run.go`         | `host.run`: the update slot, request checks & running a tool, reporting & logging its output.                       |
+| `src/lines.go`       | Cleaning a tool's output lines of terminal control sequences.                                                       |
+| `src/telemetry.go`   | Spans, trace context in `_meta`, plugins' logs & stderr, & masking secrets.                                         |
+| `src/errors.go`      | The errors.                                                                                                         |
+| `tests/e2e/`         | End to end tests against a real Docker daemon & the real proxy image.                                               |
+| `tests/e2e/fixture/` | The plugin the e2e tests run, built into one image per role.                                                        |
 
 ## Usage
 
@@ -191,6 +192,28 @@ end is settled once, after all of its output has been delivered (a last line wit
 flight & every later one fails with the same `*CrashedError`, holding its exit code & stderr tail. A container the host
 closed fails its calls with `ErrClosed` instead.
 
+### Notes plugins
+
+An ecosystem's image declares the notes plugins it depends on as labels, `dev.doup.notes.<name>=<value>`
+([ADR-0048](../../docs/decisions/0048-declare-plugin-dependencies-as-image-labels-pinned-by-digest.md)), where the value
+is an image pinned by digest (a short name expanding to `ghcr.io/brad-jones/doup-openspec/notes-<name>`), or a local
+image ID, which is never pulled & runs without the unlocked local images opt-in, as it is a content digest too.
+`Ecosystem.Notes(ctx, name)` returns the started `*NotesContainer` of `name`:
+
+- The ecosystem image's labels (`Runtime.ImageLabels`) are read once, & each name is loaded & started once, on first
+  use. Neither is tied to its caller's `ctx`, which only stops that caller waiting, so concurrent callers share one
+  load. Their result, a container or an error, is kept until the ecosystem is closed: a failed pull isn't retried in the
+  run.
+- A name the image doesn't declare is an `*UnknownNotesPluginError`, & a value that isn't pinned (a tag or a range) an
+  `*InvalidNotesPluginError`. Nothing is started for either.
+- A notes plugin is named `<ecosystem>/<name>` & has the ecosystem's `with` (secrets resolved for its own session) &
+  network, in a sandbox & proxy session of its own. Its container has no workspace, like a platform's.
+- `Ecosystem.Close` cancels the loads in flight, waits for them, & closes every notes plugin, before the ecosystem
+  itself. A crashed notes container isn't restarted.
+
+`EcosystemContainer.ResolveSources` asks the ecosystem where the notes of some versions are, & is optional (see
+`IsUnsupported`). `NotesContainer.FetchReleaseNotes(ctx, source, versions)` then reads them. `doup_core` drives both.
+
 ### Calls
 
 Each typed method is traced, carries its span's W3C trace context in `_meta`
@@ -276,19 +299,21 @@ Logs go through `log/slog` & spans through OpenTelemetry's global tracer provide
 
 ## Tests
 
-- `src/` (unit, no daemon): resolving, the sandbox & secrets table, mapping every secret kind, placeholders & config env
-  vars, the proxy env, dir modes, the update slot & request checks (under `-race`), every row of the call error mapping
-  against a fake plugin over `net.Pipe`, the masker, telemetry with an in-memory span exporter & a capturing slog
-  handler, the ID token client against `httptest`, & driving an in-process proxy over `net.Pipe`.
+- `src/` (unit, no daemon): resolving, notes labels & loading notes plugins once (through the `notesPlugins` seams), the
+  sandbox & secrets table, mapping every secret kind, placeholders & config env vars, the proxy env, dir modes, the
+  update slot & request checks (under `-race`), every row of the call error mapping against a fake plugin over
+  `net.Pipe`, the masker, telemetry with an in-memory span exporter & a capturing slog handler, the ID token client
+  against `httptest`, & driving an in-process proxy over `net.Pipe`.
 - `tests/e2e/` (end to end, `task test:e2e`, never cached): one test per `host/*` scenario, against a real Docker daemon
   & the real proxy image. Without a daemon they are skipped, unless `CI` is set. `DOUP_TEST_DOCKER=false` always skips
   them, as CI does on runners that can't run Linux containers
   ([ADR-0032](../../docs/decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)). `TestMain` builds
-  `tests/e2e/fixture/main.go` (`CGO_ENABLED=0`, linux, the host's arch) into `doup-host-fixture-ecosystem:test` &
-  `doup-host-fixture-platform:test`, `FROM scratch`. The proxy image comes from `task build:doup_proxy:image`, which
-  `task test:e2e` runs first. Tools run `busybox:stable`. An HTTP server on the host's addresses stands in for
-  upstreams, allowed by IP, as the proxy denies addresses that aren't public otherwise. Each test checks nothing of its
-  runtime's session is left behind.
+  `tests/e2e/fixture/main.go` (`CGO_ENABLED=0`, linux, the host's arch) into `doup-host-fixture-ecosystem:test`,
+  `doup-host-fixture-platform:test` & `doup-host-fixture-notes:test`, `FROM scratch`, & an ecosystem image,
+  `doup-host-fixture-ecosystem-notes:test`, labelled with the notes image's local ID as its notes plugin `fixture`. The
+  proxy image comes from `task build:doup_proxy:image`, which `task test:e2e` runs first. Tools run `busybox:stable`. An
+  HTTP server on the host's addresses stands in for upstreams, allowed by IP, as the proxy denies addresses that aren't
+  public otherwise. Each test checks nothing of its runtime's session is left behind.
 
 ```sh
 pixi run -- task build:doup_proxy:image

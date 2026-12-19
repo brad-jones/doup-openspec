@@ -53,6 +53,12 @@ func TestShortNamesExpandToTheOfficialNamespace(t *testing.T) {
 	assert.Empty(t, ref.Image.Tag)
 	assert.Equal(t, "^1", ref.Image.Range.String())
 
+	ref = parseRef(t, "github@"+digest256, RoleNotes)
+	assert.Equal(t, &ImageRef{
+		Repository: "ghcr.io/brad-jones/doup-openspec/notes-github", Official: true, Digest: digest256,
+	}, ref.Image)
+	assert.Equal(t, "github", ref.Name())
+
 	assert.Equal(t, "1.2.3", parseRef(t, "bun:1.2.3", RoleEcosystem).Image.Tag)
 	assert.Equal(t, "regex-replace", parseRef(t, "regex-replace", RoleEcosystem).Name())
 

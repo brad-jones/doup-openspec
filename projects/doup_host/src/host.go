@@ -75,6 +75,7 @@ type role string
 const (
 	roleEcosystem role = "ecosystem"
 	rolePlatform  role = "platform"
+	roleNotes     role = "notes"
 )
 
 // New makes a host. Nothing is started until a plugin is loaded.
@@ -122,11 +123,12 @@ func New(_ context.Context, opts Options) (*Host, error) {
 	}, nil
 }
 
-// loadMethods loads both plugin interfaces' exports, to check plugins' answers against.
+// loadMethods loads every plugin interface's exports, to check plugins' answers against.
 func loadMethods() (map[role]map[string]*doupopenrpc.Method, error) {
 	methods := map[role]map[string]*doupopenrpc.Method{}
 	for r, documentJSON := range map[role]string{
 		roleEcosystem: doupplugin.EcosystemDocumentJSON, rolePlatform: doupplugin.PlatformDocumentJSON,
+		roleNotes: doupplugin.NotesDocumentJSON,
 	} {
 		doc, err := doupopenrpc.Parse([]byte(documentJSON), doupopenrpc.JSON, string(r)+".openrpc.json")
 		if err != nil {

@@ -36,12 +36,12 @@ func TestGoReleases(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, &sdk.Versions{Next: "1.28.0"}, vs)
 		if name == "go" {
-			notes, err := c.FetchReleaseNotes(t.Context(), sdk.FetchReleaseNotesParams{Dependency: d, To: vs.Next})
+			notes, err := c.FetchReleaseNotes(t.Context(), sdk.EcosystemFetchReleaseNotesParams{Dependency: d, To: vs.Next})
 			require.NoError(t, err)
 			require.Len(t, notes, 2)
-			require.Equal(t, "patch notes", notes[0].Body)
+			require.Equal(t, "patch notes", *notes[0].Body)
 			require.Contains(t, notes[0].URL, "#go1.27.5")
-			require.Equal(t, "minor notes", notes[1].Body)
+			require.Equal(t, "minor notes", *notes[1].Body)
 		}
 	}
 	put(t, root, "go.mod", "module a\ngo 1.28.0\n")
@@ -108,19 +108,18 @@ func TestModuleNotes(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "v1.2.0", vs.Next)
 	require.Equal(t, "v2.0.0", *vs.Latest)
-	notes, err := c.FetchReleaseNotes(t.Context(), sdk.FetchReleaseNotesParams{Dependency: d, To: *vs.Latest})
+	notes, err := c.FetchReleaseNotes(t.Context(), sdk.EcosystemFetchReleaseNotesParams{Dependency: d, To: *vs.Latest})
 	require.NoError(t, err)
 	require.Len(t, notes, 3)
-	require.Equal(t, "right", notes[0].Body)
-	require.True(t, strings.HasPrefix(notes[1].Body, "fix\n"))
-	require.LessOrEqual(t, len(notes[1].Body), 20<<10)
-	require.True(t, strings.HasSuffix(notes[1].Body, "(https://example.org/changelog#120)"))
+	require.Equal(t, "right", *notes[0].Body)
+	require.True(t, strings.HasPrefix(*notes[1].Body, "fix\n"))
+	require.LessOrEqual(t, len(*notes[1].Body), 20<<10)
+	require.True(t, strings.HasSuffix(*notes[1].Body, "(https://example.org/changelog#120)"))
 	require.Equal(t, "https://example.org/changelog#120", notes[1].URL)
 	require.Equal(
 		t,
-		sdk.ReleaseNote{
+		sdk.EcosystemReleaseNote{
 			Version: "v2.0.0",
-			Body:    "No release notes published",
 			URL:     "https://pkg.go.dev/" + name + "/v2@v2.0.0",
 		},
 		notes[2],
@@ -148,7 +147,7 @@ func TestNoteErrors(t *testing.T) {
 			c := start(t, root, nil, "GOPROXY="+s.URL, "GITHUB_API_URL="+s.URL, "GITHUB_TOKEN=test-token")
 			_, err := c.FetchReleaseNotes(
 				t.Context(),
-				sdk.FetchReleaseNotesParams{Dependency: dep(t, c, "github.com/acme/lib"), To: "v1.1.0"},
+				sdk.EcosystemFetchReleaseNotesParams{Dependency: dep(t, c, "github.com/acme/lib"), To: "v1.1.0"},
 			)
 			want := sdk.ErrHTTP
 			if status == 200 {

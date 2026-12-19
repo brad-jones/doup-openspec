@@ -295,19 +295,19 @@ Exactly one `platform` and at least one ecosystem must be given. Each plugin is 
 
 ### Plugin references
 
-A plugin's `use` is read with `ParsePluginRef(use, role)`, the role (`RolePlatform` or `RoleEcosystem`) being known from
-where the plugin sits. It must be written literally, `${env:...}` is not allowed in it, so both views agree. It is one
-of:
+A plugin's `use` is read with `ParsePluginRef(use, role)`, the role (`RolePlatform`, `RoleEcosystem` or `RoleNotes`)
+being known from where the plugin sits. It must be written literally, `${env:...}` is not allowed in it, so both views
+agree. It is one of:
 
-| `use`                              | Is                                                                                                                                       |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `./a/b.ts`, `../a/b.py`            | A script plugin, if it starts with `./` or `../`.                                                                                        |
-| `bun`                              | The short name of an official plugin, if it has no `/`: `ghcr.io/brad-jones/doup-openspec/ecosystem-bun` (`platform-` for the platform). |
-| `ghcr.io/acme/doup-npm`            | Any other OCI image, here with the tag `latest`.                                                                                         |
-| `ghcr.io/acme/doup-npm:1.2.3`      | An exact tag. A `:` always means a tag, a version range after it is an error that suggests `@`.                                          |
-| `ghcr.io/acme/doup-npm@sha256:...` | Pinned to a digest (`sha256:` & 64 hex chars, or `sha512:` & 128), which may follow a tag.                                               |
-| `ghcr.io/acme/doup-npm@^1.2`       | A version range, resolved to a tag by `doup lock`.                                                                                       |
-| `ghcr.io/acme/doup-npm@1.2.3`      | An exact version after `@` is the tag `1.2.3`. So is any other valid tag, eg: `@latest` or `@v1.2.3`.                                    |
+| `use`                              | Is                                                                                                                                                                                                  |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./a/b.ts`, `../a/b.py`            | A script plugin, if it starts with `./` or `../`.                                                                                                                                                   |
+| `bun`                              | The short name of an official plugin, if it has no `/`: `ghcr.io/brad-jones/doup-openspec/ecosystem-bun` (`platform-` for the platform, `notes-` for a notes plugin an ecosystem's image declares). |
+| `ghcr.io/acme/doup-npm`            | Any other OCI image, here with the tag `latest`.                                                                                                                                                    |
+| `ghcr.io/acme/doup-npm:1.2.3`      | An exact tag. A `:` always means a tag, a version range after it is an error that suggests `@`.                                                                                                     |
+| `ghcr.io/acme/doup-npm@sha256:...` | Pinned to a digest (`sha256:` & 64 hex chars, or `sha512:` & 128), which may follow a tag.                                                                                                          |
+| `ghcr.io/acme/doup-npm@^1.2`       | A version range, resolved to a tag by `doup lock`.                                                                                                                                                  |
+| `ghcr.io/acme/doup-npm@1.2.3`      | An exact version after `@` is the tag `1.2.3`. So is any other valid tag, eg: `@latest` or `@v1.2.3`.                                                                                               |
 
 A `:` followed by a `/` is a registry port (`localhost:5000/foo`), not a tag. A tag & a version together (`foo:1.0@^1`),
 or more than one `@`, is an error. Docker Hub library images must be written in full, eg: `docker.io/library/foo`, as a
