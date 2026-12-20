@@ -72,8 +72,11 @@ type repo struct {
 	ecosystems   []*ecosystem
 	dependencies []DependencyState
 	failed       []DependencyState
-	state        *RepoState
-	actions      []Action
+	// skipped are the names of the ecosystems that couldn't be loaded & were skipped.
+	skipped   []string
+	skippedMu sync.Mutex
+	state     *RepoState
+	actions   []Action
 }
 
 // notStarted reports on a repo that never started, as the run was cancelled first.
@@ -264,6 +267,9 @@ func (p *repo) loadPlugins(ctx context.Context) error {
 			fail := func(err error) error {
 				err = &RepoError{Stage: StagePlugins, Plugin: plugin.Name(), Err: p.r.safe.pullError(err)}
 				if isImplicit {
+					p.skippedMu.Lock()
+					p.skipped = append(p.skipped, plugin.Name())
+					p.skippedMu.Unlock()
 					p.logger.WarnContext(gctx, "couldn't load the plugin doup adds to every repo, it is skipped, "+
 						"run `doup lock` if its image isn't locked", "plugin", plugin.Name(), "error", err)
 					return nil

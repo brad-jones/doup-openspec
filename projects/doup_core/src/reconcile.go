@@ -3,6 +3,7 @@ package src
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	doupgit "github.com/brad-jones/doup-openspec/projects/doup_git"
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
@@ -34,6 +35,9 @@ type RepoState struct {
 	Dependencies []DependencyState
 	// Failed are the dependencies whose versions couldn't be looked up. Their branches are protected.
 	Failed []DependencyState
+	// Skipped are the ecosystem plugins that couldn't be loaded & were skipped, see implicitDoupEcosystem. The pull
+	// requests & branches of all their updates are protected, as nothing says whether they are still wanted.
+	Skipped []string
 	// Branches are every doup branch on the remote, by name.
 	Branches map[string]BranchState
 	// OpenPRs are the open pull requests from doup branches.
@@ -112,6 +116,11 @@ func reconcile(state *RepoState) []Action {
 			protected[branchOf(state.Failed[i].Plugin, &state.Failed[i].Dependency, kind)] = true
 		}
 	}
+	skipped := func(branch string) bool {
+		return slices.ContainsFunc(state.Skipped, func(plugin string) bool {
+			return strings.HasPrefix(branch, doupgit.BranchPrefix+plugin+"/")
+		})
+	}
 	// known says which dependency each possible update branch belongs to, to say why its pull request is closed.
 	known := map[string]*DependencyState{}
 	for i := range deps {
@@ -178,7 +187,7 @@ func reconcile(state *RepoState) []Action {
 	closing := map[string]int64{}
 	for i := range open {
 		pr := &open[i]
-		if claimed[pr.Number] || protected[pr.HeadBranch] {
+		if claimed[pr.Number] || protected[pr.HeadBranch] || skipped(pr.HeadBranch) {
 			continue
 		}
 		claimed[pr.Number] = true
@@ -198,7 +207,7 @@ func reconcile(state *RepoState) []Action {
 	slices.Sort(names)
 	for _, name := range names {
 		branch := state.Branches[name]
-		if used[name] || branch.Foreign || protected[name] {
+		if used[name] || branch.Foreign || protected[name] || skipped(name) {
 			continue
 		}
 		reason := DeleteReason{Kind: DeleteUnused}

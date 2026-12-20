@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
+	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -139,4 +140,19 @@ func readFile(t *testing.T, path string) string {
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
 	return string(data)
+}
+
+// Scenario: "A skipped doup ecosystem keeps its updates".
+func TestReconcileProtectsTheUpdatesOfASkippedEcosystem(t *testing.T) {
+	acme := DependencyState{Plugin: "doup", Dependency: doupplugin.Dependency{Name: "acme", CurrentVersion: "1.0.0"}}
+	branch := nextBranch(acme)
+	s := state()
+	s.Skipped = []string{"doup"}
+	s.OpenPRs = []doupplugin.PullRequest{openPR(7, branch, "1.1.0", currentFingerprint)}
+	s.Branches[branch] = BranchState{}
+
+	assert.Empty(t, reconcile(s), "nothing is closed or deleted")
+
+	s.Skipped = nil
+	assert.Equal(t, []ActionKind{ActionClosePr, ActionDeleteBranch}, kinds(reconcile(s)))
 }
