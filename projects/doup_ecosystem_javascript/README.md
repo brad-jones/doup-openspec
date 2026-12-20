@@ -101,9 +101,10 @@ Bun): Bun through the image tag, npm through `npx`, pnpm & Yarn through Corepack
 provides (Corepack's default, & `yarn@stable` for a Berry lock file), so **pin `packageManager`** for reproducible lock
 files. Corepack ships with Node up to 24, so a custom `node_image` needs it for pnpm & Yarn.
 
-Invalid input or stale declarations fail before editing. A failed tool reports `Container`, naming the command & its
-output tail; one that rejects the edited manifests (eg: no matching version) reports `InvalidWorkspace`. Discard the
-failed worktree. The plugin never commits.
+A dependency the tool leaves locked below the target fails the update (above it is fine, when a project's ranges are
+wider than the others'). Invalid input or stale declarations fail before editing. A failed tool reports `Container`,
+naming the command & its output tail; one that rejects the edited manifests (eg: no matching version) reports
+`InvalidWorkspace`. Discard the failed worktree. The plugin never commits.
 
 Network: the plugin & its tools need only the registries (`registry.npmjs.org` or the private ones) & the tool images
 (Docker Hub), plus `api.github.com` & `raw.githubusercontent.com` for the notes plugin.

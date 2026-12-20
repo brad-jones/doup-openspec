@@ -112,6 +112,17 @@ restored, so only the lock file differs.
 - **WHEN** the update is applied
 - **THEN** `package.json` says `^2.0.0` & the lock file locks `2.0.0`
 
+### Requirement: Locks reach the target
+
+After moving a locked dependency, the plugin SHALL check the lock file & fail the update with `InvalidWorkspace` when it
+still locks the dependency below the target. A lock file MAY lock a version above the target when the project's ranges
+allow it.
+
+#### Scenario: Lock file stays behind
+
+- **WHEN** the targeted update leaves `x` locked at `1.2.5` for the target `1.4.0`
+- **THEN** the update fails with `InvalidWorkspace` naming the lock file
+
 ### Requirement: Binary Bun lock files
 
 A Bun project locked by `bun.lockb` SHALL be migrated to a text `bun.lock` by the update, & the `bun.lockb` removed.
