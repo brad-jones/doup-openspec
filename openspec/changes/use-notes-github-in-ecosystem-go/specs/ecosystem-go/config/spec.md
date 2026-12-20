@@ -26,4 +26,5 @@ the invalid settings without their values, before accessing the workspace, netwo
 #### Scenario: Invalid GitHub setting
 
 - **WHEN** `github_token` contains whitespace
-- **THEN** the Go plugin's calls are unaffected, & the notes plugin fails its own calls with `InvalidConfig`
+- **THEN** the Go plugin's calls are unaffected (the notes plugin validates the setting itself, see
+  [`notes-github/config`](../../../../specs/notes-github/config/spec.md))

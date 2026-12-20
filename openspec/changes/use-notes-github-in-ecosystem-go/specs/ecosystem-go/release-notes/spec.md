@@ -67,6 +67,11 @@ in at most one source. The `go` & `toolchain` dependencies SHALL have no sources
 - **WHEN** `resolveSources` is called for `v0.0.0-20240101000000-abcdef123456`
 - **THEN** its source holds `abcdef123456` as `ref`
 
+#### Scenario: Version of no path
+
+- **WHEN** `resolveSources` is called for a version that is malformed, or that no module path of the dependency accepts
+- **THEN** it fails with `InvalidInput` & returns no sources, as `fetchReleaseNotes` does for an unknown release
+
 #### Scenario: Go itself
 
 - **WHEN** `resolveSources` is called for the `go` dependency
@@ -78,10 +83,15 @@ Where there is no version-specific text the plugin SHALL return the entry with a
 not omit the entry. Failed requests to the module source or the Go release feed, other than confirmed absence, SHALL
 fail the call with `Http`, and malformed responses with `InvalidResponse`.
 
-#### Scenario: Tag without release text
+#### Scenario: Version without text
 
-- **WHEN** a module has a published tag
-- **THEN** the version is present with a null body and a version-specific URL
+- **WHEN** the Go release history has a patch release with no text of its own
+- **THEN** the version is present with a null body and a link to the release history
+
+#### Scenario: Malformed module origin
+
+- **WHEN** the module source answers a request for a module's origin with malformed data
+- **THEN** `resolveSources` fails with `InvalidResponse`
 
 #### Scenario: Module source failure
 

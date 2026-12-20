@@ -67,12 +67,14 @@ it must fail rather than ship an image that names no notes plugin.
   inspect --format {{.Id}}` of its `:<VERSION>` image (`VERSION`, `0.0.0-dev` by default, is the Taskfile variable both
   image tasks already tag with). An image ID is a content digest which is never pulled, so the local run uses the local
   image, as the plugins' integration tests do.
-- **Release**: `scripts/release-artifacts.ts` gives each image a list of the images it depends on (label, short name,
-  image), & the list is ordered so `notes-github` precedes `ecosystem-go`. `publishImages` pushes in that order, keeps
-  each digest, & hands `pushImage` the labels `{ "dev.doup.notes.github": "github@sha256:<digest>" }` as extra `--label`
-  flags. The short name `github` expands to the official `notes-github` image, the one just pushed. `smokeImages` builds
-  with a placeholder digest, since it only checks the image starts. The `NOTES_GITHUB` build argument is the one input
-  the Dockerfile has, so all three paths pass the same thing.
+- **Release**: `scripts/release-artifacts.ts` gives each image a list of the images it depends on (build argument, short
+  name, image), & the list is ordered so `notes-github` precedes `ecosystem-go`. `publishImages` pushes in that order,
+  keeps each digest, & hands `pushImage` the build arguments `{ NOTES_GITHUB: "github@sha256:<digest>" }`. The short
+  name `github` expands to the official `notes-github` image, the one just pushed. `smokeImages` builds with a
+  placeholder digest, since it only checks the image starts & the dependency isn't pushed until publishing. The build
+  argument is the one input the Dockerfile has, so all three paths pass the same thing. CI needs nothing beyond that:
+  the workflow only uploads binaries & attests the digests `release:images` prints, & `notes-github` is already among
+  them.
 
 Rejected: resolving the label at runtime or from a tag (ADR-0048 already rejected both); a `--label` flag with no
 Dockerfile argument (a hand built image would silently lack it, which the required argument catches).

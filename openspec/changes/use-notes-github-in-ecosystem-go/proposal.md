@@ -47,4 +47,5 @@ None.
   unit & end to end tests, README, Dockerfile & `go.mod` (go-github is dropped).
 - `Taskfile.yaml` (the local image build), `scripts/release-artifacts.ts`, `scripts/image-build.ts` &
   `scripts/release.ts` (build order & the label) & their tests, `docs/releasing.md`.
-- `doup_plugin`, `doup_host` & `doup_notes_github` are unchanged.
+- `doup_notes_github`'s README, which names the Go plugin as the next adopter. Its code, `doup_plugin` & `doup_host` are
+  unchanged.
