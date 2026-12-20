@@ -14,10 +14,10 @@
 - [ ] 2.3 Unit tests for every scenario of `core/doup-ecosystem` (including a kept entry reaching no registry, the
       config left unwritten by an upgrade, & a skipped plugin that can't be loaded), & update the READMEs of `doup_core`
       & `doup_cli`
-- [ ] 2.4 Check that the host-level scenarios (`core/doup-ecosystem` "A pull request", `ecosystem-doup/versions` "Notes
-      filled in by the host") are covered by the existing `doup_core` update & notes-filling tests with a fake loader
-      for the implicit ecosystem, plus the plugin's own `resolveSources` tests & e2e: the host & the plugin meet only at
-      the interface, which the specs of `host/plugins` & `plugin-interface/ecosystem` already test
+- [ ] 2.4 A `doup_core` test with a fake loader whose implicit `doup` ecosystem offers an update & whose notes plugin
+      has the notes: the run opens a pull request showing them (`core/doup-ecosystem` "A pull request",
+      `ecosystem-doup/versions` "Notes filled in by the host"); the plugin & the host meet only at the interface, which
+      `host/plugins` & `plugin-interface/ecosystem` already test
 
 ## 3. The plugin
 
@@ -42,7 +42,8 @@
 - [ ] 5.1 `Dockerfile`, `build:doup_ecosystem_doup` & `build:doup_ecosystem_doup:image` (labelled with the local notes
       image's ID) wired into `build` & `build:doup_plugins`, & `task run:update`'s documentation
 - [ ] 5.2 `scripts/release-artifacts.ts`, `scripts/release.ts` & `scripts/image-build.ts`: the `ecosystem-doup` image,
-      its notes dependency & labels, with their tests (`release.test.ts`, `release-prepare.test.ts`)
+      its notes dependency & labels (`notes-github` listed before `ecosystem-doup`, as publishing in list order needs),
+      with their tests (`release.test.ts`, `release-prepare.test.ts`)
 - [ ] 5.3 `.github/workflows/ci-cd.yaml` (image binaries, attestation of `ecosystem-doup`) & `docs/releasing.md`
 - [ ] 5.4 README of the module, & the main README's plugin list if it has one
 

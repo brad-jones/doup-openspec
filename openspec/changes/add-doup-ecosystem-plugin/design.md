@@ -40,9 +40,11 @@ the merged config's ecosystems, so no shared config is changed & `Save` never wr
 updates is built from its digest & its `with` as for any ecosystem; `literalWith` gives a plugin the file doesn't list
 the shared `with` only.
 
-The implicit plugin is the one ecosystem allowed to fail softly: when it can't be loaded (not locked, image missing),
-`loadPlugins` logs a warning & drops it, rather than failing the repo as a listed plugin does. A new doup meeting an old
-lock, as the Action does after a version bump, would otherwise stop every update until someone ran `doup lock`.
+The implicit plugin is the one ecosystem allowed to fail softly: when `loadPlugins` can't load it, because it isn't
+locked or its image can't be pulled or started, it logs a warning & drops it. Only those load & start errors are
+downgraded: its own calls failing (discovery, lookup, an update) are reported as any ecosystem's are, so a real fault is
+never hidden. It does not fail the repo, as a listed plugin does: a new doup meeting an old lock, as the Action does
+after a version bump, would otherwise stop every update until someone ran `doup lock`.
 
 A development build adds nothing: `doup:0.0.0-dev` can't be locked (no such tag exists), so adding it would break `doup
 lock` & every test & local run, & `0.0.0-dev` has no meaning to a repo. A developer who wants it lists `doup:0.0.0-dev`

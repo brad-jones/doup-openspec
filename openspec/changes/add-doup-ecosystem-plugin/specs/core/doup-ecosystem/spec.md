@@ -44,6 +44,12 @@ add nothing.
 When the repo config names an ecosystem `doup`, by its `use` or its `id`, doup SHALL add nothing, & that plugin SHALL be
 the one that runs, pinned & configured as written.
 
+#### Scenario: Named by id
+
+- **GIVEN** doup `0.2.0` & an ecosystem `id: doup` whose `use` is `./plugins/mine.ts`
+- **WHEN** the repo is updated
+- **THEN** doup adds no ecosystem
+
 #### Scenario: Explicit
 
 - **GIVEN** doup `0.2.0` & an ecosystem `use: doup@^0.2` with `network` rules
@@ -54,8 +60,9 @@ the one that runs, pinned & configured as written.
 
 Locking & upgrading SHALL include the implicit ecosystem: it is locked to the digest of its tag, kept while doup's
 version stays the same, re-resolved by an upgrade, & never pruned as unused. When it can't be loaded, eg: without a lock
-entry, the run SHALL skip it with a warning naming `doup` & saying why, & carry on with the repo's other ecosystems,
-unlike a plugin the config lists, whose failure fails the repo.
+entry, the run SHALL skip it with a warning naming `doup` & saying why, only when it isn't locked or its container can't
+be started from its image, & carry on with the repo's other ecosystems, unlike a plugin the config lists, whose failure
+fails the repo.
 
 #### Scenario: Locked
 

@@ -60,7 +60,7 @@ The issue's owner answered its open questions: it is a plugin like any other, wr
   ecosystem in locking, upgrading & loading) & `projects/doup_cli` (passing doup's version), with their READMEs.
 - `scripts/release-artifacts.ts`, `scripts/release.ts`, `scripts/image-build.ts` & their tests, `Taskfile.yaml`,
   `.github/workflows/ci-cd.yaml` & `docs/releasing.md`: the image, its attestation & the notes label.
-- A new ADR,
+- A new ADR, already added with this change,
   [ADR-0051](../../../docs/decisions/0051-keep-doups-own-plugin-pins-current-with-an-implicit-doup-ecosystem.md), & an
   updated ADR index.
 - No change to the plugin interfaces: the ecosystem interface already has every method this plugin needs.

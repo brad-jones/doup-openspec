@@ -12,7 +12,8 @@ leaves alone.
 `applyUpdates` SHALL update every occurrence of the dependency to the version asked for, which must be one that
 `lookupVersions` offers, else it SHALL fail with `InvalidInput` before editing. An exact tag SHALL be replaced by that
 version. A range that allows it SHALL be kept & only its lock entry updated. A range that doesn't SHALL be raised to a
-caret range on it (`@^0.2.1`). The rest of the config file SHALL stay as it was, & nothing SHALL be committed.
+caret range on it (`@^0.2.1`). All occurrences SHALL move together, each by these rules. The rest of the config file
+SHALL stay as it was, & nothing SHALL be committed.
 
 #### Scenario: Within a range
 
@@ -33,6 +34,13 @@ caret range on it (`@^0.2.1`). The rest of the config file SHALL stay as it was,
 - **WHEN** it is updated to `1.3.0`
 - **THEN** `use` is `ghcr.io/acme/npm:1.3.0` & `doup.lock` locks the tag `1.3.0` with no requirement, & has no entry for
   `1.2.0`
+
+#### Scenario: Two occurrences
+
+- **GIVEN** one image used as `ghcr.io/acme/npm@^1` & as `ghcr.io/acme/npm@>=1.0.0 <3`, both locked
+- **WHEN** it is updated to `2.1.0`
+- **THEN** the first becomes `ghcr.io/acme/npm@^2.1.0`, the second is kept, & the lock has an entry for each, at
+  `2.1.0`, & none for `^1`
 
 #### Scenario: Not offered
 
@@ -59,8 +67,9 @@ be the range as the config now has it, none for an exact tag. Without a lock fil
 
 ### Requirement: Other lock entries are left alone
 
-An update SHALL only add, replace or remove the lock entries of the references it changed. It SHALL keep every other
-entry, including those of plugins the config doesn't list.
+An update SHALL only add, replace or remove the lock entries of the references it changed, whose old entries are no
+longer used, as every occurrence moves. It SHALL keep every other entry, including those of plugins the config doesn't
+list.
 
 #### Scenario: An entry for another plugin
 
