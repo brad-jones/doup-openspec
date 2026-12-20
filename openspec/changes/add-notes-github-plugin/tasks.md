@@ -31,16 +31,16 @@
 
 ## 4. Build & release
 
-- [ ] 4.1 `Dockerfile`, `build:doup_notes_github` & `build:doup_notes_github:image` tasks, wired into `build` &
+- [x] 4.1 `Dockerfile`, `build:doup_notes_github` & `build:doup_notes_github:image` tasks, wired into `build` &
       `build:doup_plugins` (`smoke-images` & the release need no change beyond the image list in 4.2)
-- [ ] 4.2 `scripts/release-artifacts.ts` image list, `scripts/release.test.ts` (asserting the `notes-github` `<version>`
+- [x] 4.2 `scripts/release-artifacts.ts` image list, `scripts/release.test.ts` (asserting the `notes-github` `<version>`
       & `latest` tags) & `scripts/release-prepare.test.ts`, `.github/workflows/ci-cd.yaml` (image binaries artifact &
       the attestation of `notes-github`, from the step output `notes_github_digest`), `docs/releasing.md`
-- [ ] 4.3 README of the module, documenting settings, source, behavior & how an ecosystem uses it
+- [x] 4.3 README of the module, documenting settings, source, behavior & how an ecosystem uses it
 
 ## 5. Check
 
-- [ ] 5.1 `task tidy`, `task lint`, unit & e2e tests, & `CGO_ENABLED=0 go build` of the module
-- [ ] 5.2 Build the image with `task build:doup_notes_github:image`, run it with stdin closed (exit 0), & check
+- [x] 5.1 `task tidy`, `task lint`, unit & e2e tests, & `CGO_ENABLED=0 go build` of the module
+- [x] 5.2 Build the image with `task build:doup_notes_github:image`, run it with stdin closed (exit 0), & check
       `release.test.ts` covers its `<version>` & `latest` tags & that `release.ts`'s `smoke-images` iterates the image
       list, so it builds & starts `notes-github`

@@ -48,12 +48,12 @@ holds the digest in the `proxy-digest` artifact, in every platform's archive. It
 action: the root `action.yml`, a copy of its source, & the bundle, built with this version. Only then does it publish,
 in this order:
 
-1. The images, for `linux/amd64` & `linux/arm64`: `proxy`, `platform-github` & `ecosystem-go` under
-   `ghcr.io/brad-jones/doup-openspec/`, each tagged `<version>` & `latest`. `platform-github` & `ecosystem-go` are built
-   & pushed now. `proxy` isn't rebuilt: the two tags are added to the image already pushed as `next`, the one `doup`
-   holds the digest of.
-2. Build provenance attestations for the `platform-github` & `ecosystem-go` images. The archives & the proxy image were
-   already attested by the run that built them.
+1. The images, for `linux/amd64` & `linux/arm64`: `proxy`, `platform-github`, `ecosystem-go` & `notes-github` under
+   `ghcr.io/brad-jones/doup-openspec/`, each tagged `<version>` & `latest`. `platform-github`, `ecosystem-go` &
+   `notes-github` are built & pushed now. `proxy` isn't rebuilt: the two tags are added to the image already pushed as
+   `next`, the one `doup` holds the digest of.
+2. Build provenance attestations for the `platform-github`, `ecosystem-go` & `notes-github` images. The archives & the
+   proxy image were already attested by the run that built them.
 3. The tag `v<version>`, on the merge commit, & a GitHub release with the 12 archives, `checksums.txt` & the install
    scripts `install.sh` & `install.ps1` (from [`scripts/install/`](../scripts/install/), see
    [ADR-0045](decisions/0045-install-with-release-asset-scripts-verified-by-checksum-and-provenance.md)). As the merge
@@ -72,9 +72,10 @@ doup's interfaces stable`. That push's release PR proposes `v1.0.0`, & merging i
 ## Manual steps
 
 - **A new image must be public.** The `org.opencontainers.image.source` label links each package to this public repo, &
-  `proxy`, `platform-github` & `ecosystem-go` were public from their first push. If a new image ever starts private, set
-  it to public, once, in [the repo's packages](https://github.com/brad-jones?tab=packages&repo_name=doup-openspec), so
-  doup can pull it without credentials.
+  `proxy`, `platform-github` & `ecosystem-go` were public from their first push. If a new image starts private, as
+  `notes-github` may with the first release that has it, set it to public, once, in
+  [the repo's packages](https://github.com/brad-jones?tab=packages&repo_name=doup-openspec), so doup can pull it without
+  credentials.
 - **A release PR whose artifacts expired.** Build artifacts are kept for 30 days. Merging an older release PR fails in
   the `release` job's download step, before anything is published. Run the workflow on master again (Actions → CI/CD →
   Run workflow) to refresh the PR with new artifacts, then merge that.

@@ -32,6 +32,13 @@ export const images = [
     prebuilt: false,
     description: "doup's official Go ecosystem plugin.",
   },
+  {
+    name: "notes-github",
+    project: "doup_notes_github",
+    latest: true,
+    prebuilt: false,
+    description: "doup's official GitHub notes plugin.",
+  },
 ] as const;
 export type Image = (typeof images)[number];
 

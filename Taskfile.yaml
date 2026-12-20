@@ -78,6 +78,7 @@ tasks:
       - task: build:doup_proxy
       - task: build:doup_platform_github
       - task: build:doup_ecosystem_go
+      - task: build:doup_notes_github
       - task: build:doup_action
 
   version:stamp:
@@ -220,11 +221,51 @@ tasks:
         --tag ghcr.io/brad-jones/doup-openspec/ecosystem-go:{{.VERSION}}
         projects/doup_ecosystem_go/bin
 
+  build:doup_notes_github:
+    desc: Cross compile the GitHub notes plugin for linux on amd64 & arm64, the image's platforms, into projects/doup_notes_github/bin/.
+    deps: [generate:doup_plugin, version:stamp]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    sources:
+      - .task/version
+      - projects/doup_notes_github/cmd/**/*.go
+      - projects/doup_notes_github/go.mod
+      - projects/doup_notes_github/go.sum
+      - projects/doup_plugin/**/*.go
+      - projects/doup_jsonrpc/**/*.go
+    generates:
+      - projects/doup_notes_github/bin/*
+    cmds:
+      # Only ever run in its linux image, see projects/doup_notes_github/README.md.
+      - for: [linux-amd64, linux-arm64]
+        cmd: >-
+          GOOS={{index (splitList "-" .ITEM) 0}} GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
+          go build -trimpath
+          -ldflags "-X main.version={{.VERSION}}"
+          -o projects/doup_notes_github/bin/doup_notes_github-{{.ITEM}}
+          ./projects/doup_notes_github/cmd
+
+  build:doup_notes_github:image:
+    desc: Package the linux doup_notes_github binary of the host's architecture into a local FROM scratch OCI image.
+    deps: [build:doup_notes_github]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    cmds:
+      # No provenance attestation, which would give every rebuild a new image ID & so a new fingerprint under
+      # `doup update --allow-unlocked`, rebuilding every pull request.
+      - >-
+        docker build --provenance=false
+        --file projects/doup_notes_github/Dockerfile
+        --build-arg TARGETARCH={{ARCH}}
+        --tag ghcr.io/brad-jones/doup-openspec/notes-github:{{.VERSION}}
+        projects/doup_notes_github/bin
+
   build:doup_plugins:
     desc: Build the local OCI image of every official plugin.
     deps:
       - build:doup_platform_github:image
       - build:doup_ecosystem_go:image
+      - build:doup_notes_github:image
 
   build:doup_cli:
     desc: Cross compile the doup CLI for every supported platform, into projects/doup_cli/bin/doup-<os>-<arch>.
