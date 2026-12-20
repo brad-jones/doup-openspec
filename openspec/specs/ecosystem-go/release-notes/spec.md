@@ -19,33 +19,6 @@ unpublished intermediate commits SHALL NOT be invented.
 - **WHEN** requesting notes through `v2.1.0`
 - **THEN** the versions are exactly `v1.3.0`, `v2.0.0`, `v2.1.0`, each once
 
-### Requirement: Module release sources
-
-For an identified GitHub repository the plugin SHALL prefer the matching release, then the module's changelog, then the
-repository changelog. It SHALL respect the module's tag prefix in a multi-module repository, including when a vanity
-module path maps to a known repository. It SHALL NOT attribute a different module's release to it.
-
-#### Scenario: Two tags with the same version
-
-- **WHEN** a submodule under `service/s3` publishes `service/s3/v1.2.3` and the repository also publishes `v1.2.3`
-- **THEN** the submodule's entry links to and describes `service/s3/v1.2.3` only
-
-#### Scenario: Changelog only
-
-- **WHEN** the release is missing but the module changelog contains sections for `v1.2.3` and `v1.2.2`
-- **THEN** the `v1.2.3` entry contains only its own section & links to that section
-
-### Requirement: Large changelogs
-
-The plugin SHALL read a changelog of any size the GitHub API can serve, not only those it inlines in a contents
-response, & SHALL NOT read more than a bounded amount of one. It SHALL cap the body of each version's entry, ending a
-shortened body with a link to the full section.
-
-#### Scenario: Changelog over 1 MB
-
-- **WHEN** the changelog is too large for the contents API to inline
-- **THEN** the entry for a version is still taken from its section, shortened to the cap with a link to the full section
-
 ### Requirement: Official Go history
 
 The `go` & `toolchain` dependencies SHALL use official Go release notes for new language releases and release history
@@ -56,18 +29,103 @@ entries for patches. Each entry SHALL identify the exact release without a `go` 
 - **WHEN** requesting notes from `1.27.4` through `1.27.5`
 - **THEN** the sole entry is for `1.27.5` and links to its official release history
 
-### Requirement: Unpublished notes and service failures
+### Requirement: Module notes are left to the notes plugin
 
-Where there is no supported publication or version-specific text, the plugin SHALL return the entry with a null body and
-a link to that version, not omit the entry. Failed requests other than confirmed absence SHALL fail the call with
-`Http`, and malformed service responses with `InvalidResponse`.
+For a module the plugin SHALL NOT read release notes itself. `fetchReleaseNotes` SHALL return each version of a module
+with its `https://pkg.go.dev/<path>@<version>` URL & a null body, so the host asks the plugin's GitHub notes plugin,
+`github`, for the notes.
 
-#### Scenario: Tag without release text
+#### Scenario: No request to GitHub
 
-- **WHEN** a module has a published tag but no matching release or changelog section
-- **THEN** the version is present with a null body and a version-specific URL
+- **WHEN** `fetchReleaseNotes` is called for a module, whether or not GitHub has a release for the version
+- **THEN** every entry has a null body & a `pkg.go.dev` link, & no request is made to GitHub
 
-#### Scenario: Rate limit
+### Requirement: Module sources
 
-- **WHEN** the release service refuses a request because of a rate limit
-- **THEN** the call fails with `Http`, not an entry claiming no notes were published
+`resolveSources` SHALL name `github` for every requested version of a module whose origin is on GitHub. It SHALL give
+each source the repository, the module's directory in it (omitted for a root module) & the module's tag prefix, so a
+multi-module repository's tags are respected, including when a vanity module path maps to a known repository. It SHALL
+NOT attribute a different module's release to it.
+
+#### Scenario: Two tags with the same version
+
+- **GIVEN** a submodule under `service/s3` of `github.com/acme/sdk`
+- **WHEN** `resolveSources` is called for `v1.2.3`
+- **THEN** the source is `github.com/acme/sdk` with `directory` & `tagPrefixes` of `service/s3`, so the repository's own
+  `v1.2.3` is never taken for it
+
+#### Scenario: Vanity module path
+
+- **WHEN** the module source reports that `example.org/vanity` has its origin in `https://github.com/acme/repo`, in the
+  directory `sub`
+- **THEN** its source is `acme/repo`'s `sub` directory, tag prefix `sub`
+
+#### Scenario: Root module
+
+- **GIVEN** `github.com/acme/lib`, whose module is at the root of its repository
+- **WHEN** `resolveSources` is called for `v1.2.3`
+- **THEN** the source has no `directory` & the empty tag prefix, so the repository's bare `v1.2.3` is its tag
+
+#### Scenario: Incompatible version
+
+- **WHEN** `resolveSources` is called for `v2.0.0+incompatible` of a module without a `/v2` path
+- **THEN** the source covers `v2.0.0+incompatible` exactly as given
+
+#### Scenario: Official Go subrepository
+
+- **WHEN** `resolveSources` is called for a version of `golang.org/x/text`
+- **THEN** the repository is `golang/text`
+
+#### Scenario: Not on GitHub
+
+- **WHEN** the module's origin is another forge, or the module source reports none
+- **THEN** `resolveSources` returns no source for it & its versions stay without notes
+
+### Requirement: Sources across major versions
+
+A module whose major versions have different module paths SHALL have each requested version resolved against the path
+that version belongs to, & versions that share a source SHALL be grouped in one. A pseudo-version SHALL be a source of
+its own, holding its commit as `ref`. `resolveSources` SHALL name only the versions it was given, exactly as given, each
+in at most one source. The `go` & `toolchain` dependencies SHALL have no sources.
+
+#### Scenario: Major versions in two repositories
+
+- **GIVEN** `example.org/lib` at `v1` in one repository & `example.org/lib/v2` at `v2` in another
+- **WHEN** `resolveSources` is called for `v1.3.0` & `v2.0.0`
+- **THEN** it returns two sources, each covering one of the versions & holding its own repository
+
+#### Scenario: Pseudo-version
+
+- **WHEN** `resolveSources` is called for `v0.0.0-20240101000000-abcdef123456`
+- **THEN** its source holds `abcdef123456` as `ref`
+
+#### Scenario: Version of no path
+
+- **WHEN** `resolveSources` is called for a version that is malformed, or that no module path of the dependency accepts
+- **THEN** it fails with `InvalidInput` & returns no sources, as `fetchReleaseNotes` does for an unknown release
+
+#### Scenario: Go itself
+
+- **WHEN** `resolveSources` is called for the `go` dependency
+- **THEN** it returns no source
+
+### Requirement: Missing notes and service failures
+
+Where there is no version-specific text the plugin SHALL return the entry with a null body and a link to that version,
+not omit the entry. Failed requests to the module source or the Go release feed, other than confirmed absence, SHALL
+fail the call with `Http`, and malformed responses with `InvalidResponse`.
+
+#### Scenario: Version without text
+
+- **WHEN** the Go release history has a patch release with no text of its own
+- **THEN** the version is present with a null body and a link to the release history
+
+#### Scenario: Malformed module origin
+
+- **WHEN** the module source answers a request for a module's origin with malformed data
+- **THEN** `resolveSources` fails with `InvalidResponse`
+
+#### Scenario: Module source failure
+
+- **WHEN** the module source answers a request for a module's origin with a server error
+- **THEN** `resolveSources` fails with `Http`, & the host lists those versions without notes
