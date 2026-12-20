@@ -120,7 +120,9 @@ func versionsOf(dep sdk.Dependency, decls []declaration, releases []release) *sd
 		}
 	}
 	nextTag := ""
-	if next != nil && slices.IndexFunc(decls, func(d declaration) bool { return d.behind(*next) }) >= 0 {
+	// The host takes a next equal to the current version to mean none, so a lock repair of it can't be offered.
+	if next != nil && next.tag != dep.CurrentVersion &&
+		slices.IndexFunc(decls, func(d declaration) bool { return d.behind(*next) }) >= 0 {
 		nextTag = next.tag
 	}
 

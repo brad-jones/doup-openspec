@@ -145,3 +145,22 @@ func TestNoSourcesForAnotherForge(t *testing.T) {
 		assert.Empty(t, sources(t, r, "acme/plugin", "0.1.4"), source)
 	}
 }
+
+func TestTheLowestVersionOfARange(t *testing.T) {
+	for declared, want := range map[string]string{
+		"^0.1": "0.1.0", ">=1 <2": "1.0.0", "<2 >=1": "1.0.0", "^2 || ^1.5": "1.5.0", "<2": "2.0.0", "*": "0.0.0",
+		"1.2.3 - 2.3.4": "1.2.3",
+	} {
+		_, got := lenientVersion(declared)
+		assert.Equal(t, want, got, declared)
+	}
+}
+
+// A lock repair whose version is the current one can't be told apart from no update by the host, so none is offered.
+func TestNoNextIsOfferedForTheCurrentVersion(t *testing.T) {
+	r := newRegistry(t)
+	r.pushAll("acme/plugin", "1.2.3")
+	versions, err := lookupWith(t, r, "acme/plugin", "=1.2.3", "", true)
+	require.NoError(t, err)
+	assert.Nil(t, versions)
+}
