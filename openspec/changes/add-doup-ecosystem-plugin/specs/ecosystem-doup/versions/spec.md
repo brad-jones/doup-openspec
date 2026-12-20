@@ -49,13 +49,13 @@ file that doesn't lock it yet. A range with no lock file is never behind.
 
 - **GIVEN** `use: go@^0.1` locked to `0.1.5`, & `0.1.5` the highest tag in range
 - **WHEN** its versions are looked up
-- **THEN** there is no `next`
+- **THEN** the result is null
 
 #### Scenario: No lock file
 
 - **GIVEN** `use: go@^0.1`, no `doup.lock` & the tags `0.1.3` & `0.1.5`
 - **WHEN** its versions are looked up
-- **THEN** there is no `next`
+- **THEN** the result is null
 
 #### Scenario: Lock file without the entry
 
@@ -66,13 +66,14 @@ file that doesn't lock it yet. A range with no lock file is never behind.
 ### Requirement: Latest goes beyond what is declared
 
 `latest` SHALL be the highest candidate when some occurrence doesn't allow it & it is above the dependency's current
-version, else it SHALL be left out. When there is neither a `next` nor a `latest` the lookup SHALL return null.
+version, else it SHALL be left out. When there is neither a `next` nor a `latest` the lookup SHALL return null. When
+there is only a `latest`, `next` SHALL be the dependency's current version, which the host reads as no next.
 
 #### Scenario: A newer minor outside the range
 
 - **GIVEN** `use: go@^0.1` locked to `0.1.5` with the tags `0.1.5` & `0.2.1`
 - **WHEN** its versions are looked up
-- **THEN** there is no `next` & `latest` is `0.2.1`
+- **THEN** `next` is `0.1.5`, the current version, & `latest` is `0.2.1`
 
 #### Scenario: Both
 
