@@ -127,15 +127,36 @@ func currentVersion(occurrences []sdk.Occurrence) string {
 	return text
 }
 
-var versionToken = regexp.MustCompile(`\d+(\.\d+){0,2}(-[0-9A-Za-z.-]+)?`)
+var versionToken = regexp.MustCompile(`(<=?)?\s*\d+(\.\d+){0,2}(-[0-9A-Za-z.-]+)?`)
 
-// lenientVersion is the first version a declaration names, completed with zeros (`^0.1` names `0.1.0`), & its text.
-// A declaration with no number names 0.0.0.
+// lenientVersion is the lowest version a declaration names, completed with zeros (`^0.1` names `0.1.0`), & its text:
+// upper bounds (`<2`) don't count while any other version is named. A declaration with no number names 0.0.0.
 func lenientVersion(declared string) (*semver.Version, string) {
-	token := versionToken.FindString(declared)
-	if token == "" {
-		token = "0"
+	var lowest *semver.Version
+	text := ""
+	var upper *semver.Version
+	upperText := ""
+	for _, match := range versionToken.FindAllString(declared, -1) {
+		isUpper := strings.HasPrefix(match, "<")
+		v, t := completed(strings.TrimLeft(match, "<= \t"))
+		switch {
+		case isUpper && (upper == nil || v.LessThan(upper)):
+			upper, upperText = v, t
+		case !isUpper && (lowest == nil || v.LessThan(lowest)):
+			lowest, text = v, t
+		}
 	}
+	switch {
+	case lowest != nil:
+		return lowest, text
+	case upper != nil:
+		return upper, upperText
+	}
+	return completed("0")
+}
+
+// completed is a version token completed with zeros.
+func completed(token string) (*semver.Version, string) {
 	core, pre, _ := strings.Cut(token, "-")
 	for strings.Count(core, ".") < 2 {
 		core += ".0"
