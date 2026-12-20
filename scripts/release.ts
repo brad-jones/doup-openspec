@@ -215,6 +215,16 @@ export async function smokeImages(o: Pick<Options, "images">): Promise<void> {
       tag,
       path.join(o.images, image.project, "bin"),
     ]}`.quiet();
+    // Each dependency must be declared by its label, or the image couldn't load it.
+    for (const dependency of image.dependencies) {
+      const value = dependencyArgs(image, () => smokeDigest)[dependency.arg];
+      const declared =
+        (await $`docker image inspect --format ${`{{index .Config.Labels "${dependency.label}"}}`} ${tag}`.text())
+          .trim();
+      if (declared !== value) {
+        throw new Error(`${image.name} declares "${declared}" as ${dependency.label}, not "${value}".`);
+      }
+    }
     const run = await $`docker run --rm ${tag} < /dev/null`.nothrow().quiet();
     await $`docker rmi --force ${tag}`.quiet().nothrow();
     if (run.exitCode !== 0) {

@@ -41,7 +41,7 @@ export const images = [
     project: "doup_ecosystem_go",
     latest: true,
     prebuilt: false,
-    dependencies: [{ arg: "NOTES_GITHUB", short: "github", image: "notes-github" }],
+    dependencies: [{ arg: "NOTES_GITHUB", label: "dev.doup.notes.github", short: "github", image: "notes-github" }],
     description: "doup's official Go ecosystem plugin.",
   },
 ] as const;
