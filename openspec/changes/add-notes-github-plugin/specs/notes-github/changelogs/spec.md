@@ -25,6 +25,12 @@ read each at the source's `ref`, or the default branch, & no other file. It SHAL
 - **WHEN** `fetchReleaseNotes` is called for `1.2.3`
 - **THEN** the note is the section of `CHANGELOG.md`
 
+#### Scenario: No changelog in the directory
+
+- **GIVEN** `directory` is `crates/foo`, which has no `CHANGELOG.md`, & the root has a section for `1.2.3`
+- **WHEN** `fetchReleaseNotes` is called for `1.2.3` with no release
+- **THEN** the note is the section of `CHANGELOG.md`
+
 #### Scenario: No changelog
 
 - **GIVEN** the repository has no `CHANGELOG.md`
@@ -33,11 +39,10 @@ read each at the source's `ref`, or the default branch, & no other file. It SHAL
 
 ### Requirement: A version's section
 
-A section SHALL start at a Markdown heading, of any level & outside fenced code, whose first word that is a version is
-the requested version, whether it is written `1.2.3`, `v1.2.3`, `[1.2.3]`, `pkg@1.2.3` or `(v1.2.3)`, & run until the
-next heading of the same or a higher level, so that the sub headings of a version, eg: `### Patch Changes`, are
-included. The note's body SHALL be that section without its heading, trimmed. A version whose section is blank SHALL
-have no note from that changelog.
+A section SHALL start at an ATX Markdown heading (`## Title`), of any level & outside fenced code, whose first word that
+is a version is the requested version, whether it is written `1.2.3`, `v1.2.3`, `[1.2.3]`, `pkg@1.2.3` or `(v1.2.3)`. It
+SHALL run until the next heading of the same or a higher level, so a version's sub headings, eg: `### Patch Changes`,
+are included.
 
 #### Scenario: Keep a Changelog
 
@@ -45,11 +50,28 @@ have no note from that changelog.
 - **WHEN** `fetchReleaseNotes` is called for `1.2.3`
 - **THEN** the body is the `### Added` sub section & its text, & nothing of `1.2.2`
 
+#### Scenario: Setext headings
+
+- **GIVEN** a changelog whose versions are headed `1.2.3` underlined with `=====`
+- **WHEN** `fetchReleaseNotes` is called for `1.2.3` with no release
+- **THEN** it returns no note for it, without failing
+
 #### Scenario: Code that looks like a heading
 
 - **GIVEN** a fenced code block inside a section holds a line starting with `## `
 - **WHEN** the section is read
 - **THEN** that line neither starts nor ends a section
+
+### Requirement: A section's body
+
+The note's body SHALL be the section without its heading, trimmed. A version whose section is blank SHALL have no note
+from that changelog.
+
+#### Scenario: Blank section
+
+- **GIVEN** a heading `## 1.2.3` directly followed by `## 1.2.2`
+- **WHEN** `fetchReleaseNotes` is called for `1.2.3` with no release
+- **THEN** it returns no note for it
 
 ### Requirement: Link to the section
 
@@ -76,9 +98,9 @@ default branch, using the anchor GitHub gives the heading, including the suffix 
 
 ### Requirement: Large changelogs
 
-The plugin SHALL read a changelog of any size GitHub can serve, not only one the contents API inlines, but no more than
-16 MiB of it. A section that may be cut by that limit SHALL be returned shortened with a link to its full section. Every
-body SHALL be capped as releases' are.
+The plugin SHALL read a changelog of any size GitHub can serve, but no more than 16 MiB of it. A section that runs to
+the end of what was read, when the changelog is larger, may be incomplete & SHALL be returned shortened, with a link to
+its full section.
 
 #### Scenario: Changelog over 1 MB
 
@@ -89,7 +111,18 @@ body SHALL be capped as releases' are.
 
 - **GIVEN** a changelog over 16 MiB whose requested section runs past the limit
 - **WHEN** its note is returned
-- **THEN** it ends with a link to the full section
+- **THEN** it ends with `[See the full release notes](<url>)`, the url being its section's
+
+### Requirement: Body size of sections
+
+A section's body longer than 16 KiB SHALL be cut at a line break within that size & end with `[See the full release
+notes](<url>)`, the url being its section's, as releases' bodies are.
+
+#### Scenario: Long section
+
+- **GIVEN** a section of 100 KiB
+- **WHEN** its note is returned
+- **THEN** the body is under 17 KiB & ends with a link to the section
 
 ### Requirement: Changelog failures
 

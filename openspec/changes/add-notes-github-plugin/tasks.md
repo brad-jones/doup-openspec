@@ -16,7 +16,8 @@
 - [ ] 2.4 `tags.go`: version normalisation & the tag rule with prefix order
 - [ ] 2.5 `releases.go`: list releases with paging & caps, pick the winner per version, drafts & blank bodies, 404 as
       absent, other failures as `Http` & `InvalidResponse`
-- [ ] 2.6 `changelog.go`: read changelogs raw & bounded, find sections, anchors & links, large-file truncation
+- [ ] 2.6 `changelog.go`: read changelogs raw & bounded (a request built with the client's `NewRequest` & the raw media
+      type, as go-github's contents helpers don't send it), find sections, anchors & links, large-file truncation
 - [ ] 2.7 `main.go`: serve the notes interface, log through the host, merge releases & changelogs in the order of the
       versions given; exit 0 when stdin closes
 - [ ] 2.8 Unit tests beside the code for every scenario of the four `notes-github` specs that need no process
@@ -30,9 +31,9 @@
 ## 4. Build & release
 
 - [ ] 4.1 `Dockerfile`, `build:doup_notes_github` & `build:doup_notes_github:image` tasks, wired into `build` &
-      `build:doup_plugins`
-- [ ] 4.2 `scripts/release-artifacts.ts` image list, its tests, `.github/workflows/ci-cd.yaml` (image binaries artifact
-      & attestation of `notes-github`), `docs/releasing.md`
+      `build:doup_plugins` (`smoke-images` & the release need no change beyond the image list in 4.2)
+- [ ] 4.2 `scripts/release-artifacts.ts` image list, `scripts/release.test.ts` & `scripts/release-prepare.test.ts`,
+      `.github/workflows/ci-cd.yaml` (image binaries artifact & attestation of `notes-github`), `docs/releasing.md`
 - [ ] 4.3 README of the module, documenting settings, source, behavior & how an ecosystem uses it
 
 ## 5. Check

@@ -55,9 +55,10 @@ letters, digits, `-`, `_` & `.`.
 ### Requirement: A package's directory
 
 `directory`, when present, SHALL be a path within the repository where the package lives, eg: `crates/foo`, with or
-without a leading `./` & a trailing `/`. A `directory` that is absolute, has a `..` segment, or holds a control
-character SHALL be unusable, & it SHALL be escaped wherever it is requested or linked. It SHALL only select where a
-package's changelog is looked for: it never changes which tags are matched.
+without a leading `./` & a trailing `/`. `.` & an empty `directory` mean the repository's root. A `directory` that is
+absolute, has a `..` segment, or holds a control character SHALL be unusable, & it SHALL be escaped wherever it is
+requested or linked. It SHALL only select where a package's changelog is looked for: it never changes which tags are
+matched.
 
 #### Scenario: Directory outside the repository
 
