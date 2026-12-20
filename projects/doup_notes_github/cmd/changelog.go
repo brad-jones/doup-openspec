@@ -113,20 +113,22 @@ var (
 func headings(lines []string) []heading {
 	var found []heading
 	seen := map[string]int{}
-	var open byte
+	used := map[string]bool{}
+	var open string
 	for i, line := range lines {
 		trimmed := strings.TrimLeft(line, " \t")
 		if m := fence.FindString(trimmed); m != "" {
-			switch open {
-			case 0:
-				open = m[0]
-			case m[0]:
-				open = 0
+			switch {
+			case open == "":
+				open = m
+			// A closing fence is as long as the opening one, at least, & has nothing after it.
+			case m[0] == open[0] && len(m) >= len(open) && strings.TrimSpace(trimmed[len(m):]) == "":
+				open = ""
 			}
 			continue
 		}
 		// Markdown allows up to three spaces of indentation before a heading.
-		if open != 0 || len(line)-len(trimmed) > 3 || strings.HasPrefix(line, "\t") {
+		if open != "" || len(line)-len(trimmed) > 3 || strings.HasPrefix(line, "\t") {
 			continue
 		}
 		m := atx.FindStringSubmatch(trimmed)
@@ -139,11 +141,17 @@ func headings(lines []string) []heading {
 			" ",
 			"-",
 		)
+		// GitHub numbers repeats of a heading, skipping any anchor that is already taken.
+		n := seen[base]
 		anchor := base
-		if n := seen[base]; n > 0 {
+		if n > 0 {
 			anchor = base + "-" + strconv.Itoa(n)
 		}
-		seen[base]++
+		for used[anchor] {
+			n++
+			anchor = base + "-" + strconv.Itoa(n)
+		}
+		seen[base], used[anchor] = n+1, true
 		found = append(found, heading{line: i, level: len(m[1]), text: text, anchor: anchor})
 	}
 	return found

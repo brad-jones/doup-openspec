@@ -145,3 +145,24 @@ func TestChangelogThatIsADirectory(t *testing.T) {
 	f := &fakeGitHub{files: map[string]string{"|CHANGELOG.md": `[{"name":"1.2.3.md","type":"file"}]`}}
 	require.Empty(t, fetch(t, start(t, f, nil), repo, "1.2.3"))
 }
+
+func TestFencesCloseOnlyWithAsLongAFence(t *testing.T) {
+	text := "## 1.2.3\n\n````md\n```\n## 1.2.2\n```\n````\n\nafter\n\n## 1.2.2\n\nold\n"
+	got := sections(text, false, []string{"1.2.3", "1.2.2"}, "u")
+	require.Equal(t, "````md\n```\n## 1.2.2\n```\n````\n\nafter", got["1.2.3"].body)
+	require.Equal(t, "old", got["1.2.2"].body)
+
+	// A fence with an info string doesn't close one, & neither does one of another kind.
+	got = sections("## 1.0.0\n\n~~~\n```\n## 0.9.0\n```js\n~~~\n\nend\n", false, []string{"1.0.0", "0.9.0"}, "u")
+	require.Contains(t, got["1.0.0"].body, "end")
+	require.NotContains(t, got, "0.9.0")
+}
+
+func TestGeneratedAnchorsAreNotReused(t *testing.T) {
+	h := headings(strings.Split("## 1.2.3\n\n## 1.2.3\n\n## 1.2.3-1\n\n## 1.2.3\n", "\n"))
+	var anchors []string
+	for _, x := range h {
+		anchors = append(anchors, x.anchor)
+	}
+	require.Equal(t, []string{"123", "123-1", "123-1-1", "123-2"}, anchors)
+}

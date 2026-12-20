@@ -44,7 +44,7 @@ type plugin struct {
 func newPlugin(cfg config, problems []string, logger *slog.Logger, next http.RoundTripper) *plugin {
 	p := &plugin{cfg: cfg, fail: failer{token: cfg.token}, log: logger}
 	if len(problems) == 0 {
-		gh, err := newGitHub(cfg, version, logger, next)
+		gh, err := newGitHub(cfg, version, logger, p.fail.mask, next)
 		if err != nil {
 			problems = append(problems, "the GitHub client can't be made: "+err.Error())
 		}

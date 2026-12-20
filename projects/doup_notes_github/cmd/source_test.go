@@ -95,3 +95,22 @@ func TestParseVersions(t *testing.T) {
 	require.ErrorIs(t, err, sdk.ErrInvalidInput)
 	require.Contains(t, err.Error(), "latest")
 }
+
+func TestRepositoryIgnoresQueriesAndFragments(t *testing.T) {
+	for _, in := range []string{
+		"github:acme/foo#main", "acme/foo?tab=readme", "git@github.com:acme/foo.git#main", "https://github.com/acme/foo.git#readme",
+	} {
+		owner, name, err := parseRepository(in, "https://github.com")
+		require.NoError(t, err, in)
+		require.Equal(t, "acme/foo", owner+"/"+name, in)
+	}
+}
+
+func TestHostsAreNormalizedBeforeComparing(t *testing.T) {
+	for _, server := range []string{"https://www.github.com", "https://GitHub.com"} {
+		for _, in := range []string{"https://www.github.com/acme/foo", "https://github.com/acme/foo", "git@github.com:acme/foo.git"} {
+			_, _, err := parseRepository(in, server)
+			require.NoError(t, err, server+" "+in)
+		}
+	}
+}

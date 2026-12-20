@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -326,4 +327,25 @@ func TestInvalidConfigFailsEveryCall(t *testing.T) {
 	require.Contains(t, causes, "GITHUB_API_URL")
 	require.Contains(t, causes, "GITHUB_TOKEN")
 	require.NotContains(t, causes, "a b")
+}
+
+type failingTransport struct{ err error }
+
+func (f failingTransport) RoundTrip(*http.Request) (*http.Response, error) { return nil, f.err }
+
+func TestTransportErrorsAreRedactedInLogsAndErrors(t *testing.T) {
+	cfg, problems := loadConfig(env(map[string]string{"GITHUB_TOKEN": "s3cr3t"}))
+	require.Empty(t, problems)
+	var logs strings.Builder
+	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	p := newPlugin(cfg, problems, logger, failingTransport{errors.New("proxy answered with the credentials s3cr3t")})
+	_, err := p.FetchReleaseNotes(
+		t.Context(),
+		sdk.NotesFetchReleaseNotesParams{Source: repo, Versions: []string{"1.0.0"}},
+	)
+	require.ErrorIs(t, err, sdk.ErrHTTP)
+	require.NotContains(t, err.Error(), "s3cr3t")
+	require.NotContains(t, strings.Join(sdk.Causes(err), " "), "s3cr3t")
+	require.Contains(t, logs.String(), "GitHub request failed")
+	require.NotContains(t, logs.String(), "s3cr3t")
 }

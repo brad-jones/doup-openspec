@@ -124,6 +124,9 @@ func parseDirectory(dir string) (string, error) {
 // parseRepository reads a GitHub URL as registries publish them, or owner/name, on serverURL's host.
 func parseRepository(raw, serverURL string) (owner, name string, err error) {
 	raw = strings.TrimSpace(raw)
+	if i := strings.IndexAny(raw, "#?"); i >= 0 {
+		raw = raw[:i]
+	}
 	if m := shorthand.FindStringSubmatch(raw); m != nil {
 		return checkParts(m[1], m[2])
 	}
@@ -153,7 +156,7 @@ func parseRepository(raw, serverURL string) (owner, name string, err error) {
 	if web {
 		want = server.Host
 	}
-	if !strings.EqualFold(strings.TrimPrefix(strings.ToLower(host), "www."), want) {
+	if strings.TrimPrefix(strings.ToLower(host), "www.") != strings.TrimPrefix(strings.ToLower(want), "www.") {
 		return "", "", invalid("repository", "must be on "+server.Host)
 	}
 	parts := strings.Split(strings.Trim(path, "/"), "/")
