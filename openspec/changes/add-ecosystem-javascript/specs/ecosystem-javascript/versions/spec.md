@@ -41,6 +41,16 @@ newer than the current version: a dependency is never offered a version lower th
 - **GIVEN** `^1.4.0` declared, locked at `1.4.0` & nothing newer published
 - **THEN** the result is null
 
+#### Scenario: No latest tag
+
+- **GIVEN** a packument without a `latest` dist-tag
+- **THEN** no version is capped by it, & the newest eligible version is offered
+
+#### Scenario: Everything deprecated
+
+- **GIVEN** every newer version is deprecated
+- **THEN** the result is null
+
 #### Scenario: Already ahead
 
 - **GIVEN** `^2.0.0-rc.1` in use, with the `latest` dist-tag at `1.9.0`

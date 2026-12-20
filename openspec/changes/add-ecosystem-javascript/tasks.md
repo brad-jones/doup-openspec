@@ -14,17 +14,17 @@
       CRLF kept.
 - [ ] 2.3 `cmd/registry.go`: `.npmrc`, `bunfig.toml`, `.yarnrc.yml` registries, scopes, credentials, env references,
       path-scoped credentials, forwarded env; unit tests for precedence & credential scoping.
-- [ ] 2.4 `cmd/lock*.go`: locked version readers for bun.lock, package-lock.json, pnpm-lock.yaml, yarn.lock classic &
-      berry, with member-specific copies; unit tests on fixtures of each format.
-- [ ] 2.5 `DiscoverDeps` assembling dependencies (merge by name & registry, `currentVersion`, occurrences, lock paths);
+- [ ] 2.4 `cmd/lock*.go`: locked version readers (a binary `bun.lockb` reports no lock) for bun.lock, package-lock.json,
+      pnpm-lock.yaml, yarn.lock classic & berry, with member-specific copies; unit tests on fixtures of each format.
+- [ ] 2.5 `cmd/range.go`: bump, widen & allows per range style; table tests for every style in the versions spec.
+- [ ] 2.6 `DiscoverDeps` assembling dependencies (merge by name & registry, `currentVersion`, occurrences, lock paths);
       unit tests for the monorepo & lock scenarios.
 
 ## 3. Versions & release notes
 
-- [ ] 3.1 `cmd/range.go`: bump, widen & allows per range style; table tests for every style in the versions spec.
-- [ ] 3.2 `cmd/packument.go` & `cmd/versions.go`: registry fetch (`Http`, `NotFound`, `InvalidResponse`), eligibility,
+- [ ] 3.1 `cmd/packument.go` & `cmd/versions.go`: registry fetch (`Http`, `NotFound`, `InvalidResponse`), eligibility,
       `next`/`latest`; unit tests with an `httptest` registry.
-- [ ] 3.3 `cmd/notes.go`: `fetchReleaseNotes` & `resolveSources` (repository forms, directory, tag prefixes, no
+- [ ] 3.2 `cmd/notes.go`: `fetchReleaseNotes` & `resolveSources` (repository forms, directory, tag prefixes, no
       repository); unit tests.
 
 ## 4. Applying updates
@@ -36,8 +36,8 @@
 - [ ] 4.3 `cmd/apply.go` lock step: refresh, targeted update only for locked in-range occurrences, restore of rewritten
       manifests, `bun.lockb` removal & Yarn Classic `node_modules` cleanup; unit tests against a fake `host.run`.
 - [ ] 4.4 `tests/e2e`: build the binary, drive it over JSON-RPC against fixture registries, & (with Docker) run the real
-      tools for bun, npm, pnpm, yarn classic & yarn berry; `pixi run -- task test:e2e` passes locally or skips only on
-      missing Docker.
+      tools for bun, npm, pnpm, yarn classic & yarn berry; the image starts & exits when stdin closes; `pixi run -- task
+      test:e2e` passes locally or skips only on missing Docker.
 
 ## 5. Build, release & docs
 

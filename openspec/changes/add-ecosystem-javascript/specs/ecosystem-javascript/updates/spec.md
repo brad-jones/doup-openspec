@@ -124,15 +124,20 @@ applies to the tools as it does to the plugin.
 #### Scenario: Cache
 
 - **WHEN** two dependencies of one project are updated in one run
-- **THEN** the second doesn't download the packages the first did
+- **THEN** both tool runs have their cache env vars pointing into the same `/container-cache` dir
 
 ### Requirement: Failures
 
-A tool that fails SHALL fail the update with `Container`, naming the command & the tail of its error output.
-Inconsistent manifests after editing SHALL fail with `InvalidWorkspace`. The caller discards a failed worktree. The
-plugin SHALL NOT commit.
+A tool that fails SHALL fail the update with `Container`, naming the command & the tail of its error output. A tool that
+reports the edited manifests or workspace as invalid (eg: an unresolvable range) SHALL fail the update with
+`InvalidWorkspace`, naming the tool's message. The caller discards a failed worktree. The plugin SHALL NOT commit.
 
 #### Scenario: Tool failure
 
 - **WHEN** `npm install --package-lock-only` exits with code 1
 - **THEN** the update fails with `Container` naming that command
+
+#### Scenario: Unresolvable range
+
+- **WHEN** npm reports `ETARGET` (no matching version) for an edited range
+- **THEN** the update fails with `InvalidWorkspace` naming npm's message

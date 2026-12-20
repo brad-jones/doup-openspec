@@ -42,9 +42,9 @@ Made without a human in the loop (openspec-factory), for review:
 - **Name `javascript`**, project `doup_ecosystem_javascript`, image `ecosystem-javascript`. No `bun`, `npm`, `pnpm` or
   `yarn` alias: aliases would need a new, special case in plugin references for no gain.
 - **Conflicting lock files in one dir** (eg: `package-lock.json` & `pnpm-lock.yaml`) fail discovery with
-  `InvalidWorkspace` unless `packageManager` names one of them. Guessing would rewrite the wrong lock file.
-- **A lock failure isn't skipped**: conflicting lock files fail discovery for the whole repo rather than skipping the
-  project, as an explicit, fixable error beats a repo silently left without updates.
+  `InvalidWorkspace` unless `packageManager` names one of them, for the whole repo's JavaScript discovery rather than
+  skipping that project: an explicit, fixable error beats a repo silently left without updates, & guessing would rewrite
+  the wrong lock file.
 - **A range that already allows the target keeps its text when it is locked**, so `next` (which every range allows) is a
   lock file update & only `latest` rewrites manifests; an unlocked project is bumped.
 - **A project without a lock file** is updated in its manifests only, with no tool run, whatever `packageManager` says.

@@ -122,6 +122,11 @@ are reported under the real name. `workspace:`, `catalog:`, `file:`, `link:`, `p
 tarball dependencies, dist-tags such as `latest`, ranges that can't be parsed & the project's own workspace packages
 SHALL be left alone.
 
+#### Scenario: Unparsable range & workspace namesake
+
+- **WHEN** a manifest declares `"a": "not a range"` & `"b": "^1.0.0"`, `b` also being the name of a workspace package
+- **THEN** neither `a` nor `b` is reported
+
 #### Scenario: Skipped specifiers
 
 - **WHEN** a manifest declares `"a": "workspace:*"`, `"b": "github:acme/b"`, `"c": "latest"`, `"d": "npm:real@^1.0.0"` &

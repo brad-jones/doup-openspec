@@ -47,7 +47,8 @@ without their values, before it reads the workspace, the network or runs a tool.
 
 The plugin SHALL read each project's registries & their credentials from the `.npmrc` beside the project's root
 `package.json`: `registry`, `@<scope>:registry` & the `//<host>/<path>/:_authToken`, `:_auth`, `:username` &
-`:_password` of a registry. The default registry SHALL be `https://registry.npmjs.org`.
+`:_password` of a registry. User-level & member-level `.npmrc` files are ignored. The default registry SHALL be
+`https://registry.npmjs.org`.
 
 #### Scenario: Scoped registry
 
