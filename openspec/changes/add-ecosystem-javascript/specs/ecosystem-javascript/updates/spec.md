@@ -57,15 +57,22 @@ the `node_modules` that it created.
 The plugin SHALL run the package manager at the version the project's `packageManager` pins, when it names the project's
 tool.
 
-When the project doesn't pin its tool, the plugin SHALL run the version its image provides: Bun at the plugin's default
-version, npm as bundled with the Node image, pnpm & Yarn Berry as Corepack's defaults. A `packageManager` that names a
-different tool than the lock file's SHALL be ignored.
+Bun's version also comes from a `.bun-version` file beside the project's root. When the project doesn't pin its tool,
+the plugin SHALL run the version its image provides: Bun at the plugin's default version, npm as bundled with the Node
+image, pnpm & Yarn Berry as Corepack's defaults. A `packageManager` that names a different tool than the lock file's
+SHALL be ignored.
 
 #### Scenario: Pinned pnpm
 
 - **GIVEN** a pnpm project whose `packageManager` is `pnpm@9.15.0`
 - **WHEN** it is updated
 - **THEN** the lock file is refreshed by pnpm 9.15.0
+
+#### Scenario: Bun version file
+
+- **GIVEN** a Bun project with a `.bun-version` of `1.2.3` & no `packageManager`
+- **WHEN** it is updated
+- **THEN** the lock file is refreshed by Bun 1.2.3
 
 #### Scenario: Unpinned npm
 
