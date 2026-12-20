@@ -1,9 +1,9 @@
 ## 1. Interface documents
 
-- [ ] 1.1 Change the examples of `notes.openrpc.yaml` & `ecosystem.openrpc.yaml` (`fetchReleaseNotes`, `resolveSources`,
+- [x] 1.1 Change the examples of `notes.openrpc.yaml` & `ecosystem.openrpc.yaml` (`fetchReleaseNotes`, `resolveSources`,
       & `ReleaseSource`'s description) to a source `notes-github` accepts (`repository`, `tagPrefixes`), & run `task
       generate:doup_plugin`
-- [ ] 1.2 Run the `doup_plugin` & dependent tests, & check `git diff` of `gen/` is only the examples
+- [x] 1.2 Run the `doup_plugin` & dependent tests, & check `git diff` of `gen/` is only the examples
 
 ## 2. The plugin
 

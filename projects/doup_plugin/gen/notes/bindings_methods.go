@@ -16,7 +16,7 @@ const _ = doupjsonrpc.GeneratedCodeVersion1
 type FetchReleaseNotesParams struct {
 	// Where the notes are, as an ecosystem plugin's `resolveSources`
 	// returned it, in the form this plugin documents, eg: a repository, a
-	// directory within it & a tag prefix.
+	// directory within it & the prefixes of its tags.
 	Source map[string]any `json:"source"`
 	// The versions to fetch the notes of, eg: `1.3.0`.
 	Versions []string `json:"versions"`

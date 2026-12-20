@@ -67,7 +67,7 @@ type ReleaseSource struct {
 	// `dev.doup.notes.<name>` label on the plugin's image.
 	Notes string `json:"notes"`
 	// Where the notes are, in the form the notes plugin documents, eg: a
-	// repository & a tag prefix. Opaque to the host.
+	// repository & the prefixes of its tags. Opaque to the host.
 	Source map[string]any `json:"source"`
 	// The versions this source covers, each one of those `resolveSources` was given, exactly as given.
 	Versions []string `json:"versions"`

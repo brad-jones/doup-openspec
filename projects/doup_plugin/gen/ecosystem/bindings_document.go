@@ -463,7 +463,10 @@ const DocumentJSON = `{
                 "notes": "github",
                 "source": {
                   "repository": "https://github.com/serde-rs/serde",
-                  "tagPrefix": "v"
+                  "tagPrefixes": [
+                    "serde",
+                    ""
+                  ]
                 },
                 "versions": [
                   "1.3.0"
@@ -904,7 +907,7 @@ const DocumentJSON = `{
             "pattern": "^[a-z][a-z0-9-]*$"
           },
           "source": {
-            "description": "Where the notes are, in the form the notes plugin documents, eg: a\nrepository & a tag prefix. Opaque to the host.\n",
+            "description": "Where the notes are, in the form the notes plugin documents, eg: a\nrepository & the prefixes of its tags. Opaque to the host.\n",
             "type": "object"
           },
           "versions": {
