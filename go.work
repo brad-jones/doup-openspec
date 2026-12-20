@@ -17,6 +17,8 @@ use (
 	./projects/doup_host/tests
 	./projects/doup_jsonrpc
 	./projects/doup_netrule
+	./projects/doup_notes_github
+	./projects/doup_notes_github/tests
 	./projects/doup_openrpc
 	./projects/doup_platform_github
 	./projects/doup_platform_github/tests

@@ -278,7 +278,7 @@ exports:
             - notes: github
               source:
                 repository: https://github.com/serde-rs/serde
-                tagPrefix: v
+                tagPrefixes: [serde, ""]
               versions: [1.3.0]
 
   - name: applyUpdates
@@ -580,7 +580,7 @@ components:
         source:
           description: |
             Where the notes are, in the form the notes plugin documents, eg: a
-            repository & a tag prefix. Opaque to the host.
+            repository & the prefixes of its tags. Opaque to the host.
           type: object
         versions:
           description: The versions this source covers, each one of those `resolveSources` was given, exactly as given.

@@ -34,7 +34,7 @@ const DocumentJSON = `{
       "params": [
         {
           "name": "source",
-          "description": "Where the notes are, as an ecosystem plugin's ` + "`" + `resolveSources` + "`" + `\nreturned it, in the form this plugin documents, eg: a repository, a\ndirectory within it & a tag prefix.\n",
+          "description": "Where the notes are, as an ecosystem plugin's ` + "`" + `resolveSources` + "`" + `\nreturned it, in the form this plugin documents, eg: a repository, a\ndirectory within it & the prefixes of its tags.\n",
           "required": true,
           "schema": {
             "type": "object"
@@ -104,7 +104,10 @@ const DocumentJSON = `{
               "name": "source",
               "value": {
                 "repository": "https://github.com/serde-rs/serde",
-                "tagPrefix": "v"
+                "tagPrefixes": [
+                  "serde",
+                  ""
+                ]
               }
             },
             {

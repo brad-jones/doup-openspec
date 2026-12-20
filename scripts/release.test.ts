@@ -26,6 +26,14 @@ describe("imageTags", () => {
     ]);
   });
 
+  test("the GitHub notes plugin is published like the other plugins", () => {
+    expect(imageTags(image("notes-github"), "0.2.0")).toEqual([
+      "ghcr.io/brad-jones/doup-openspec/notes-github:0.2.0",
+      "ghcr.io/brad-jones/doup-openspec/notes-github:latest",
+    ]);
+    expect(image("notes-github")).toMatchObject({ project: "doup_notes_github", prebuilt: false });
+  });
+
   test("the proxy is too", () => {
     expect(imageTags(image("proxy"), "0.2.0")).toEqual([
       "ghcr.io/brad-jones/doup-openspec/proxy:0.2.0",

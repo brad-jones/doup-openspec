@@ -45,6 +45,7 @@ describe("formatArtifacts", () => {
       "| `ghcr.io/brad-jones/doup-openspec/proxy:0.2.0` | ghcr.io | [images](https://github.com/o/r/actions/runs/123/artifacts/22) |",
     );
     expect(table).toContain("`ghcr.io/brad-jones/doup-openspec/ecosystem-go:latest`");
+    expect(table).toContain("`ghcr.io/brad-jones/doup-openspec/notes-github:0.2.0`");
     expect(table).toContain("`ghcr.io/brad-jones/doup-openspec/proxy:latest`");
     expect(table.match(/GitHub release/g)).toHaveLength(15);
     expect(table).toContain("`checksums.txt`");
