@@ -84,7 +84,9 @@ time: a source needs a few, & this keeps rate-limit use low & the plugin simple.
 
 Releases are read until every version has one or 1000 releases (10 pages) have been, as npm's prototype bounded paging
 (5 pages) & Go's didn't. Changelogs: at most two files, 16 MiB each, only while a version lacks a note. A version found
-in neither is left out. This costs a missed old release in a very large repository, which falls back to its changelog.
+in neither is left out. This costs a missed old release in a very large repository, which falls back to its changelog, &
+the tie between releases of different prefixes is only broken among those read, so a better matching release on a page
+never reached doesn't win.
 
 ### D6: The Go plugin's behaviors that are deliberately not ported
 

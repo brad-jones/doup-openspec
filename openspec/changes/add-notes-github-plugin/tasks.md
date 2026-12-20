@@ -7,25 +7,25 @@
 
 ## 2. The plugin
 
-- [ ] 2.1 Create the module `projects/doup_notes_github` (executable only) with `go.work` registration, & add its
+- [x] 2.1 Create the module `projects/doup_notes_github` (executable only) with `go.work` registration, & add its
       dependencies (`doup_plugin`, go-github, testify) with `replace` lines as the other plugins have
-- [ ] 2.2 `config.go`: `github_api_url`, `github_server_url` (derived when unset) & `github_token`, with `InvalidConfig`
+- [x] 2.2 `config.go`: `github_api_url`, `github_server_url` (derived when unset) & `github_token`, with `InvalidConfig`
       naming settings without values, & redaction of the token from errors
-- [ ] 2.3 `source.go`: parse & validate the source (repository forms, directory, tagPrefixes, ref) & the versions, with
+- [x] 2.3 `source.go`: parse & validate the source (repository forms, directory, tagPrefixes, ref) & the versions, with
       `InvalidInput` before any request
-- [ ] 2.4 `tags.go`: version normalisation & the tag rule with prefix order
-- [ ] 2.5 `releases.go`: list releases with paging & caps, pick the winner per version, drafts & blank bodies, 404 as
+- [x] 2.4 `tags.go`: version normalisation & the tag rule with prefix order
+- [x] 2.5 `releases.go`: list releases with paging & caps, pick the winner per version, drafts & blank bodies, 404 as
       absent, other failures as `Http` & `InvalidResponse`
-- [ ] 2.6 `changelog.go`: read changelogs raw & bounded (a request built with the client's `NewRequest` & the raw media
+- [x] 2.6 `changelog.go`: read changelogs raw & bounded (a request built with the client's `NewRequest` & the raw media
       type, as go-github's contents helpers don't send it), find sections, anchors & links, large-file truncation
-- [ ] 2.7 `main.go`: serve the notes interface, log through the host, merge releases & changelogs in the order of the
+- [x] 2.7 `main.go`: serve the notes interface, log through the host, merge releases & changelogs in the order of the
       versions given; exit 0 when stdin closes
-- [ ] 2.8 Unit tests beside the code for every scenario of the four `notes-github` specs that need no process, including
+- [x] 2.8 Unit tests beside the code for every scenario of the four `notes-github` specs that need no process, including
       repeated & differently spelled versions, an unknown `ref` & a `CHANGELOG.md` that is a directory
 
 ## 3. End to end tests
 
-- [ ] 3.1 `tests/` module, registered in `go.work` as `./projects/doup_notes_github/tests`, & `e2e` package: build the
+- [x] 3.1 `tests/` module, registered in `go.work` as `./projects/doup_notes_github/tests`, & `e2e` package: build the
       binary, serve a fake GitHub, & drive the notes interface through `NewNotesPeer`, covering releases, monorepo tags,
       Cargo & npm tag forms, changelog fallbacks, large changelog, absent versus failed, invalid config & the idle exit
 

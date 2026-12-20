@@ -27,8 +27,8 @@ the note's URL & its description as the note's body. It SHALL ignore draft relea
 
 ### Requirement: Which release wins
 
-When several releases belong to a version, the one whose tag matches the earliest of the source's `tagPrefixes` SHALL
-win, & among those the one GitHub lists first, which is the newest. A release SHALL NOT be attributed to a version
+When several releases it read belong to a version, the one whose tag matches the earliest of the source's `tagPrefixes`
+SHALL win, & among those the one GitHub lists first, which is the newest. A release SHALL NOT be attributed to a version
 through a prefix the source does not list.
 
 #### Scenario: Two releases of one prefix
