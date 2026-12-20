@@ -127,7 +127,7 @@ missing label, or one that isn't such a URL, SHALL give no sources, & no error.
 ### Requirement: The image declares its notes plugin
 
 The plugin's image SHALL declare the official `github` notes plugin with the label `dev.doup.notes.github`, pinned as
-[ADR-0048](../../../../../docs/decisions/0048-declare-plugin-dependencies-as-image-labels-pinned-by-digest.md) says.
+[ADR-0048](../../../../../../docs/decisions/0048-declare-plugin-dependencies-as-image-labels-pinned-by-digest.md) says.
 
 #### Scenario: Notes filled in by the host
 

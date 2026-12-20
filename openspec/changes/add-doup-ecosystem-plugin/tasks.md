@@ -7,13 +7,17 @@
 ## 2. The implicit ecosystem in the host
 
 - [ ] 2.1 `doup_core`: the function that adds `doup:<version>` to a plugin list (release builds only, not when an
-      ecosystem is named `doup`), used by `planLock`, `PlanUpgrade` & `loadPlugins`; `Version` on `LockOptions` &
-      `UpgradeOptions`; `literalWith` for plugins the file doesn't list
+      ecosystem is named `doup` by its `use` or its `id`), used by `planLock`, `PlanUpgrade` & `loadPlugins`; `Version`
+      on `LockOptions` & `UpgradeOptions`; `literalWith` for plugins the file doesn't list
 - [ ] 2.2 `doup_cli`: pass doup's version to locking, upgrading (`doup lock`, `doup upgrade`, `doup self-update`) & any
       other caller of them
 - [ ] 2.3 Unit tests for every scenario of `core/doup-ecosystem` (including a kept entry reaching no registry, the
       config left unwritten by an upgrade, & a skipped plugin that can't be loaded), & update the READMEs of `doup_core`
       & `doup_cli`
+- [ ] 2.4 Check that the host-level scenarios (`core/doup-ecosystem` "A pull request", `ecosystem-doup/versions` "Notes
+      filled in by the host") are covered by the existing `doup_core` update & notes-filling tests with a fake loader
+      for the implicit ecosystem, plus the plugin's own `resolveSources` tests & e2e: the host & the plugin meet only at
+      the interface, which the specs of `host/plugins` & `plugin-interface/ecosystem` already test
 
 ## 3. The plugin
 

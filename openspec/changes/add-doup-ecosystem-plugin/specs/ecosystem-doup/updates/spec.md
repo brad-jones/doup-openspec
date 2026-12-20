@@ -31,7 +31,8 @@ caret range on it (`@^0.2.1`). The rest of the config file SHALL stay as it was,
 
 - **GIVEN** `use: ghcr.io/acme/npm:1.2.0`, locked
 - **WHEN** it is updated to `1.3.0`
-- **THEN** `use` is `ghcr.io/acme/npm:1.3.0` & `doup.lock` locks the tag `1.3.0`, with no entry for `1.2.0`
+- **THEN** `use` is `ghcr.io/acme/npm:1.3.0` & `doup.lock` locks the tag `1.3.0` with no requirement, & has no entry for
+  `1.2.0`
 
 #### Scenario: Not offered
 
@@ -42,7 +43,7 @@ caret range on it (`@^0.2.1`). The rest of the config file SHALL stay as it was,
 ### Requirement: The lock records the registry's digest
 
 An updated lock entry SHALL hold the digest the registry reports for the tag at that moment, & its `requirement` SHALL
-be the range as the config now has it. Without a lock file the plugin SHALL NOT create one.
+be the range as the config now has it, none for an exact tag. Without a lock file the plugin SHALL NOT create one.
 
 #### Scenario: A digest
 

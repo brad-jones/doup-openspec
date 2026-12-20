@@ -134,6 +134,11 @@ tests; the release scripts' tests are extended.
 - [Release notes for a monorepo's other images] → doup's own images share one release & changelog, so the notes of
   `ecosystem-go` are doup's notes; this is fine for readers of the pull request.
 
+- [`latest` may raise a pin beyond the running doup, eg: `github@^0.1` to `^0.3` under doup `0.2.0`] → accepted: the
+  result is a pull request that CI & a maintainer review, like any dependency bump, & capping would give a plugin that
+  is configured with nothing an interface for doup's version. The interface documents are versioned & checked by the
+  host, which fails loudly on a mismatch.
+
 ## Migration Plan
 
 Revert the change. Nothing is migrated: no repo has the implicit plugin before a doup release that contains it, & the
