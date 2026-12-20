@@ -81,5 +81,5 @@ Made without a human in the loop (openspec-factory), for review:
 - `Taskfile.yaml`: `build:doup_ecosystem_javascript` & `:image` tasks, wired into `build` & `build:doup_plugins`.
 - `scripts/release-artifacts.ts`, `scripts/image-build.ts`, `scripts/release.ts`, CI workflow: the new image, built
   after `notes-github`, labelled with its digest, then attested.
-- Docs: the README of the module & the root README's plugin list (ADR-0050 & ADR-0051 are recorded with this change).
+- Docs: the README of the module & `docs/releasing.md` (ADR-0050 & ADR-0051 are recorded with this change).
 - No change to the host, the plugin interface or the SDK.
