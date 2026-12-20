@@ -80,8 +80,13 @@ fails the repo.
 
 - **GIVEN** a `doup.lock` with an entry for `ecosystem-doup` at `0.1.5`, & doup `0.2.0`
 - **WHEN** an update starts
-- **THEN** the listed ecosystems are updated, & a warning says `doup` isn't locked & to run `doup lock`, which adds
-  `0.2.0` & removes the entry for `0.1.5`
+- **THEN** the listed ecosystems are updated, & a warning says `doup` isn't locked & to run `doup lock`
+
+#### Scenario: Locking a new doup
+
+- **GIVEN** a `doup.lock` with an entry for `ecosystem-doup` at `0.1.5`, & doup `0.2.0`
+- **WHEN** the plugins are locked
+- **THEN** the entry for `0.2.0` is added & the one for `0.1.5` removed
 
 ### Requirement: Its dependencies are updated like any other
 

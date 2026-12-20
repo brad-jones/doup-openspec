@@ -46,9 +46,10 @@ downgraded: its own calls failing (discovery, lookup, an update) are reported as
 never hidden. It does not fail the repo, as a listed plugin does: a new doup meeting an old lock, as the Action does
 after a version bump, would otherwise stop every update until someone ran `doup lock`.
 
-A development build adds nothing: `doup:0.0.0-dev` can't be locked (no such tag exists), so adding it would break `doup
-lock` & every test & local run, & `0.0.0-dev` has no meaning to a repo. A developer who wants it lists `doup:0.0.0-dev`
-& uses `--allow-unlocked` with the local image, as `task run:update` does for the others.
+A development build adds nothing, so its `doup lock` prunes an `ecosystem-doup` entry like any entry no plugin uses:
+`doup:0.0.0-dev` can't be locked (no such tag exists), so adding it would break `doup lock` & every test & local run, &
+`0.0.0-dev` has no meaning to a repo. A developer who wants it lists `doup:0.0.0-dev` & uses `--allow-unlocked` with the
+local image, as `task run:update` does for the others.
 
 ### D2: What a dependency is
 

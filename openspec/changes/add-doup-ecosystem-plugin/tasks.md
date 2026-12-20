@@ -45,7 +45,7 @@
       its notes dependency & labels (`notes-github` listed before `ecosystem-doup`, as publishing in list order needs),
       with their tests (`release.test.ts`, `release-prepare.test.ts`)
 - [ ] 5.3 `.github/workflows/ci-cd.yaml` (image binaries, attestation of `ecosystem-doup`) & `docs/releasing.md`
-- [ ] 5.4 README of the module, & the main README's plugin list if it has one
+- [ ] 5.4 README of the module, & a mention of the implicit `doup` ecosystem in `projects/doup_cli/README.md`
 
 ## 6. Check
 
