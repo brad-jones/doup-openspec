@@ -50,6 +50,7 @@ func (a *app) remove(cmd *cobra.Command, flags removeFlags, plugins []string) er
 		StartDir: flags.dir,
 		Plugins:  plugins,
 		DryRun:   flags.dryRun,
+		Version:  version,
 		Logger:   a.logger,
 	})
 	if err != nil {

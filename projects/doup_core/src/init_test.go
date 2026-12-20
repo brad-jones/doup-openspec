@@ -18,6 +18,7 @@ import (
 const (
 	officialGitHub = "brad-jones/doup-openspec/platform-github"
 	officialGoEco  = "brad-jones/doup-openspec/ecosystem-go"
+	officialDoup   = "brad-jones/doup-openspec/ecosystem-doup"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -47,7 +48,9 @@ func officialRegistry(t *testing.T) *testRegistry {
 	return r
 }
 
-// releasedPlugins pushes `platform-github` 0.1.0 & 0.1.1, & `ecosystem-go` 0.1.1, 0.2.0-beta.1 & latest.
+// releasedPlugins pushes `platform-github` 0.1.0 & 0.1.1, `ecosystem-go` 0.1.1, 0.2.0-beta.1 & latest, &
+// `ecosystem-doup`
+// 0.2.0, the plugin doup 0.2.0 adds to every repo.
 func releasedPlugins(t *testing.T) *testRegistry {
 	t.Helper()
 	r := officialRegistry(t)
@@ -56,6 +59,7 @@ func releasedPlugins(t *testing.T) *testRegistry {
 	for _, tag := range []string{"0.1.1", "0.2.0-beta.1", "latest"} {
 		r.push(t, officialGoEco, tag)
 	}
+	r.push(t, officialDoup, "0.2.0")
 	r.requests()
 	return r
 }
@@ -281,6 +285,7 @@ func TestInitUsesTheShortNameOfAnImageWithoutReleases(t *testing.T) {
 	r := officialRegistry(t)
 	r.push(t, officialGitHub, "0.1.1")
 	r.push(t, officialGoEco, "latest")
+	r.push(t, officialDoup, "0.2.0")
 	discovery := initDiscovery(t, nil)
 	report, err := Init(t.Context(), initOptions(discovery, gitHub(), "go"))
 	require.NoError(t, err)
@@ -308,7 +313,7 @@ func TestInitReplacesExistingConfigsAndWorkflows(t *testing.T) {
 		Lock:       report.Lock,
 	}, report)
 	require.NotNil(t, report.Lock)
-	assert.Len(t, report.Lock.Plugins, 2)
+	assert.Len(t, report.Lock.Plugins, 3, "the platform, the ecosystem & the doup ecosystem doup adds")
 
 	files := repoFiles(t, discovery.Root)
 	assert.ElementsMatch(t,

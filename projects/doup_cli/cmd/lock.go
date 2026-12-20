@@ -52,6 +52,7 @@ func (a *app) lock(cmd *cobra.Command, flags lockFlags, names []string) error {
 		StartDir:   flags.dir,
 		Upgrade:    names,
 		UpgradeAll: flags.upgrade && len(names) == 0,
+		Version:    version,
 		Logger:     a.logger,
 	})
 	if err != nil {

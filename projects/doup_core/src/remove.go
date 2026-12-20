@@ -22,6 +22,8 @@ type RemoveOptions struct {
 	Plugins []string
 	// DryRun resolves everything but writes nothing.
 	DryRun bool
+	// Version is doup's version, see LockOptions.
+	Version string
 	// Registry lists tags & resolves digests. A new client, with the docker config's credentials, when nil.
 	Registry *doupregistry.Client
 	// Logger gets the registry's debug logs & warnings. Discarded when nil.
@@ -141,7 +143,12 @@ func Remove(ctx context.Context, opts RemoveOptions) (report *RemoveReport, err 
 		}
 	}
 	config.Ecosystems = kept
-	plan, err := planLock(ctx, config, config.LockPath(), LockOptions{Registry: opts.Registry, Logger: opts.Logger})
+	plan, err := planLock(
+		ctx,
+		config,
+		config.LockPath(),
+		LockOptions{Version: opts.Version, Registry: opts.Registry, Logger: opts.Logger},
+	)
 	if err != nil {
 		return nil, err
 	}

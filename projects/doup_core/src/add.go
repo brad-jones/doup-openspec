@@ -21,6 +21,8 @@ type AddOptions struct {
 	Plugins []string
 	// DryRun resolves everything but writes nothing.
 	DryRun bool
+	// Version is doup's version, see LockOptions.
+	Version string
 	// Registry lists tags & resolves digests. A new client, with the docker config's credentials, when nil.
 	Registry *doupregistry.Client
 	// Logger gets the registry's debug logs & warnings. Discarded when nil.
@@ -226,7 +228,12 @@ func addPlugins(ctx context.Context, config *doupconfig.DoupRepoConfigFile, adde
 	for _, entry := range added {
 		config.Ecosystems = append(config.Ecosystems, doupconfig.DoupRepoPlugin{Use: entry.use})
 	}
-	plan, err := planLock(ctx, config, config.LockPath(), LockOptions{Registry: registry, Logger: opts.Logger})
+	plan, err := planLock(
+		ctx,
+		config,
+		config.LockPath(),
+		LockOptions{Version: opts.Version, Registry: registry, Logger: opts.Logger},
+	)
 	if err != nil {
 		return err
 	}

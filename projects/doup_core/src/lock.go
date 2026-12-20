@@ -28,6 +28,9 @@ type LockOptions struct {
 	Upgrade []string
 	// UpgradeAll re-resolves every plugin.
 	UpgradeAll bool
+	// Version is doup's version. For a release, the `doup` ecosystem plugin doup adds to every repo is locked too, see
+	// implicitDoupEcosystem.
+	Version string
 	// Registry lists tags & resolves digests. A new client, with the docker config's credentials, when nil.
 	Registry *doupregistry.Client
 	// Logger gets the registry's debug logs & warnings. Discarded when nil.
@@ -190,7 +193,7 @@ func planLock(
 		lock = &doupconfig.DoupLockFile{}
 	}
 
-	plugins := config.Plugins()
+	plugins := pluginsWithDoup(config, opts.Version)
 	upgrade, err := upgrades(plugins, opts)
 	if err != nil {
 		return nil, err
