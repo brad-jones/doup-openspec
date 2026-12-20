@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -100,6 +101,9 @@ func (p *plugin) releaseSource(ctx context.Context, name, v string) (map[string]
 	r, err := p.repository(ctx, name, v)
 	if err != nil || r.owner == "" {
 		return nil, err
+	}
+	if r.dir = path.Clean(r.dir); r.dir == "." {
+		r.dir = ""
 	}
 	if !validRepo.MatchString(r.owner) || !validRepo.MatchString(r.name) || strings.Contains(r.dir, "..") ||
 		strings.HasPrefix(r.dir, "/") {

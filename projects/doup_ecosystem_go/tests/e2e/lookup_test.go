@@ -96,7 +96,7 @@ func origin(repo, subdir string) string {
 
 func TestResolveSources(t *testing.T) {
 	infos := map[string]string{
-		"/example.org/vanity/@v/v1.0.0.info":  origin("https://github.com/acme/repo", "sub"),
+		"/example.org/vanity/@v/v1.0.0.info":  origin("https://github.com/acme/repo", "sub/"),
 		"/example.org/lib/@v/v1.3.0.info":     origin("https://github.com/acme/old", ""),
 		"/example.org/lib/v2/@v/v2.0.0.info":  origin("https://github.com/acme/new", ""),
 		"/example.org/lib/v2/@v/v2.1.0.info":  origin("https://github.com/acme/new", ""),
