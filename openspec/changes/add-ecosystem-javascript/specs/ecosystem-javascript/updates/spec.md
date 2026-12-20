@@ -1,0 +1,114 @@
+## ADDED Requirements
+
+### Requirement: Manifests are edited in place
+
+`applyUpdates` SHALL rewrite every occurrence of the dependency, in `package.json`, `pnpm-workspace.yaml` &
+`.yarnrc.yml` files, to the target, as the versions rules say, changing nothing else: the file's formatting, key order,
+indentation, comments & line endings SHALL be kept. It SHALL recheck the target & the declarations before editing & fail
+without editing when the target isn't a valid version, a declaration has changed or the dependency is no longer there.
+
+#### Scenario: Formatting kept
+
+- **GIVEN** a `package.json` indented with tabs & a `pnpm-workspace.yaml` with comments
+- **WHEN** `left-pad` is updated
+- **THEN** only the range of `left-pad` differs in each file
+
+#### Scenario: Stale declaration
+
+- **GIVEN** the dependency has been removed from the manifest since discovery
+- **WHEN** it is updated
+- **THEN** the call fails with `InvalidWorkspace` & no file is changed
+
+### Requirement: Alias declarations
+
+A declaration `"foo": "npm:bar@^1.0.0"` SHALL be updated as `"foo": "npm:bar@^2.0.0"`, keeping the alias & the prefix.
+
+#### Scenario: Alias kept
+
+- **WHEN** `bar` is updated to `2.0.0`
+- **THEN** `"foo": "npm:bar@^1.0.0"` becomes `"foo": "npm:bar@^2.0.0"`
+
+### Requirement: Lock files are refreshed by the real package manager
+
+For each lock file of the dependency's occurrences, the plugin SHALL run the project's package manager with `host.run`,
+in its project's directory, to bring the lock file in line with the edited manifests. It SHALL NOT re-implement a
+package manager's resolver or write a lock file itself.
+
+#### Scenario: npm project
+
+- **GIVEN** an npm project at `apps/web` & `left-pad` updated to `1.4.0`
+- **WHEN** the update is applied
+- **THEN** `apps/web/package-lock.json` is refreshed by npm run in `apps/web`
+
+### Requirement: Nothing is installed & no scripts run
+
+The package managers SHALL be run so that they install no packages into the workspace & run no lifecycle scripts: Bun,
+npm, pnpm & Yarn Berry in their lock-file-only modes, & Yarn Classic, which has none, with scripts disabled, removing
+the `node_modules` that it created.
+
+#### Scenario: No node_modules
+
+- **GIVEN** an npm project & a Yarn Classic project, neither with a `node_modules`
+- **WHEN** each is updated
+- **THEN** neither workspace has a `node_modules` afterwards, & the lock files are refreshed
+
+### Requirement: Package manager version
+
+The plugin SHALL run the package manager at the version the project's `packageManager` pins, when it names the project's
+tool.
+
+#### Scenario: Pinned pnpm
+
+- **GIVEN** a pnpm project whose `packageManager` is `pnpm@9.15.0`
+- **WHEN** it is updated
+- **THEN** the lock file is refreshed by pnpm 9.15.0
+
+### Requirement: Locked versions that a range already allows
+
+When an edited range wasn't changed because it already allows the target, the plugin SHALL move the dependency in the
+lock file to the target with the package manager's targeted update, by the name the package manager knows it by (the
+alias for an `npm:` alias), & restore the manifests the package manager rewrote, so only the lock file differs.
+
+#### Scenario: Range already allows the target
+
+- **GIVEN** `^1.2.3` locked at `1.2.5` & updated to `1.4.0`
+- **WHEN** the update is applied
+- **THEN** `package.json` says `^1.4.0` & the lock file locks `1.4.0`
+
+#### Scenario: Only the lock file changes
+
+- **GIVEN** `^1.0.0` locked at `1.2.5` & `1.4.0` as the target
+- **WHEN** the update is applied
+- **THEN** `package.json` still says `^1.0.0` & only the lock file changes, to lock `1.4.0`
+
+### Requirement: Binary Bun lock files
+
+A Bun project locked by `bun.lockb` SHALL be migrated to a text `bun.lock` by the update, & the `bun.lockb` removed.
+
+#### Scenario: Migration
+
+- **GIVEN** a project with only `bun.lockb`
+- **WHEN** it is updated
+- **THEN** it has a `bun.lock` & no `bun.lockb`
+
+### Requirement: Registry access for tools
+
+The package manager SHALL be run with the project's registry files in place (they are in the workspace), the env vars
+they refer to (see config) & its caches in the plugin's cache dir, which outlives a run. The host's network proxy
+applies to the tools as it does to the plugin.
+
+#### Scenario: Cache
+
+- **WHEN** two dependencies of one project are updated in one run
+- **THEN** the second doesn't download the packages the first did
+
+### Requirement: Failures
+
+A tool that fails SHALL fail the update with `Container`, naming the command & the tail of its error output.
+Inconsistent manifests after editing SHALL fail with `InvalidWorkspace`. The caller discards a failed worktree. The
+plugin SHALL NOT commit.
+
+#### Scenario: Tool failure
+
+- **WHEN** `npm install --package-lock-only` exits with code 1
+- **THEN** the update fails with `Container` naming that command
