@@ -26,11 +26,16 @@ build path (local, smoke test, release) produces a labelled image.
 
 `fetchReleaseNotes` keeps its version listing & the module-path chain across majors, & returns `{version, pkg.go.dev
 URL, null body}` for every module version, per ADR-0047 ("the ecosystem says which versions it has no notes for, with a
-null body"). It no longer needs the module's origin, so it makes one request fewer per version. `resolveSources` is new:
-for each requested version it finds the module path that version belongs to (the first path in the major chain whose
-`module.Check` accepts it), reads that path's origin as the old code did (GitHub module path, `golang.org/x` →
-`golang/<name>`, else the module source's `.info`), & builds a source. Versions with the same source are grouped,
-keeping the order they were given in. A module off GitHub contributes no source.
+null body"). It no longer needs the module's origin, so it only asks the module source for each path's version list
+(`@v/list`, or `@latest` for an untagged module) & never GitHub. `resolveSources` is new: for each requested version it
+finds the module path that version belongs to (the first path in the major chain whose `module.Check` accepts it), reads
+that path's origin as the old code did (GitHub module path, `golang.org/x` → `golang/<name>`, else the module source's
+`.info`), & builds a source. Versions with the same source are grouped, keeping the order they were given in. A module
+off GitHub contributes no source.
+
+A failed origin lookup fails the whole call rather than skipping that version: it is a failure of the module source,
+which the Go plugin reports as `Http` as it does everywhere else, & the host already turns any `resolveSources` failure
+into a logged warning & a pull request without notes (ADR-0047), so a partial answer would only hide a flaky source.
 
 Rejected: returning `Unsupported` for non GitHub modules (a source-less answer is the documented way to say "I don't
 know").
@@ -59,8 +64,9 @@ dev.doup.notes.github`, as ADR-0048 decided (`github@sha256:<digest>`, or a loca
 it must fail rather than ship an image that names no notes plugin.
 
 - **Local** (`task build:doup_ecosystem_go:image`): depends on `build:doup_notes_github:image` & passes `docker image
-  inspect --format {{.Id}}` of its `:<VERSION>` image. An image ID is a content digest which is never pulled, so the
-  local run uses the local image, as the plugins' integration tests do.
+  inspect --format {{.Id}}` of its `:<VERSION>` image (`VERSION`, `0.0.0-dev` by default, is the Taskfile variable both
+  image tasks already tag with). An image ID is a content digest which is never pulled, so the local run uses the local
+  image, as the plugins' integration tests do.
 - **Release**: `scripts/release-artifacts.ts` gives each image a list of the images it depends on (label, short name,
   image), & the list is ordered so `notes-github` precedes `ecosystem-go`. `publishImages` pushes in that order, keeps
   each digest, & hands `pushImage` the labels `{ "dev.doup.notes.github": "github@sha256:<digest>" }` as extra `--label`

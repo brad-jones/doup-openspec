@@ -19,8 +19,12 @@
 - [ ] 3.1 `Dockerfile`: required `NOTES_GITHUB` argument written to the `dev.doup.notes.github` label
 - [ ] 3.2 `Taskfile.yaml`: `build:doup_ecosystem_go:image` depends on `build:doup_notes_github:image` & passes its image
       ID
-- [ ] 3.3 `scripts/release-artifacts.ts`, `image-build.ts` & `release.ts`: image dependencies, publish order, labels
-      from the pushed digest, placeholder in the smoke test; update their tests
+- [ ] 3.3 `scripts/release-artifacts.ts`: give each image its dependencies (label, short name, image) & order
+      `notes-github` before `ecosystem-go`
+- [ ] 3.4 `scripts/image-build.ts` & `scripts/release.ts`: `pushImage` takes extra labels, `publishImages` labels each
+      image from the digests pushed so far, `smokeImages` passes a placeholder `NOTES_GITHUB`
+- [ ] 3.5 Tests of the release scripts that read back the label values & the order; check that
+      `.github/workflows/ci-cd.yaml` needs no change
 
 ## 4. Docs & verification
 

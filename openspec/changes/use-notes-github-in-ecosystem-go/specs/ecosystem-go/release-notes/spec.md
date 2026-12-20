@@ -33,6 +33,17 @@ NOT attribute a different module's release to it.
   directory `sub`
 - **THEN** its source is `acme/repo`'s `sub` directory, tag prefix `sub`
 
+#### Scenario: Root module
+
+- **GIVEN** `github.com/acme/lib`, whose module is at the root of its repository
+- **WHEN** `resolveSources` is called for `v1.2.3`
+- **THEN** the source has no `directory` & the empty tag prefix, so the repository's bare `v1.2.3` is its tag
+
+#### Scenario: Incompatible version
+
+- **WHEN** `resolveSources` is called for `v2.0.0+incompatible` of a module without a `/v2` path
+- **THEN** the source covers `v2.0.0+incompatible` exactly as given
+
 #### Scenario: Not on GitHub
 
 - **WHEN** the module's origin is another forge, or the module source reports none
