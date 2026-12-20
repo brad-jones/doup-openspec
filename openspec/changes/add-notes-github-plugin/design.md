@@ -6,9 +6,10 @@ The notes role is in place
 is `notes.openrpc.yaml` in `doup_plugin` with `ServeNotes` & `NotesLogHandler`, the `notes` role's short name `github`
 already expands to `ghcr.io/brad-jones/doup-openspec/notes-github` in `doup_config`, & the host runs a notes plugin with
 its ecosystem's `with`, secrets & network, so the plugin is configured by env vars with no workspace. What is missing is
-a plugin. The Go ecosystem's `cmd/notes.go` holds the only Go implementation of the logic (releases, then changelogs,
-tag prefixes, large changelogs, caps); the Cargo (`brad-jones/doup`, `release_notes.rs`) & Bun (`brad-jones/doup-bun`,
-`release-notes.ts`) prototypes hold the others. See proposal.md - Why.
+a plugin. The Go ecosystem plugin's (`doup_ecosystem_go`, "the Go plugin" below) `cmd/notes.go` holds the only Go
+implementation of the logic (releases, then changelogs, tag prefixes, large changelogs, caps); the Cargo
+(`brad-jones/doup`, `release_notes.rs`) & Bun (`brad-jones/doup-bun`, `release-notes.ts`) prototypes hold the others.
+See proposal.md - Why.
 
 The three differ in ways a plugin that only served Go would get wrong (the source of ADR-0049's context): Go matches
 `<dir>/<version>` & never a bare tag for a submodule, & reads a changelog at a tag; Cargo & npm accept `v1.2.3`,
