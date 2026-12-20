@@ -33,8 +33,9 @@
 
 - [ ] 4.1 `Dockerfile`, `build:doup_notes_github` & `build:doup_notes_github:image` tasks, wired into `build` &
       `build:doup_plugins` (`smoke-images` & the release need no change beyond the image list in 4.2)
-- [ ] 4.2 `scripts/release-artifacts.ts` image list, `scripts/release.test.ts` & `scripts/release-prepare.test.ts`,
-      `.github/workflows/ci-cd.yaml` (image binaries artifact & attestation of `notes-github`), `docs/releasing.md`
+- [ ] 4.2 `scripts/release-artifacts.ts` image list, `scripts/release.test.ts` (asserting the `notes-github` `<version>`
+      & `latest` tags) & `scripts/release-prepare.test.ts`, `.github/workflows/ci-cd.yaml` (image binaries artifact &
+      the attestation of `notes-github`, from the step output `notes_github_digest`), `docs/releasing.md`
 - [ ] 4.3 README of the module, documenting settings, source, behavior & how an ecosystem uses it
 
 ## 5. Check

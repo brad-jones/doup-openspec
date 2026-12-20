@@ -10,9 +10,10 @@ it does with a config it can't use.
 ### Requirement: GitHub settings
 
 The plugin SHALL accept the settings `github_api_url`, the base URL of GitHub's API, `https://api.github.com` by
-default, with enterprise base paths such as `https://ghe.example.com/api/v3` & with or without a trailing `/`, & an
-optional `github_token`. Each setting SHALL be read from the env var named after it in upper case, eg: `GITHUB_TOKEN`.
-It SHALL ignore unknown settings, so the config of the ecosystem that declared it can be given whole.
+default, with enterprise base paths such as `https://ghe.example.com/api/v3` & with or without a trailing `/`, an
+optional `github_token`, & `github_server_url` (below). Each setting SHALL be read from the env var named after it in
+upper case, eg: `GITHUB_TOKEN`. It SHALL ignore unknown settings, so the config of the ecosystem that declared it can be
+given whole.
 
 #### Scenario: Public defaults
 

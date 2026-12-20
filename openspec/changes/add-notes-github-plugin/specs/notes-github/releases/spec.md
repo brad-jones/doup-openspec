@@ -77,6 +77,12 @@ A repository GitHub answers is missing for, or a repository without releases, SH
 not fail the call. GitHub answers the same for a private repository the token can't see, so a token without access
 leaves versions without notes.
 
+#### Scenario: No releases
+
+- **GIVEN** a repository with no releases
+- **WHEN** `fetchReleaseNotes` is called
+- **THEN** the versions are left to the changelogs, without failing
+
 #### Scenario: Missing repository
 
 - **WHEN** GitHub answers that the repository doesn't exist

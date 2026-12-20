@@ -93,6 +93,18 @@ hold `/`, eg: `service/s3`. A tag that belongs to no listed prefix SHALL NOT be 
 - **WHEN** `fetchReleaseNotes` is called for `1.2.3`
 - **THEN** the note is that of `pkg@1.2.3`, as `pkg` comes before the empty prefix
 
+### Requirement: What a version is
+
+A version, & the remainder of a tag after its prefix, SHALL be a semantic version of three numeric parts,
+`major.minor.patch`, without leading zeros & optionally a `-prerelease`, after an optional `v`. Anything else, eg: `1.2`
+or `1.2.3.4`, SHALL NOT equal a version, in tags or in changelog headings.
+
+#### Scenario: Two parts
+
+- **GIVEN** a release `v1.2` & a heading `## 1.2`
+- **WHEN** `fetchReleaseNotes` is called for `1.2.0`
+- **THEN** neither is taken for `1.2.0`
+
 ### Requirement: Lenient tag matching
 
 Prefixes & a leading `v` SHALL match case insensitively, with `-` & `_` equal, as Cargo treats them. Build metadata

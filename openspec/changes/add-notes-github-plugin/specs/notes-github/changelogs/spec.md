@@ -62,6 +62,18 @@ are included.
 - **WHEN** `fetchReleaseNotes` is called for `1.2.3`
 - **THEN** the body is the `### Added` sub section & its text, & nothing of `1.2.2`
 
+#### Scenario: Heading forms
+
+- **GIVEN** sections headed `## pkg@1.2.3`, `## [1.3.0](https://example.com/compare) (2024-02-01)` & `## 1.4.0-rc.1`
+- **WHEN** `fetchReleaseNotes` is called for `1.2.3`, `1.3.0` & `1.4.0-rc.1` with no releases
+- **THEN** each version has the note of its own section
+
+#### Scenario: Heading with two versions
+
+- **GIVEN** a heading `## 1.3.0 (replaces 1.2.9)`
+- **WHEN** `fetchReleaseNotes` is called for `1.2.9` & `1.3.0`
+- **THEN** the section is the note of `1.3.0` only
+
 #### Scenario: Setext headings
 
 - **GIVEN** a changelog whose versions are headed `1.2.3` underlined with `=====`
