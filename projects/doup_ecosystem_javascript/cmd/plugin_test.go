@@ -104,3 +104,23 @@ func occ(file, declared string, lock *string) sdk.Occurrence {
 }
 
 func ptr(s string) *string { return &s }
+
+func TestRedirectsDropCredentials(t *testing.T) {
+	var got string
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get("Authorization")
+		_, _ = w.Write([]byte(`{"versions":{}}`))
+	}))
+	t.Cleanup(target.Close)
+	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/other/x", http.StatusFound)
+	}))
+	t.Cleanup(redirect.Close)
+	cfg := newPlugin(t, t.TempDir(), nil, nil)
+	cfg.http = &http.Client{
+		CheckRedirect: func(req *http.Request, _ []*http.Request) error { req.Header.Del("Authorization"); return nil },
+	}
+	_, err := cfg.fetchPackument(t.Context(), redirect.URL, "Bearer secret", "x", false)
+	require.NoError(t, err)
+	require.Empty(t, got)
+}

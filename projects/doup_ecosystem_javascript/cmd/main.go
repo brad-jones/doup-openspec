@@ -43,7 +43,7 @@ func main() {
 			invalid:    invalid,
 			host:       host,
 			log:        slog.New(sdk.EcosystemLogHandler(host, nil)),
-			http:       &http.Client{Timeout: 60 * time.Second},
+			http:       newHTTPClient(),
 			root:       workspace,
 			env:        os.LookupEnv,
 			packuments: map[string]*packument{},
@@ -52,6 +52,17 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "serving JavaScript plugin:", err)
 		os.Exit(1)
+	}
+}
+
+// newHTTPClient never forwards credentials on a redirect, which may leave the path, or the host, they are for.
+func newHTTPClient() *http.Client {
+	return &http.Client{
+		Timeout: 60 * time.Second,
+		CheckRedirect: func(req *http.Request, _ []*http.Request) error {
+			req.Header.Del("Authorization")
+			return nil
+		},
 	}
 }
 
