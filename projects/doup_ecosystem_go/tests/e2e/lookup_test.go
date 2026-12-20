@@ -216,6 +216,10 @@ func TestResolveSources(t *testing.T) {
 			require.ErrorIs(t, err, sdk.ErrInvalidInput)
 		}
 	})
+	t.Run("shorthand version", func(t *testing.T) {
+		_, err := resolve("github.com/acme/lib", "v1.2")
+		require.ErrorIs(t, err, sdk.ErrInvalidInput)
+	})
 	t.Run("failures", func(t *testing.T) {
 		_, err := resolve("example.org/down", "v1.0.0")
 		require.ErrorIs(t, err, sdk.ErrHTTP)

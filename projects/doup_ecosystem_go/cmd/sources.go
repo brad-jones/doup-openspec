@@ -62,7 +62,7 @@ func (p *plugin) ResolveSources(
 
 // ownerPath finds the module path in the major version chain that starts at name which the version belongs to.
 func ownerPath(name, v string) (string, bool) {
-	if !semver.IsValid(v) {
+	if module.CanonicalVersion(v) != v {
 		return "", false
 	}
 	// Each successor is one major higher, so a version can't belong to a path further along than its own major.
