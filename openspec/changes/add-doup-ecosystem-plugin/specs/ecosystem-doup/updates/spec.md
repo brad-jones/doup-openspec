@@ -76,13 +76,20 @@ entry, including those of plugins the config doesn't list.
 ### Requirement: A changed workspace is refused
 
 An update SHALL re-read the config & the lock, & fail with `InvalidWorkspace` before editing when the dependency's
-occurrences are no longer as given. A failure after some edit SHALL report the files that may have changed.
+occurrences are no longer as given. It SHALL resolve every digest it needs before writing any file, so a failed registry
+call leaves both files as they were.
 
 #### Scenario: Stale declaration
 
 - **GIVEN** a dependency discovered at `^0.1` & a config that now says `^0.2`
 - **WHEN** it is updated
 - **THEN** the call fails with `InvalidWorkspace` & nothing is edited
+
+#### Scenario: Registry fails
+
+- **GIVEN** a range to raise, & a registry that fails when asked for the digest of the new tag
+- **WHEN** it is updated
+- **THEN** the call fails with `Http` & neither `doup.yaml` nor `doup.lock` is changed
 
 ### Requirement: Updates need the network but no tools
 

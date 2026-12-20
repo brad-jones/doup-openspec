@@ -53,8 +53,9 @@ the one that runs, pinned & configured as written.
 ### Requirement: It is locked like any other plugin
 
 Locking & upgrading SHALL include the implicit ecosystem: it is locked to the digest of its tag, kept while doup's
-version stays the same, re-resolved by an upgrade, & never pruned as unused. Without a lock entry, an update SHALL fail
-for it as for any plugin that isn't locked, naming `doup` & saying to lock.
+version stays the same, re-resolved by an upgrade, & never pruned as unused. When it can't be loaded, eg: without a lock
+entry, the run SHALL skip it with a warning naming `doup` & saying why, & carry on with the repo's other ecosystems,
+unlike a plugin the config lists, whose failure fails the repo.
 
 #### Scenario: Locked
 
@@ -72,8 +73,8 @@ for it as for any plugin that isn't locked, naming `doup` & saying to lock.
 
 - **GIVEN** a `doup.lock` with an entry for `ecosystem-doup` at `0.1.5`, & doup `0.2.0`
 - **WHEN** an update starts
-- **THEN** it fails for `doup`, as it isn't locked, saying to run `doup lock`; locking adds `0.2.0` & removes the entry
-  for `0.1.5`
+- **THEN** the listed ecosystems are updated, & a warning says `doup` isn't locked & to run `doup lock`, which adds
+  `0.2.0` & removes the entry for `0.1.5`
 
 ### Requirement: Its dependencies are updated like any other
 

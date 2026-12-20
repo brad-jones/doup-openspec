@@ -11,7 +11,9 @@
       `UpgradeOptions`; `literalWith` for plugins the file doesn't list
 - [ ] 2.2 `doup_cli`: pass doup's version to locking, upgrading (`doup lock`, `doup upgrade`, `doup self-update`) & any
       other caller of them
-- [ ] 2.3 Unit tests for every scenario of `core/doup-ecosystem`, & update the READMEs of `doup_core` & `doup_cli`
+- [ ] 2.3 Unit tests for every scenario of `core/doup-ecosystem` (including a kept entry reaching no registry, the
+      config left unwritten by an upgrade, & a skipped plugin that can't be loaded), & update the READMEs of `doup_core`
+      & `doup_cli`
 
 ## 3. The plugin
 

@@ -40,6 +40,10 @@ the merged config's ecosystems, so no shared config is changed & `Save` never wr
 updates is built from its digest & its `with` as for any ecosystem; `literalWith` gives a plugin the file doesn't list
 the shared `with` only.
 
+The implicit plugin is the one ecosystem allowed to fail softly: when it can't be loaded (not locked, image missing),
+`loadPlugins` logs a warning & drops it, rather than failing the repo as a listed plugin does. A new doup meeting an old
+lock, as the Action does after a version bump, would otherwise stop every update until someone ran `doup lock`.
+
 A development build adds nothing: `doup:0.0.0-dev` can't be locked (no such tag exists), so adding it would break `doup
 lock` & every test & local run, & `0.0.0-dev` has no meaning to a repo. A developer who wants it lists `doup:0.0.0-dev`
 & uses `--allow-unlocked` with the local image, as `task run:update` does for the others.
@@ -61,18 +65,20 @@ never behind, as there is nothing to refresh & a range-only bump would change no
 a no op the host opens an empty pull request for. A range whose lock entry is missing from an existing lock file is
 behind, since the update adds the entry.
 
-Candidates are exact stable semver tags (`IsExactVersion`, no pre-release), found with `Range.Matches` for allowed
-versions so npm's pre-release rule holds.
+Exact pre-release tags aren't dependencies: with only stable candidates there is nothing to move them to, & guessing the
+next pre-release is no part of this change. Candidates are exact stable semver tags (`IsExactVersion`, no pre-release),
+found with `Range.Matches` for allowed versions so npm's pre-release rule holds.
 
 ### D4: Editing the files
 
-`applyUpdates` re-reads the config & lock, checks the occurrences are as given, changes each plugin's `use` in memory
-(the version part after the last `@`, or after the last `:` of the tag), calls `DoupRepoConfigFile.Save` (which patches
-the YAML so comments, order & quoting survive, or rewrites JSON) & writes the lock. A `use` is only touched when it
-changes. For the lock it `Insert`s the new reference with the tag & the digest `doupregistry.Resolve` returns, & removes
-the old reference's entry with a new `DoupLockFile.Remove(ref)`, not `Retain`: `Retain` would prune every entry the file
-doesn't name, which includes the implicit `doup` plugin's. With no lock file it creates none: a partial lock would make
-`doup update` fail for every plugin not in it.
+`applyUpdates` re-reads the config & lock, checks the occurrences are as given, resolves every digest it needs (so a
+registry failure leaves both files untouched), changes each plugin's `use` in memory (the version part after the last
+`@`, or after the last `:` of the tag), calls `DoupRepoConfigFile.Save` (which patches the YAML so comments, order &
+quoting survive, or rewrites JSON) & writes the lock. A `use` is only touched when it changes. For the lock it `Insert`s
+the new reference with the tag & the digest `doupregistry.Resolve` returns, & removes the old reference's entry with a
+new `DoupLockFile.Remove(ref)`, not `Retain`: `Retain` would prune every entry the file doesn't name, which includes the
+implicit `doup` plugin's. With no lock file it creates none: a partial lock would make `doup update` fail for every
+plugin not in it.
 
 ### D4b: Release notes, through the notes plugin
 

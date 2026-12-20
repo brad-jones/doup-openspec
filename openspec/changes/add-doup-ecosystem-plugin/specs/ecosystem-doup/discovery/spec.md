@@ -41,9 +41,10 @@ setting it is given.
 
 ### Requirement: Image plugins with a version are dependencies
 
-The platform & every ecosystem of the repo config whose `use` is an OCI image with a version range or an exact tag SHALL
-each be a dependency. A plugin with no version (so its tag is `latest`, whether implied or written), one pinned to a
-digest & a script SHALL NOT be dependencies. Nor SHALL the implicit `doup` ecosystem doup adds, as it isn't in the file.
+The platform & every ecosystem of the repo config whose `use` is an OCI image with a version range or an exact stable
+tag SHALL each be a dependency. A plugin with no version (so its tag is `latest`, whether implied or written), an exact
+pre-release tag (`1.0.0-rc.1`), one pinned to a digest & a script SHALL NOT be dependencies. Nor SHALL the implicit
+`doup` ecosystem doup adds, as it isn't in the file.
 
 #### Scenario: A range & an exact tag
 
@@ -53,7 +54,8 @@ digest & a script SHALL NOT be dependencies. Nor SHALL the implicit `doup` ecosy
 
 #### Scenario: Left alone
 
-- **GIVEN** ecosystems `use: go`, `use: ghcr.io/acme/npm@sha256:<64 hex>` & `use: ./plugins/mine.ts`
+- **GIVEN** ecosystems `use: go`, `use: go:0.2.0-rc.1`, `use: ghcr.io/acme/npm@sha256:<64 hex>` & `use:
+  ./plugins/mine.ts`
 - **WHEN** dependencies are discovered
 - **THEN** none of them is a dependency
 
@@ -77,9 +79,9 @@ SHALL be one dependency with an occurrence each, whatever versions they declare.
 
 ### Requirement: An occurrence
 
-An occurrence SHALL name the repo config file as its `manifestPath` & the `doup.lock` beside it as its `lockPath`, or
-null when there is none. Its `currentVersion` SHALL be the version as declared (`^0.1` or `0.1.4`) & its `lockedVersion`
-the tag the lock records for that declaration, null without one.
+An occurrence SHALL name the repo config file as its `manifestPath` & the `doup.lock` beside it, whatever the config's
+file name, as its `lockPath`, or null when there is none. Its `currentVersion` SHALL be the version as declared (`^0.1`
+or `0.1.4`) & its `lockedVersion` the tag the lock records for that declaration, null without one.
 
 #### Scenario: Locked occurrence
 
@@ -89,14 +91,21 @@ the tag the lock records for that declaration, null without one.
 
 ### Requirement: A dependency's current version
 
-A dependency's `currentVersion` SHALL be the lowest locked tag of its occurrences, or when none is locked the lowest
-version a declaration names, completed with zeros (`^0.1` names `0.1.0`).
+A dependency's `currentVersion` SHALL be the lowest of its occurrences' versions, where an occurrence's version is its
+`lockedVersion` when it has one, else the lowest version its declaration names, completed with zeros (`^0.1` names
+`0.1.0`).
 
 #### Scenario: Locked range
 
 - **GIVEN** `use: go@^0.1`, & a `doup.lock` locking `^0.1` of that image to `0.1.3`
 - **WHEN** dependencies are discovered
 - **THEN** the dependency's current version is `0.1.3`
+
+#### Scenario: Mixed occurrences
+
+- **GIVEN** two plugins of one image, `^0.1` locked to `0.1.3` & the exact tag `0.1.0`
+- **WHEN** dependencies are discovered
+- **THEN** the dependency's current version is `0.1.0`
 
 #### Scenario: No lock file
 

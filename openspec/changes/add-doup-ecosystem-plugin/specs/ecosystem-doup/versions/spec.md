@@ -29,9 +29,9 @@ failure with `Http`, each naming the image & without any credential.
 ### Requirement: Next stays within what is declared
 
 `next` SHALL be the highest candidate that every occurrence allows: a range allows the versions in it, an exact tag the
-versions of a caret range on it (`0.1.4` allows `>=0.1.4 <0.2.0`). It SHALL be returned only when some occurrence is
-behind it: an exact tag below it, a range whose locked version is below it, or a range with a lock file that doesn't
-lock it yet. A range with no lock file is never behind.
+versions of a caret range on it (`0.1.4` allows `>=0.1.4 <0.2.0`, & `0.0.4` only itself). It SHALL be returned only when
+some occurrence is behind it: an exact tag below it, a range whose locked version is below it, or a range with a lock
+file that doesn't lock it yet. A range with no lock file is never behind.
 
 #### Scenario: In range
 

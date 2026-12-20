@@ -50,7 +50,8 @@ having to explicitly add it to doup.yaml".
   after the listed ones, with the shared `with`, & never writes it to `doup.yaml`. A repo that names an ecosystem `doup`
   itself gets that one instead, pinned & configured as it says. A development build adds nothing.
 - **It is locked like any other plugin**, in `doup.lock`, by `doup lock` & `doup upgrade`, so what runs is pinned by
-  digest. A new doup needs a lock for its own version, which `doup lock` & `doup self-update` write.
+  digest. A new doup needs a lock for its own version, which `doup lock` & `doup self-update` write; until then the run
+  skips this plugin with a warning rather than failing the repo.
 - **Its release notes come through the notes role**
   ([ADR-0047](0047-notes-plugins-fill-in-missing-release-notes-through-the-host.md)): it returns the versions without
   bodies & points `resolveSources` at the repository in the image's `org.opencontainers.image.source` label, & its image
@@ -76,7 +77,7 @@ provides.
 - Bad, because a repo gets an extra container in every run, even when it doesn't want doup's pins updated. Only naming
   an ecosystem `doup` (which can't turn it off) changes that, & an opt out is left for when someone asks.
 - Bad, because the lock must hold an entry for the running doup's version: when doup is upgraded without locking, the
-  run fails for `doup` until `doup lock` is run.
+  plugin is skipped, with a warning, until `doup lock` is run.
 - Bad, because the plugin depends on doup's own config & lock formats, so its image must be released with doup
   ([ADR-0035](0035-release-every-artifact-under-one-version-published-by-merging-a-release-pr-that-commits-the-action.md)),
   which also keeps them in step.
