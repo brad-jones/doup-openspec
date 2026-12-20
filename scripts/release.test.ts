@@ -9,6 +9,7 @@ import {
   actionBundle,
   actionManifest,
   actionSource,
+  dependencyArgs,
   digestRef,
   images,
   imageTags,
@@ -39,6 +40,30 @@ describe("imageTags", () => {
       "ghcr.io/brad-jones/doup-openspec/proxy:0.2.0",
       "ghcr.io/brad-jones/doup-openspec/proxy:latest",
     ]);
+  });
+});
+
+describe("dependencyArgs", () => {
+  const digest = `sha256:${"cd34".repeat(16)}`;
+
+  test("the Go ecosystem plugin declares the notes plugin by the digest it was pushed as", () => {
+    expect(dependencyArgs(image("ecosystem-go"), (name) => (name === "notes-github" ? digest : "wrong"))).toEqual({
+      NOTES_GITHUB: `github@${digest}`,
+    });
+  });
+
+  test("images without dependencies have no arguments", () => {
+    expect(dependencyArgs(image("notes-github"), () => digest)).toEqual({});
+  });
+
+  test("every image comes after the images it depends on", () => {
+    const names: string[] = images.map((_) => _.name);
+    for (const _ of images) {
+      for (const dependency of _.dependencies) {
+        expect(names.indexOf(dependency.image)).toBeGreaterThanOrEqual(0);
+        expect(names.indexOf(dependency.image)).toBeLessThan(names.indexOf(_.name));
+      }
+    }
   });
 });
 

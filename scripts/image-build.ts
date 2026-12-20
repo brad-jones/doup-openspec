@@ -20,7 +20,7 @@ export async function output(key: string, value: string): Promise<void> {
 // the digest of the pushed manifest list. The Dockerfiles only copy a binary in, so no emulation is needed. Docker must
 // be logged in to the registry already.
 export async function pushImage(
-  o: { image: Image; version: string; tags: string[]; context: string },
+  o: { image: Image; version: string; tags: string[]; context: string; buildArgs?: Record<string, string> },
 ): Promise<string> {
   const dir = await mkdtemp(path.join(tmpdir(), "doup-image-"));
   try {
@@ -40,6 +40,7 @@ export async function pushImage(
       "--file",
       path.join(root, "projects", o.image.project, "Dockerfile"),
       ...labels,
+      ...Object.entries(o.buildArgs ?? {}).flatMap(([name, value]) => ["--build-arg", `${name}=${value}`]),
       ...o.tags.flatMap((tag) => ["--tag", tag]),
       "--metadata-file",
       meta,
