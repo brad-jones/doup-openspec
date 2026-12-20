@@ -166,3 +166,13 @@ func TestGeneratedAnchorsAreNotReused(t *testing.T) {
 	}
 	require.Equal(t, []string{"123", "123-1", "123-1-1", "123-2"}, anchors)
 }
+
+func TestIndentedFencesAreCode(t *testing.T) {
+	text := "## 1.2.3\n\nexample:\n\n    ```\n    code\n\n## 1.2.2\n\nold\n"
+	got := sections(text, false, []string{"1.2.3", "1.2.2"}, "u")
+	require.Contains(t, got["1.2.3"].body, "    code")
+	require.Equal(t, "old", got["1.2.2"].body)
+
+	got = sections("## 1.0.0\n\n  ```\n  ## 0.9.0\n  ```\n\n## 0.9.0\n\nold\n", false, []string{"1.0.0", "0.9.0"}, "u")
+	require.Equal(t, "old", got["0.9.0"].body, "a fence indented by up to three spaces still fences")
+}

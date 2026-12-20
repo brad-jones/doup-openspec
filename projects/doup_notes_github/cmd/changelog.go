@@ -117,6 +117,10 @@ func headings(lines []string) []heading {
 	var open string
 	for i, line := range lines {
 		trimmed := strings.TrimLeft(line, " \t")
+		// Markdown allows up to three spaces of indentation before a fence or a heading, more is indented code.
+		if len(line)-len(trimmed) > 3 || strings.HasPrefix(line, "\t") {
+			continue
+		}
 		if m := fence.FindString(trimmed); m != "" {
 			switch {
 			case open == "":
@@ -127,8 +131,7 @@ func headings(lines []string) []heading {
 			}
 			continue
 		}
-		// Markdown allows up to three spaces of indentation before a heading.
-		if open != "" || len(line)-len(trimmed) > 3 || strings.HasPrefix(line, "\t") {
+		if open != "" {
 			continue
 		}
 		m := atx.FindStringSubmatch(trimmed)
