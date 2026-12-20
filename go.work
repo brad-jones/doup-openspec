@@ -9,6 +9,8 @@ use (
 	./projects/doup_config/tests
 	./projects/doup_core
 	./projects/doup_core/tests
+	./projects/doup_ecosystem_doup
+	./projects/doup_ecosystem_doup/tests
 	./projects/doup_ecosystem_go
 	./projects/doup_ecosystem_go/tests
 	./projects/doup_git
