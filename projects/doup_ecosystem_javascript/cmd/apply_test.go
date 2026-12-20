@@ -257,3 +257,11 @@ func TestBunImageVersion(t *testing.T) {
 	require.Equal(t, "docker.io/oven/bun:1.3.0", c.imageFor(root, &project{kind: kindBun, pin: "bun@1.3.0"}))
 	require.Equal(t, "my/bun", config{bunImage: "my/bun"}.imageFor(root, &project{kind: kindBun}))
 }
+
+func TestApplyDetectsARemovedDuplicateDeclaration(t *testing.T) {
+	root := writeTree(t, map[string]string{"package.json": `{"dependencies":{"x":"^1.0.0"}}`})
+	d := dep("x", nil, "1.0.0", occ("package.json", "^1.0.0", nil), occ("package.json", "^1.0.0", nil))
+	err := newPlugin(t, root, nil, nil).apply(t.Context(), d, "2.0.0")
+	require.ErrorIs(t, err, sdk.ErrInvalidWorkspace)
+	require.Equal(t, `{"dependencies":{"x":"^1.0.0"}}`, readFile(t, root, "package.json"))
+}

@@ -38,10 +38,15 @@ func (p *plugin) apply(ctx context.Context, dep sdk.Dependency, to string) error
 			mine = append(mine, l)
 		}
 	}
+	// Each occurrence needs a declaration of its own, so a removed duplicate isn't covered by the one that remains.
+	used := make([]bool, len(mine))
 	for _, o := range dep.Occurrences {
 		found := false
-		for _, l := range mine {
-			found = found || (l.d.file == o.ManifestPath && l.d.rng == o.CurrentVersion)
+		for i, l := range mine {
+			if !used[i] && l.d.file == o.ManifestPath && l.d.rng == o.CurrentVersion {
+				used[i], found = true, true
+				break
+			}
 		}
 		if !found {
 			return sdk.NewError(
