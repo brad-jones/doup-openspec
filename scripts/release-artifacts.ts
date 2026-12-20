@@ -48,10 +48,17 @@ export const images = [
 export type Image = (typeof images)[number];
 
 // The build arguments that make an image declare the images it depends on, each as `<short name>@<digest>`, see
-// ADR-0048. digestOf gives the digest an image of the release was published as, & throws for one not published yet,
+// ADR-0048, or as `<registry>/<image>@<digest>` when the images are pushed to a namespace other than the official one,
+// which a short name would not expand to. digestOf gives the digest an image of the release was published as, & throws for one not published yet,
 // which keeps the order of `images` honest.
-export function dependencyArgs(image: Image, digestOf: (name: string) => string): Record<string, string> {
-  return Object.fromEntries(image.dependencies.map((_) => [_.arg, `${_.short}@${digestOf(_.image)}`]));
+export function dependencyArgs(
+  image: Image,
+  digestOf: (name: string) => string,
+  to: string = registry,
+): Record<string, string> {
+  return Object.fromEntries(
+    image.dependencies.map((_) => [_.arg, `${to === registry ? _.short : `${to}/${_.image}`}@${digestOf(_.image)}`]),
+  );
 }
 
 // The tag every push's proxy image is pushed under. It moves with every push, so only its digest is ever relied on.

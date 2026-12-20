@@ -249,7 +249,7 @@ export async function publishImages(o: Options): Promise<void> {
         const digest = digests.get(name);
         if (!digest) throw new Error(`${image.name} depends on ${name}, which isn't published before it.`);
         return digest;
-      }),
+      }, o.registry),
     });
     digests.set(image.name, digest);
     await output(digestOutput(image), digest);

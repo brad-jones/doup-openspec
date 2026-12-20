@@ -52,6 +52,12 @@ describe("dependencyArgs", () => {
     });
   });
 
+  test("a namespace other than the official one is named in full", () => {
+    expect(dependencyArgs(image("ecosystem-go"), () => digest, "registry.example/doup")).toEqual({
+      NOTES_GITHUB: `registry.example/doup/notes-github@${digest}`,
+    });
+  });
+
   test("images without dependencies have no arguments", () => {
     expect(dependencyArgs(image("notes-github"), () => digest)).toEqual({});
   });
