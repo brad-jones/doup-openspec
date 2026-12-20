@@ -70,7 +70,7 @@ SHALL report `0.0.0-dev`.
 ### Requirement: Official images
 
 Each release SHALL publish these images under `ghcr.io/brad-jones/doup-openspec`, each for `linux/amd64` & `linux/arm64`
-under one tag: `proxy`, `platform-github`, `ecosystem-go` & `notes-github`.
+under one tag: `proxy`, `platform-github`, `ecosystem-go`, `ecosystem-doup` & `notes-github`.
 
 #### Scenario: Pulled on arm64
 
@@ -85,6 +85,13 @@ under one tag: `proxy`, `platform-github`, `ecosystem-go` & `notes-github`.
   `ghcr.io/brad-jones/doup-openspec/notes-github:latest` are pulled
 - **THEN** both are the same image, for `linux/amd64` & `linux/arm64`, & it starts & exits successfully when its
   standard input closes
+
+#### Scenario: The doup ecosystem image
+
+- **GIVEN** release `0.1.0`
+- **WHEN** `ghcr.io/brad-jones/doup-openspec/ecosystem-doup:0.1.0` is pulled
+- **THEN** it is an image for `linux/amd64` & `linux/arm64` that starts & exits successfully when its standard input
+  closes
 
 ### Requirement: Image tags
 
@@ -185,36 +192,21 @@ release's URLs are stable.
 - **WHEN** version `0.1.0` is released
 - **THEN** `install.sh` & `install.ps1` are among its assets
 
-### Requirement: Images declare the dependencies of the same release
+### Requirement: An image is published after the plugins it depends on
 
-An official image that depends on another official image (the Go ecosystem plugin's notes plugin) SHALL declare it as
-the label its plugin interface names, holding the dependency's image of the same release pinned by digest.
+An official image that depends on a notes plugin SHALL be published after that plugin's image & labelled
+`dev.doup.notes.<name>` with the dependency pinned by the digest just published. `ecosystem-doup` SHALL declare
+`notes-github` as `dev.doup.notes.github`. Every official image SHALL carry the label `org.opencontainers.image.source`
+naming the repository.
 
-#### Scenario: Ecosystem image of a release
+#### Scenario: The label of a release
 
-- **GIVEN** release `0.2.0`
-- **WHEN** the labels of `ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.2.0` are read
-- **THEN** `dev.doup.notes.github` is `github@sha256:<digest>`, & that digest is the one of
-  `ghcr.io/brad-jones/doup-openspec/notes-github:0.2.0`
+- **GIVEN** release `0.2.0`, whose `notes-github` image has the digest `sha256:aa…`
+- **WHEN** `ghcr.io/brad-jones/doup-openspec/ecosystem-doup:0.2.0` is inspected
+- **THEN** its `dev.doup.notes.github` label is `ghcr.io/brad-jones/doup-openspec/notes-github@sha256:aa…`
 
-### Requirement: Dependencies are built first
+#### Scenario: Built locally
 
-The release SHALL publish an image's dependency before the images that declare it, & SHALL smoke test each image built
-with the label's argument. A locally built image SHALL declare the locally built dependency by its image ID, building
-the dependency first.
-
-#### Scenario: Local build
-
-- **WHEN** the local image of the Go ecosystem plugin is built
-- **THEN** the local `notes-github` image is built first, & `dev.doup.notes.github` is its image ID
-
-#### Scenario: Release order
-
-- **WHEN** a release publishes its images
-- **THEN** `notes-github` is pushed before `ecosystem-go`, & `ecosystem-go` is built with `dev.doup.notes.github` set to
-  `github@` & the digest `notes-github` was pushed as
-
-#### Scenario: Smoke test
-
-- **WHEN** a release smoke tests the `ecosystem-go` image
-- **THEN** it is built with a value for the `NOTES_GITHUB` build argument, which its `Dockerfile` requires
+- **GIVEN** the local images are built with `task build:doup_ecosystem_doup:image`
+- **WHEN** the image is inspected
+- **THEN** its `dev.doup.notes.github` label is the ID of the local `notes-github:0.0.0-dev` image
