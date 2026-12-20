@@ -462,8 +462,8 @@ const githubAppWorkflow = `jobs:
     steps:
       - uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ secrets.RENOVATE_CLIENT_ID }}
-          private-key: ${{ secrets.RENOVATE_PRIVATE_KEY }}
+          client-id: ${{ secrets.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
 `
 
 // Scenarios: "Existing app" & "Found app kept".
@@ -479,15 +479,15 @@ func TestInitSuggestsAnExistingGitHubApp(t *testing.T) {
 		goOnly, writeFiles, noDryRun)})
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.Contains(t, r.p.shown(), "info: Found a GitHub App used by an existing workflow, with "+
-		"secrets.RENOVATE_CLIENT_ID & secrets.RENOVATE_PRIVATE_KEY")
+		"secrets.GH_APP_CLIENT_ID & secrets.GH_APP_PRIVATE_KEY")
 	assert.Equal(t, true, r.asked("confirm", "GitHub App").def)
-	assert.Equal(t, "secrets.RENOVATE_CLIENT_ID", r.asked("input", "client ID").def)
-	assert.Equal(t, "secrets.RENOVATE_PRIVATE_KEY", r.asked("input", "private key").def)
+	assert.Equal(t, "secrets.GH_APP_CLIENT_ID", r.asked("input", "client ID").def)
+	assert.Equal(t, "secrets.GH_APP_PRIVATE_KEY", r.asked("input", "private key").def)
 	assert.Equal(t, &doupcore.GitHubApp{
-		ClientID:   doupcore.ActionsRef{Name: "RENOVATE_CLIENT_ID"},
-		PrivateKey: doupcore.ActionsRef{Name: "RENOVATE_PRIVATE_KEY"},
+		ClientID:   doupcore.ActionsRef{Name: "GH_APP_CLIENT_ID"},
+		PrivateKey: doupcore.ActionsRef{Name: "GH_APP_PRIVATE_KEY"},
 	}, r.githubSettings(t).Actions.App)
-	assert.Contains(t, r.p.shown(), "secrets.RENOVATE_CLIENT_ID & secrets.RENOVATE_PRIVATE_KEY are already used by "+
+	assert.Contains(t, r.p.shown(), "secrets.GH_APP_CLIENT_ID & secrets.GH_APP_PRIVATE_KEY are already used by "+
 		"an existing workflow")
 	assert.NotContains(t, r.p.shown(), "gh secret set")
 	assert.Contains(t, r.p.shown(), "Contents & Pull requests, & read access to Attestations")

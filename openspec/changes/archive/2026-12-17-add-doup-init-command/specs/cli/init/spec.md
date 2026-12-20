@@ -156,7 +156,7 @@ the found app's, else `secrets.DOUP_APP_CLIENT_ID` & `secrets.DOUP_APP_PRIVATE_K
 
 #### Scenario: Existing app
 
-- **GIVEN** a workflow minting tokens with `secrets.RENOVATE_CLIENT_ID` & `secrets.RENOVATE_PRIVATE_KEY`
+- **GIVEN** a workflow minting tokens with `secrets.GH_APP_CLIENT_ID` & `secrets.GH_APP_PRIVATE_KEY`
 - **WHEN** `doup init` asks for the token
 - **THEN** it says it found that app, defaults to using an app, & suggests those two references
 
@@ -322,7 +322,7 @@ file name, without the token steps); & read more about doup.
 
 #### Scenario: Found app kept
 
-- **GIVEN** the user kept the found app's `secrets.RENOVATE_CLIENT_ID` & `secrets.RENOVATE_PRIVATE_KEY`
+- **GIVEN** the user kept the found app's `secrets.GH_APP_CLIENT_ID` & `secrets.GH_APP_PRIVATE_KEY`
 - **WHEN** `doup init` ends
 - **THEN** its next steps say those references are already used by an existing workflow, with no `gh secret set` step, &
   still say to give the app Contents & Pull requests write & Attestations read

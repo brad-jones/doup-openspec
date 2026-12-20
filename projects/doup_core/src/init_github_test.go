@@ -99,8 +99,8 @@ func TestFindsTheGitHubAppOfAnExistingWorkflow(t *testing.T) {
 	writeWorkflow(t, root, "d.yaml", appSettings().renderWorkflow("0.2.0"))
 	writeWorkflow(t, root, "e.txt", "not a workflow")
 	assert.Equal(t, &GitHubApp{
-		ClientID:   ActionsRef{Name: "RENOVATE_CLIENT_ID"},
-		PrivateKey: ActionsRef{Name: "RENOVATE_PRIVATE_KEY"},
+		ClientID:   ActionsRef{Name: "GH_APP_CLIENT_ID"},
+		PrivateKey: ActionsRef{Name: "GH_APP_PRIVATE_KEY"},
 	}, FindGitHubApp(root))
 }
 

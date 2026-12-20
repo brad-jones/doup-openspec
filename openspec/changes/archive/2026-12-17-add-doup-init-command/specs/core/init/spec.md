@@ -359,9 +359,9 @@ with an `app-id` instead of a `client-id` SHALL NOT count, as an app's ID isn't 
 #### Scenario: Found
 
 - **GIVEN** `a.yaml` that isn't valid YAML, `b.yml` without such a step, & `c.yaml` minting a token with `${{
-  secrets.RENOVATE_CLIENT_ID }}` & `${{ secrets.RENOVATE_PRIVATE_KEY }}`
+  secrets.GH_APP_CLIENT_ID }}` & `${{ secrets.GH_APP_PRIVATE_KEY }}`
 - **WHEN** the app is looked for
-- **THEN** it is `secrets.RENOVATE_CLIENT_ID` & `secrets.RENOVATE_PRIVATE_KEY`
+- **THEN** it is `secrets.GH_APP_CLIENT_ID` & `secrets.GH_APP_PRIVATE_KEY`
 
 #### Scenario: None
 
