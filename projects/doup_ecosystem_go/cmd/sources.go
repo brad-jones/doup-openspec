@@ -60,22 +60,39 @@ func (p *plugin) ResolveSources(
 	return out, nil
 }
 
-// ownerPath finds the module path in the major version chain that starts at name which the version belongs to.
+// ownerPath finds the module path, from the one that starts the major version chain at name, which the version
+// belongs to. It is the starting path itself, which also takes v0, v1 & +incompatible versions, or the path of the
+// version's own major.
 func ownerPath(name, v string) (string, bool) {
 	if module.CanonicalVersion(v) != v {
 		return "", false
 	}
-	// Each successor is one major higher, so a version can't belong to a path further along than its own major.
-	major, err := strconv.Atoi(strings.TrimPrefix(semver.Major(v), "v"))
-	if err != nil {
+	if module.Check(name, v) == nil {
+		return name, true
+	}
+	major, err := strconv.ParseUint(strings.TrimPrefix(semver.Major(v), "v"), 10, 32)
+	if err != nil || major < 2 {
 		return "", false
 	}
-	for i := 0; name != "" && i <= major; i, name = i+1, successor(name) {
-		if module.Check(name, v) == nil {
-			return name, true
+	base, suffix, ok := module.SplitPathVersion(name)
+	if !ok {
+		return "", false
+	}
+	// A path further along the chain keeps its suffix style (`/v2`, `.v2` or `.v2-unstable`), & the chain only goes up.
+	style, tail, current := "/v", "", uint64(1)
+	if suffix != "" {
+		style = suffix[:2]
+		digits := strings.TrimSuffix(suffix[2:], "-unstable")
+		tail = strings.TrimPrefix(suffix[2:], digits)
+		if current, err = strconv.ParseUint(digits, 10, 32); err != nil {
+			return "", false
 		}
 	}
-	return "", false
+	next := base + style + strconv.FormatUint(major, 10) + tail
+	if major <= current || module.Check(next, v) != nil {
+		return "", false
+	}
+	return next, true
 }
 
 // releaseSource is the notes-github source of one version, or nil when the module isn't on GitHub.
