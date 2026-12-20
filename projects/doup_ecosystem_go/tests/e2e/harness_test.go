@@ -125,7 +125,7 @@ func read(t *testing.T, dir, name string) string {
 }
 
 func TestInvalidConfig(t *testing.T) {
-	c := start(t, t.TempDir(), nil, "GOPROXY=direct", "GITHUB_TOKEN=bad token")
+	c := start(t, t.TempDir(), nil, "GOPROXY=direct", "GO_IMAGE=bad image", "GITHUB_TOKEN=ignored token")
 	ctx := t.Context()
 	doc, err := c.Discover(ctx)
 	require.NoError(t, err)
@@ -135,9 +135,12 @@ func TestInvalidConfig(t *testing.T) {
 	_, b := c.LookupVersions(ctx, sdk.LookupVersionsParams{Dependency: dep})
 	_, d := c.FetchReleaseNotes(ctx, sdk.EcosystemFetchReleaseNotesParams{Dependency: dep})
 	e := c.ApplyUpdates(ctx, sdk.ApplyUpdatesParams{Dependency: dep})
-	for _, err := range []error{a, b, d, e} {
+	_, f := c.ResolveSources(ctx, sdk.ResolveSourcesParams{Dependency: dep, Versions: []string{"1.28.0"}})
+	for _, err := range []error{a, b, d, e, f} {
 		require.ErrorIs(t, err, sdk.ErrInvalidConfig)
-		require.NotContains(t, err.Error(), "bad token")
+		require.ErrorContains(t, err, "GO_IMAGE")
+		require.NotContains(t, err.Error(), "GITHUB_TOKEN")
+		require.NotContains(t, err.Error(), "bad image")
 	}
 }
 

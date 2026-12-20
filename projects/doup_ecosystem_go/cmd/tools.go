@@ -68,7 +68,7 @@ func (p *plugin) run(ctx context.Context, image, dir, work string, args ...strin
 			}
 			err = fmt.Errorf("exit %s: %s %s", code, data.Stderr, data.Stdout)
 		}
-		return "", sdk.NewError(sdk.ErrContainer, "go "+strings.Join(args, " ")+" in "+cwd, p.redact(err))
+		return "", sdk.NewError(sdk.ErrContainer, "go "+strings.Join(args, " ")+" in "+cwd, err)
 	}
 	return out.Stdout, nil
 }

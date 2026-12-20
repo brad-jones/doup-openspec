@@ -114,7 +114,7 @@ func (h *toolHost) HostRun(_ context.Context, params sdk.HostRunParams) (sdk.Run
 
 func TestToolBoundary(t *testing.T) {
 	h := &toolHost{}
-	p := plugin{host: h, config: config{proxy: publicProxy, token: "private-value"}}
+	p := plugin{host: h, config: config{proxy: publicProxy}}
 	g := fixture(t, map[string]string{"go.mod": "module a\ngo 1.26.0"}).groups["go"]
 	u, err := plan(g, module.Version{Path: "go", Version: "1.28.0"})
 	require.NoError(t, err)
@@ -132,7 +132,6 @@ func TestToolBoundary(t *testing.T) {
 		if errors.Is(failure, sdk.ErrRunExited) {
 			require.ErrorContains(t, err, "exit 42")
 		}
-		require.NotContains(t, err.Error(), p.token)
 	}
 	require.Equal(t, "/workspace/lib", *h.req.WorkingDir)
 	require.Equal(t, []string{"go", "mod", "tidy"}, h.req.Command)

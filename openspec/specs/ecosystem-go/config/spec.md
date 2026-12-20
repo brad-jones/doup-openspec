@@ -2,7 +2,8 @@
 
 ## Purpose
 
-Defines how a repo selects the Go plugin's module source, tool image & optional GitHub access for release notes.
+Defines how a repo selects the Go plugin's module source & tool image, & how the GitHub settings it is given reach the
+notes plugin instead.
 
 ## Requirements
 

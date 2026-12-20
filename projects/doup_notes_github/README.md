@@ -22,9 +22,9 @@ naming it from `resolveSources`, & the host calls it for the versions the ecosys
 LABEL dev.doup.notes.github="github@sha256:<digest of notes-github>"
 ```
 
-The short name `github` expands to the image `ghcr.io/brad-jones/doup-openspec/notes-github`. The plugin runs with its
-ecosystem's `with`, secrets & network, so a repo config that gives an ecosystem `github_token` & `github_api_url` gives
-them to this plugin too.
+The official Go ecosystem plugin declares it. The short name `github` expands to the image
+`ghcr.io/brad-jones/doup-openspec/notes-github`. The plugin runs with its ecosystem's `with`, secrets & network, so a
+repo config that gives an ecosystem `github_token` & `github_api_url` gives them to this plugin too.
 
 ## The source
 

@@ -35,6 +35,10 @@ func TestImage(t *testing.T) {
 	if err := exec.Command("docker", "image", "inspect", image).Run(); err != nil {
 		skip("build the plugin image first: ", err)
 	}
+	label, err := exec.Command("docker", "image", "inspect", "--format", `{{index .Config.Labels "dev.doup.notes.github"}}`, image).
+		Output()
+	require.NoError(t, err)
+	require.Regexp(t, `^(sha256:[0-9a-f]{64}|.+@sha256:[0-9a-f]{64})$`, strings.TrimSpace(string(label)))
 	h, err := host.New(ctx, host.Options{Runtime: rt, TempDir: t.TempDir(), CacheDir: t.TempDir()})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, h.Close(context.Background())) })
