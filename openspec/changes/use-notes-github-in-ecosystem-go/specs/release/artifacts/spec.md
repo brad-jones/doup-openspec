@@ -24,3 +24,14 @@ the dependency first.
 
 - **WHEN** the local image of the Go ecosystem plugin is built
 - **THEN** the local `notes-github` image is built first, & `dev.doup.notes.github` is its image ID
+
+#### Scenario: Release order
+
+- **WHEN** a release publishes its images
+- **THEN** `notes-github` is pushed before `ecosystem-go`, & `ecosystem-go` is built with `dev.doup.notes.github` set to
+  `github@` & the digest `notes-github` was pushed as
+
+#### Scenario: Smoke test
+
+- **WHEN** a release smoke tests the `ecosystem-go` image
+- **THEN** it is built with a value for the `NOTES_GITHUB` build argument, which its `Dockerfile` requires

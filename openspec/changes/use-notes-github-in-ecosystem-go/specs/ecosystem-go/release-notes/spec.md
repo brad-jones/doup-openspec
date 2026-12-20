@@ -44,6 +44,11 @@ NOT attribute a different module's release to it.
 - **WHEN** `resolveSources` is called for `v2.0.0+incompatible` of a module without a `/v2` path
 - **THEN** the source covers `v2.0.0+incompatible` exactly as given
 
+#### Scenario: Official Go subrepository
+
+- **WHEN** `resolveSources` is called for a version of `golang.org/x/text`
+- **THEN** the repository is `golang/text`
+
 #### Scenario: Not on GitHub
 
 - **WHEN** the module's origin is another forge, or the module source reports none

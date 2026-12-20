@@ -30,5 +30,5 @@
 ## 4. Docs & verification
 
 - [ ] 4.1 READMEs of `doup_ecosystem_go` & `doup_notes_github`, `docs/releasing.md`, & the Purpose of the main
-      `ecosystem-go/config` spec, edited directly (a delta can't change a Purpose) once the change is synced
+      `ecosystem-go/config` spec, edited directly now (a delta can't change a Purpose, & sync leaves it alone)
 - [ ] 4.2 Run `task lint`, `task test:unit`, `task test:integration` & the Go plugin's `task test:e2e`
