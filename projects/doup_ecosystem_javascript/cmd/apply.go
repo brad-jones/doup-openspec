@@ -203,6 +203,19 @@ func (p *plugin) refresh(
 			if err := runOnce(refreshStep(proj.kind, proj.pin, false)); err != nil {
 				return err
 			}
+			// The update takes each package to the newest version its ranges allow, which may be above the target
+			// when this project's ranges are wider than the others'. Never below it.
+			left, err := p.staleAliases(proj, lock, target, inRange)
+			if err != nil {
+				return err
+			}
+			if len(left) > 0 {
+				return sdk.NewError(
+					sdk.ErrInvalidWorkspace,
+					proj.lock+" still locks "+strings.Join(left, ", ")+" below "+target.Original(),
+					nil,
+				)
+			}
 		}
 	}
 	for _, d := range created {

@@ -265,3 +265,14 @@ func TestApplyDetectsARemovedDuplicateDeclaration(t *testing.T) {
 	require.ErrorIs(t, err, sdk.ErrInvalidWorkspace)
 	require.Equal(t, `{"dependencies":{"x":"^1.0.0"}}`, readFile(t, root, "package.json"))
 }
+
+func TestApplyFailsWhenTheLockFileStaysBelowTheTarget(t *testing.T) {
+	root := writeTree(
+		t,
+		map[string]string{"package.json": `{"dependencies":{"x":"^1.2.3"}}`, "package-lock.json": lockWith("1.2.5")},
+	)
+	d := dep("x", nil, "1.2.5", occ("package.json", "^1.2.3", ptr("package-lock.json")))
+	err := newPlugin(t, root, &fakeHost{}, nil).apply(t.Context(), d, "1.4.0")
+	require.ErrorIs(t, err, sdk.ErrInvalidWorkspace)
+	require.ErrorContains(t, err, "still locks x below 1.4.0")
+}
