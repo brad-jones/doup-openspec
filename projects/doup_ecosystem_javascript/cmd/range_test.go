@@ -45,3 +45,26 @@ func TestAllowsAndLowest(t *testing.T) {
 	_, ok := parseRange("latest")
 	require.False(t, ok)
 }
+
+func TestRangesFollowNpm(t *testing.T) {
+	require.False(t, allows("~0.0.0", semver.MustParse("1.0.0")))
+	require.True(t, allows("~0.0.0", semver.MustParse("0.0.5")))
+	require.True(t, allows("^0.0.3", semver.MustParse("0.0.3")))
+	require.False(t, allows("^0.0.3", semver.MustParse("0.0.4")))
+	require.True(t, allows("^1.2", semver.MustParse("1.9.0")))
+	require.False(t, allows("~1.2", semver.MustParse("1.3.0")))
+	require.True(t, allows("^1.0.0 || ^2.0.0", semver.MustParse("2.4.0")))
+}
+
+func TestLowestIsTheMinimumOfTheRange(t *testing.T) {
+	for in, want := range map[string]string{
+		"<2.0.0": "0.0.0", ">1.2.3": "1.2.4", ">=1.2 <3": "1.2.0", "^2.0.0 || ^1.5.0": "1.5.0", "1.2.3 - 2.0.0": "1.2.3",
+		"~1.2.3": "1.2.3", ">= 1.4.0": "1.4.0", "1.x": "1.0.0", "^0.0.3": "0.0.3",
+	} {
+		require.Equal(t, want, lowest(in).String(), in)
+	}
+}
+
+func TestWidenKeepsTheTargetsPatchBelow0_1(t *testing.T) {
+	require.Equal(t, "^0.0.3 || ^0.0.4", widen("^0.0.3", semver.MustParse("0.0.4")))
+}

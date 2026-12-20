@@ -15,14 +15,60 @@ var (
 	exactRe   = regexp.MustCompile(`^(=?\s*v?)(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
 	xRangeRe  = regexp.MustCompile(`^(v?)(\d+|[xX*])(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?$`)
 	prereRe   = regexp.MustCompile(`\d-[0-9A-Za-z]`)
-	firstVer  = regexp.MustCompile(`(\d+)(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(-[0-9A-Za-z.-]+)?`)
 )
 
 func isWild(s string) bool { return s == "x" || s == "X" || s == "*" }
 
+var (
+	caretTildeTok = regexp.MustCompile(
+		`([\^~])\s*v?(\d+|[xX*])(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?`,
+	)
+	opSpace  = regexp.MustCompile(`(>=|<=|>|<|=)\s+`)
+	boundTok = regexp.MustCompile(
+		`^(>=|<=|>|<|=)?v?(\d+|[xX*])(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$`,
+	)
+)
+
+func num(s string) (uint64, bool) {
+	if s == "" || isWild(s) {
+		return 0, false
+	}
+	n, _ := strconv.ParseUint(s, 10, 64)
+	return n, true
+}
+
+// normalizeRange writes the ^ & ~ comparators of a range as explicit bounds, as npm reads them, so the semver library's
+// own readings of them (eg: `~0.0.0` as unrestricted) never apply.
+func normalizeRange(text string) string {
+	return caretTildeTok.ReplaceAllStringFunc(text, func(m string) string {
+		sub := caretTildeTok.FindStringSubmatch(m)
+		major, hasMajor := num(sub[2])
+		minor, hasMinor := num(sub[3])
+		patch, hasPatch := num(sub[4])
+		if !hasMajor {
+			return ">=0.0.0"
+		}
+		lower := fmt.Sprintf("%d.%d.%d%s", major, minor, patch, sub[5])
+		var upper string
+		switch {
+		case sub[1] == "~" && hasMinor:
+			upper = fmt.Sprintf("%d.%d.0", major, minor+1)
+		case sub[1] == "~", major > 0:
+			upper = fmt.Sprintf("%d.0.0", major+1)
+		case !hasMinor:
+			upper = "1.0.0"
+		case minor > 0 || !hasPatch:
+			upper = fmt.Sprintf("0.%d.0", minor+1)
+		default:
+			upper = fmt.Sprintf("0.0.%d", patch+1)
+		}
+		return ">=" + lower + " <" + upper
+	})
+}
+
 // parseRange reports whether text is a range the plugin can reason about.
 func parseRange(text string) (*semver.Constraints, bool) {
-	c, err := semver.NewConstraint(strings.TrimSpace(text))
+	c, err := semver.NewConstraint(normalizeRange(strings.TrimSpace(text)))
 	return c, err == nil
 }
 
@@ -34,27 +80,44 @@ func allows(text string, v *semver.Version) bool {
 // usesPrerelease reports whether a range names a pre-release.
 func usesPrerelease(text string) bool { return prereRe.MatchString(text) }
 
-// lowest is the lowest version a range allows, from its first comparator.
+// lowest is the lowest version a range allows: the least, over its `||` alternatives, of the greatest lower bound of
+// each.
 func lowest(text string) *semver.Version {
 	text = strings.TrimSpace(text)
 	if text == "" || isWild(text) {
 		return semver.MustParse("0.0.0")
 	}
-	m := firstVer.FindStringSubmatch(text)
-	if m == nil {
-		return nil
-	}
-	num := func(s string) string {
-		if s == "" || isWild(s) {
-			return "0"
+	var best *semver.Version
+	for _, alt := range strings.Split(normalizeRange(text), "||") {
+		alt = opSpace.ReplaceAllString(strings.TrimSpace(alt), "$1")
+		low := semver.MustParse("0.0.0")
+		if first, _, ok := strings.Cut(alt, " - "); ok {
+			alt = first
 		}
-		return s
+		for _, tok := range strings.Fields(alt) {
+			m := boundTok.FindStringSubmatch(tok)
+			if m == nil || m[1] == "<" || m[1] == "<=" {
+				continue
+			}
+			major, _ := num(m[2])
+			minor, _ := num(m[3])
+			patch, _ := num(m[4])
+			if m[1] == ">" {
+				patch++
+			}
+			v, err := semver.NewVersion(fmt.Sprintf("%d.%d.%d%s", major, minor, patch, m[5]))
+			if err != nil {
+				return nil
+			}
+			if v.GreaterThan(low) {
+				low = v
+			}
+		}
+		if best == nil || low.LessThan(best) {
+			best = low
+		}
 	}
-	v, err := semver.NewVersion(fmt.Sprintf("%s.%s.%s%s", m[1], num(m[2]), num(m[3]), m[4]))
-	if err != nil {
-		return nil
-	}
-	return v
+	return best
 }
 
 func core(v *semver.Version) string {
@@ -142,8 +205,10 @@ func widen(text string, target *semver.Version) string {
 		switch {
 		case target.Major() > 0:
 			add = fmt.Sprintf("^%d.0.0", target.Major())
-		default:
+		case target.Minor() > 0:
 			add = fmt.Sprintf("^0.%d.0", target.Minor())
+		default:
+			add = fmt.Sprintf("^0.0.%d", target.Patch())
 		}
 	}
 	return strings.TrimSpace(text) + " || " + add
