@@ -69,10 +69,26 @@ func (ix *index) lockedVersion(l located) (*string, error) {
 	if err != nil || r == nil {
 		return nil, err
 	}
-	if v, ok := r.locked(l.member, l.d.alias, l.d.name, l.d.spec()); ok {
+	if v, ok := lockedOf(r, l); ok {
 		return &v, nil
 	}
 	return nil, nil
+}
+
+// lockedOf reads the locked version of a declaration, a pnpm catalog entry from the lock file's catalogs.
+func lockedOf(r lockReader, l located) (string, bool) {
+	if pl, ok := r.(pnpmLock); ok && l.d.at != nil && path.Base(l.d.file) == "pnpm-workspace.yaml" && len(l.d.path) > 0 {
+		switch l.d.path[0] {
+		case "catalog":
+			return pl.catalogLocked("default", l.d.alias)
+		case "catalogs":
+			if len(l.d.path) > 2 {
+				return pl.catalogLocked(l.d.path[1], l.d.alias)
+			}
+		}
+		return "", false
+	}
+	return r.locked(l.member, l.d.alias, l.d.name, l.d.spec())
 }
 
 // dependencies reports the workspace's dependencies, one per name & registry.

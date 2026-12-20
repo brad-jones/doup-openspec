@@ -91,3 +91,34 @@ func TestYarnLocks(t *testing.T) {
 	v, _ = b.locked("", "ms", "ms", "^2.1.0")
 	require.Equal(t, "2.1.3", v)
 }
+
+func TestPnpmCatalogsAndOlderFormats(t *testing.T) {
+	l, err := parsePnpmLock(
+		[]byte(
+			"lockfileVersion: '9.0'\ncatalogs:\n  default:\n    react:\n      specifier: ^18.2.0\n      version: 18.2.0\n  legacy:\n    vue:\n      specifier: ^2\n      version: 2.7.1\n",
+		),
+	)
+	require.NoError(t, err)
+	v, ok := l.(pnpmLock).catalogLocked("default", "react")
+	require.True(t, ok)
+	require.Equal(t, "18.2.0", v)
+	v, _ = l.(pnpmLock).catalogLocked("legacy", "vue")
+	require.Equal(t, "2.7.1", v)
+	_, ok = l.(pnpmLock).catalogLocked("default", "vue")
+	require.False(t, ok)
+	for raw, want := range map[string]string{"/bar/1.0.0": "1.0.0", "/bar/1.0.0_peer@1.0.0": "1.0.0", "bar@1.0.0(a@1)": "1.0.0", "/other/1.0.0": ""} {
+		require.Equal(t, want, cleanPnpmVersion(raw, "foo", "bar"), raw)
+	}
+}
+
+func TestPnpmCatalogDefinitionIsLockedThroughItsMembers(t *testing.T) {
+	ix := discover(t, map[string]string{
+		"package.json":              `{"name":"root"}`,
+		"pnpm-workspace.yaml":       "packages: [packages/*]\ncatalog:\n  react: ^18.2.0\n",
+		"pnpm-lock.yaml":            "lockfileVersion: '9.0'\ncatalogs:\n  default:\n    react:\n      specifier: ^18.2.0\n      version: 18.2.0\n",
+		"packages/app/package.json": `{"dependencies":{"react":"catalog:"}}`,
+	})
+	deps, err := ix.dependencies()
+	require.NoError(t, err)
+	require.Equal(t, "18.2.0", deps[0].CurrentVersion)
+}

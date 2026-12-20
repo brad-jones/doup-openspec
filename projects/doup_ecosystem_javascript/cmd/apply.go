@@ -255,7 +255,7 @@ func (p *plugin) staleAliases(proj *project, lock string, target *semver.Version
 	seen := map[string]bool{}
 	var out []string
 	for _, l := range inRange {
-		v, ok := r.locked(l.member, l.d.alias, l.d.name, l.d.spec())
+		v, ok := lockedOf(r, l)
 		if ok && semver.MustParse(v).LessThan(target) && !seen[l.d.alias] {
 			seen[l.d.alias] = true
 			out = append(out, l.d.alias)

@@ -168,7 +168,8 @@ type pnpmImporter struct {
 }
 
 type pnpmLock struct {
-	Importers    map[string]pnpmImporter `yaml:"importers"`
+	Importers    map[string]pnpmImporter       `yaml:"importers"`
+	Catalogs     map[string]map[string]pnpmDep `yaml:"catalogs"`
 	pnpmImporter `yaml:",inline"`
 }
 
@@ -181,6 +182,34 @@ func parsePnpmLock(data []byte) (lockReader, error) {
 }
 
 var peerSuffix = regexp.MustCompile(`\(.*$`)
+
+// cleanPnpmVersion reads the version out of what pnpm records, in any of its lock file formats: `1.0.0`,
+// `1.0.0(peer@1.0.0)`, `bar@1.0.0`, `/bar/1.0.0` & `1.0.0_peer@1.0.0`. It is empty when that is another package.
+func cleanPnpmVersion(raw, alias, name string) string {
+	v := peerSuffix.ReplaceAllString(raw, "")
+	if rest, ok := strings.CutPrefix(v, "/"); ok {
+		slash := strings.LastIndex(rest, "/")
+		if slash < 0 || rest[:slash] != name {
+			return ""
+		}
+		v = rest[slash+1:]
+	} else if at := strings.LastIndex(v, "@"); at > 0 {
+		if v[:at] != name {
+			return ""
+		}
+		v = v[at+1:]
+	} else if alias != name {
+		return ""
+	}
+	core, _, _ := strings.Cut(v, "_")
+	return core
+}
+
+// catalogLocked is the version a catalog entry is locked at, which pnpm records apart from its consumers.
+func (l pnpmLock) catalogLocked(catalog, name string) (string, bool) {
+	v := cleanPnpmVersion(l.Catalogs[catalog][name].version, name, name)
+	return v, v != "" && validVersion(v)
+}
 
 func (l pnpmLock) locked(dir, alias, name, _ string) (string, bool) {
 	imp, ok := l.Importers[dir]
@@ -195,16 +224,8 @@ func (l pnpmLock) locked(dir, alias, name, _ string) (string, bool) {
 		if !ok {
 			continue
 		}
-		v := strings.TrimPrefix(peerSuffix.ReplaceAllString(dep.version, ""), "/")
-		if at := strings.LastIndex(v, "@"); at > 0 {
-			if v[:at] != name {
-				return "", false
-			}
-			v = v[at+1:]
-		} else if alias != name {
-			return "", false
-		}
-		return v, validVersion(v)
+		v := cleanPnpmVersion(dep.version, alias, name)
+		return v, v != "" && validVersion(v)
 	}
 	return "", false
 }
