@@ -49,9 +49,9 @@ action: the root `action.yml`, a copy of its source, & the bundle, built with th
 in this order:
 
 1. The images, for `linux/amd64` & `linux/arm64`: `proxy`, `platform-github`, `notes-github`, `ecosystem-go`,
-   `ecosystem-doup` & `ecosystem-cargo` under `ghcr.io/brad-jones/doup-openspec/`, each tagged `<version>` & `latest`.
-   All but `proxy` are built & pushed now, in that order: the ecosystems declare `notes-github` as their notes plugin by
-   the digest it was just pushed as
+   `ecosystem-doup`, `ecosystem-cargo` & `ecosystem-javascript` under `ghcr.io/brad-jones/doup-openspec/`, each tagged
+   `<version>` & `latest`. All but `proxy` are built & pushed now, in that order: the ecosystems declare `notes-github`
+   as their notes plugin by the digest it was just pushed as
    ([ADR-0048](decisions/0048-declare-plugin-dependencies-as-image-labels-pinned-by-digest.md)), so they come after it.
    `proxy` isn't rebuilt: the two tags are added to the image already pushed as `next`, the one `doup` holds the digest
    of.

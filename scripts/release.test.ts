@@ -78,6 +78,14 @@ describe("dependencyArgs", () => {
     expect(dependencyArgs(image("ecosystem-cargo"), () => digest)).toEqual({ NOTES_GITHUB: `github@${digest}` });
   });
 
+  test("the JavaScript ecosystem plugin declares the same notes plugin", () => {
+    expect(dependencyArgs(image("ecosystem-javascript"), () => digest)).toEqual({ NOTES_GITHUB: `github@${digest}` });
+    expect(imageTags(image("ecosystem-javascript"), "0.2.0")).toEqual([
+      "ghcr.io/brad-jones/doup-openspec/ecosystem-javascript:0.2.0",
+      "ghcr.io/brad-jones/doup-openspec/ecosystem-javascript:latest",
+    ]);
+  });
+
   test("images without dependencies have no arguments", () => {
     expect(dependencyArgs(image("notes-github"), () => digest)).toEqual({});
   });

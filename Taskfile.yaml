@@ -81,6 +81,7 @@ tasks:
       - task: build:doup_ecosystem_cargo
       - task: build:doup_notes_github
       - task: build:doup_ecosystem_doup
+      - task: build:doup_ecosystem_javascript
       - task: build:doup_action
 
   version:stamp:
@@ -351,6 +352,49 @@ tasks:
         --tag ghcr.io/brad-jones/doup-openspec/ecosystem-doup:{{.VERSION}}
         projects/doup_ecosystem_doup/bin
 
+  build:doup_ecosystem_javascript:
+    desc: Cross compile the JavaScript ecosystem plugin for the linux amd64 & arm64 images.
+    deps: [generate:doup_plugin, version:stamp]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    sources:
+      - .task/version
+      - projects/doup_ecosystem_javascript/cmd/**/*.go
+      - projects/doup_ecosystem_javascript/go.mod
+      - projects/doup_ecosystem_javascript/go.sum
+      - projects/doup_plugin/**/*.go
+      - projects/doup_jsonrpc/**/*.go
+    generates:
+      - projects/doup_ecosystem_javascript/bin/doup_ecosystem_javascript-linux-amd64
+      - projects/doup_ecosystem_javascript/bin/doup_ecosystem_javascript-linux-arm64
+    cmds:
+      - for: [linux-amd64, linux-arm64]
+        cmd: >-
+          GOOS={{index (splitList "-" .ITEM) 0}} GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
+          go build -trimpath
+          -ldflags "-X main.buildVersion={{.VERSION}}"
+          -o projects/doup_ecosystem_javascript/bin/doup_ecosystem_javascript-{{.ITEM}}
+          ./projects/doup_ecosystem_javascript/cmd
+
+  build:doup_ecosystem_javascript:image:
+    desc: Package the host architecture's JavaScript ecosystem plugin in a local scratch image, declaring the local GitHub notes plugin image.
+    summary: |
+      The image declares the notes plugin it depends on as the label dev.doup.notes.github, pinned by the local
+      notes-github image's ID, see ADR-0048. A release pins the digest it pushed it as instead.
+    deps: [build:doup_ecosystem_javascript, build:doup_notes_github:image]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    cmds:
+      # No provenance attestation, which would give every rebuild a new image ID & so a new fingerprint under
+      # `doup update --allow-unlocked`, rebuilding every pull request.
+      - >-
+        docker build --provenance=false
+        --file projects/doup_ecosystem_javascript/Dockerfile
+        --build-arg TARGETARCH={{ARCH}}
+        --build-arg NOTES_GITHUB=$(docker image inspect --format '{{"{{.Id}}"}}' ghcr.io/brad-jones/doup-openspec/notes-github:{{.VERSION}})
+        --tag ghcr.io/brad-jones/doup-openspec/ecosystem-javascript:{{.VERSION}}
+        projects/doup_ecosystem_javascript/bin
+
   build:doup_plugins:
     desc: Build the local OCI image of every official plugin.
     deps:
@@ -358,6 +402,7 @@ tasks:
       - build:doup_ecosystem_go:image
       - build:doup_ecosystem_cargo:image
       - build:doup_ecosystem_doup:image
+      - build:doup_ecosystem_javascript:image
       - build:doup_notes_github:image
 
   build:doup_cli:
