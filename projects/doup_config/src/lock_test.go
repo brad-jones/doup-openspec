@@ -226,3 +226,21 @@ func TestPruningKeepsOnlyWhatTheConfigNeeds(t *testing.T) {
 	lock.Retain(nil)
 	assert.True(t, lock.IsEmpty())
 }
+
+func TestRemovingOneEntryKeepsTheRest(t *testing.T) {
+	lock := &DoupLockFile{}
+	for _, entry := range []struct{ use, tag string }{{"bun@^0.1", "0.1.3"}, {"bun:0.1.2", "0.1.2"}, {"npm@^1", "1.0.0"}} {
+		require.NoError(t, lock.Insert(ecosystem(t, entry.use), LockedVersion{Tag: entry.tag, Digest: digestOf("a")}))
+	}
+
+	lock.Remove(ecosystem(t, "bun@^0.1"))
+	_, found := lock.Find(ecosystem(t, "bun@^0.1"))
+	assert.False(t, found)
+	_, found = lock.Find(ecosystem(t, "bun:0.1.2"))
+	assert.True(t, found, "the other version of the image stays")
+
+	lock.Remove(ecosystem(t, "bun:0.1.2"))
+	lock.Remove(ecosystem(t, "./a.ts"))
+	require.Len(t, lock.Images(), 1, "an image without versions is dropped")
+	assert.Equal(t, "ghcr.io/brad-jones/doup-openspec/ecosystem-npm", lock.Images()[0].Name)
+}

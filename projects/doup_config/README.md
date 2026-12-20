@@ -411,8 +411,8 @@ digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde
   the entry's `tag` (with no `requirement`), or a range equals the entry's `requirement`. Ranges are compared with
   whitespace collapsed, not by meaning, so `>=1  <2` matches `>=1 <2` but `^0.1.0` does not match `^0.1`: rewriting a
   range makes its entry stale, which only costs a re-lock. Scripts & references pinned to a digest are never looked up.
-- `Insert(ref, locked)` replaces the entry that matches the same reference, or adds one, & `Retain(refs)` removes every
-  entry that no reference uses.
+- `Insert(ref, locked)` replaces the entry that matches the same reference, or adds one, `Remove(ref)` removes the entry
+  of one reference, & `Retain(refs)` removes every entry that no reference uses.
 - Images & versions are kept sorted, so an unchanged lock serializes to the same bytes (`MarshalTOML`). `Write(path)`
   writes it atomically (a temp file in the same dir, synced, then renamed over it).
 - `LoadLock(path)` returns nil for a missing file, wraps a malformed one in a `FileError` & a `version` other than `1`

@@ -15,7 +15,7 @@ It is a host-side leaf library: it imports no other doup module, & plugins never
 | Path               | What it holds                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------- |
 | `lib.go`           | The public API, re-exported from `src`.                                                     |
-| `src/client.go`    | `Options`, `New`, `Client`, `ListTags` & `Resolve`.                                         |
+| `src/client.go`    | `Options`, `New`, `Client`, `ListTags`, `Resolve` & `Labels`.                               |
 | `src/reference.go` | Reading repositories & tags.                                                                |
 | `src/keychain.go`  | Credentials from the docker config.                                                         |
 | `src/transport.go` | Refusing plain HTTP to anything but loopback registries.                                    |
@@ -75,6 +75,12 @@ to: the image index's for a multi-platform image, so one lock works on every pla
 It sends a `HEAD` first, as Docker Hub doesn't count those against its pull rate limit. When the `HEAD` fails without an
 HTTP status, eg: the registry left out `Docker-Content-Digest`, it falls back to a `GET`, whose digest is the `sha256`
 of the manifest's exact bytes. A `HEAD` failing with a status fails the call, as a `GET` would fail alike.
+
+### Reading labels
+
+`Labels` returns the labels of the image a tag points at, from its config, eg: `org.opencontainers.image.source`. For an
+image index it reads the first image's, as every platform of an image built together has the same labels. An image
+without labels gives an empty map.
 
 ## Credentials
 
