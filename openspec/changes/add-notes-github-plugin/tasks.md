@@ -1,0 +1,41 @@
+## 1. Interface documents
+
+- [ ] 1.1 Change the examples of `notes.openrpc.yaml` & `ecosystem.openrpc.yaml` (`fetchReleaseNotes`, `resolveSources`,
+      & `ReleaseSource`'s description) to a source `notes-github` accepts (`repository`, `tagPrefixes`), & run `task
+      generate:doup_plugin`
+- [ ] 1.2 Run the `doup_plugin` & dependent tests, & check `git diff` of `gen/` is only the examples
+
+## 2. The plugin
+
+- [ ] 2.1 Create the module `projects/doup_notes_github` (executable only) with `go.work` registration, & add its
+      dependencies (`doup_plugin`, go-github, testify) with `replace` lines as the other plugins have
+- [ ] 2.2 `config.go`: `github_api_url`, `github_server_url` (derived when unset) & `github_token`, with `InvalidConfig`
+      naming settings without values, & redaction of the token from errors
+- [ ] 2.3 `source.go`: parse & validate the source (repository forms, directory, tagPrefixes, ref) & the versions, with
+      `InvalidInput` before any request
+- [ ] 2.4 `tags.go`: version normalisation & the tag rule with prefix order
+- [ ] 2.5 `releases.go`: list releases with paging & caps, pick the winner per version, drafts & blank bodies, 404 as
+      absent, other failures as `Http` & `InvalidResponse`
+- [ ] 2.6 `changelog.go`: read changelogs raw & bounded, find sections, anchors & links, large-file truncation
+- [ ] 2.7 `main.go`: serve the notes interface, log through the host, merge releases & changelogs in the order of the
+      versions given; exit 0 when stdin closes
+- [ ] 2.8 Unit tests beside the code for every scenario of the four `notes-github` specs that need no process
+
+## 3. End to end tests
+
+- [ ] 3.1 `tests/` module & `e2e` package: build the binary, serve a fake GitHub, & drive the notes interface through
+      `NewNotesPeer`, covering releases, monorepo tags, Cargo & npm tag forms, changelog fallbacks, large changelog,
+      absent versus failed, invalid config & the idle exit
+
+## 4. Build & release
+
+- [ ] 4.1 `Dockerfile`, `build:doup_notes_github` & `build:doup_notes_github:image` tasks, wired into `build` &
+      `build:doup_plugins`
+- [ ] 4.2 `scripts/release-artifacts.ts` image list, its tests, `.github/workflows/ci-cd.yaml` (image binaries artifact
+      & attestation of `notes-github`), `docs/releasing.md`
+- [ ] 4.3 README of the module, documenting settings, source, behavior & how an ecosystem uses it
+
+## 5. Check
+
+- [ ] 5.1 `task tidy`, `task lint`, unit, integration & e2e tests, `CGO_ENABLED=0 go build` of the module, `task
+      build:doup_notes_github:image` & running the image with stdin closed

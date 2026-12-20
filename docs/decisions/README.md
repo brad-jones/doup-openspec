@@ -63,6 +63,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0046](0046-push-the-proxy-image-as-next-before-building-doup-so-doup-pins-its-digest.md)                          | Push the proxy image as `next` before building doup, so doup pins its digest                                                        | accepted               |
 | [0047](0047-notes-plugins-fill-in-missing-release-notes-through-the-host.md)                                       | Notes plugins fill in missing release notes, through the host                                                                       | accepted               |
 | [0048](0048-declare-plugin-dependencies-as-image-labels-pinned-by-digest.md)                                       | Declare plugin dependencies as image labels pinned by digest                                                                        | accepted               |
+| [0049](0049-describe-a-github-notes-source-by-repository-directory-tag-prefixes-and-ref.md)                        | Describe a GitHub notes source by repository, directory, tag prefixes & ref                                                         | accepted               |
 
 ## Open Questions
 

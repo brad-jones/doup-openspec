@@ -1,0 +1,88 @@
+# Spec Delta
+
+## Purpose
+
+Defines how the GitHub notes plugin takes release notes from a repository's GitHub releases: which releases count, which
+wins when several match, & how much it reads & returns.
+
+## ADDED Requirements
+
+### Requirement: Notes from releases
+
+For each requested version the plugin SHALL use the GitHub release whose tag belongs to it, with the release's page as
+the note's URL & its description as the note's body. It SHALL ignore draft releases & releases with a blank description,
+& SHALL return prereleases like any other. A version without such a release SHALL be left to the changelogs.
+
+#### Scenario: Release found
+
+- **GIVEN** a published release `v1.3.0` with a description
+- **WHEN** `fetchReleaseNotes` is called for `1.3.0`
+- **THEN** the note links to that release's page & its body is the description
+
+#### Scenario: Draft & empty releases
+
+- **GIVEN** `v1.3.0` is a draft release & `v1.4.0` is published with a blank description
+- **WHEN** `fetchReleaseNotes` is called for `1.3.0` & `1.4.0`
+- **THEN** neither is taken from a release
+
+### Requirement: Which release wins
+
+When several releases belong to a version, the one whose tag matches the earliest of the source's `tagPrefixes` SHALL
+win, & among those the most recently listed. A release SHALL NOT be attributed to a version through a prefix the source
+does not list.
+
+#### Scenario: Two repositories' tags in one
+
+- **GIVEN** `tagPrefixes` of `["service/s3"]` & releases `service/s3/v1.2.3` & `v1.2.3`
+- **WHEN** `fetchReleaseNotes` is called for `v1.2.3`
+- **THEN** the note links to & describes `service/s3/v1.2.3` only
+
+### Requirement: Bounded reading
+
+The plugin SHALL read GitHub's releases newest first, through every page, until every requested version has a release or
+there are no more, but no more than 1000 releases. It SHALL NOT fail for a release it never reached.
+
+#### Scenario: Stops when all found
+
+- **GIVEN** every requested version's release is on the first page
+- **WHEN** `fetchReleaseNotes` is called
+- **THEN** only the first page is requested
+
+#### Scenario: Very many releases
+
+- **GIVEN** a repository with 2000 releases & a requested version only in the oldest
+- **WHEN** `fetchReleaseNotes` is called
+- **THEN** it requests no more than 10 pages & the version is left to the changelogs
+
+### Requirement: Body size
+
+A body longer than 16 KiB SHALL be cut at a line break within that size & end with a link to the full notes, as `[See
+the full release notes](<url>)`, with the note's URL. A body within the limit SHALL be returned whole.
+
+#### Scenario: Long release
+
+- **GIVEN** a release description of 100 KiB
+- **WHEN** it is returned
+- **THEN** the body is under 17 KiB & ends with the link to the release
+
+### Requirement: Absent versus failed
+
+A missing repository, or a repository without releases, SHALL leave its versions without notes, not fail the call. Any
+other failed request, eg: a rate limit, a refused token or an unreachable GitHub, SHALL fail the call with `Http`, & a
+response that isn't what the API documents with `InvalidResponse`, rather than leave versions out as if they had no
+notes. Errors SHALL NOT include the token.
+
+#### Scenario: Missing repository
+
+- **WHEN** GitHub answers that the repository doesn't exist
+- **THEN** the call returns no notes, without failing
+
+#### Scenario: Rate limit
+
+- **WHEN** GitHub refuses a request because of a rate limit
+- **THEN** the call fails with `Http`, not with no notes
+
+#### Scenario: Malformed answer
+
+- **WHEN** the list of releases isn't JSON
+- **THEN** the call fails with `InvalidResponse`
