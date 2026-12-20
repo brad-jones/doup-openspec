@@ -55,20 +55,30 @@ letters, digits, `-`, `_` & `.`.
 ### Requirement: A package's directory
 
 `directory`, when present, SHALL be a path within the repository where the package lives, eg: `crates/foo`, with or
-without a leading `./` & a trailing `/`. A `directory` that is absolute or has a `..` segment SHALL be unusable. It
-SHALL only select where a package's changelog is looked for: it never changes which tags are matched.
+without a leading `./` & a trailing `/`. A `directory` that is absolute, has a `..` segment, or holds a control
+character SHALL be unusable, & it SHALL be escaped wherever it is requested or linked. It SHALL only select where a
+package's changelog is looked for: it never changes which tags are matched.
 
 #### Scenario: Directory outside the repository
 
 - **WHEN** `directory` is `../other`
 - **THEN** the call fails with `InvalidInput` naming `directory`
 
+### Requirement: Tag prefix list
+
+`tagPrefixes`, when present, SHALL be a list of at least one string, in order of preference, & defaults to one empty
+prefix. An empty list SHALL be unusable, & a repeated prefix counts once.
+
+#### Scenario: No prefixes
+
+- **WHEN** `tagPrefixes` is an empty list
+- **THEN** the call fails with `InvalidInput` naming `tagPrefixes`
+
 ### Requirement: Tag prefixes
 
-`tagPrefixes`, when present, SHALL be a list of strings in order of preference, & defaults to one empty prefix. A tag
-SHALL belong to a version when it is the version, with or without a leading `v`, after one of the prefixes & one of the
-separators `@`, `-`, `_` or `/`, or, after the empty prefix, with nothing before it. A prefix SHALL be able to hold `/`,
-eg: `service/s3`. A tag that belongs to no listed prefix SHALL NOT be attributed to the version.
+A tag SHALL belong to a version when it is the version, with or without a leading `v`, after one of the prefixes & one
+of the separators `@`, `-`, `_` or `/`, or, after the empty prefix, with nothing before it. A prefix SHALL be able to
+hold `/`, eg: `service/s3`. A tag that belongs to no listed prefix SHALL NOT be attributed to the version.
 
 #### Scenario: Monorepo tags
 
@@ -102,13 +112,26 @@ ignored in both the version & the tag.
 ### Requirement: A fixed revision
 
 `ref`, when present, SHALL be a branch, tag or commit of the repository that changelogs are read at, instead of the
-default branch, eg: the commit of a pseudo-version, where no release exists.
+default branch, eg: the commit of a pseudo-version, where no release exists. It SHALL be non-empty, without whitespace,
+control characters or a `..` segment, & SHALL be escaped wherever it is requested or linked, so a `ref` with a `/` or a
+`?` can't change what is requested.
 
 #### Scenario: A commit
 
 - **GIVEN** `ref` is a commit
 - **WHEN** a changelog is read
 - **THEN** its content & the link to its section are at that commit
+
+#### Scenario: A ref with a slash
+
+- **GIVEN** `ref` is `release/1.x`
+- **WHEN** a changelog is read
+- **THEN** it is read at the branch `release/1.x`, & its link is `.../blob/release/1.x/CHANGELOG.md#<anchor>`
+
+#### Scenario: A ref that is unsafe
+
+- **WHEN** `ref` is `../x` or holds a space
+- **THEN** the call fails with `InvalidInput` naming `ref`
 
 #### Scenario: A tag or a branch
 

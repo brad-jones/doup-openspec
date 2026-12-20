@@ -28,8 +28,14 @@ the note's URL & its description as the note's body. It SHALL ignore draft relea
 ### Requirement: Which release wins
 
 When several releases belong to a version, the one whose tag matches the earliest of the source's `tagPrefixes` SHALL
-win, & among those the most recently listed. A release SHALL NOT be attributed to a version through a prefix the source
-does not list.
+win, & among those the one GitHub lists first, which is the newest. A release SHALL NOT be attributed to a version
+through a prefix the source does not list.
+
+#### Scenario: Two releases of one prefix
+
+- **GIVEN** `tagPrefixes` of `["pkg"]` & releases `pkg@1.2.3` & `pkg-1.2.3`, the first listed newer
+- **WHEN** `fetchReleaseNotes` is called for `1.2.3`
+- **THEN** the note is that of `pkg@1.2.3`
 
 #### Scenario: Two repositories' tags in one
 
@@ -40,7 +46,7 @@ does not list.
 ### Requirement: Bounded reading
 
 The plugin SHALL read GitHub's releases newest first, through every page, until every requested version has a release or
-there are no more, but no more than 1000 releases. It SHALL NOT fail for a release it never reached.
+there are no more, but never more than 10 pages of 100. It SHALL NOT fail for a release it never reached.
 
 #### Scenario: Stops when all found
 
@@ -50,7 +56,7 @@ there are no more, but no more than 1000 releases. It SHALL NOT fail for a relea
 
 #### Scenario: Very many releases
 
-- **GIVEN** a repository with 2000 releases & a requested version only in the oldest
+- **GIVEN** a repository with 2000 releases (20 pages) & a requested version only in the oldest
 - **WHEN** `fetchReleaseNotes` is called
 - **THEN** it requests no more than 10 pages & the version is left to the changelogs
 

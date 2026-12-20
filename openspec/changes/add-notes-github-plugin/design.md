@@ -73,7 +73,9 @@ use low & the plugin simple. The server URL for links is `github_server_url`, el
 - A heading's version is its first word that normalises to a version, after dropping ``name@`` & surrounding
   ```[]()*\``, which covers Keep a Changelog, changesets (```## 1.2.3``), conventional-changelog (``## [1.2.3](url)
   (date)``, with the link target dropped as the Go plugin does for the anchor) & ``## pkg@1.2.3`.
-- Section end, fenced code skipping & anchor slugs are the Go plugin's & Cargo's, which agree.
+- Section end, fenced code skipping & anchor slugs are the Go plugin's & Cargo's, which agree. Only ATX headings (`##
+  Title`) start sections, as in all three prototypes: a setext heading (`Title` over `=====`) doesn't, & a changelog
+  written only with them yields no note.
 - Truncation is the Go plugin's: 16 KiB, cut at a line break, with a link. It applies to releases & changelogs (Cargo &
   npm had no cap), as an unbounded body would exceed what a pull request body can hold.
 

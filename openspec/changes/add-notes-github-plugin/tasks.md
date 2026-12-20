@@ -39,4 +39,5 @@
 
 - [ ] 5.1 `task tidy`, `task lint`, unit & e2e tests, & `CGO_ENABLED=0 go build` of the module
 - [ ] 5.2 Build the image with `task build:doup_notes_github:image`, run it with stdin closed (exit 0), & check
-      `release.test.ts` covers its `<version>` & `latest` tags
+      `release.test.ts` covers its `<version>` & `latest` tags & that `release.ts`'s `smoke-images` iterates the image
+      list, so it builds & starts `notes-github`

@@ -82,7 +82,7 @@ body SHALL be capped as releases' are.
 
 #### Scenario: Changelog over 1 MB
 
-- **WHEN** the changelog is too large for the contents API to inline
+- **WHEN** the changelog is larger than 1 MB
 - **THEN** a version's note is still taken from its section
 
 #### Scenario: Cut section
