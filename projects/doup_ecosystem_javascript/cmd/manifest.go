@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -58,6 +59,10 @@ func classify(alias, spec string) (name, prefix, rng string, ok bool) {
 // overrideName is the package an `overrides` or `resolutions` key is about: `a/**/b`, `b@^1` & `@s/b` are all `b` or
 // `@s/b`.
 func overrideName(key string) string {
+	// pnpm's `parent>child` selectors override the child, not the parent.
+	if loc := selectorSep.FindAllStringIndex(key, -1); len(loc) > 0 {
+		key = key[loc[len(loc)-1][1]:]
+	}
 	for i := 1; i < len(key); i++ {
 		if key[i] == '@' && key[i-1] != '/' {
 			key = key[:i]
@@ -71,6 +76,9 @@ func overrideName(key string) string {
 	}
 	return last
 }
+
+// selectorSep is the `>` between the parent & child of a pnpm override selector, not one that starts a range.
+var selectorSep = regexp.MustCompile(`[^@<>=^~ ]>`)
 
 var jsonSections = []string{"dependencies", "devDependencies", "optionalDependencies", "peerDependencies"}
 

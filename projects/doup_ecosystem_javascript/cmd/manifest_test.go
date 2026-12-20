@@ -46,6 +46,14 @@ func TestManifestDeclsOverridesAndCatalogs(t *testing.T) {
 	}, names(ds))
 }
 
+func TestOverrideNames(t *testing.T) {
+	for key, want := range map[string]string{
+		"foo@^1>bar": "bar", "foo>bar@2": "bar", "foo@>=1": "foo", "foo@>1 <3": "foo", "@s/a>@s/b": "@s/b", "foo": "foo", "a/@s/b": "@s/b",
+	} {
+		require.Equal(t, want, overrideName(key), key)
+	}
+}
+
 func TestManifestDeclsInvalidJSON(t *testing.T) {
 	_, err := manifestDecls("apps/web/package.json", []byte("{"))
 	require.ErrorContains(t, err, "apps/web/package.json")
