@@ -65,7 +65,7 @@ tasks:
       - projects/**/go.mod
       - projects/**/go.sum
     cmds:
-      - go mod download || true
+      - go mod download
 
   build:
     desc: Build every executable project.
