@@ -16,7 +16,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const image = "ghcr.io/brad-jones/doup-openspec/ecosystem-go:" + host.DefaultVersion
+const (
+	image      = "ghcr.io/brad-jones/doup-openspec/ecosystem-go:" + host.DefaultVersion
+	notesImage = "ghcr.io/brad-jones/doup-openspec/notes-github:" + host.DefaultVersion
+)
 
 func TestImage(t *testing.T) {
 	skipIfDockerDisabled(t)
@@ -38,7 +41,11 @@ func TestImage(t *testing.T) {
 	label, err := exec.Command("docker", "image", "inspect", "--format", `{{index .Config.Labels "dev.doup.notes.github"}}`, image).
 		Output()
 	require.NoError(t, err)
-	require.Regexp(t, `^(sha256:[0-9a-f]{64}|.+@sha256:[0-9a-f]{64})$`, strings.TrimSpace(string(label)))
+	notesID, err := exec.Command("docker", "image", "inspect", "--format", "{{.Id}}", notesImage).Output()
+	if err != nil {
+		skip("build the notes plugin image first: ", err)
+	}
+	require.Equal(t, strings.TrimSpace(string(notesID)), strings.TrimSpace(string(label)))
 	h, err := host.New(ctx, host.Options{Runtime: rt, TempDir: t.TempDir(), CacheDir: t.TempDir()})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, h.Close(context.Background())) })
