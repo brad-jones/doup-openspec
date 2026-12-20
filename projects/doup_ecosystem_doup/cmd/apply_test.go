@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	sdk "github.com/brad-jones/doup-openspec/projects/doup_plugin"
@@ -198,4 +199,21 @@ func TestAFailedDigestLeavesBothFilesAsTheyWere(t *testing.T) {
 	require.ErrorIs(t, err, sdk.ErrHTTP)
 	assert.Equal(t, before, read(t, dir, "doup.yaml"))
 	assert.Equal(t, lockBefore, read(t, dir, "doup.lock"))
+}
+
+// An update changes the pin's text only, whatever the file's formatting.
+func TestAnUpdateKeepsTheFormattingOfTheConfig(t *testing.T) {
+	r := newRegistry(t)
+	r.pushAll("acme/plugin", "0.1.5", "0.2.1")
+	image := r.image("acme/plugin")
+	for name, config := range map[string]string{
+		"doup.json": `{"platform":{"use":"` + platformPin + `"},"ecosystems":[{"use":"` + image + `@^0.1"}]}`,
+		"doup.yaml": "platform:    {use: '" + platformPin + "'}\n\n\necosystems:\n    -   use: \"" + image + "@^0.1\"   # pin\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := repoDir(t, map[string]string{name: config})
+			require.NoError(t, applyOf(t, dir, r, "acme/plugin", "0.2.1"))
+			assert.Equal(t, strings.Replace(config, "@^0.1", "@^0.2.1", 1), read(t, dir, name))
+		})
+	}
 }

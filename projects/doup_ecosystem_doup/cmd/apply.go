@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 
@@ -66,7 +67,7 @@ func (p *plugin) apply(ctx context.Context, dep sdk.Dependency, to string) error
 		return registryError(fmt.Sprintf("failed to resolve %s:%s", dep.Name, to), err)
 	}
 
-	changed := false
+	var changes [][2]string
 	var olds, news []doupconfig.PluginRef
 	for i, pinned := range pins {
 		use := pinned.plugin.Use
@@ -78,8 +79,8 @@ func (p *plugin) apply(ctx context.Context, dep sdk.Dependency, to string) error
 		}
 		olds = append(olds, pinned.plugin.Reference())
 		if use != pinned.plugin.Use {
+			changes = append(changes, [2]string{pinned.plugin.Use, use})
 			pinned.plugin.Use = use
-			changed = true
 		}
 		news = append(news, pinned.plugin.Reference())
 	}
@@ -102,8 +103,8 @@ func (p *plugin) apply(ctx context.Context, dep sdk.Dependency, to string) error
 		}
 	}
 
-	if changed {
-		if err := r.config.Save(); err != nil {
+	if len(changes) > 0 {
+		if err := r.saveUses(changes); err != nil {
 			return sdk.NewError(sdk.ErrIo, "failed to write "+r.name, err)
 		}
 	}
@@ -116,4 +117,71 @@ func (p *plugin) apply(ctx context.Context, dep sdk.Dependency, to string) error
 	}
 	p.log.InfoContext(ctx, "updated a plugin pin", "image", dep.Name, "to", to)
 	return nil
+}
+
+// saveUses writes the changed `use` values (old, new) to the config file. It replaces them in the file's text, so
+// nothing else in it changes, & only when each is found where it should be & the result reads back as expected. Else
+// it has the config serialized, which may reformat the file.
+func (r *repo) saveUses(changes [][2]string) error {
+	path := filepath.Join(filepath.Dir(r.lockPath), r.name)
+	if text, ok := replaceUses(path, changes); ok {
+		return os.WriteFile(path, text, 0o644)
+	}
+	return r.config.Save()
+}
+
+func replaceUses(path string, changes [][2]string) ([]byte, bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, false
+	}
+	text := string(data)
+	wanted := map[string]int{}
+	for _, c := range changes {
+		wanted[c[0]]++
+	}
+	for old, count := range wanted {
+		var at []int
+		for from := 0; ; {
+			i := strings.Index(text[from:], old)
+			if i < 0 {
+				break
+			}
+			i += from
+			from = i + len(old)
+			if standsAlone(text, i, len(old)) {
+				at = append(at, i)
+			}
+		}
+		if len(at) != count {
+			return nil, false
+		}
+	}
+	for _, c := range changes {
+		for from := 0; ; {
+			i := strings.Index(text[from:], c[0])
+			if i < 0 {
+				return nil, false
+			}
+			i += from
+			from = i + len(c[0])
+			if standsAlone(text, i, len(c[0])) {
+				text = text[:i] + c[1] + text[i+len(c[0]):]
+				break
+			}
+		}
+	}
+	return []byte(text), true
+}
+
+// standsAlone is whether text[i:i+n] is a whole scalar: after `use:` (or `"use":`) & optionally a quote, & before a
+// quote, a comment, a flow delimiter or the end of the line.
+func standsAlone(text string, i, n int) bool {
+	before := strings.TrimRight(text[:i], "\"'")
+	before = strings.TrimRight(before, " \t")
+	if !strings.HasSuffix(before, "use:") && !strings.HasSuffix(before, `"use":`) {
+		return false
+	}
+	rest := text[i+n:]
+	return rest == "" || strings.ContainsRune("\"' \t\r\n,}#", rune(rest[0]))
 }

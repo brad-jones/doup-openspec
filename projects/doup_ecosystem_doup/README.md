@@ -27,12 +27,13 @@ GitHub Actions ecosystem plugin will own those.
 
 Only stable releases are candidates (`1.2.3`, not `v1.2.3`, `latest` or `1.2.3-rc.1`). A range that has no lock file is
 never refreshed, as there is nothing to change. When only a latest is offered, `next` is the current version, which the
-host reads as none.
+host reads as none. A range whose lock file lacks its entry is only offered a `next` above the current version: a repair
+of that same version looks like no update to the host, so `doup lock` does it.
 
-An update edits the repo config in place (comments, order & formatting stay), writes the registry's digest of the new
-tag to the lock file & removes the entries of the references it replaced. It leaves every other entry alone, including
-those of plugins the config doesn't list, like doup's own. It never creates a lock file, never commits & never runs a
-tool. Every digest is resolved before any file is written.
+An update replaces the pin's text in the repo config (comments, order & formatting stay), writes the registry's digest
+of the new tag to the lock file & removes the entries of the references it replaced. It leaves every other entry alone,
+including those of plugins the config doesn't list, like doup's own. It never creates a lock file, never commits & never
+runs a tool. Every digest is resolved before any file is written.
 
 ## Release notes
 
