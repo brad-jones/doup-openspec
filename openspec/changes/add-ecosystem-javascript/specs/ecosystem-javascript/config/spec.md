@@ -13,9 +13,14 @@ NOT change a project to fit an image that can't run its package manager.
 
 ### Requirement: Default images
 
-Without `node_image` the plugin SHALL run npm, pnpm & Yarn in `docker.io/library/node` at a current LTS release. Without
-`bun_image` it SHALL run Bun in `docker.io/oven/bun` at the version the project pins in `packageManager` or
-`.bun-version`, else at the plugin's own default.
+Without `node_image` the plugin SHALL run npm, pnpm & Yarn in `docker.io/library/node` at major version 24, the default
+set in one place in the plugin. Without `bun_image` it SHALL run Bun in `docker.io/oven/bun` at the version the project
+pins in `packageManager` or `.bun-version`, else at the plugin's own default.
+
+#### Scenario: Default node image
+
+- **WHEN** an npm project is updated with no `node_image`
+- **THEN** npm is run in `docker.io/library/node:24`
 
 #### Scenario: Defaults
 
@@ -25,8 +30,8 @@ Without `node_image` the plugin SHALL run npm, pnpm & Yarn in `docker.io/library
 ### Requirement: Invalid config
 
 The plugin SHALL ignore settings it doesn't recognise. A malformed image reference SHALL fail every call with
-`InvalidConfig` naming the invalid settings, without their values, before it reads the workspace, the network or runs a
-tool.
+`InvalidConfig` naming the invalid settings by the env vars they reach the plugin as (`NODE_IMAGE`, `BUN_IMAGE`),
+without their values, before it reads the workspace, the network or runs a tool.
 
 #### Scenario: Both images invalid
 

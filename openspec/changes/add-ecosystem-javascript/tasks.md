@@ -2,8 +2,8 @@
 
 - [ ] 1.1 Create `projects/doup_ecosystem_javascript` (`cmd/main.go` serving the ecosystem exports, `go.mod`, `tests/`
       module) & register both in `go.work`; `pixi run -- task tidy` & `CGO_ENABLED=0 go build ./...` pass.
-- [ ] 1.2 `cmd/config.go`: `node_image`/`bun_image` settings, `InvalidConfig` naming the settings, redaction-free; unit
-      tests for valid, invalid & ignored settings (spec: config).
+- [ ] 1.2 `cmd/config.go`: `node_image`/`bun_image` settings, `InvalidConfig` naming the settings, unit tests for valid,
+      invalid & ignored settings (spec: config).
 
 ## 2. Manifests, projects & registries
 
@@ -31,10 +31,11 @@
 
 - [ ] 4.1 `cmd/apply.go`: recheck, compute all manifest edits, write atomically; unit tests for stale declarations &
       aliases.
-- [ ] 4.2 `cmd/tools.go`: the five tool adapters (images, commands, env, cache), refresh, targeted update, restore of
-      rewritten manifests, `bun.lockb` migration, Yarn Classic cleanup; unit tests of the command plans against a fake
-      `host.run`.
-- [ ] 4.3 `tests/e2e`: build the binary, drive it over JSON-RPC against fixture registries, & (with Docker) run the real
+- [ ] 4.2 `cmd/tools.go`: the `tool` interface & the five adapters' images, commands, env & cache (incl. pinned versions
+      via Corepack/`npx`, `bun.lockb` migration flag); unit tests of the command plans against a fake `host.run`.
+- [ ] 4.3 `cmd/apply.go` lock step: refresh, targeted update only for locked in-range occurrences, restore of rewritten
+      manifests, `bun.lockb` removal & Yarn Classic `node_modules` cleanup; unit tests against a fake `host.run`.
+- [ ] 4.4 `tests/e2e`: build the binary, drive it over JSON-RPC against fixture registries, & (with Docker) run the real
       tools for bun, npm, pnpm, yarn classic & yarn berry; `pixi run -- task test:e2e` passes locally or skips only on
       missing Docker.
 

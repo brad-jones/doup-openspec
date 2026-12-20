@@ -57,29 +57,46 @@ the `node_modules` that it created.
 The plugin SHALL run the package manager at the version the project's `packageManager` pins, when it names the project's
 tool.
 
+When the project doesn't pin its tool, the plugin SHALL run the version its image provides: Bun at the plugin's default
+version, npm as bundled with the Node image, pnpm & Yarn Berry as Corepack's defaults. A `packageManager` that names a
+different tool than the lock file's SHALL be ignored.
+
 #### Scenario: Pinned pnpm
 
 - **GIVEN** a pnpm project whose `packageManager` is `pnpm@9.15.0`
 - **WHEN** it is updated
 - **THEN** the lock file is refreshed by pnpm 9.15.0
 
+#### Scenario: Unpinned npm
+
+- **GIVEN** an npm project with no `packageManager`
+- **WHEN** it is updated
+- **THEN** npm as bundled in the Node image refreshes the lock file
+
+#### Scenario: Pin for another tool
+
+- **GIVEN** an npm lock file & a `packageManager` of `pnpm@9.15.0`
+- **WHEN** it is updated
+- **THEN** npm refreshes the lock file & pnpm is not run
+
 ### Requirement: Locked versions that a range already allows
 
-When an edited range wasn't changed because it already allows the target, the plugin SHALL move the dependency in the
-lock file to the target with the package manager's targeted update, by the name the package manager knows it by (the
-alias for an `npm:` alias), & restore the manifests the package manager rewrote, so only the lock file differs.
-
-#### Scenario: Range already allows the target
-
-- **GIVEN** `^1.2.3` locked at `1.2.5` & updated to `1.4.0`
-- **WHEN** the update is applied
-- **THEN** `package.json` says `^1.4.0` & the lock file locks `1.4.0`
+When an occurrence has a lock file & its range already allows the target, its manifest text SHALL be left as it is & the
+dependency moved in the lock file to the target with the package manager's targeted update, by the name the package
+manager knows it by (the alias for an `npm:` alias). Manifests the package manager rewrote while doing so SHALL be
+restored, so only the lock file differs.
 
 #### Scenario: Only the lock file changes
 
-- **GIVEN** `^1.0.0` locked at `1.2.5` & `1.4.0` as the target
+- **GIVEN** `^1.2.3` locked at `1.2.5` & `1.4.0` as the target
 - **WHEN** the update is applied
-- **THEN** `package.json` still says `^1.0.0` & only the lock file changes, to lock `1.4.0`
+- **THEN** `package.json` still says `^1.2.3` & only the lock file changes, to lock `1.4.0`
+
+#### Scenario: Range outside the target
+
+- **GIVEN** `^1.2.3` locked at `1.2.5` & `2.0.0` as the target
+- **WHEN** the update is applied
+- **THEN** `package.json` says `^2.0.0` & the lock file locks `2.0.0`
 
 ### Requirement: Binary Bun lock files
 

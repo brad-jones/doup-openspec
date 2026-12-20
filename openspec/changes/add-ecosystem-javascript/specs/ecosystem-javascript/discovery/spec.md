@@ -98,9 +98,16 @@ The plugin SHALL report the registry dependencies declared in the `dependencies`
 
 ### Requirement: Catalogs
 
-The plugin SHALL report the `catalog` & `catalogs` definitions of a `package.json` (Bun), a `pnpm-workspace.yaml` & a
-`.yarnrc.yml`, & the `overrides` of a `pnpm-workspace.yaml`, not the `catalog:` references to them. The manifest path of
-an occurrence declared in `pnpm-workspace.yaml` or `.yarnrc.yml` SHALL be that file's path.
+The plugin SHALL report the `catalog` & `catalogs` definitions of a `package.json` (Bun), at its top level or inside
+`workspaces`, a `pnpm-workspace.yaml` & a `.yarnrc.yml`, & the `overrides` of a `pnpm-workspace.yaml`, not the
+`catalog:` references to them. The manifest path of an occurrence declared in `pnpm-workspace.yaml` or `.yarnrc.yml`
+SHALL be that file's path.
+
+#### Scenario: Bun catalog in workspaces
+
+- **GIVEN** a `package.json` with `workspaces: { packages: ["packages/*"], catalog: { react: "^18.2.0" } }`
+- **WHEN** dependencies are discovered
+- **THEN** `react` has an occurrence at `^18.2.0` in that `package.json`
 
 #### Scenario: Catalog definition
 
@@ -112,7 +119,8 @@ an occurrence declared in `pnpm-workspace.yaml` or `.yarnrc.yml` SHALL be that f
 
 Only dependencies on a version range from a registry SHALL be reported, including `npm:<name>@<range>` aliases, which
 are reported under the real name. `workspace:`, `catalog:`, `file:`, `link:`, `portal:`, `patch:`, `git`, GitHub, URL &
-tarball dependencies, dist-tags such as `latest` & the project's own workspace packages SHALL be left alone.
+tarball dependencies, dist-tags such as `latest`, ranges that can't be parsed & the project's own workspace packages
+SHALL be left alone.
 
 #### Scenario: Skipped specifiers
 

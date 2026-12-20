@@ -43,6 +43,10 @@ Made without a human in the loop (openspec-factory), for review:
   `yarn` alias: aliases would need a new, special case in plugin references for no gain.
 - **Conflicting lock files in one dir** (eg: `package-lock.json` & `pnpm-lock.yaml`) fail discovery with
   `InvalidWorkspace` unless `packageManager` names one of them. Guessing would rewrite the wrong lock file.
+- **A lock failure isn't skipped**: conflicting lock files fail discovery for the whole repo rather than skipping the
+  project, as an explicit, fixable error beats a repo silently left without updates.
+- **A range that already allows the target keeps its text when it is locked**, so `next` (which every range allows) is a
+  lock file update & only `latest` rewrites manifests; an unlocked project is bumped.
 - **A project without a lock file** is updated in its manifests only, with no tool run, whatever `packageManager` says.
 - **Yarn Classic has no lock-file-only mode**, so its lock file is refreshed with `yarn install --ignore-scripts` in the
   container, & the `node_modules` that it creates are removed afterwards when they didn't exist before.
@@ -77,5 +81,5 @@ Made without a human in the loop (openspec-factory), for review:
 - `Taskfile.yaml`: `build:doup_ecosystem_javascript` & `:image` tasks, wired into `build` & `build:doup_plugins`.
 - `scripts/release-artifacts.ts`, `scripts/image-build.ts`, `scripts/release.ts`, CI workflow: the new image, built
   after `notes-github`, labelled with its digest, then attested.
-- Docs: ADR-0050 & ADR-0051, the ADR index, the root README's plugin list.
+- Docs: the README of the module & the root README's plugin list (ADR-0050 & ADR-0051 are recorded with this change).
 - No change to the host, the plugin interface or the SDK.

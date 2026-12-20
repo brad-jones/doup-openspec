@@ -28,7 +28,7 @@ dependency's current version or a declared range names a pre-release. Versions S
 
 `next` SHALL be the newest eligible version that every range declaring the dependency allows. `latest` SHALL be the
 newest eligible version overall, left out when it equals `next`. The result SHALL be null when no eligible version is
-newer than the current version, & no version SHALL be lower than one a declaration already allows.
+newer than the current version: a dependency is never offered a version lower than its current one.
 
 #### Scenario: Major available
 
@@ -39,6 +39,11 @@ newer than the current version, & no version SHALL be lower than one a declarati
 #### Scenario: Up to date
 
 - **GIVEN** `^1.4.0` declared, locked at `1.4.0` & nothing newer published
+- **THEN** the result is null
+
+#### Scenario: Already ahead
+
+- **GIVEN** `^2.0.0-rc.1` in use, with the `latest` dist-tag at `1.9.0`
 - **THEN** the result is null
 
 #### Scenario: Two ranges
@@ -52,20 +57,26 @@ An update SHALL rewrite each declaration keeping its style: `^1.2` becomes `^1.9
 becomes `2.x`, an exact version becomes the exact new version, & `*` & dist-tags never change. Any other range (eg:
 `>=1.2 <2`) SHALL be kept when it allows the new version, else replaced by `^<new>`.
 
-#### Scenario: Styles
+#### Scenario: Styles (none of them already allows `2.1.0`)
 
 - **WHEN** `^1.2.3`, `~1.2.3`, `1.x`, `1.2.3` & `>=1.2 <2` are updated to `2.1.0`
 - **THEN** they become `^2.1.0`, `~2.1.0`, `2.x`, `2.1.0` & `^2.1.0`
 
 ### Requirement: Ranges that already allow the new version
 
-A range that already allows the new version SHALL keep its text when bumping it would only restate it, eg: `^1.2.3`
-updated to `1.2.9` stays as it is, & the lock file moves the dependency instead (see updates).
+A range that already allows the new version SHALL keep its text when its occurrence has a lock file, which moves the
+dependency instead (see updates), eg: `^1.2.3` locked at `1.2.5` & updated to `1.4.0` stays `^1.2.3`. Without a lock
+file nothing else records the update, so the range SHALL be bumped as usual (`^1.2.3` becomes `^1.4.0`).
 
-#### Scenario: Already allowed
+#### Scenario: Locked & already allowed
 
-- **WHEN** `^1.2.3` is updated to `1.2.9`
-- **THEN** it is left as it is, & `^1.2.3` updated to `1.4.0` becomes `^1.4.0`
+- **WHEN** `^1.2.3`, locked at `1.2.5`, is updated to `1.4.0`
+- **THEN** its text is left as it is
+
+#### Scenario: Unlocked & already allowed
+
+- **WHEN** `^1.2.3`, with no lock file, is updated to `1.4.0`
+- **THEN** it becomes `^1.4.0`
 
 ### Requirement: Peer dependencies are widened
 

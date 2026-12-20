@@ -111,20 +111,24 @@ only if all succeed.
 
 ### D6: Ranges & versions
 
-A small range module over `Masterminds/semver` parses a declaration into a style (caret, tilde, x-range, exact, star,
-complex) used to bump it, widen peers, & test `allows`. Eligibility & `next`/`latest` follow the versions spec; `next`
-intersects every range declaring the dependency. Pre-release handling follows npm's: pre-releases are only eligible when
-in use. Version comparison for the `latest` dist-tag cap uses semver precedence.
+An occurrence with a lock file whose range already allows the target keeps its text & is moved by the lock step (so
+`next` never rewrites a locked manifest); otherwise the range is bumped. A small range module over `Masterminds/semver`
+parses a declaration into a style (caret, tilde, x-range, exact, star, complex) used to bump it, widen peers, & test
+`allows`. Eligibility & `next`/`latest` follow the versions spec; `next` intersects every range declaring the
+dependency. Pre-release handling follows npm's: pre-releases are only eligible when in use. Version comparison for the
+`latest` dist-tag cap uses semver precedence. Known gaps of `Masterminds/semver` against npm (pre-release matching in
+ranges, `x`/`X`/`*` spellings & whitespace forms) are covered by table tests of each style & pre-release case; ranges it
+can't parse are skipped at discovery rather than guessed at.
 
 ### D7: Registries
 
-`registry.go` builds a per-project registry set from `.npmrc`, `bunfig.toml` & `.yarnrc.yml` (D5-style parsing, `${VAR}`
-substituted from the plugin's env), with scope & registry-path precedence like npm. A dependency's `registry` is `null`
-for `https://registry.npmjs.org` & the normalized URL otherwise. Packument requests send credentials only when the
-request URL's host & path prefix match the registry the credentials were configured for (Dependabot's registry parser
-has the same host & path check). The env vars the files refer to are passed to the tools (`RunRequest.Env`), nothing
-else. Alternative: have the tools resolve versions (`npm view`): rejected as a container per lookup is far slower & less
-testable than one HTTP request.
+`registry.go` builds a per-project registry set from `.npmrc`, `bunfig.toml` & `.yarnrc.yml` (read-only parsing,
+`${VAR}` substituted from the plugin's env), with scope & registry-path precedence like npm. A dependency's `registry`
+is `null` for `https://registry.npmjs.org` & the normalized URL otherwise. Packument requests send credentials only when
+the request URL's host & path prefix match the registry the credentials were configured for (Dependabot's registry
+parser has the same host & path check). The env vars the files refer to are passed to the tools (`RunRequest.Env`),
+nothing else. Alternative: have the tools resolve versions (`npm view`): rejected as a container per lookup is far
+slower & less testable than one HTTP request.
 
 ### D8: Release notes come from a notes plugin
 

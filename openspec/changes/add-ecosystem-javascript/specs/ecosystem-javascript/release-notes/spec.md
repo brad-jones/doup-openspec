@@ -3,7 +3,8 @@
 ### Requirement: One note per published version
 
 `fetchReleaseNotes` SHALL return one entry per eligible version (see versions) after the dependency's current version
-through the target inclusive, in ascending order, each with the version & a URL that a person can read it at, & a null
+through the target inclusive, in ascending order, each with the version & a URL that a person can read it at (the
+version's page on `www.npmjs.com` for the default registry, else the registry's packument URL for the version), & a null
 body, so the host asks `resolveSources` for where the notes are. The plugin SHALL NOT read any forge itself.
 
 #### Scenario: Two versions
