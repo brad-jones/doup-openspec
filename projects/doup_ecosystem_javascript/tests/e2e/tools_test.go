@@ -29,7 +29,7 @@ func TestRealPackageManagers(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root := t.TempDir()
 			manifest := func(ms, esr string) string {
-				return `{"name":"app","private":true,"packageManager":"` + c.pin + `","dependencies":{"escape-string-regexp":"` + esr + `","ms":"` + ms + `"}}`
+				return `{"name":"app","private":true,"packageManager":"` + c.pin + `","dependencies":{"escape-string-regexp":"` + esr + `","ms":"` + ms + `","local-ms":"npm:ms@` + ms + `"}}`
 			}
 			put(t, root, "package.json", manifest("2.0.0", "4.0.0"))
 			if strings.HasPrefix(c.name, "yarn") {

@@ -238,7 +238,7 @@ func TestToolPlans(t *testing.T) {
 	)
 	require.Equal(
 		t,
-		[]string{"corepack", "yarn", "up", "a", "--mode=update-lockfile"},
+		[]string{"corepack", "yarn", "up", "-R", "a", "--mode=update-lockfile"},
 		updateStep(kindYarn2, "yarn@4.5.0", []string{"a"}, false).command,
 	)
 	require.Equal(

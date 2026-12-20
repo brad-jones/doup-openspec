@@ -171,7 +171,9 @@ func updateStep(k kind, pin string, aliases []string, workspaces bool) step {
 			cmd = append(cmd, "--recursive")
 		}
 	case kindYarn2:
-		cmd = append(cmd, "up")
+		// Recursively, which re-resolves the matching descriptors as they are, rather than looking the name up as the
+		// package it may only be an alias of.
+		cmd = append(cmd, "up", "-R")
 		cmd = append(cmd, aliases...)
 		cmd = append(cmd, "--mode=update-lockfile")
 	case kindYarn1:

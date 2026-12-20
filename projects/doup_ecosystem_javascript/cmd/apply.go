@@ -254,9 +254,14 @@ func (p *plugin) staleAliases(proj *project, lock string, target *semver.Version
 	var out []string
 	for _, l := range inRange {
 		v, ok := lockedOf(r, l)
-		if ok && semver.MustParse(v).LessThan(target) && !seen[l.d.alias] {
-			seen[l.d.alias] = true
-			out = append(out, l.d.alias)
+		// Yarn Berry updates by the package a descriptor resolves to, the others by the name it is declared under.
+		id := l.d.alias
+		if proj.kind == kindYarn2 {
+			id = l.d.name
+		}
+		if ok && semver.MustParse(v).LessThan(target) && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
 		}
 	}
 	sort.Strings(out)
