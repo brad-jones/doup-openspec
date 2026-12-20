@@ -11,9 +11,8 @@ leaves alone.
 
 `applyUpdates` SHALL update every occurrence of the dependency to the version asked for, which must be one that
 `lookupVersions` offers, else it SHALL fail with `InvalidInput` before editing. An exact tag SHALL be replaced by that
-version. A range that allows it SHALL be kept & only its lock entry updated. A range that doesn't SHALL be raised to a
-caret range on it (`@^0.2.1`). All occurrences SHALL move together, each by these rules. The rest of the config file
-SHALL stay as it was, & nothing SHALL be committed.
+version, a range that allows it kept, & a range that doesn't raised to a caret range on it (`@^0.2.1`). The rest of the
+config file SHALL stay as it was, & nothing SHALL be committed.
 
 #### Scenario: Within a range
 
