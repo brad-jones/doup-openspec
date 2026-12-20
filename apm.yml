@@ -15,6 +15,18 @@ dependencies:
       args: ["serve"]
       extensionToLanguage:
         ".go": go
+    - name: typescript
+      command: tsc
+      args: ["--lsp", "--stdio"]
+      extensionToLanguage:
+        ".ts": typescript
+        ".tsx": typescriptreact
+        ".js": javascript
+        ".jsx": javascriptreact
+        ".mts": typescript
+        ".cts": typescript
+        ".mjs": javascript
+        ".cjs": javascript
 includes: auto
 scripts: {}
 compilation:

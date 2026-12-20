@@ -1883,7 +1883,25 @@ deployments:
   content_hash: null
 - kind: uri
   target: lsp
+  value: typescript
+  runtime: claude
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: uri
+  target: lsp
   value: gopls
+  runtime: copilot
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: uri
+  target: lsp
+  value: typescript
   runtime: copilot
   scope: project
   owners:
@@ -1892,6 +1910,7 @@ deployments:
   content_hash: null
 lsp_servers:
 - gopls
+- typescript
 lsp_configs:
   gopls:
     name: gopls
@@ -1900,13 +1919,31 @@ lsp_configs:
     - serve
     extensionToLanguage:
       .go: go
+  typescript:
+    name: typescript
+    command: tsc
+    args:
+    - --lsp
+    - --stdio
+    extensionToLanguage:
+      .ts: typescript
+      .tsx: typescriptreact
+      .js: javascript
+      .jsx: javascriptreact
+      .mts: typescript
+      .cts: typescript
+      .mjs: javascript
+      .cjs: javascript
 lsp_target_servers:
   claude:
   - gopls
+  - typescript
   copilot:
   - gopls
+  - typescript
 lsp_config_provenance:
   gopls: project:.
+  typescript: project:.
 local_deployed_files:
 - .agents/skills/adr
 - .agents/skills/adr/SKILL.md
