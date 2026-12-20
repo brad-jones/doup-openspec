@@ -102,11 +102,16 @@ func TestResolveSources(t *testing.T) {
 		"/example.org/lib/v2/@v/v2.1.0.info":  origin("https://github.com/acme/new", ""),
 		"/example.org/gitlab/@v/v1.0.0.info":  origin("https://gitlab.com/acme/repo", ""),
 		"/example.org/unknown/@v/v1.0.0.info": "",
+		"/example.org/escape/@v/v1.0.0.info":  origin("https://github.com/acme/repo", "a/../.."),
 		"/example.org/broken/@v/v1.0.0.info":  "{",
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/example.org/down/@v/v1.0.0.info" {
 			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		if r.URL.Path == "/gopkg.in/yaml.v1/@v/v1.0.0.info" {
+			_, _ = io.WriteString(w, origin("https://github.com/go-yaml/yaml", ""))
 			return
 		}
 		if body, ok := infos[r.URL.Path]; ok && body != "" {
@@ -127,6 +132,8 @@ func TestResolveSources(t *testing.T) {
 		"example.org/gitlab v1.0.0",
 		"example.org/unknown v1.0.0",
 		"example.org/broken v1.0.0",
+		"example.org/escape v1.0.0",
+		"gopkg.in/yaml.v0 v0.1.0",
 		"example.org/down v1.0.0",
 	}, "\n")+"\n)\n")
 	c := start(t, root, nil, "GOPROXY="+server.URL)
@@ -216,6 +223,12 @@ func TestResolveSources(t *testing.T) {
 			require.ErrorIs(t, err, sdk.ErrInvalidInput)
 		}
 	})
+	t.Run("gopkg.in major", func(t *testing.T) {
+		got, err := resolve("gopkg.in/yaml.v0", "v1.0.0")
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		require.Equal(t, []string{"v1.0.0"}, got[0].Versions)
+	})
 	t.Run("shorthand version", func(t *testing.T) {
 		_, err := resolve("github.com/acme/lib", "v1.2")
 		require.ErrorIs(t, err, sdk.ErrInvalidInput)
@@ -223,7 +236,9 @@ func TestResolveSources(t *testing.T) {
 	t.Run("failures", func(t *testing.T) {
 		_, err := resolve("example.org/down", "v1.0.0")
 		require.ErrorIs(t, err, sdk.ErrHTTP)
-		_, err = resolve("example.org/broken", "v1.0.0")
-		require.ErrorIs(t, err, sdk.ErrInvalidResponse)
+		for _, name := range []string{"example.org/broken", "example.org/escape"} {
+			_, err = resolve(name, "v1.0.0")
+			require.ErrorIs(t, err, sdk.ErrInvalidResponse)
+		}
 	})
 }

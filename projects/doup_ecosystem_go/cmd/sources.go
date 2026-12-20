@@ -72,7 +72,7 @@ func ownerPath(name, v string) (string, bool) {
 		return name, true
 	}
 	major, err := strconv.ParseUint(strings.TrimPrefix(semver.Major(v), "v"), 10, 32)
-	if err != nil || major < 2 {
+	if err != nil || major == 0 {
 		return "", false
 	}
 	base, suffix, ok := module.SplitPathVersion(name)
@@ -102,12 +102,12 @@ func (p *plugin) releaseSource(ctx context.Context, name, v string) (map[string]
 	if err != nil || r.owner == "" {
 		return nil, err
 	}
-	if r.dir = path.Clean(r.dir); r.dir == "." {
-		r.dir = ""
-	}
 	if !validRepo.MatchString(r.owner) || !validRepo.MatchString(r.name) || strings.Contains(r.dir, "..") ||
 		strings.HasPrefix(r.dir, "/") {
 		return nil, sdk.NewError(sdk.ErrInvalidResponse, "invalid GitHub origin", nil)
+	}
+	if r.dir = path.Clean(r.dir); r.dir == "." {
+		r.dir = ""
 	}
 	src := map[string]any{"repository": r.owner + "/" + r.name, "tagPrefixes": []string{r.dir}}
 	if r.dir != "" {
