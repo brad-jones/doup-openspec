@@ -20,7 +20,8 @@
       type, as go-github's contents helpers don't send it), find sections, anchors & links, large-file truncation
 - [ ] 2.7 `main.go`: serve the notes interface, log through the host, merge releases & changelogs in the order of the
       versions given; exit 0 when stdin closes
-- [ ] 2.8 Unit tests beside the code for every scenario of the four `notes-github` specs that need no process
+- [ ] 2.8 Unit tests beside the code for every scenario of the four `notes-github` specs that need no process, including
+      repeated & differently spelled versions, an unknown `ref` & a `CHANGELOG.md` that is a directory
 
 ## 3. End to end tests
 

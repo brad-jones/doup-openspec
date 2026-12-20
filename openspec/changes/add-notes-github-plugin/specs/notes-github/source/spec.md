@@ -95,8 +95,8 @@ hold `/`, eg: `service/s3`. A tag that belongs to no listed prefix SHALL NOT be 
 
 ### Requirement: Lenient tag matching
 
-Prefixes SHALL match case insensitively, with `-` & `_` equal, as Cargo treats them. Build metadata (`+...`) SHALL be
-ignored in both the version & the tag.
+Prefixes & a leading `v` SHALL match case insensitively, with `-` & `_` equal, as Cargo treats them. Build metadata
+(`+...`) SHALL be ignored in both the version & the tag.
 
 #### Scenario: Crate names
 
@@ -143,7 +143,8 @@ control characters or a `..` segment, & SHALL be escaped wherever it is requeste
 ### Requirement: Requested versions
 
 The plugin SHALL accept prereleases, eg: `1.3.0-rc.1`, as versions, & SHALL return one note at most for a version asked
-for more than once, in the order the versions were first given.
+for more than once, in the order the versions were first given. Versions are the same when they are equal without a
+leading `v` (or `V`) & without build metadata, & the spelling returned is the first given.
 
 #### Scenario: Prerelease
 
@@ -155,6 +156,11 @@ for more than once, in the order the versions were first given.
 
 - **WHEN** `fetchReleaseNotes` is called for `1.3.0`, `1.2.0` & `1.3.0`
 - **THEN** the notes are of `1.3.0` then `1.2.0`, once each
+
+#### Scenario: Same version spelled twice
+
+- **WHEN** `fetchReleaseNotes` is called for `v1.3.0` & `1.3.0+build`
+- **THEN** there is one note at most, with the version `v1.3.0`
 
 ### Requirement: Unusable sources & versions
 

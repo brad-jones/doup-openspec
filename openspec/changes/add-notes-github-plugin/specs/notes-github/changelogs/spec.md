@@ -31,6 +31,18 @@ read each at the source's `ref`, or the default branch, & no other file. It SHAL
 - **WHEN** `fetchReleaseNotes` is called for `1.2.3` with no release
 - **THEN** the note is the section of `CHANGELOG.md`
 
+#### Scenario: Unknown ref
+
+- **GIVEN** `ref` names no branch, tag or commit of the repository
+- **WHEN** a changelog is read for a version without a release
+- **THEN** it returns no note for it, without failing
+
+#### Scenario: Not a file
+
+- **GIVEN** `CHANGELOG.md` is a directory
+- **WHEN** a changelog is read for a version without a release
+- **THEN** it returns no note for it, without failing
+
 #### Scenario: No changelog
 
 - **GIVEN** the repository has no `CHANGELOG.md`
