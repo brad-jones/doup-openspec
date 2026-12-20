@@ -218,12 +218,13 @@ func (r *registries) yarnrc(data []byte, env func(string) (string, bool)) error 
 	if err := yaml.Unmarshal(data, &doc); err != nil {
 		return err
 	}
-	set := func(server, token, ident string) string {
-		server = r.expand(server, env, false)
-		if server == "" {
-			return ""
+	// Credentials are for their own registry, which a scope without a server of its own inherits from the top level.
+	set := func(inherit, server, token, ident string) string {
+		if server = r.expand(server, env, false); server != "" {
+			server = normalizeURL(server)
+		} else {
+			server = inherit
 		}
-		server = normalizeURL(server)
 		if token = r.expand(token, env, false); token != "" {
 			r.creds[credKey(server)] = credential{token: token}
 		} else if ident = r.expand(ident, env, false); ident != "" {
@@ -231,14 +232,19 @@ func (r *registries) yarnrc(data []byte, env func(string) (string, bool)) error 
 		}
 		return server
 	}
-	if s := set(doc.Server, doc.AuthToken, doc.AuthIdent); s != "" {
-		r.def = s
-	} else if doc.AuthToken != "" {
-		r.creds[credKey(r.def)] = credential{token: r.expand(doc.AuthToken, env, false)}
+	base := set(r.def, doc.Server, doc.AuthToken, doc.AuthIdent)
+	if doc.Server != "" {
+		r.def = base
 	}
 	for scope, v := range doc.Scopes {
-		if s := set(v.Server, v.AuthToken, v.AuthIdent); s != "" {
-			r.scopes["@"+strings.TrimPrefix(scope, "@")] = s
+		key := "@" + strings.TrimPrefix(scope, "@")
+		inherit := base
+		if existing, ok := r.scopes[key]; ok {
+			inherit = existing
+		}
+		server := set(inherit, v.Server, v.AuthToken, v.AuthIdent)
+		if v.Server != "" {
+			r.scopes[key] = server
 		}
 	}
 	return nil

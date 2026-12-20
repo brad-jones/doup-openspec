@@ -70,3 +70,15 @@ func TestBasicCredentials(t *testing.T) {
 	r := load(t, map[string]string{".npmrc": "//x.example/:username=bob\n//x.example/:_password=c2VjcmV0\n"}, nil)
 	require.Equal(t, "Basic Ym9iOnNlY3JldA==", r.authorization("https://x.example"))
 }
+
+func TestYarnrcCredentialsWithoutAServer(t *testing.T) {
+	r := load(t, map[string]string{
+		".yarnrc.yml": "npmAuthIdent: ${IDENT}\nnpmScopes:\n  acme:\n    npmAuthToken: ${T}\n",
+		".npmrc":      "@acme:registry=https://npm.acme.example/\n",
+	}, map[string]string{"IDENT": "bob:pw", "T": "tok"})
+	require.Equal(t, "Basic Ym9iOnB3", r.authorization(defaultRegistry))
+	require.Equal(t, map[string]string{"IDENT": "bob:pw", "T": "tok"}, r.forwardedEnv())
+	// A scope's token without a server is for the registry the scope already has.
+	require.Equal(t, "https://npm.acme.example", r.registryFor("@acme/x"))
+	require.Equal(t, "Bearer tok", r.authorization("https://npm.acme.example"))
+}
