@@ -165,7 +165,8 @@ func scan(root string, env func(string) (string, bool)) (*index, error) {
 	ix := &index{root: root, files: map[string][]byte{}, env: env}
 	var order []string
 	for d, info := range dirs {
-		if info.hasPkg {
+		// A pnpm workspace root may have a lock file & a pnpm-workspace.yaml but no package.json.
+		if info.hasPkg || len(info.locks) > 0 || info.pnpmWs != nil {
 			order = append(order, d)
 		}
 	}
@@ -179,12 +180,16 @@ func scan(root string, env func(string) (string, bool)) (*index, error) {
 	byDir := map[string]*project{}
 	for _, d := range order {
 		info := dirs[d]
-		if _, err := manifestDecls(join(d, "package.json"), info.manifest); err != nil {
-			return nil, err
-		}
 		manifestPath := join(d, "package.json")
-		ix.files[manifestPath] = info.manifest
-		if len(info.locks) == 0 {
+		var manifests []string
+		if info.hasPkg {
+			if _, err := manifestDecls(manifestPath, info.manifest); err != nil {
+				return nil, err
+			}
+			ix.files[manifestPath] = info.manifest
+			manifests = []string{manifestPath}
+		}
+		if len(info.locks) == 0 && info.hasPkg {
 			if owner := ownerOf(byDir, d); owner != nil {
 				owner.manifests = append(owner.manifests, manifestPath)
 				owner.names[jsonField(info.manifest, "name")] = true
@@ -193,7 +198,7 @@ func scan(root string, env func(string) (string, bool)) (*index, error) {
 		}
 		p := &project{
 			dir:       d,
-			manifests: []string{manifestPath},
+			manifests: manifests,
 			names:     map[string]bool{jsonField(info.manifest, "name"): true},
 		}
 		p.pin = jsonField(info.manifest, "packageManager")

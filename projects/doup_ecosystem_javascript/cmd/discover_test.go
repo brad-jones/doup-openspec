@@ -142,3 +142,22 @@ func TestRegistryIdentifiesDependency(t *testing.T) {
 	require.Equal(t, "https://npm.acme.example", *deps[0].Registry)
 	require.Nil(t, deps[1].Registry)
 }
+
+func TestPnpmWorkspaceRootWithoutManifest(t *testing.T) {
+	ix := discover(t, map[string]string{
+		"pnpm-workspace.yaml":       "packages: [packages/*]\ncatalog:\n  react: ^18.2.0\n",
+		"pnpm-lock.yaml":            "lockfileVersion: '9.0'\ncatalogs:\n  default:\n    react:\n      specifier: ^18.2.0\n      version: 18.2.0\n",
+		"packages/app/package.json": `{"dependencies":{"ms":"^2.0.0"}}`,
+	})
+	ls, err := ix.decls()
+	require.NoError(t, err)
+	locks := map[string]string{}
+	for _, l := range ls {
+		locks[l.d.file] = l.p.lock
+	}
+	require.Equal(
+		t,
+		map[string]string{"pnpm-workspace.yaml": "pnpm-lock.yaml", "packages/app/package.json": "pnpm-lock.yaml"},
+		locks,
+	)
+}
