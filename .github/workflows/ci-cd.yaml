@@ -66,6 +66,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
+      # Needed to cancel the run when a check fails, see the last step.
+      actions: write
       contents: read
     steps:
       # Full history, so convco checks every commit, as it does locally.
@@ -103,10 +105,18 @@ jobs:
       - name: 🧪 Run Unit & Integration Tests
         run: task test:unit test:integration
 
+      # build runs alongside checks, so fail fast by cancelling it (& the rest of the run) as soon as a check fails.
+      - name: 🛑 Cancel run on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "${{ github.run_id }}"
+
   # Go cross-compiles everything with CGO_ENABLED=0, so one runner builds every platform. Every artifact is built with
   # the next version, so if this run becomes a release nothing needs building again.
   build:
-    needs: [context, checks]
+    needs: [context]
+    if: needs.context.outputs.release != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -237,7 +247,7 @@ jobs:
   # Every leg smoke tests the archives it would release. Legs with a pixi env also run the integration tests, & only
   # the Linux legs can run Linux containers, so the others skip the Docker tests.
   test:
-    needs: [context, build]
+    needs: [context, checks, build]
     name: Test ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
