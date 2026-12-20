@@ -202,6 +202,10 @@ func TestApplyForwardsRegistryEnvAndCache(t *testing.T) {
 	require.Equal(t, "registry.example/node:custom", host.runs[0].Image)
 }
 
+func TestToolEnvIgnoresAPinForAnotherTool(t *testing.T) {
+	require.Equal(t, "0", toolEnv(kindPNPM)["COREPACK_ENABLE_STRICT"])
+}
+
 func TestToolPlans(t *testing.T) {
 	require.Equal(
 		t,

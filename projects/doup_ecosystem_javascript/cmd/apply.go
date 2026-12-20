@@ -154,10 +154,8 @@ func (p *plugin) refresh(
 	image := p.cfg.imageFor(p.root, proj)
 	lock := proj.lock
 	migrate := strings.HasSuffix(lock, ".lockb")
-	var created []string
-	if proj.kind == kindYarn1 {
-		created = p.missingNodeModules(proj)
-	}
+	// Only Yarn Classic has to install, but any of them may leave a node_modules behind (eg: a package store).
+	created := p.missingNodeModules(proj)
 	// Package managers reformat, or even rewrite, the manifests they are run on. They were already as wanted, so each
 	// run is followed by putting them back & only the lock file is left changed.
 	saved := map[string][]byte{}

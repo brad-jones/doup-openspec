@@ -81,6 +81,7 @@ func toolEnv(k kind) map[string]string {
 		"COREPACK_HOME":                   cacheDir + "/corepack",
 		"COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
 		"COREPACK_ENABLE_AUTO_PIN":        "0",
+		"COREPACK_ENABLE_STRICT":          "0", // a packageManager for another tool is not this tool\'s business
 		"npm_config_cache":                cacheDir + "/npm",
 		"npm_config_update_notifier":      "false",
 		"npm_config_fund":                 "false",
@@ -91,6 +92,10 @@ func toolEnv(k kind) map[string]string {
 		env["BUN_INSTALL_CACHE_DIR"] = cacheDir + "/bun/install-cache"
 	case kindPNPM:
 		env["npm_config_store_dir"] = cacheDir + "/pnpm-store"
+		env["npm_config_package_manager_strict"] = "false"
+		env["npm_config_manage_package_manager_versions"] = "false"
+		env["pnpm_config_pm_on_fail"] = "ignore"
+		env["pnpm_config_store_dir"] = cacheDir + "/pnpm-store"
 	case kindYarn1:
 		env["YARN_CACHE_FOLDER"] = cacheDir + "/yarn-cache"
 	case kindYarn2:
