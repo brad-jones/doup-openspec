@@ -53,13 +53,14 @@ drives it over the notes interface against a local fake GitHub. It is registered
 
 Through go-github, as [ADR-0026](../../../docs/decisions/0026-talk-to-github-through-its-rest-api-with-go-github.md)
 decided, with the Go plugin's client set-up: the API base from `github_api_url`, the token only on requests to it,
-redirects not followed (a redirect to another origin must not carry the token). Releases come from `ListReleases`
-(newest first, 100 per page); a changelog from the contents API requested with the raw media type
-(`application/vnd.github.raw+json`), always, rather than the Go plugin's inline JSON first & raw only above 1 MB, so
-there is one code path & it serves any size the API serves. The body read is capped at 16 MiB. Requests go one at a
-time: a source needs a few, & this keeps rate-limit use low & the plugin simple. The server URL for links is
-`github_server_url`, else derived from the API URL (`api.<host>` or `<origin>/api/v3`), else `https://github.com`; a
-`ghe.com` data residency host needs `github_server_url` only if its API host doesn't follow the `api.` rule.
+redirects followed only within the API's own origin, so that a renamed repository's 301 works but a redirect to another
+origin, which must not carry the token, fails with `Http`. Releases come from `ListReleases` (newest first, 100 per
+page); a changelog from the contents API requested with the raw media type (`application/vnd.github.raw+json`), always,
+rather than the Go plugin's inline JSON first & raw only above 1 MB, so there is one code path & it serves any size the
+API serves. The body read is capped at 16 MiB. Requests go one at a time: a source needs a few, & this keeps rate-limit
+use low & the plugin simple. The server URL for links is `github_server_url`, else derived from the API URL
+(`api.<host>` or `<origin>/api/v3`), else `https://github.com`; a `ghe.com` data residency host needs
+`github_server_url` only if its API host doesn't follow the `api.` rule.
 
 ### D4: Matching & sections are ported, & generalised once
 

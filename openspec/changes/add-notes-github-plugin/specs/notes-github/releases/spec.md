@@ -67,15 +67,20 @@ the full release notes](<url>)`, with the note's URL. A body within the limit SH
 
 ### Requirement: Absent versus failed
 
-A missing repository, or a repository without releases, SHALL leave its versions without notes, not fail the call. Any
-other failed request, eg: a rate limit, a refused token or an unreachable GitHub, SHALL fail the call with `Http`, & a
-response that isn't what the API documents with `InvalidResponse`, rather than leave versions out as if they had no
-notes. Errors SHALL NOT include the token.
+A repository GitHub answers is missing for, or a repository without releases, SHALL leave its versions without notes,
+not fail the call. GitHub answers the same for a private repository the token can't see, so a token without access
+leaves versions without notes.
 
 #### Scenario: Missing repository
 
 - **WHEN** GitHub answers that the repository doesn't exist
 - **THEN** the call returns no notes, without failing
+
+### Requirement: Failed requests
+
+Any other failed request, eg: a rate limit, a refused token or an unreachable GitHub, SHALL fail the call with `Http`, &
+a response that isn't what the API documents with `InvalidResponse`, rather than leave versions out as if they had no
+notes. Errors SHALL NOT include the token.
 
 #### Scenario: Rate limit
 
@@ -86,3 +91,20 @@ notes. Errors SHALL NOT include the token.
 
 - **WHEN** the list of releases isn't JSON
 - **THEN** the call fails with `InvalidResponse`
+
+### Requirement: Moved repositories
+
+A redirect to another path of the same GitHub API, as GitHub answers for a renamed or transferred repository, SHALL be
+followed. A redirect to any other origin SHALL NOT be followed, so the token never leaves the API, & SHALL fail the call
+with `Http`.
+
+#### Scenario: Renamed repository
+
+- **GIVEN** `acme/foo` was renamed to `acme/bar`, & GitHub redirects the API's paths of the old name to the new
+- **WHEN** `fetchReleaseNotes` is called with the source `acme/foo`
+- **THEN** it returns the notes of `acme/bar`'s releases
+
+#### Scenario: Redirect to another origin
+
+- **WHEN** GitHub's API redirects a request to another host
+- **THEN** the call fails with `Http`, & nothing is sent to that host

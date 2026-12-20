@@ -23,9 +23,9 @@
 
 ## 3. End to end tests
 
-- [ ] 3.1 `tests/` module & `e2e` package: build the binary, serve a fake GitHub, & drive the notes interface through
-      `NewNotesPeer`, covering releases, monorepo tags, Cargo & npm tag forms, changelog fallbacks, large changelog,
-      absent versus failed, invalid config & the idle exit
+- [ ] 3.1 `tests/` module, registered in `go.work` as `./projects/doup_notes_github/tests`, & `e2e` package: build the
+      binary, serve a fake GitHub, & drive the notes interface through `NewNotesPeer`, covering releases, monorepo tags,
+      Cargo & npm tag forms, changelog fallbacks, large changelog, absent versus failed, invalid config & the idle exit
 
 ## 4. Build & release
 
@@ -37,5 +37,6 @@
 
 ## 5. Check
 
-- [ ] 5.1 `task tidy`, `task lint`, unit, integration & e2e tests, `CGO_ENABLED=0 go build` of the module, `task
-      build:doup_notes_github:image` & running the image with stdin closed
+- [ ] 5.1 `task tidy`, `task lint`, unit & e2e tests, & `CGO_ENABLED=0 go build` of the module
+- [ ] 5.2 Build the image with `task build:doup_notes_github:image`, run it with stdin closed (exit 0), & check
+      `release.test.ts` covers its `<version>` & `latest` tags

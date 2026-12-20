@@ -11,7 +11,7 @@ release: where it looks, how it finds a version's section, & the limits it keeps
 
 For versions left without a release, the plugin SHALL look for a `CHANGELOG.md` in the source's `directory` when it has
 one, then in the repository's root, & use the first that has a section for each version, & no later one for it. It SHALL
-read each at the source's `ref`, or the default branch. It SHALL stop once every version has a note.
+read each at the source's `ref`, or the default branch, & no other file. It SHALL stop once every version has a note.
 
 #### Scenario: Package changelog first
 
@@ -61,6 +61,18 @@ default branch, using the anchor GitHub gives the heading, including the suffix 
 - **GIVEN** the heading `## [1.2.3] - 2024-01-31` of `CHANGELOG.md` in `acme/foo`
 - **WHEN** its note is returned
 - **THEN** its URL is `https://github.com/acme/foo/blob/HEAD/CHANGELOG.md#123---2024-01-31`
+
+#### Scenario: Repeated heading
+
+- **GIVEN** a changelog with two headings `## 1.2.3`, one under `# Core` & one under `# Extras`
+- **WHEN** the note of the second is returned
+- **THEN** its URL ends with `#123-1`
+
+#### Scenario: Package changelog
+
+- **GIVEN** `directory` is `crates/foo` & the section is in `crates/foo/CHANGELOG.md`
+- **WHEN** its note is returned
+- **THEN** its URL is `https://github.com/acme/foo/blob/HEAD/crates/foo/CHANGELOG.md#<anchor>`
 
 ### Requirement: Large changelogs
 

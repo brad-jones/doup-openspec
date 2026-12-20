@@ -110,6 +110,28 @@ default branch, eg: the commit of a pseudo-version, where no release exists.
 - **WHEN** a changelog is read
 - **THEN** its content & the link to its section are at that commit
 
+#### Scenario: A tag or a branch
+
+- **GIVEN** `ref` is `release-1.x`
+- **WHEN** a changelog is read
+- **THEN** its content & the link to its section are at `release-1.x`
+
+### Requirement: Requested versions
+
+The plugin SHALL accept prereleases, eg: `1.3.0-rc.1`, as versions, & SHALL return one note at most for a version asked
+for more than once, in the order the versions were first given.
+
+#### Scenario: Prerelease
+
+- **GIVEN** a release `v1.3.0-rc.1`
+- **WHEN** `fetchReleaseNotes` is called for `1.3.0-rc.1`
+- **THEN** the note is of that release, & never of the release `v1.3.0`
+
+#### Scenario: Repeated version
+
+- **WHEN** `fetchReleaseNotes` is called for `1.3.0`, `1.2.0` & `1.3.0`
+- **THEN** the notes are of `1.3.0` then `1.2.0`, once each
+
 ### Requirement: Unusable sources & versions
 
 A source without a string `repository`, with a member of another type or value than described, or a version that isn't a
