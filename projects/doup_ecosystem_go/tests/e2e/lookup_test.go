@@ -197,6 +197,7 @@ func TestResolveSources(t *testing.T) {
 		for _, name := range []string{"example.org/gitlab", "example.org/unknown"} {
 			got, err := resolve(name, "v1.0.0")
 			require.NoError(t, err)
+			require.NotNil(t, got)
 			require.Empty(t, got)
 		}
 	})
@@ -206,6 +207,7 @@ func TestResolveSources(t *testing.T) {
 			sdk.ResolveSourcesParams{Dependency: dep(t, c, "go"), Versions: []string{"1.28.0"}},
 		)
 		require.NoError(t, err)
+		require.NotNil(t, got)
 		require.Empty(t, got)
 	})
 	t.Run("version of no path", func(t *testing.T) {

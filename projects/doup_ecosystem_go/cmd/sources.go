@@ -26,10 +26,10 @@ func (p *plugin) ResolveSources(
 	if err != nil {
 		return nil, err
 	}
+	out := []sdk.ReleaseSource{}
 	if language(group.Name) {
-		return nil, nil
+		return out, nil
 	}
-	var out []sdk.ReleaseSource
 	index := map[string]int{}
 	for _, v := range params.Versions {
 		name, ok := ownerPath(group.Name, v)
