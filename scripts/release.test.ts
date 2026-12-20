@@ -9,11 +9,12 @@ import {
   actionBundle,
   actionManifest,
   actionSource,
-  dependencyArgs,
+  dependencyLabels,
   digestRef,
   images,
   imageTags,
   nextImageRef,
+  notesOf,
   proxy,
 } from "./release-artifacts";
 
@@ -35,41 +36,19 @@ describe("imageTags", () => {
     expect(image("notes-github")).toMatchObject({ project: "doup_notes_github", prebuilt: false });
   });
 
+  test("the doup ecosystem plugin is published like the other plugins", () => {
+    expect(imageTags(image("ecosystem-doup"), "0.2.0")).toEqual([
+      "ghcr.io/brad-jones/doup-openspec/ecosystem-doup:0.2.0",
+      "ghcr.io/brad-jones/doup-openspec/ecosystem-doup:latest",
+    ]);
+    expect(image("ecosystem-doup")).toMatchObject({ project: "doup_ecosystem_doup", prebuilt: false });
+  });
+
   test("the proxy is too", () => {
     expect(imageTags(image("proxy"), "0.2.0")).toEqual([
       "ghcr.io/brad-jones/doup-openspec/proxy:0.2.0",
       "ghcr.io/brad-jones/doup-openspec/proxy:latest",
     ]);
-  });
-});
-
-describe("dependencyArgs", () => {
-  const digest = `sha256:${"cd34".repeat(16)}`;
-
-  test("the Go ecosystem plugin declares the notes plugin by the digest it was pushed as", () => {
-    expect(dependencyArgs(image("ecosystem-go"), (name) => (name === "notes-github" ? digest : "wrong"))).toEqual({
-      NOTES_GITHUB: `github@${digest}`,
-    });
-  });
-
-  test("a namespace other than the official one is named in full", () => {
-    expect(dependencyArgs(image("ecosystem-go"), () => digest, "registry.example/doup")).toEqual({
-      NOTES_GITHUB: `registry.example/doup/notes-github@${digest}`,
-    });
-  });
-
-  test("images without dependencies have no arguments", () => {
-    expect(dependencyArgs(image("notes-github"), () => digest)).toEqual({});
-  });
-
-  test("every image comes after the images it depends on", () => {
-    const names: string[] = images.map((_) => _.name);
-    for (const _ of images) {
-      for (const dependency of _.dependencies) {
-        expect(names.indexOf(dependency.image)).toBeGreaterThanOrEqual(0);
-        expect(names.indexOf(dependency.image)).toBeLessThan(names.indexOf(_.name));
-      }
-    }
   });
 });
 
@@ -153,5 +132,29 @@ describe("verifyAction", () => {
 
   test("checks the banner the action's build writes", () => {
     expect(actionBanner("0.2.0")).toBe(banner("0.2.0"));
+  });
+});
+
+describe("images that depend on a notes plugin", () => {
+  const digest = `sha256:${"cd34".repeat(16)}`;
+
+  test("are published after it, & labelled with its digest", () => {
+    const names = images.map((_) => _.name);
+    for (const dependent of images) {
+      for (const dependency of Object.values(notesOf(dependent))) {
+        expect(names.indexOf(dependency)).toBeLessThan(names.indexOf(dependent.name));
+      }
+    }
+    expect(dependencyLabels(image("ecosystem-doup"), new Map([["notes-github", digest]]))).toEqual([
+      `dev.doup.notes.github=ghcr.io/brad-jones/doup-openspec/notes-github@${digest}`,
+    ]);
+  });
+
+  test("fail when the dependency wasn't published yet", () => {
+    expect(() => dependencyLabels(image("ecosystem-doup"), new Map())).toThrow("isn't published before it");
+  });
+
+  test("are the only ones with labels", () => {
+    expect(dependencyLabels(image("ecosystem-go"), new Map())).toEqual([]);
   });
 });

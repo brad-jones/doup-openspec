@@ -79,6 +79,7 @@ tasks:
       - task: build:doup_platform_github
       - task: build:doup_ecosystem_go
       - task: build:doup_notes_github
+      - task: build:doup_ecosystem_doup
       - task: build:doup_action
 
   version:stamp:
@@ -262,11 +263,59 @@ tasks:
         --tag ghcr.io/brad-jones/doup-openspec/notes-github:{{.VERSION}}
         projects/doup_notes_github/bin
 
+  build:doup_ecosystem_doup:
+    desc: Cross compile the doup ecosystem plugin for linux on amd64 & arm64, the image's platforms, into projects/doup_ecosystem_doup/bin/.
+    deps: [generate:doup_plugin, version:stamp]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    sources:
+      - .task/version
+      - projects/doup_ecosystem_doup/cmd/**/*.go
+      - projects/doup_ecosystem_doup/go.mod
+      - projects/doup_ecosystem_doup/go.sum
+      - projects/doup_config/**/*.go
+      - projects/doup_netrule/**/*.go
+      - projects/doup_registry/**/*.go
+      - projects/doup_plugin/**/*.go
+      - projects/doup_jsonrpc/**/*.go
+    generates:
+      - projects/doup_ecosystem_doup/bin/*
+    cmds:
+      # Only ever run in its linux image, see projects/doup_ecosystem_doup/README.md.
+      - for: [linux-amd64, linux-arm64]
+        cmd: >-
+          GOOS={{index (splitList "-" .ITEM) 0}} GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
+          go build -trimpath
+          -ldflags "-X main.buildVersion={{.VERSION}}"
+          -o projects/doup_ecosystem_doup/bin/doup_ecosystem_doup-{{.ITEM}}
+          ./projects/doup_ecosystem_doup/cmd
+
+  build:doup_ecosystem_doup:image:
+    desc: Package the linux doup_ecosystem_doup binary of the host's architecture into a local FROM scratch OCI image.
+    summary: |
+      The image declares the local notes-github image, by its ID, as its notes plugin (the label
+      `dev.doup.notes.github`), so it is built after it, as a release builds it after the published one.
+    deps: [build:doup_ecosystem_doup, build:doup_notes_github:image]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    cmds:
+      # No provenance attestation, which would give every rebuild a new image ID & so a new fingerprint under
+      # `doup update --allow-unlocked`, rebuilding every pull request.
+      - >-
+        docker build --provenance=false
+        --file projects/doup_ecosystem_doup/Dockerfile
+        --build-arg TARGETARCH={{ARCH}}
+        --label "dev.doup.notes.github=$(docker image inspect --format '{{"{{.Id}}"}}' ghcr.io/brad-jones/doup-openspec/notes-github:{{.VERSION}})"
+        --label "org.opencontainers.image.source=https://github.com/brad-jones/doup-openspec"
+        --tag ghcr.io/brad-jones/doup-openspec/ecosystem-doup:{{.VERSION}}
+        projects/doup_ecosystem_doup/bin
+
   build:doup_plugins:
     desc: Build the local OCI image of every official plugin.
     deps:
       - build:doup_platform_github:image
       - build:doup_ecosystem_go:image
+      - build:doup_ecosystem_doup:image
       - build:doup_notes_github:image
 
   build:doup_cli:

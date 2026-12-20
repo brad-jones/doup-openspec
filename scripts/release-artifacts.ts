@@ -16,7 +16,6 @@ export const images = [
     project: "doup_proxy",
     latest: true,
     prebuilt: true,
-    dependencies: [],
     description: "The proxy every doup plugin container reaches the network through.",
   },
   {
@@ -24,41 +23,48 @@ export const images = [
     project: "doup_platform_github",
     latest: true,
     prebuilt: false,
-    dependencies: [],
     description: "doup's official GitHub platform plugin.",
+  },
+  {
+    name: "ecosystem-go",
+    project: "doup_ecosystem_go",
+    latest: true,
+    prebuilt: false,
+    description: "doup's official Go ecosystem plugin.",
   },
   {
     name: "notes-github",
     project: "doup_notes_github",
     latest: true,
     prebuilt: false,
-    dependencies: [],
     description: "doup's official GitHub notes plugin.",
   },
   {
-    // An image comes after the images it depends on, see dependencyArgs.
-    name: "ecosystem-go",
-    project: "doup_ecosystem_go",
+    name: "ecosystem-doup",
+    project: "doup_ecosystem_doup",
     latest: true,
     prebuilt: false,
-    dependencies: [{ arg: "NOTES_GITHUB", label: "dev.doup.notes.github", short: "github", image: "notes-github" }],
-    description: "doup's official Go ecosystem plugin.",
+    description: "doup's official ecosystem plugin for doup's own plugin pins.",
+    // Declared as the label `dev.doup.notes.github`, pinned by the digest of the notes image published just before it.
+    notes: { github: "notes-github" },
   },
 ] as const;
 export type Image = (typeof images)[number];
 
-// The build arguments that make an image declare the images it depends on, each as `<short name>@<digest>`, see
-// ADR-0048, or as `<registry>/<image>@<digest>` when the images are pushed to a namespace other than the official one,
-// which a short name would not expand to. digestOf gives the digest an image of the release was published as, & throws for one not published yet,
-// which keeps the order of `images` honest.
-export function dependencyArgs(
-  image: Image,
-  digestOf: (name: string) => string,
-  to: string = registry,
-): Record<string, string> {
-  return Object.fromEntries(
-    image.dependencies.map((_) => [_.arg, `${to === registry ? _.short : `${to}/${_.image}`}@${digestOf(_.image)}`]),
-  );
+// The notes plugins an image depends on, by the name its ecosystem calls them by, to the name of their image.
+export function notesOf(image: Image): Record<string, string> {
+  return "notes" in image ? image.notes : {};
+}
+
+// The labels that declare an image's notes plugins, each pinned by the digest it was published with, see ADR-0048.
+// `digests` holds the digest of every image published so far, by image name: an image is published after the images it
+// depends on, so each one is there.
+export function dependencyLabels(image: Image, digests: ReadonlyMap<string, string>, to: string = registry): string[] {
+  return Object.entries(notesOf(image)).map(([name, dependency]) => {
+    const digest = digests.get(dependency);
+    if (!digest) throw new Error(`${image.name} depends on ${dependency}, which isn't published before it.`);
+    return `dev.doup.notes.${name}=${to}/${dependency}@${digest}`;
+  });
 }
 
 // The tag every push's proxy image is pushed under. It moves with every push, so only its digest is ever relied on.
