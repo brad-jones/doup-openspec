@@ -100,10 +100,18 @@ func lowest(text string) *semver.Version {
 				continue
 			}
 			major, _ := num(m[2])
-			minor, _ := num(m[3])
-			patch, _ := num(m[4])
+			minor, hasMinor := num(m[3])
+			patch, hasPatch := num(m[4])
+			// An exclusive partial bound skips everything its precision covers: `>1.2` starts at 1.3.0, `>1` at 2.0.0.
 			if m[1] == ">" {
-				patch++
+				switch {
+				case hasPatch:
+					patch++
+				case hasMinor:
+					minor, patch = minor+1, 0
+				default:
+					major, minor, patch = major+1, 0, 0
+				}
 			}
 			v, err := semver.NewVersion(fmt.Sprintf("%d.%d.%d%s", major, minor, patch, m[5]))
 			if err != nil {
