@@ -105,7 +105,7 @@ func lowest(text string) *semver.Version {
 	var best *semver.Version
 	for _, alt := range strings.Split(normalizeRange(text), "||") {
 		alt = opSpace.ReplaceAllString(strings.TrimSpace(alt), "$1")
-		low := semver.MustParse("0.0.0")
+		var low *semver.Version
 		if first, _, ok := strings.Cut(alt, " - "); ok {
 			alt = first
 		}
@@ -136,9 +136,13 @@ func lowest(text string) *semver.Version {
 			if err != nil {
 				return nil
 			}
-			if v.GreaterThan(low) {
+			if low == nil || v.GreaterThan(low) {
 				low = v
 			}
+		}
+		// Without a lower bound a range starts at the very first version, 0.0.0.
+		if low == nil {
+			low = semver.MustParse("0.0.0")
 		}
 		if best == nil || low.LessThan(best) {
 			best = low
