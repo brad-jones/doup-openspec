@@ -173,7 +173,7 @@ func (r *registries) bunfig(data []byte, env func(string) (string, bool)) error 
 	if err := toml.Unmarshal(data, &doc); err != nil {
 		return err
 	}
-	apply := func(v any) (string, bool) {
+	apply := func(scope string, v any) (string, bool) {
 		switch x := v.(type) {
 		case string:
 			return normalizeURL(r.expand(x, env, true)), true
@@ -184,23 +184,31 @@ func (r *registries) bunfig(data []byte, env func(string) (string, bool)) error 
 				return "", false
 			}
 			u = normalizeURL(u)
+			var c credential
 			if t := str("token"); t != "" {
-				r.creds[credKey(u)] = credential{token: t}
+				c = credential{token: t}
 			} else if str("username") != "" {
-				r.creds[credKey(u)] = credential{
-					basic: base64.StdEncoding.EncodeToString([]byte(str("username") + ":" + str("password"))),
-				}
+				c = credential{basic: base64.StdEncoding.EncodeToString([]byte(str("username") + ":" + str("password")))}
+			} else {
+				return u, true
+			}
+			// A scope's credentials are its own, even when other scopes use the same registry.
+			if scope != "" {
+				r.scoped[scope] = c
+			} else {
+				r.creds[credKey(u)] = c
 			}
 			return u, true
 		}
 		return "", false
 	}
-	if u, ok := apply(doc.Install.Registry); ok {
+	if u, ok := apply("", doc.Install.Registry); ok {
 		r.def = u
 	}
 	for scope, v := range doc.Install.Scopes {
-		if u, ok := apply(v); ok {
-			r.scopes["@"+strings.TrimPrefix(scope, "@")] = u
+		key := "@" + strings.TrimPrefix(scope, "@")
+		if u, ok := apply(key, v); ok {
+			r.scopes[key] = u
 		}
 	}
 	return nil

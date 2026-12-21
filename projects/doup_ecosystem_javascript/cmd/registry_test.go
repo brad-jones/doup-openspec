@@ -54,7 +54,7 @@ func TestBunfigAndYarnrcWinOverNpmrc(t *testing.T) {
 		"bunfig.toml": "[install.scopes]\n\"@acme\" = { url = \"https://npm.acme.example/\", token = \"$TOK\" }\n",
 	}, map[string]string{"TOK": "abc"})
 	require.Equal(t, "https://npm.acme.example", r.registryFor("@acme/ui"))
-	require.Equal(t, "Bearer abc", r.authorization("https://npm.acme.example"))
+	require.Equal(t, "Bearer abc", r.authorizationFor("@acme/ui", "https://npm.acme.example"))
 	y := load(
 		t,
 		map[string]string{
@@ -69,6 +69,20 @@ func TestBunfigAndYarnrcWinOverNpmrc(t *testing.T) {
 func TestBasicCredentials(t *testing.T) {
 	r := load(t, map[string]string{".npmrc": "//x.example/:username=bob\n//x.example/:_password=c2VjcmV0\n"}, nil)
 	require.Equal(t, "Basic Ym9iOnNlY3JldA==", r.authorization("https://x.example"))
+}
+
+func TestBunScopesOfOneRegistryKeepTheirOwnCredentials(t *testing.T) {
+	r := load(
+		t,
+		map[string]string{
+			"bunfig.toml": "[install.scopes]\n\"@a\" = { url = \"https://npm.example/\", token = \"ta\" }\n\"@b\" = { url = \"https://npm.example/\", token = \"tb\" }\n",
+		},
+		nil,
+	)
+	for i := 0; i < 20; i++ {
+		require.Equal(t, "Bearer ta", r.authorizationFor("@a/x", "https://npm.example"))
+		require.Equal(t, "Bearer tb", r.authorizationFor("@b/x", "https://npm.example"))
+	}
 }
 
 func TestYarnScopesOfOneRegistryKeepTheirOwnCredentials(t *testing.T) {
