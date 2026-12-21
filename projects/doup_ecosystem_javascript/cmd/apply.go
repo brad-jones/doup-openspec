@@ -156,10 +156,11 @@ func (p *plugin) refresh(
 	migrate := strings.HasSuffix(lock, ".lockb")
 	// Only Yarn Classic has to install, but any of them may leave a node_modules behind (eg: a package store).
 	created := p.missingNodeModules(proj)
-	// Package managers reformat, or even rewrite, the manifests they are run on. They were already as wanted, so each
+	// Package managers reformat, or even rewrite, the manifests (& pnpm's catalogs) they are run on. They were already as
+	// wanted, so each
 	// run is followed by putting them back & only the lock file is left changed.
 	saved := map[string][]byte{}
-	for _, f := range proj.manifests {
+	for _, f := range append(append([]string{}, proj.manifests...), proj.yamls...) {
 		if data, err := os.ReadFile(p.abs(f)); err == nil {
 			saved[f] = data
 		}

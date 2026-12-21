@@ -280,3 +280,37 @@ func TestApplyFailsWhenTheLockFileStaysBelowTheTarget(t *testing.T) {
 	require.ErrorIs(t, err, sdk.ErrInvalidWorkspace)
 	require.ErrorContains(t, err, "still locks x below 1.4.0")
 }
+
+func TestApplyRestoresWorkspaceYAMLTheToolRewrote(t *testing.T) {
+	root := writeTree(t, map[string]string{
+		"package.json":        `{"name":"root"}`,
+		"pnpm-workspace.yaml": "packages: []\ncatalog:\n  x: ^1.2.3\n",
+		"pnpm-lock.yaml":      "lockfileVersion: '9.0'\ncatalogs:\n  default:\n    x:\n      specifier: ^1.2.3\n      version: 1.2.5\n",
+	})
+	host := &fakeHost{do: func(r sdk.RunRequest) error {
+		if r.Command[2] == "update" {
+			require.NoError(
+				t,
+				os.WriteFile(
+					filepath.Join(root, "pnpm-workspace.yaml"),
+					[]byte("packages: []\ncatalog:\n  x: ^1.4.0\n"),
+					0o644,
+				),
+			)
+			require.NoError(
+				t,
+				os.WriteFile(
+					filepath.Join(root, "pnpm-lock.yaml"),
+					[]byte(
+						"lockfileVersion: '9.0'\ncatalogs:\n  default:\n    x:\n      specifier: ^1.2.3\n      version: 1.4.0\n",
+					),
+					0o644,
+				),
+			)
+		}
+		return nil
+	}}
+	d := dep("x", nil, "1.2.5", occ("pnpm-workspace.yaml", "^1.2.3", ptr("pnpm-lock.yaml")))
+	require.NoError(t, newPlugin(t, root, host, nil).apply(t.Context(), d, "1.4.0"))
+	require.Equal(t, "packages: []\ncatalog:\n  x: ^1.2.3\n", readFile(t, root, "pnpm-workspace.yaml"))
+}
