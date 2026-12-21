@@ -173,3 +173,13 @@ func TestPnpmWorkspaceRootWithoutManifest(t *testing.T) {
 		locks,
 	)
 }
+
+func TestNestedProjectRootHasAnEmptyMemberPath(t *testing.T) {
+	ix := discover(t, map[string]string{
+		"apps/web/package.json":   `{"dependencies":{"ms":"^2.0.0"}}`,
+		"apps/web/pnpm-lock.yaml": "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      ms:\n        specifier: ^2.0.0\n        version: 2.1.3\n",
+	})
+	deps, err := ix.dependencies()
+	require.NoError(t, err)
+	require.Equal(t, "2.1.3", *deps[0].Occurrences[0].LockedVersion)
+}

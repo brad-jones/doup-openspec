@@ -291,6 +291,9 @@ func relTo(base, dir string) string {
 	if base == "" {
 		return dir
 	}
+	if dir == base {
+		return ""
+	}
 	return strings.TrimPrefix(dir, base+"/")
 }
 
