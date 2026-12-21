@@ -172,7 +172,7 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: |
             --model opus
-            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/comments:*)"
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh api graphql:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/comments:*)"
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
@@ -208,7 +208,35 @@ jobs:
                and `confirmed: true`, & keep the `html_url` it returns. Never post a second inline comment for an
                issue that already has one.
 
-            8. Always finish with exactly one `gh pr comment`, your review summary. The inline comments hold the
+            8. Mark every issue that step 4 found resolved as resolved on GitHub, by resolving its review thread.
+               Only resolve threads that start with your own inline comment. Never resolve another reviewer's.
+               `gh` has no command for this, so use GraphQL. List the PR's review threads:
+
+               gh api graphql --paginate -f owner='${{ github.repository_owner }}' -f name='${{ github.event.repository.name }}' -F number=${{ github.event.pull_request.number }} -f query='
+                 query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+                   repository(owner: $owner, name: $name) {
+                     pullRequest(number: $number) {
+                       reviewThreads(first: 100, after: $endCursor) {
+                         pageInfo { hasNextPage endCursor }
+                         nodes { id isResolved comments(first: 1) { nodes { url author { login } } } }
+                       }
+                     }
+                   }
+                 }'
+
+               The issue's thread is the one whose first comment `url` is the issue's inline comment `html_url`.
+               Skip it if `isResolved` is already true. Otherwise resolve it with its `id`:
+
+               gh api graphql -F threadId='<thread id>' -f query='
+                 mutation($threadId: ID!) {
+                   resolveReviewThread(input: {threadId: $threadId}) {
+                     thread { id isResolved }
+                   }
+                 }'
+
+               Check the response says `isResolved: true`. If resolving fails, still post the summary.
+
+            9. Always finish with exactly one `gh pr comment`, your review summary. The inline comments hold the
                detail, so the summary must not repeat them: each issue is one line that links to its inline
                comment. Use exactly this layout, & leave out any section that would be empty:
 
