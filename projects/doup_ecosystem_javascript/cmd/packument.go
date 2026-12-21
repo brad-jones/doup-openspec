@@ -31,6 +31,11 @@ func (v packVersion) deprecated() bool {
 	return json.Unmarshal(v.Deprecated, &b) == nil && b
 }
 
+// cacheKey keeps the registry, the package & the form apart, so `team`+`afoo` isn't `teama`+`foo`.
+func cacheKey(registry, name string, full bool) string {
+	return fmt.Sprintf("%s\x00%s\x00%t", registry, name, full)
+}
+
 func packumentURL(registry, name string) string {
 	return strings.TrimRight(registry, "/") + "/" + strings.ReplaceAll(name, "/", "%2F")
 }
@@ -38,7 +43,7 @@ func packumentURL(registry, name string) string {
 // fetchPackument reads a package's packument from its registry. The abbreviated form is enough for versions; the full
 // one also has the repository.
 func (p *plugin) fetchPackument(ctx context.Context, registry, auth, name string, full bool) (*packument, error) {
-	key := fmt.Sprint(registry, name, full)
+	key := cacheKey(registry, name, full)
 	p.mu.Lock()
 	cached := p.packuments[key]
 	p.mu.Unlock()

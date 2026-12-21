@@ -104,3 +104,22 @@ func TestLookupSendsCredentialsOnlyToItsRegistry(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"Bearer abc"}, *auths)
 }
+
+func TestPackumentCacheKeepsRegistryAndNameApart(t *testing.T) {
+	a, _ := registry(t, map[string]any{"foo": versionsDoc("1.0.0", map[string]any{"1.0.0": map[string]any{}})})
+	b, _ := registry(t, map[string]any{"foo": versionsDoc("2.0.0", map[string]any{"2.0.0": map[string]any{}})})
+	p := newPlugin(t, t.TempDir(), nil, nil)
+	one, err := p.fetchPackument(t.Context(), a.URL+"/team", "", "afoo", false)
+	require.Error(t, err, "afoo is not in the first registry")
+	_ = one
+	first, err := p.fetchPackument(t.Context(), a.URL, "", "foo", false)
+	require.NoError(t, err)
+	second, err := p.fetchPackument(t.Context(), b.URL, "", "foo", false)
+	require.NoError(t, err)
+	require.NotEqual(t, first.DistTags["latest"], second.DistTags["latest"])
+	require.NotEqual(
+		t,
+		cacheKey("https://npm.example/team", "afoo", false),
+		cacheKey("https://npm.example/teama", "foo", false),
+	)
+}
