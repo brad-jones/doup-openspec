@@ -152,6 +152,16 @@ jobs:
           pixi-version: v0.87.0
           activate-environment: true
 
+      - name: 🤖 Request Copilot Review
+        run: gh pr edit ${{ github.event.pull_request.number }} --add-reviewer @copilot
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: 🔍 Request Codex Review
+        run: gh pr comment ${{ github.event.pull_request.number }} -b "@codex review"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
       # No track_progress: it forces the action's tag mode, whose own prompt has Claude summarise in a tracking comment
       # as well as the summary asked for below. In agent mode this prompt is all Claude is told, & it only gets the
       # tools listed here.
