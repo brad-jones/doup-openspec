@@ -53,6 +53,19 @@ type project struct {
 	readerSet bool
 }
 
+// isWorkspace is whether the project has members besides a root manifest of its own.
+func (p *project) isWorkspace() bool {
+	return len(p.patterns) > 0 || len(p.manifests) > 1 ||
+		(len(p.manifests) == 1 && path.Dir(p.manifests[0]) != orDot(p.dir))
+}
+
+func orDot(dir string) string {
+	if dir == "" {
+		return "."
+	}
+	return dir
+}
+
 type dirInfo struct {
 	manifest []byte
 	hasPkg   bool

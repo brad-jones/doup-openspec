@@ -195,7 +195,7 @@ func (p *plugin) refresh(
 			return err
 		}
 		if len(stale) > 0 {
-			if err := runOnce(updateStep(proj.kind, proj.pin, stale, len(proj.manifests) > 1)); err != nil {
+			if err := runOnce(updateStep(proj.kind, proj.pin, stale, proj.isWorkspace())); err != nil {
 				return err
 			}
 			// Brings the lock file back in line with the manifests, keeping the versions that were just locked.

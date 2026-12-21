@@ -330,3 +330,19 @@ func TestApplyMovesATransitiveOverride(t *testing.T) {
 		host.commands()[1],
 	)
 }
+
+func TestApplyUpdatesARootlessWorkspaceRecursively(t *testing.T) {
+	root := writeTree(t, map[string]string{
+		"pnpm-workspace.yaml":     "packages: [packages/*]\n",
+		"pnpm-lock.yaml":          "lockfileVersion: '9.0'\nimporters:\n  packages/a:\n    dependencies:\n      x:\n        specifier: ^1.2.3\n        version: 1.2.5\n",
+		"packages/a/package.json": `{"dependencies":{"x":"^1.2.3"}}`,
+	})
+	host := &fakeHost{}
+	d := dep("x", nil, "1.2.5", occ("packages/a/package.json", "^1.2.3", ptr("pnpm-lock.yaml")))
+	_ = newPlugin(t, root, host, nil).apply(t.Context(), d, "1.4.0")
+	require.Equal(
+		t,
+		[]string{"corepack", "pnpm", "update", "x", "--lockfile-only", "--ignore-scripts", "--recursive"},
+		host.commands()[1],
+	)
+}
