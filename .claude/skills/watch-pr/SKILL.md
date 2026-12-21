@@ -101,6 +101,31 @@ reviews don't always come back (eg: a reviewer is out of credits), so wait at mo
 Only a review of the current head commit counts (`gh pr view --json headRefOid -q .headRefOid`). Older ones are for code
 that has since changed.
 
+### Shortcut: tell early whether Copilot is coming
+
+Copilot's review runs as its own GitHub Actions run (workflow `Copilot`, run name `Running Copilot Code Review`, event
+`dynamic`). It is not a check on the PR, but it can be found by branch & head commit, so there is no need to sit out the
+whole 15 minutes to learn that Copilot is not coming:
+
+```bash
+gh run list --event dynamic --branch "$(git branch --show-current)" --limit 10 \
+  --json databaseId,headSha,status,conclusion,createdAt,url \
+  --jq '[.[] | select(.headSha == "<head commit>")] | first'
+```
+
+- **No such run**, 2 minutes after the `Request Copilot Review` step of the `review` job finished (`gh run view <review
+  run-id> --json jobs`, the step's `completedAt`; the run id is in the `review` check's link): Copilot is not coming.
+  Stop waiting for it.
+- **`status` is `queued` or `in_progress`**: Copilot is coming. Keep waiting for it, it usually takes 5 to 15 minutes.
+  Watch the run instead of polling the PR: `gh run watch <run-id> --exit-status`.
+- **`conclusion` is `success`**: the review is posted (or about to be). Read it with the Copilot query below, retrying
+  for a few seconds if it has not landed yet.
+- **`conclusion` is `failure`, `cancelled` or `timed_out`**: Copilot is not coming. Stop waiting for it.
+
+Only a finished run for the head commit settles it. Runs for older commits don't count, & a Copilot run never makes the
+Claude or Codex wait shorter. Carry on waiting for those until they return or the 15 minutes are up, then act on
+whatever returned.
+
 Rather than polling, block on events (needs a recent `gh`, so check that `gh event listen --help` works, otherwise poll
 the state below every ~30 seconds):
 
