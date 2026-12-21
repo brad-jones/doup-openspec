@@ -9,6 +9,7 @@ dependencies:
     - github/awesome-copilot/skills/git-commit#main
     - tttpob/bioinfo-skills/pixi#main
     - Fission-AI/OpenSpec#v2.4.0
+    - JuliusBrussee/caveman/skills/caveman-review#main
   lsp:
     - name: gopls
       command: gopls

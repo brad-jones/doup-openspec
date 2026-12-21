@@ -276,6 +276,37 @@ dependencies:
   - path: LICENSE
     source: LICENSE
     hash: sha256:e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823
+- repo_url: juliusbrussee/caveman
+  materialization_repo_url: JuliusBrussee/caveman
+  name: caveman-review
+  host: github.com
+  resolved_commit: c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97
+  resolved_ref: main
+  version: unknown
+  virtual_path: skills/caveman-review
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/caveman-review
+  - .agents/skills/caveman-review/LICENSE
+  - .agents/skills/caveman-review/README.md
+  - .agents/skills/caveman-review/SKILL.md
+  - .claude/skills/caveman-review
+  - .claude/skills/caveman-review/LICENSE
+  - .claude/skills/caveman-review/README.md
+  - .claude/skills/caveman-review/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/caveman-review/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+    .agents/skills/caveman-review/README.md: sha256:a06403b2722a069a9a2b0011772ae73296e68b4e46ace2f4b42b4ea546052b64
+    .agents/skills/caveman-review/SKILL.md: sha256:599330563f19b5c59c3efddffcd7e8d9098b74c29817ab422ccd3253b103fcb8
+    .claude/skills/caveman-review/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+    .claude/skills/caveman-review/README.md: sha256:a06403b2722a069a9a2b0011772ae73296e68b4e46ace2f4b42b4ea546052b64
+    .claude/skills/caveman-review/SKILL.md: sha256:599330563f19b5c59c3efddffcd7e8d9098b74c29817ab422ccd3253b103fcb8
+  content_hash: sha256:5bd5331aec9859e543892bbbee72dc2a18d52ae7bf37810fadf24820c6c934cd
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - repo_url: tttpob/bioinfo-skills
   name: pixi
   host: github.com
@@ -432,6 +463,42 @@ deployments:
   - .
   active_owner: .
   content_hash: sha256:470b0349c42b41a37d1c89bbe1e7d3712f9da148211fd9c58b0e47d92b6b4fc1
+- kind: project-relative
+  target: claude
+  value: .claude/skills/caveman-review
+  runtime: null
+  scope: project
+  owners:
+  - juliusbrussee/caveman/skills/caveman-review
+  active_owner: juliusbrussee/caveman/skills/caveman-review
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/caveman-review/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - juliusbrussee/caveman/skills/caveman-review
+  active_owner: juliusbrussee/caveman/skills/caveman-review
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+- kind: project-relative
+  target: claude
+  value: .claude/skills/caveman-review/README.md
+  runtime: null
+  scope: project
+  owners:
+  - juliusbrussee/caveman/skills/caveman-review
+  active_owner: juliusbrussee/caveman/skills/caveman-review
+  content_hash: sha256:a06403b2722a069a9a2b0011772ae73296e68b4e46ace2f4b42b4ea546052b64
+- kind: project-relative
+  target: claude
+  value: .claude/skills/caveman-review/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - juliusbrussee/caveman/skills/caveman-review
+  active_owner: juliusbrussee/caveman/skills/caveman-review
+  content_hash: sha256:599330563f19b5c59c3efddffcd7e8d9098b74c29817ab422ccd3253b103fcb8
 - kind: project-relative
   target: claude
   value: .claude/skills/git-commit
@@ -1116,6 +1183,42 @@ deployments:
   - .
   active_owner: .
   content_hash: sha256:470b0349c42b41a37d1c89bbe1e7d3712f9da148211fd9c58b0e47d92b6b4fc1
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/caveman-review
+  runtime: null
+  scope: project
+  owners:
+  - juliusbrussee/caveman/skills/caveman-review
+  active_owner: juliusbrussee/caveman/skills/caveman-review
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/caveman-review/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - juliusbrussee/caveman/skills/caveman-review
+  active_owner: juliusbrussee/caveman/skills/caveman-review
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/caveman-review/README.md
+  runtime: null
+  scope: project
+  owners:
+  - juliusbrussee/caveman/skills/caveman-review
+  active_owner: juliusbrussee/caveman/skills/caveman-review
+  content_hash: sha256:a06403b2722a069a9a2b0011772ae73296e68b4e46ace2f4b42b4ea546052b64
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/caveman-review/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - juliusbrussee/caveman/skills/caveman-review
+  active_owner: juliusbrussee/caveman/skills/caveman-review
+  content_hash: sha256:599330563f19b5c59c3efddffcd7e8d9098b74c29817ab422ccd3253b103fcb8
 - kind: project-relative
   target: copilot
   value: .agents/skills/git-commit
