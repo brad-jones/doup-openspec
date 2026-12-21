@@ -39,6 +39,18 @@ func TestScanSkipsIgnoredAndNodeModules(t *testing.T) {
 	require.Equal(t, []string{"apps/web/package.json"}, ix.projects[0].manifests)
 }
 
+func TestScanHonorsNestedGitignoreExceptions(t *testing.T) {
+	ix := discover(t, map[string]string{
+		".gitignore":              "*.json\n",
+		"apps/web/.gitignore":     "!package.json\n",
+		"apps/web/package.json":   `{"dependencies":{"a":"^1.0.0"}}`,
+		"apps/other/package.json": `{"dependencies":{"b":"^1.0.0"}}`,
+		"apps/other/.gitignore":   "",
+	})
+	require.Len(t, ix.projects, 1)
+	require.Equal(t, []string{"apps/web/package.json"}, ix.projects[0].manifests)
+}
+
 func TestScanBrokenManifest(t *testing.T) {
 	_, err := scan(tree(t, map[string]string{"apps/web/package.json": "{"}), noEnv)
 	require.ErrorContains(t, err, "apps/web/package.json")

@@ -71,8 +71,9 @@ type index struct {
 func skipDir(name string) bool { return name == "node_modules" || name == ".git" }
 
 type ignorer struct {
-	base string
-	m    *gitignore.GitIgnore
+	base   string
+	m      *gitignore.GitIgnore
+	except *gitignore.GitIgnore // the `!` lines, as patterns of what they un-ignore
 }
 
 // scan reads the workspace into projects, offline.
@@ -86,6 +87,7 @@ func scan(root string, env func(string) (string, bool)) (*index, error) {
 	}
 	var ignorers []ignorer
 	ignored := func(rel string, isDir bool) bool {
+		result := false
 		for _, ig := range ignorers {
 			sub := rel
 			if ig.base != "" {
@@ -97,11 +99,15 @@ func scan(root string, env func(string) (string, bool)) (*index, error) {
 			if isDir {
 				sub += "/"
 			}
-			if ig.m.MatchesPath(sub) {
-				return true
+			// Deeper files have the last word, & their `!` exceptions count as much as their ignores.
+			if _, pattern := ig.m.MatchesPathHow(sub); pattern != nil {
+				result = !pattern.Negate
+			} else if ig.except != nil && ig.except.MatchesPath(sub) {
+				// The library only sees an exception that undoes an ignore of the same file.
+				result = false
 			}
 		}
-		return false
+		return result
 	}
 	fsys := os.DirFS(root)
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
@@ -121,7 +127,18 @@ func scan(root string, env func(string) (string, bool)) (*index, error) {
 				base = ""
 			}
 			if data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path.Join(base, ".gitignore")))); err == nil {
-				ignorers = append(ignorers, ignorer{base, gitignore.CompileIgnoreLines(strings.Split(string(data), "\n")...)})
+				lines := strings.Split(string(data), "\n")
+				ig := ignorer{base: base, m: gitignore.CompileIgnoreLines(lines...)}
+				var exceptions []string
+				for _, l := range lines {
+					if rest, ok := strings.CutPrefix(strings.TrimSpace(l), "!"); ok {
+						exceptions = append(exceptions, rest)
+					}
+				}
+				if len(exceptions) > 0 {
+					ig.except = gitignore.CompileIgnoreLines(exceptions...)
+				}
+				ignorers = append(ignorers, ig)
 			}
 			return nil
 		}
