@@ -35,23 +35,6 @@ Never merge the PR, that is the user's decision.
 - Commit any uncommitted work with the `git-commit` skill, so all commit messages are Conventional Commits.
 - Push: `git push -u origin HEAD`.
 
-### When signing or pushing fails
-
-Commits are signed via 1Password, which times out when the user is not at the keyboard. If `git commit` fails on
-signing, retry it unsigned with `git -c commit.gpgsign=false commit ...`. Unsigned is fine, don't stop to wait.
-
-The SSH remote goes through 1Password too, so if `git push` fails the same way, push over HTTPS with the user's token.
-Hand the token to git through `gh`'s credential helper in the environment, never in the URL or arguments, as those show
-up in process listings:
-
-```bash
-GH_TOKEN="$(gh auth token -u brad-jones)" git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
-  push https://github.com/<owner>/<repo>.git HEAD:<branch>
-```
-
-Use this for every push in the loop when SSH is unavailable. Never echo the token or put it in a commit, a file, the git
-config or the remote.
-
 ## 2. Create the PR
 
 Skip this if `gh pr view` already finds a PR for the branch.
