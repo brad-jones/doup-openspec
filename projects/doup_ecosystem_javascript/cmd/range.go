@@ -103,8 +103,12 @@ func lowest(text string) *semver.Version {
 			minor, hasMinor := num(m[3])
 			patch, hasPatch := num(m[4])
 			// An exclusive partial bound skips everything its precision covers: `>1.2` starts at 1.3.0, `>1` at 2.0.0.
+			pre := m[5]
 			if m[1] == ">" {
 				switch {
+				case hasPatch && pre != "":
+					// The next version after a pre-release is that pre-release with one more identifier.
+					pre += ".0"
 				case hasPatch:
 					patch++
 				case hasMinor:
@@ -113,7 +117,7 @@ func lowest(text string) *semver.Version {
 					major, minor, patch = major+1, 0, 0
 				}
 			}
-			v, err := semver.NewVersion(fmt.Sprintf("%d.%d.%d%s", major, minor, patch, m[5]))
+			v, err := semver.NewVersion(fmt.Sprintf("%d.%d.%d%s", major, minor, patch, pre))
 			if err != nil {
 				return nil
 			}
