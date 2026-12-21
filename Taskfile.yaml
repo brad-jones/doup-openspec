@@ -329,6 +329,28 @@ tasks:
     cmds:
       - bun scripts/package.ts
 
+  review:codex-resolve:
+    desc: Resolves the Codex review bot's threads on pull request PR_NUMBER whose issues are fixed.
+    summary: |
+      Needs OPENCODE_API_KEY, & GITHUB_TOKEN (or a gh login). The repository is GITHUB_REPOSITORY, or the current directory's. Set DRY_RUN=true to only
+      say what would be resolved, & DEBUG=true to print every tool call's full input & output. See scripts/codex-resolve.ts.
+    deps: [init:bun]
+    requires:
+      vars: [PR_NUMBER]
+    vars:
+      DRY_RUN: '{{.DRY_RUN | default "false"}}'
+      DEBUG: '{{.DEBUG | default "false"}}'
+      MODEL: '{{.MODEL | default "gpt-6-luna"}}'
+      DECISION_MODEL: '{{.DECISION_MODEL | default "gpt-6-luna-decision"}}'
+    cmds:
+      - >-
+        bun scripts/codex-resolve.ts
+        --pr {{.PR_NUMBER}}
+        --model {{.MODEL}}
+        {{if .DECISION_MODEL}}--decision-model {{.DECISION_MODEL}}{{end}}
+        {{if eq .DRY_RUN "true"}}--dry-run{{end}}
+        {{if eq .DEBUG "true"}}--debug{{end}}
+
   release:context:
     desc: Works out the current & next versions, & whether SHA is the merge of a release PR, writing them to $GITHUB_OUTPUT.
     deps: [init:bun]

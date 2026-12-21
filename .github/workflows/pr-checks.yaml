@@ -157,6 +157,16 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.REVIEW_TRIGGER_PAT }}
 
+      # Codex never resolves its own threads, so close the ones whose issues are now fixed before it reviews again.
+      # It's best effort & must never block the review, hence continue-on-error. A step summary lists every verdict.
+      - name: 🧹 Resolve Fixed Codex Threads
+        run: task review:codex-resolve PR_NUMBER=${{ github.event.pull_request.number }}
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+
       - name: 🔍 Request Codex Review
         run: gh pr comment ${{ github.event.pull_request.number }} -b "@codex review"
         env:
