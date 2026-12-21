@@ -246,8 +246,8 @@ no topic, you MUST ask the user for one, since there is nothing to work from.
 
 12. **Push the PR**
 
-    Run the `watch-pr` workflow. It pushes the branch, opens the PR, waits for CI, requests the Copilot review and
-    addresses its feedback. Follow it, including its stop conditions and its rule never to merge.
+    Run the `watch-pr` workflow. It pushes the branch, opens the PR, waits for CI & the Copilot, Claude & Codex reviews
+    and addresses their feedback. Follow it, including its stop conditions and its rule never to merge.
 
     The fixes `watch-pr` makes come after verification, sync and archive, and it does not reconcile the artifacts. A fix
     must preserve the verified behavior and the design. If one would change either, do not push it: stop and report, so
@@ -270,7 +270,7 @@ When the workflow ends, for any reason, show:
 - Review rounds run, findings agreed and declined (with the reasoning), and why reviewing stopped
 - The verification result, and what was fixed
 - Whether specs were synced and the change archived
-- The PR URL, CI state and the outcome of the Copilot review
+- The PR URL, CI state and the outcome of the AI reviews (Copilot, Claude & Codex)
 - Anything left that needs a human, and follow-up changes split off in step 3
 
 **Guardrails**
