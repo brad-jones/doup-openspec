@@ -130,3 +130,49 @@ jobs:
           DOUP_TEST_SSH_KEY: ${{ secrets.DOUP_TEST_SSH_KEY }}
           # Lifts GitHub's rate limit for the self-update network tests, as runners share IPs.
           GITHUB_TOKEN: ${{ github.token }}
+
+  review:
+    needs: [checks, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+      pull-requests: write
+    steps:
+      - name: ⬇️ Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
+        with:
+          pixi-version: v0.87.0
+          activate-environment: true
+
+      - name: 🦴 Claude Caveman Review
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          track_progress: true
+          display_report: true
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: |
+            --model opus
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request yourself and completely. Do not start subagents
+            and do not wait for anything: the run ends as soon as you answer.
+
+            You can review this PR with the knowledge that all deterministic checks & tests have already passed.
+
+            1. Ground yourself in this repositories context by reading: `docs/` & `openspec/`.
+            2. Read title and description with `gh pr view` and the full diff with `gh pr diff`.
+            3. Follow the advice from /caveman-review on how to write your findings.
+            4. Verify every finding against the code again. If unsure, drop it.
+            5. Post each finding as an inline comment with `mcp__github_inline_comment__create_inline_comment` and `confirmed: true`.
+            6. Always finish with exactly one `gh pr comment`, a summary of your findings (or lack of).
