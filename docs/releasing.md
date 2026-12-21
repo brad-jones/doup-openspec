@@ -48,10 +48,13 @@ holds the digest in the `proxy-digest` artifact, in every platform's archive. It
 action: the root `action.yml`, a copy of its source, & the bundle, built with this version. Only then does it publish,
 in this order:
 
-1. The images, for `linux/amd64` & `linux/arm64`: `proxy`, `platform-github`, `ecosystem-go` & `notes-github` under
-   `ghcr.io/brad-jones/doup-openspec/`, each tagged `<version>` & `latest`. `platform-github`, `ecosystem-go` &
-   `notes-github` are built & pushed now. `proxy` isn't rebuilt: the two tags are added to the image already pushed as
-   `next`, the one `doup` holds the digest of.
+1. The images, for `linux/amd64` & `linux/arm64`: `proxy`, `platform-github`, `notes-github` & `ecosystem-go` under
+   `ghcr.io/brad-jones/doup-openspec/`, each tagged `<version>` & `latest`. `platform-github`, `notes-github` &
+   `ecosystem-go` are built & pushed now, in that order: `ecosystem-go` declares `notes-github` as its notes plugin by
+   the digest it was just pushed as
+   ([ADR-0048](decisions/0048-declare-plugin-dependencies-as-image-labels-pinned-by-digest.md)), so it comes after it.
+   `proxy` isn't rebuilt: the two tags are added to the image already pushed as `next`, the one `doup` holds the digest
+   of.
 2. Build provenance attestations for the `platform-github`, `ecosystem-go` & `notes-github` images. The archives & the
    proxy image were already attested by the run that built them.
 3. The tag `v<version>`, on the merge commit, & a GitHub release with the 12 archives, `checksums.txt` & the install

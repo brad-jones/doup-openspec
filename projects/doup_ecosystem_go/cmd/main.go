@@ -92,11 +92,6 @@ func (p *plugin) FetchReleaseNotes(
 	return p.notes(ctx, group, params.To)
 }
 
-// ResolveSources is unsupported: the plugin has no notes plugins yet, so a version without notes stays without.
-func (p *plugin) ResolveSources(context.Context, sdk.ResolveSourcesParams) ([]sdk.ReleaseSource, error) {
-	return nil, sdk.NewError(sdk.ErrUnsupported, "resolveSources is not implemented", nil)
-}
-
 func (p *plugin) ApplyUpdates(ctx context.Context, params sdk.ApplyUpdatesParams) error {
 	if p.invalid != nil {
 		return p.invalid

@@ -4,16 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"net/http"
 	"net/url"
-	"path"
 	"regexp"
 	"slices"
 	"strings"
 
 	sdk "github.com/brad-jones/doup-openspec/projects/doup_plugin"
-	"github.com/google/go-github/v93/github"
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
 	"golang.org/x/net/html"
@@ -30,7 +26,6 @@ func (p *plugin) notes(ctx context.Context, g *dependency, to string) ([]sdk.Eco
 		return nil, sdk.NewError(sdk.ErrInvalidInput, "invalid module release", nil)
 	}
 	byVersion := map[string]sdk.EcosystemReleaseNote{}
-	repos := map[string]map[string]sdk.EcosystemReleaseNote{}
 	for name := g.Name; name != ""; name = successor(name) {
 		tags, err := p.tags(ctx, name)
 		if err != nil {
@@ -44,11 +39,7 @@ func (p *plugin) notes(ctx context.Context, g *dependency, to string) ([]sdk.Eco
 			if semver.Compare(v, g.CurrentVersion) <= 0 || semver.Compare(v, to) > 0 {
 				continue
 			}
-			note, err := p.moduleNote(ctx, name, v, repos)
-			if err != nil {
-				return nil, err
-			}
-			byVersion[v] = note
+			byVersion[v] = sdk.EcosystemReleaseNote{Version: v, URL: "https://pkg.go.dev/" + name + "@" + v}
 		}
 		if last {
 			break
@@ -171,181 +162,8 @@ func (p *plugin) repository(ctx context.Context, name, v string) (repository, er
 	return repository{parts[0], strings.TrimSuffix(parts[1], ".git"), info.Origin.Subdir}, nil
 }
 
-func (p *plugin) githubClient() (*github.Client, error) {
-	base := p.api + "/"
-	client := *p.http
-	client.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
-	opts := []github.ClientOptionsFunc{github.WithHTTPClient(&client), github.WithURLs(&base, &base)}
-	if p.token != "" {
-		opts = append(opts, github.WithAuthToken(p.token))
-	}
-	c, err := github.NewClient(opts...)
-	if err != nil {
-		return nil, sdk.NewError(sdk.ErrInvalidConfig, "invalid GitHub API settings", nil)
-	}
-	return c, nil
-}
-
-func ghFailure(resp *github.Response, err error) error {
-	if resp != nil && resp.StatusCode == http.StatusNotFound {
-		return nil
-	}
-	var syntax *json.SyntaxError
-	var mismatch *json.UnmarshalTypeError
-	if errors.As(err, &syntax) || errors.As(err, &mismatch) || (resp != nil && resp.StatusCode == 200) {
-		return sdk.NewError(sdk.ErrInvalidResponse, "invalid GitHub release response", nil)
-	}
-	if resp != nil {
-		return sdk.NewError(sdk.ErrHTTP, "GitHub release request: "+resp.Status, nil)
-	}
-	return sdk.NewError(sdk.ErrHTTP, "GitHub release request failed", nil)
-}
-
-func listNotes(ctx context.Context, c *github.Client, r repository) (map[string]sdk.EcosystemReleaseNote, error) {
-	out := map[string]sdk.EcosystemReleaseNote{}
-	opt := &github.ListOptions{PerPage: 100}
-	for {
-		releases, resp, err := c.Repositories.ListReleases(ctx, r.owner, r.name, opt)
-		if err != nil {
-			return out, ghFailure(resp, err)
-		}
-		if releases == nil {
-			return nil, sdk.NewError(sdk.ErrInvalidResponse, "expected GitHub releases", nil)
-		}
-		for _, rel := range releases {
-			if rel == nil || rel.GetTagName() == "" {
-				return nil, sdk.NewError(sdk.ErrInvalidResponse, "invalid release tag", nil)
-			}
-			if rel.GetDraft() || strings.TrimSpace(rel.GetBody()) == "" {
-				continue
-			}
-			if rel.GetHTMLURL() == "" {
-				return nil, sdk.NewError(sdk.ErrInvalidResponse, "missing release URL", nil)
-			}
-			out[rel.GetTagName()] = sdk.EcosystemReleaseNote{URL: rel.GetHTMLURL(), Body: new(rel.GetBody())}
-		}
-		if resp.NextPage == 0 {
-			return out, nil
-		}
-		if resp.NextPage <= opt.Page {
-			return nil, sdk.NewError(sdk.ErrInvalidResponse, "invalid release pagination", nil)
-		}
-		opt.Page = resp.NextPage
-	}
-}
-
-func (p *plugin) moduleNote(
-	ctx context.Context,
-	name, v string,
-	repos map[string]map[string]sdk.EcosystemReleaseNote,
-) (sdk.EcosystemReleaseNote, error) {
-	note := sdk.EcosystemReleaseNote{Version: v, URL: "https://pkg.go.dev/" + name + "@" + v}
-	r, err := p.repository(ctx, name, v)
-	if err != nil || r.owner == "" {
-		return note, err
-	}
-	if !validRepo.MatchString(r.owner) || !validRepo.MatchString(r.name) || strings.Contains(r.dir, "..") ||
-		strings.HasPrefix(r.dir, "/") {
-		return note, sdk.NewError(sdk.ErrInvalidResponse, "invalid GitHub origin", nil)
-	}
-	c, err := p.githubClient()
-	if err != nil {
-		return note, err
-	}
-	key := r.owner + "/" + r.name
-	if _, ok := repos[key]; !ok {
-		repos[key], err = listNotes(ctx, c, r)
-		if err != nil {
-			return note, err
-		}
-	}
-	tag := path.Join(r.dir, strings.TrimSuffix(v, "+incompatible"))
-	if rel, ok := repos[key][tag]; ok {
-		rel.Version = v
-		rel.Body = new(truncate(*rel.Body, rel.URL, false))
-		return rel, nil
-	}
-	ref := tag
-	if module.IsPseudoVersion(v) {
-		ref, err = module.PseudoVersionRev(v)
-		if err != nil {
-			return note, sdk.NewError(sdk.ErrInvalidInput, "invalid pseudo-version", err)
-		}
-	}
-	for _, file := range slices.Compact([]string{path.Join(r.dir, "CHANGELOG.md"), "CHANGELOG.md"}) {
-		content, _, resp, err := c.Repositories.GetContents(
-			ctx,
-			r.owner,
-			r.name,
-			file,
-			&github.RepositoryContentGetOptions{Ref: ref},
-		)
-		if err != nil {
-			if failure := ghFailure(resp, err); failure != nil {
-				return note, failure
-			}
-			continue
-		}
-		if content == nil || content.GetHTMLURL() == "" {
-			return note, sdk.NewError(sdk.ErrInvalidResponse, "invalid changelog", nil)
-		}
-		var text string
-		var incomplete bool
-		if content.GetEncoding() == "none" {
-			text, incomplete, err = rawContents(ctx, c, r, file, ref)
-		} else {
-			text, err = content.GetContent()
-			if err != nil {
-				err = sdk.NewError(sdk.ErrInvalidResponse, "decoding changelog", err)
-			}
-		}
-		if err != nil {
-			return note, err
-		}
-		if body, anchor := section(text, strings.TrimSuffix(v, "+incompatible")); body != "" {
-			note.URL = content.GetHTMLURL() + "#" + anchor
-			note.Body = new(truncate(body, note.URL, incomplete))
-			break
-		}
-	}
-	return note, nil
-}
-
-// maxChangelog bounds how much of an oversized changelog is read. Newest entries come first by convention.
-const maxChangelog = 16 << 20
-
 // maxNoteBody caps one version's notes, in bytes.
 const maxNoteBody = 16 << 10
-
-// rawContents fetches a file the contents API will not inline (over 1 MB) using the raw media type.
-func rawContents(ctx context.Context, c *github.Client, r repository, file, ref string) (string, bool, error) {
-	req, err := c.NewRequest(
-		ctx,
-		http.MethodGet,
-		"repos/"+r.owner+"/"+r.name+"/contents/"+(&url.URL{Path: file}).EscapedPath()+"?ref="+url.QueryEscape(ref),
-		nil,
-	)
-	if err != nil {
-		return "", false, sdk.NewError(sdk.ErrInvalidResponse, "invalid changelog request", nil)
-	}
-	req.Header.Set("Accept", "application/vnd.github.raw+json")
-	resp, err := c.BareDo(req)
-	if err != nil {
-		if failure := ghFailure(resp, err); failure != nil {
-			return "", false, failure
-		}
-		return "", false, nil
-	}
-	defer func() { _ = resp.Body.Close() }()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxChangelog+1))
-	if err != nil {
-		return "", false, sdk.NewError(sdk.ErrHTTP, "reading changelog", nil)
-	}
-	if len(data) > maxChangelog {
-		return string(data[:maxChangelog]), true, nil
-	}
-	return string(data), false, nil
-}
 
 // truncate shortens a body to maxNoteBody, or any body known to be incomplete, & links to the full notes.
 func truncate(body, link string, incomplete bool) string {
@@ -363,30 +181,4 @@ func truncate(body, link string, incomplete bool) string {
 	return strings.TrimSpace(cut) + "\n\n[See the full release notes](" + link + ")"
 }
 
-var (
-	validRepo   = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$`)
-	heading     = regexp.MustCompile(`(?m)^(#{1,6})[ \t]+([^\n]+)`)
-	link        = regexp.MustCompile(`\]\([^)]*\)`)
-	punctuation = regexp.MustCompile(`[^\p{L}\p{N} _-]`)
-)
-
-func section(text, v string) (string, string) {
-	headings := heading.FindAllStringSubmatchIndex(text, -1)
-	for i, h := range headings {
-		title := strings.TrimSpace(link.ReplaceAllString(text[h[4]:h[5]], "]"))
-		fields := strings.Fields(title)
-		if len(fields) == 0 || strings.TrimPrefix(strings.Trim(fields[0], "[]"), "v") != strings.TrimPrefix(v, "v") {
-			continue
-		}
-		end := len(text)
-		for _, next := range headings[i+1:] {
-			if next[3]-next[2] <= h[3]-h[2] {
-				end = next[0]
-				break
-			}
-		}
-		slug := punctuation.ReplaceAllString(strings.ToLower(title), "")
-		return strings.TrimSpace(text[h[1]:end]), strings.ReplaceAll(slug, " ", "-")
-	}
-	return "", ""
-}
+var validRepo = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$`)

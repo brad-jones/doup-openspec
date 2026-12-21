@@ -15,6 +15,7 @@ import {
   actionBundle,
   actionManifest,
   actionSource,
+  dependencyArgs,
   digestOutput,
   digestPattern,
   digestRef,
@@ -188,6 +189,8 @@ function requireCI(): void {
   if (!Bun.env["CI"]) throw new Error("Publishing only happens in the release job, where CI is set.");
 }
 
+const smokeDigest = `sha256:${"0".repeat(64)}`;
+
 // Builds each image for this machine's architecture from the downloaded binaries, exactly as it will be published, &
 // runs it with stdin closed, which every image's binary exits 0 on. That catches an image that can't start, eg: a binary
 // that lost its execute bit, which the integration tests can't, as they build their images from source.
@@ -196,17 +199,32 @@ export async function smokeImages(o: Pick<Options, "images">): Promise<void> {
   if (host?.os !== "linux") throw new Error("The images are Linux images, smoke test them on Linux.");
   for (const image of images) {
     const tag = `doup-smoke/${image.name}:test`;
+    // The dependencies aren't pushed yet, & the image only has to start, so they are a placeholder.
+    const buildArgs = Object.entries(dependencyArgs(image, () => smokeDigest)).flatMap((
+      [name, value],
+    ) => ["--build-arg", `${name}=${value}`]);
     await $`docker buildx build ${[
       "--load",
       "--platform",
       `linux/${host.arch}`,
       "--provenance=false",
+      ...buildArgs,
       "--file",
       path.join(root, "projects", image.project, "Dockerfile"),
       "--tag",
       tag,
       path.join(o.images, image.project, "bin"),
     ]}`.quiet();
+    // Each dependency must be declared by its label, or the image couldn't load it.
+    for (const dependency of image.dependencies) {
+      const value = dependencyArgs(image, () => smokeDigest)[dependency.arg];
+      const declared =
+        (await $`docker image inspect --format ${`{{index .Config.Labels "${dependency.label}"}}`} ${tag}`.text())
+          .trim();
+      if (declared !== value) {
+        throw new Error(`${image.name} declares "${declared}" as ${dependency.label}, not "${value}".`);
+      }
+    }
     const run = await $`docker run --rm ${tag} < /dev/null`.nothrow().quiet();
     await $`docker rmi --force ${tag}`.quiet().nothrow();
     if (run.exitCode !== 0) {
@@ -230,13 +248,20 @@ export async function tagProxy(o: Pick<Options, "version" | "registry" | "proxyD
 export async function publishImages(o: Options): Promise<void> {
   requireCI();
   await smokeImages(o);
+  const digests = new Map<string, string>();
   for (const image of images) {
     const digest = image.prebuilt ? await tagProxy(o) : await pushImage({
       image,
       version: o.version,
       tags: imageTags(image, o.version, o.registry),
       context: path.join(o.images, image.project, "bin"),
+      buildArgs: dependencyArgs(image, (name) => {
+        const digest = digests.get(name);
+        if (!digest) throw new Error(`${image.name} depends on ${name}, which isn't published before it.`);
+        return digest;
+      }, o.registry),
     });
+    digests.set(image.name, digest);
     await output(digestOutput(image), digest);
   }
 }

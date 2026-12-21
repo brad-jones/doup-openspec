@@ -55,11 +55,11 @@ func (l *limitedTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 func (p *plugin) get(ctx context.Context, addr string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr, nil)
 	if err != nil {
-		return nil, sdk.NewError(sdk.ErrInvalidInput, "invalid source request", p.redact(err))
+		return nil, sdk.NewError(sdk.ErrInvalidInput, "invalid source request", err)
 	}
 	resp, err := p.http.Do(req)
 	if err != nil {
-		return nil, sdk.NewError(sdk.ErrHTTP, "reading "+req.URL.Path, p.redact(err))
+		return nil, sdk.NewError(sdk.ErrHTTP, "reading "+req.URL.Path, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
@@ -72,7 +72,7 @@ func (p *plugin) get(ctx context.Context, addr string) ([]byte, error) {
 	const limit = 32 << 20
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, sdk.NewError(sdk.ErrHTTP, "reading "+req.URL.Path, p.redact(err))
+		return nil, sdk.NewError(sdk.ErrHTTP, "reading "+req.URL.Path, err)
 	}
 	if len(data) > limit {
 		return nil, sdk.NewError(sdk.ErrInvalidResponse, "oversized "+req.URL.Path, nil)

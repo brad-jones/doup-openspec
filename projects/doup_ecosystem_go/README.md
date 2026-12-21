@@ -10,14 +10,14 @@ ecosystems:
       github_token: ${secret:github_token}
 ```
 
-All settings are optional. Omit `with` for public modules and anonymous release lookups.
+All settings are optional. Omit `with` for public modules and anonymous release lookups. The plugin doesn't read the
+GitHub settings (`github_token`, `github_api_url`) itself: it declares the [GitHub notes plugin](../doup_notes_github/)
+(see [Release notes](#versions-and-release-notes)), which runs with the same `with` & reads them.
 
-| Setting          | Environment      | Meaning                                                                                                                      |
-| ---------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `goproxy`        | `GOPROXY`        | Single HTTP(S) module source, default `https://proxy.golang.org`. No credentials, query, fragment, lists or direct fallback. |
-| `go_image`       | `GO_IMAGE`       | Override the Go tool image for every update.                                                                                 |
-| `github_api_url` | `GITHUB_API_URL` | GitHub API base including any Enterprise path, default `https://api.github.com`.                                             |
-| `github_token`   | `GITHUB_TOKEN`   | Non-empty token without whitespace, only for that GitHub API.                                                                |
+| Setting    | Environment | Meaning                                                                                                                      |
+| ---------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `goproxy`  | `GOPROXY`   | Single HTTP(S) module source, default `https://proxy.golang.org`. No credentials, query, fragment, lists or direct fallback. |
+| `go_image` | `GO_IMAGE`  | Override the Go tool image for every update.                                                                                 |
 
 Invalid settings fail all four operations with `InvalidConfig` naming the settings, not their values. Shared settings
 the plugin doesn't recognise are ignored. The module source is independent of doup's network proxy.
@@ -44,9 +44,18 @@ stops at the first absent path. The plugin offers one latest stable Go upgrade a
 releases; a dependency requiring newer Go waits for that separate change.
 
 Notes cover every published version from the current version (exclusive) through the target. Go notes come from official
-release pages and patch history. For supported GitHub origins the order is module-tagged release, module changelog then
-repository changelog. A missing publication gets a version link and a null body, which doup shows as no release notes
-found; service failures and malformed data fail the call instead.
+release pages and patch history. A module version has no notes of its own: it gets its `pkg.go.dev` link and a null
+body, and the plugin's `resolveSources` says where the host's GitHub notes plugin can read them
+([ADR-0047](../../docs/decisions/0047-notes-plugins-fill-in-missing-release-notes-through-the-host.md)). A GitHub origin
+is the module path or the module source's origin for it; the source holds the repository, the module's directory in it
+and its tag prefix (so `service/s3` is only ever `service/s3/v1.2.3`), and a pseudo-version's commit as `ref`. A module
+whose major versions moved repository gets a source for each. Modules elsewhere get none, so doup shows no release notes
+found. Service failures and malformed data fail the call instead.
+
+The image declares the notes plugin as the label `dev.doup.notes.github`, pinned by digest
+([ADR-0048](../../docs/decisions/0048-declare-plugin-dependencies-as-image-labels-pinned-by-digest.md)). Its
+`Dockerfile` requires the build argument `NOTES_GITHUB` for it: the local image build passes the local `notes-github`
+image's ID, and the release passes the digest it pushed `notes-github` as.
 
 ## Applying an update
 
@@ -60,8 +69,8 @@ PATH. Automatic toolchain downloads are disabled.
 
 Affected modules and their local dependants are tidied independently where possible. Workspace-only links must resolve
 as checked in. Workspaces are checked without `go work sync`; Go maintains sums and existing vendor trees. Tool caches
-are disposable. Allow the module proxy and checksum service, `go.dev` for Go updates, and the configured GitHub API for
-GitHub notes. The runtime also needs access to the tool image.
+are disposable. Allow the module proxy and checksum service and `go.dev` for Go updates (the notes plugin needs the
+GitHub API, with the same network rules). The runtime also needs access to the tool image.
 
 Major migrations move owned imports (including tests and build-tagged files) and `tool` references, not API calls.
 Coexisting majors may remain as transitive dependencies. Generated references or ambiguous ownership require manual

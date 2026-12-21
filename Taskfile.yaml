@@ -207,17 +207,19 @@ tasks:
           ./projects/doup_ecosystem_go/cmd
 
   build:doup_ecosystem_go:image:
-    desc: Package the host architecture's Go ecosystem plugin in a local scratch image.
-    deps: [build:doup_ecosystem_go]
+    desc: Package the host architecture's Go ecosystem plugin in a local scratch image, declaring the local notes-github image as its notes plugin.
+    deps: [build:doup_ecosystem_go, build:doup_notes_github:image]
     vars:
       VERSION: '{{.VERSION | default "0.0.0-dev"}}'
     cmds:
       # No provenance attestation, which would give every rebuild a new image ID & so a new fingerprint under
       # `doup update --allow-unlocked`, rebuilding every pull request.
+      # The notes plugin is declared by its local image ID, a content digest doup never pulls, see ADR-0048.
       - >-
         docker build --provenance=false
         --file projects/doup_ecosystem_go/Dockerfile
         --build-arg TARGETARCH={{ARCH}}
+        --build-arg NOTES_GITHUB=$(docker image inspect --format '{{"{{.Id}}"}}' ghcr.io/brad-jones/doup-openspec/notes-github:{{.VERSION}})
         --tag ghcr.io/brad-jones/doup-openspec/ecosystem-go:{{.VERSION}}
         projects/doup_ecosystem_go/bin
 
