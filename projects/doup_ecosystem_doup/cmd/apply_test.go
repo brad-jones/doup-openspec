@@ -217,3 +217,17 @@ func TestAnUpdateKeepsTheFormattingOfTheConfig(t *testing.T) {
 		})
 	}
 }
+
+// A comment that looks like the pin must not be rewritten in its place.
+func TestAnUpdateNeverRewritesACommentInsteadOfThePin(t *testing.T) {
+	r := newRegistry(t)
+	r.pushAll("acme/plugin", "0.1.5", "0.2.1")
+	image := r.image("acme/plugin")
+	config := "# use: " + image + "@^0.1\nplatform:\n  use: " + platformPin + "\necosystems:\n  - 'use': " + image + "@^0.1\n"
+	dir := repoDir(t, map[string]string{"doup.yaml": config, "doup.lock": lockOf([3]string{image, "^0.1", "0.1.5"})})
+
+	require.NoError(t, applyOf(t, dir, r, "acme/plugin", "0.2.1"))
+	got := read(t, dir, "doup.yaml")
+	assert.Contains(t, got, "'use': "+image+"@^0.2.1", "the real pin moved")
+	assert.Contains(t, got, "# use: "+image+"@^0.1\n", "the comment is as it was")
+}

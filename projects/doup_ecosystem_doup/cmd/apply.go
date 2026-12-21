@@ -124,10 +124,35 @@ func (p *plugin) apply(ctx context.Context, dep sdk.Dependency, to string) error
 // it has the config serialized, which may reformat the file.
 func (r *repo) saveUses(changes [][2]string) error {
 	path := filepath.Join(filepath.Dir(r.lockPath), r.name)
-	if text, ok := replaceUses(path, changes); ok {
+	if text, ok := replaceUses(path, changes); ok && r.readsBackAs(path, text) {
 		return os.WriteFile(path, text, 0o644)
 	}
 	return r.config.Save()
+}
+
+// readsBackAs is whether text, parsed as the config file at path, has exactly the plugins the config now has, which
+// catches a replacement that landed somewhere else, eg: in a comment that looks like a pin.
+func (r *repo) readsBackAs(path string, text []byte) bool {
+	var parsed *doupconfig.DoupRepoConfigFile
+	var err error
+	if strings.EqualFold(filepath.Ext(path), ".json") {
+		parsed, err = doupconfig.FromJSON[doupconfig.DoupRepoConfigFile](text)
+	} else {
+		parsed, err = doupconfig.FromYAML[doupconfig.DoupRepoConfigFile](text)
+	}
+	if err != nil {
+		return false
+	}
+	want, got := r.config.Plugins(), parsed.Plugins()
+	if len(want) != len(got) {
+		return false
+	}
+	for i := range want {
+		if want[i].Use != got[i].Use {
+			return false
+		}
+	}
+	return true
 }
 
 func replaceUses(path string, changes [][2]string) ([]byte, bool) {
