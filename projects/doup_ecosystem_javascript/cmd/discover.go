@@ -75,6 +75,21 @@ func (ix *index) lockedVersion(l located) (*string, error) {
 	return nil, nil
 }
 
+// isOverride is whether a declaration overrides a package anywhere in the tree, which the lock file doesn't record
+// among the dependencies of the project.
+func isOverride(l located) bool {
+	if len(l.d.path) == 0 {
+		return false
+	}
+	switch l.d.path[0] {
+	case "overrides", "resolutions":
+		return true
+	case "pnpm":
+		return len(l.d.path) > 1 && l.d.path[1] == "overrides"
+	}
+	return false
+}
+
 // lockedOf reads the locked version of a declaration, a pnpm catalog entry from the lock file's catalogs.
 func lockedOf(r lockReader, l located) (string, bool) {
 	if pl, ok := r.(pnpmLock); ok && l.d.at != nil && path.Base(l.d.file) == "pnpm-workspace.yaml" && len(l.d.path) > 0 {

@@ -190,7 +190,7 @@ func (p *plugin) refresh(
 		}
 	}
 	if len(inRange) > 0 {
-		stale, err := p.staleAliases(proj, lock, target, inRange)
+		stale, err := p.staleAliases(proj, lock, target, inRange, true)
 		if err != nil {
 			return err
 		}
@@ -204,7 +204,7 @@ func (p *plugin) refresh(
 			}
 			// The update takes each package to the newest version its ranges allow, which may be above the target
 			// when this project's ranges are wider than the others'. Never below it.
-			left, err := p.staleAliases(proj, lock, target, inRange)
+			left, err := p.staleAliases(proj, lock, target, inRange, false)
 			if err != nil {
 				return err
 			}
@@ -239,7 +239,13 @@ func (p *plugin) missingNodeModules(proj *project) []string {
 }
 
 // staleAliases are the dependencies whose ranges allow the target but which the lock file still locks lower.
-func (p *plugin) staleAliases(proj *project, lock string, target *semver.Version, inRange []located) ([]string, error) {
+func (p *plugin) staleAliases(
+	proj *project,
+	lock string,
+	target *semver.Version,
+	inRange []located,
+	unknownIsStale bool,
+) ([]string, error) {
 	data, err := os.ReadFile(p.abs(lock))
 	if err != nil {
 		return nil, sdk.NewError(sdk.ErrIo, "failed to read "+lock, err)
@@ -260,7 +266,10 @@ func (p *plugin) staleAliases(proj *project, lock string, target *semver.Version
 		if proj.kind == kindYarn2 {
 			id = l.d.name
 		}
-		if ok && semver.MustParse(v).LessThan(target) && !seen[id] {
+		// An override of a package that is only a transitive dependency has no entry of its own to read, so it can't be
+		// shown to be up to date, & is moved before the update, but not held to the target after it.
+		stale := (ok && semver.MustParse(v).LessThan(target)) || (!ok && unknownIsStale && isOverride(l))
+		if stale && !seen[id] {
 			seen[id] = true
 			out = append(out, id)
 		}

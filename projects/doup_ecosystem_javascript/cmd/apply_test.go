@@ -314,3 +314,19 @@ func TestApplyRestoresWorkspaceYAMLTheToolRewrote(t *testing.T) {
 	require.NoError(t, newPlugin(t, root, host, nil).apply(t.Context(), d, "1.4.0"))
 	require.Equal(t, "packages: []\ncatalog:\n  x: ^1.2.3\n", readFile(t, root, "pnpm-workspace.yaml"))
 }
+
+func TestApplyMovesATransitiveOverride(t *testing.T) {
+	root := writeTree(t, map[string]string{
+		"package.json":   `{"name":"root","pnpm":{"overrides":{"x":"^1.2.3"}}}`,
+		"pnpm-lock.yaml": "lockfileVersion: '9.0'\nimporters:\n  .: {}\n",
+	})
+	host := &fakeHost{}
+	d := dep("x", nil, "1.2.3", occ("package.json", "^1.2.3", ptr("pnpm-lock.yaml")))
+	require.NoError(t, newPlugin(t, root, host, nil).apply(t.Context(), d, "1.4.0"))
+	require.Equal(t, `{"name":"root","pnpm":{"overrides":{"x":"^1.2.3"}}}`, readFile(t, root, "package.json"))
+	require.Equal(
+		t,
+		[]string{"corepack", "pnpm", "update", "x", "--lockfile-only", "--ignore-scripts"},
+		host.commands()[1],
+	)
+}
