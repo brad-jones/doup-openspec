@@ -155,12 +155,12 @@ jobs:
       - name: 🤖 Request Copilot Review
         run: gh pr edit ${{ github.event.pull_request.number }} --add-reviewer @copilot
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ secrets.REVIEW_TRIGGER_PAT }}
 
       - name: 🔍 Request Codex Review
         run: gh pr comment ${{ github.event.pull_request.number }} -b "@codex review"
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ secrets.REVIEW_TRIGGER_PAT }}
 
       # No track_progress: it forces the action's tag mode, whose own prompt has Claude summarise in a tracking comment
       # as well as the summary asked for below. In agent mode this prompt is all Claude is told, & it only gets the
