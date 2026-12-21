@@ -56,6 +56,13 @@ func TestRangesFollowNpm(t *testing.T) {
 	require.True(t, allows("^1.0.0 || ^2.0.0", semver.MustParse("2.4.0")))
 }
 
+func TestPrereleasesNeedTheSameTuple(t *testing.T) {
+	require.False(t, allows("^1.2.3-beta.1", semver.MustParse("1.3.0-beta.1")))
+	require.True(t, allows("^1.2.3-beta.1", semver.MustParse("1.2.3-beta.2")))
+	require.True(t, allows("^1.2.3-beta.1", semver.MustParse("1.2.4")))
+	require.False(t, allows("^1.2.3", semver.MustParse("1.2.4-beta.1")))
+}
+
 func TestLowestIsTheMinimumOfTheRange(t *testing.T) {
 	for in, want := range map[string]string{
 		"<2.0.0": "0.0.0", ">1.2.3": "1.2.4", ">1.2.3-beta.1": "1.2.3-beta.1.0", ">1.2": "1.3.0", ">1": "2.0.0", ">1.2.x": "1.3.0", ">=1.2 <3": "1.2.0", "^2.0.0 || ^1.5.0": "1.5.0", "1.2.3 - 2.0.0": "1.2.3",

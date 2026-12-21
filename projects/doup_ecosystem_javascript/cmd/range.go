@@ -72,9 +72,24 @@ func parseRange(text string) (*semver.Constraints, bool) {
 	return c, err == nil
 }
 
+var prereleaseTuple = regexp.MustCompile(`v?(\d+)\.(\d+)\.(\d+)-[0-9A-Za-z]`)
+
+// allows is whether a range allows a version. A pre-release is only allowed by a range that names a pre-release of the
+// same major, minor & patch, as npm has it, where the semver library lets any one pre-release enable all of them.
 func allows(text string, v *semver.Version) bool {
 	c, ok := parseRange(text)
-	return ok && c.Check(v)
+	if !ok || !c.Check(v) {
+		return false
+	}
+	if v.Prerelease() == "" {
+		return true
+	}
+	for _, m := range prereleaseTuple.FindAllStringSubmatch(text, -1) {
+		if m[1] == fmt.Sprint(v.Major()) && m[2] == fmt.Sprint(v.Minor()) && m[3] == fmt.Sprint(v.Patch()) {
+			return true
+		}
+	}
+	return false
 }
 
 // usesPrerelease reports whether a range names a pre-release.
