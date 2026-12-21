@@ -63,12 +63,26 @@ func TestBunfigAndYarnrcWinOverNpmrc(t *testing.T) {
 		map[string]string{"T": "t"},
 	)
 	require.Equal(t, "https://y.example", y.registryFor("@acme/x"))
-	require.Equal(t, "Bearer t", y.authorization("https://y.example"))
+	require.Equal(t, "Bearer t", y.authorizationFor("@acme/x", "https://y.example"))
 }
 
 func TestBasicCredentials(t *testing.T) {
 	r := load(t, map[string]string{".npmrc": "//x.example/:username=bob\n//x.example/:_password=c2VjcmV0\n"}, nil)
 	require.Equal(t, "Basic Ym9iOnNlY3JldA==", r.authorization("https://x.example"))
+}
+
+func TestYarnScopesOfOneRegistryKeepTheirOwnCredentials(t *testing.T) {
+	r := load(
+		t,
+		map[string]string{
+			".yarnrc.yml": "npmScopes:\n  a:\n    npmRegistryServer: https://npm.example\n    npmAuthToken: ta\n  b:\n    npmRegistryServer: https://npm.example\n    npmAuthToken: tb\n",
+		},
+		nil,
+	)
+	for i := 0; i < 20; i++ {
+		require.Equal(t, "Bearer ta", r.authorizationFor("@a/x", "https://npm.example"))
+		require.Equal(t, "Bearer tb", r.authorizationFor("@b/x", "https://npm.example"))
+	}
 }
 
 func TestYarnrcCredentialsWithoutAServer(t *testing.T) {
@@ -80,5 +94,5 @@ func TestYarnrcCredentialsWithoutAServer(t *testing.T) {
 	require.Equal(t, map[string]string{"IDENT": "bob:pw", "T": "tok"}, r.forwardedEnv())
 	// A scope's token without a server is for the registry the scope already has.
 	require.Equal(t, "https://npm.acme.example", r.registryFor("@acme/x"))
-	require.Equal(t, "Bearer tok", r.authorization("https://npm.acme.example"))
+	require.Equal(t, "Bearer tok", r.authorizationFor("@acme/x", "https://npm.acme.example"))
 }

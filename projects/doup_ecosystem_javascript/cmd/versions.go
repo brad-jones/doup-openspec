@@ -114,7 +114,7 @@ func (p *plugin) registryOf(dep sdk.Dependency) (url, auth string, err error) {
 		return "", "", err
 	}
 	if registryEqual(registryKey(regs.registryFor(dep.Name)), dep.Registry) {
-		auth = regs.authorization(url)
+		auth = regs.authorizationFor(dep.Name, url)
 	}
 	return url, auth, nil
 }

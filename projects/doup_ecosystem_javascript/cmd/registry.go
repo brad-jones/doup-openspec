@@ -27,6 +27,7 @@ type registries struct {
 	def    string
 	scopes map[string]string
 	creds  map[string]credential // by `host/path/`
+	scoped map[string]credential // by scope, for scopes that share a registry but not its credentials
 	refs   map[string]string     // env vars the files refer to, with their values when set
 }
 
@@ -78,6 +79,7 @@ func loadRegistries(dir string, env func(string) (string, bool)) (*registries, e
 		def:    defaultRegistry,
 		scopes: map[string]string{},
 		creds:  map[string]credential{},
+		scoped: map[string]credential{},
 		refs:   map[string]string{},
 	}
 	read := func(name string) ([]byte, error) {
@@ -219,20 +221,28 @@ func (r *registries) yarnrc(data []byte, env func(string) (string, bool)) error 
 		return err
 	}
 	// Credentials are for their own registry, which a scope without a server of its own inherits from the top level.
-	set := func(inherit, server, token, ident string) string {
+	set := func(scope, inherit, server, token, ident string) string {
 		if server = r.expand(server, env, false); server != "" {
 			server = normalizeURL(server)
 		} else {
 			server = inherit
 		}
+		var c credential
 		if token = r.expand(token, env, false); token != "" {
-			r.creds[credKey(server)] = credential{token: token}
+			c = credential{token: token}
 		} else if ident = r.expand(ident, env, false); ident != "" {
-			r.creds[credKey(server)] = credential{basic: base64.StdEncoding.EncodeToString([]byte(ident))}
+			c = credential{basic: base64.StdEncoding.EncodeToString([]byte(ident))}
+		} else {
+			return server
+		}
+		if scope != "" {
+			r.scoped[scope] = c
+		} else {
+			r.creds[credKey(server)] = c
 		}
 		return server
 	}
-	base := set(r.def, doc.Server, doc.AuthToken, doc.AuthIdent)
+	base := set("", r.def, doc.Server, doc.AuthToken, doc.AuthIdent)
 	if doc.Server != "" {
 		r.def = base
 	}
@@ -242,7 +252,7 @@ func (r *registries) yarnrc(data []byte, env func(string) (string, bool)) error 
 		if existing, ok := r.scopes[key]; ok {
 			inherit = existing
 		}
-		server := set(inherit, v.Server, v.AuthToken, v.AuthIdent)
+		server := set(key, inherit, v.Server, v.AuthToken, v.AuthIdent)
 		if v.Server != "" {
 			r.scopes[key] = server
 		}
@@ -271,16 +281,33 @@ func registryKey(u string) *string {
 	return &s
 }
 
+// authorizationFor is the Authorization header for a package from a registry: its scope's own credentials when it has
+// some, which two scopes of one registry may not share, else those of the registry.
+func (r *registries) authorizationFor(pkg, registry string) string {
+	if strings.HasPrefix(pkg, "@") {
+		if scope, _, ok := strings.Cut(pkg, "/"); ok {
+			if c, ok := r.scoped[scope]; ok && normalizeURL(r.registryFor(pkg)) == normalizeURL(registry) {
+				return header(c)
+			}
+		}
+	}
+	return r.authorization(registry)
+}
+
+func header(c credential) string {
+	if c.token != "" {
+		return "Bearer " + c.token
+	}
+	return "Basic " + c.basic
+}
+
 // authorization is the Authorization header for requests to a registry, from the credentials configured for its host
 // & path, or for a parent path of it, & never for anything else.
 func (r *registries) authorization(registry string) string {
 	key := credKey(registry)
 	for key != "" {
 		if c, ok := r.creds[key]; ok {
-			if c.token != "" {
-				return "Bearer " + c.token
-			}
-			return "Basic " + c.basic
+			return header(c)
 		}
 		trimmed := strings.TrimRight(key, "/")
 		i := strings.LastIndex(trimmed, "/")
