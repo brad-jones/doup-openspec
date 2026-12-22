@@ -26,6 +26,8 @@ var (
 	// group is the scheme & its second the rest of the address after the host.
 	issueURLPattern = regexp.MustCompile(`(https?://)(?:www\.)?github\.com(/[^/\s]+/[^/\s]+/(?:issues?|pulls?)/\d)`)
 
+	// referenceDefinition is the start of a link reference definition's line, up to a mark in its address.
+	referenceDefinition = regexp.MustCompile(`^ {0,3}\[[^\]]+\]:\s*\S*$`)
 	// htmlOpenPattern & htmlClosePattern are the tags of an HTML <pre> or <code> element, which is code just like
 	// markdown's.
 	// htmlBlockCodePattern is such an element in an HTML block, which markdown doesn't parse, up to the end of the block
@@ -77,9 +79,13 @@ func neutralize(body string) string {
 	return b.String() + closing
 }
 
-// inLinkAddress is whether the mark at offset i of text is in a link's address, where @ & # are part of it. It ends at
+// inLinkAddress is whether the mark at offset i of text is in a link's address, inline or in a reference definition,
+// where @ & # are part of it. It ends at
 // the address's closing parenthesis.
 func inLinkAddress(text string, i int) bool {
+	if referenceDefinition.MatchString(text[strings.LastIndexByte(text[:i], '\n')+1 : i]) {
+		return true
+	}
 	start := strings.LastIndexAny(text[:i], " \t\r\n(<)") + 1
 	return strings.Contains(text[start:i], "://") || (start >= 2 && text[start-2:start] == "](")
 }
@@ -109,6 +115,9 @@ func codeIn(body string) (code []bool, closing string) {
 		case *ast.HTMLBlock:
 			lines := n.Lines()
 			if lines.Len() > 0 {
+				if lines.At(0).Start < len(body) && lines.At(lines.Len()-1).Start >= len(body) {
+					closing = "\n" + htmlBlockEnd(src[lines.At(0).Start:lines.At(0).Stop])
+				}
 				start, stop := lines.At(0).Start, lines.At(lines.Len()-1).Stop
 				for _, loc := range htmlBlockCodePattern.FindAllIndex(src[start:stop], -1) {
 					mark(text.NewSegment(start+loc[0], start+loc[1]))
@@ -159,4 +168,24 @@ func fenceBefore(src []byte, start int) string {
 		return "```"
 	}
 	return strings.Repeat(line[:1], max(3, len(line)-len(strings.TrimLeft(line, line[:1]))))
+}
+
+// htmlBlockEnd is what ends an HTML block that starts with line, when it is one that only an end condition ends. Blocks
+// of the other kinds end at a blank line, which the notes are followed by.
+func htmlBlockEnd(line []byte) string {
+	lower := strings.ToLower(string(line))
+	for _, tag := range []string{"pre", "script", "style", "textarea"} {
+		if strings.HasPrefix(lower, "<"+tag) {
+			return "</" + tag + ">"
+		}
+	}
+	switch {
+	case strings.HasPrefix(lower, "<!--"):
+		return "-->"
+	case strings.HasPrefix(lower, "<?"):
+		return "?>"
+	case strings.HasPrefix(lower, "<![cdata["):
+		return "]]>"
+	}
+	return ">"
 }

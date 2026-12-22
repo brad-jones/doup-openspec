@@ -115,6 +115,7 @@ func TestNeutralizeLeavesCodeAndAddressesAlone(t *testing.T) {
 		"<code>@x</code> @a":                                               "<code>@x</code> @" + z + "a",
 		"- Escape `<code>` in titles\n- Thanks @a\n- Handle `</code>` too": "- Escape `<code>` in titles\n- Thanks @" + z + "a\n- Handle `</code>` too",
 		"`<code>` Thanks @a `</code>`":                                     "`<code>` Thanks @" + z + "a `</code>`",
+		"[s][t]\n\n[t]: /changelog#123 @a":                                 "[s][t]\n\n[t]: /changelog#123 @" + z + "a",
 		"\\`Thanks @a`":                                                    "\\`Thanks @" + z + "a`",
 		"`Thanks @a`` @b":                                                  "`Thanks @" + z + "a`` @" + z + "b",
 		"- Fix `@foo\n- bar":                                               "- Fix `@" + z + "foo\n- bar",
@@ -132,6 +133,8 @@ func TestNeutralizeLeavesCodeAndAddressesAlone(t *testing.T) {
 func TestUnclosedFenceIsClosed(t *testing.T) {
 	assert.Equal(t, "```sh\nnpm i @a\n```", neutralize("```sh\nnpm i @a"))
 	assert.Equal(t, "~~~~\nx\n~~~~", neutralize("~~~~\nx"))
+	assert.Equal(t, "<pre>\nx @a\n</pre>", neutralize("<pre>\nx @a"), "so does an HTML block")
+	assert.Equal(t, "<!-- x\n-->", neutralize("<!-- x"))
 	assert.Equal(t, "> ```\n> x", neutralize("> ```\n> x"), "a quote ends its fence")
 }
 
