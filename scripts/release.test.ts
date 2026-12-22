@@ -58,6 +58,14 @@ describe("dependencyArgs", () => {
     });
   });
 
+  test("the doup ecosystem plugin declares it too", () => {
+    expect(dependencyArgs(image("ecosystem-doup"), () => digest)).toEqual({ NOTES_GITHUB: `github@${digest}` });
+    expect(imageTags(image("ecosystem-doup"), "0.2.0")).toEqual([
+      "ghcr.io/brad-jones/doup-openspec/ecosystem-doup:0.2.0",
+      "ghcr.io/brad-jones/doup-openspec/ecosystem-doup:latest",
+    ]);
+  });
+
   test("images without dependencies have no arguments", () => {
     expect(dependencyArgs(image("notes-github"), () => digest)).toEqual({});
   });

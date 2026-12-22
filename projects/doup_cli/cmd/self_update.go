@@ -246,7 +246,9 @@ func (a *app) handOverTo(ctx context.Context, exe, newVersion string) error {
 // upgradePlugins upgrades the plugins of the repo config, asking first unless there's nothing to write or --yes.
 func (a *app) upgradePlugins(ctx context.Context, flags selfUpdateFlags) error {
 	a.progressLine("checking the plugins of the repo config")
-	plan, err := a.planUpgrade(ctx, doupcore.UpgradeOptions{StartDir: flags.dir, Latest: flags.latest, Logger: a.logger})
+	plan, err := a.planUpgrade(ctx, doupcore.UpgradeOptions{
+		StartDir: flags.dir, Latest: flags.latest, Version: version, Logger: a.logger,
+	})
 	if noConfig := (*doupcore.NoConfigError)(nil); errors.As(err, &noConfig) {
 		dir := noConfig.StartDir
 		if abs, absErr := filepath.Abs(dir); absErr == nil {

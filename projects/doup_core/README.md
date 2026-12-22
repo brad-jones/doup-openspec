@@ -351,6 +351,10 @@ problems that fail nothing (eg: release notes), `error` for failures. A plugin's
 - **Upgrading**: `Upgrade` names plugins (by their name in the config) to re-resolve as though unlocked, `UpgradeAll`
   every one. Naming one the config doesn't have fails with an `*UnknownPluginError` before anything is resolved. The
   repo config is never changed.
+- **The `doup` ecosystem**: with a `Version` that is a release (`IsRelease`), the ecosystem plugin `doup:<version>` doup
+  adds to every repo (see [Plugins & testing](#plugins--testing)) is locked & upgraded as the listed plugins are, & its
+  entry is never pruned, unless an ecosystem named `doup` is listed, which then wins. A development build adds nothing.
+  `AddOptions`, `RemoveOptions`, `UpgradeOptions` & `InitOptions` take the same `Version`.
 - Entries no plugin uses are removed.
 - The file is written only when it changed (atomically, see `doup_config`), & only once every plugin is locked: any
   failure, eg: a `*PluginLockError` from a registry, leaves it as it was. Identical references are resolved once, up to
@@ -555,6 +559,14 @@ The pipeline uses plugins only through `PluginLoader`, `Platform`, `Ecosystem`, 
 writable container tells of its tools. The default loader resolves each plugin with `douphost.Resolve` (or
 `Host.ResolveUnlocked` with `AllowUnlocked`) & loads it through one `douphost.Host`. `Options.Plugins` swaps it out, eg:
 for fakes.
+
+### The `doup` ecosystem
+
+When `Options.Version` is a release, every repo's ecosystems also include `doup:<version>` (the official
+`ecosystem-doup`, which keeps the plugin pins of the repo config & `doup.lock` up to date), after the listed ones & with
+the repo config's shared `with`. It isn't in the repo config & is never saved to it. An ecosystem named `doup`, by its
+`use` or `id`, replaces it. A development build adds nothing. It is the one plugin that fails softly: when it isn't
+locked or its container can't start, a warning says so & it is skipped, rather than failing the repo.
 
 ```sh
 task test:unit        # src/: reconciliation, content, fingerprints, release notes, events, & locking against an

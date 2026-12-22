@@ -222,6 +222,7 @@ jobs:
             projects/doup_platform_github/bin/doup_platform_github-linux-*
             projects/doup_ecosystem_go/bin/doup_ecosystem_go-linux-*
             projects/doup_notes_github/bin/doup_notes_github-linux-*
+            projects/doup_ecosystem_doup/bin/doup_ecosystem_doup-linux-*
           if-no-files-found: error
           retention-days: 30
 
@@ -541,6 +542,13 @@ jobs:
         with:
           subject-name: ghcr.io/brad-jones/doup-openspec/notes-github
           subject-digest: ${{ steps.images.outputs.notes_github_digest }}
+          push-to-registry: true
+
+      - name: 🏷️ Attest the ecosystem-doup image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/brad-jones/doup-openspec/ecosystem-doup
+          subject-digest: ${{ steps.images.outputs.ecosystem_doup_digest }}
           push-to-registry: true
 
       - name: 🚀 Publish GitHub Release

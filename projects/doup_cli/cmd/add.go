@@ -49,6 +49,7 @@ func (a *app) add(cmd *cobra.Command, flags addFlags, plugins []string) error {
 		StartDir: flags.dir,
 		Plugins:  plugins,
 		DryRun:   flags.dryRun,
+		Version:  version,
 		Logger:   a.logger,
 	})
 	if err != nil {

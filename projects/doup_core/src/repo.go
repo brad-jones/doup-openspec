@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -40,7 +41,9 @@ type repoConfig struct {
 
 // ecosystem is one of a repo's loaded ecosystem plugins, & its read-only container on the clone.
 type ecosystem struct {
-	name        string
+	name string
+	// implicit is whether doup added it, see implicitDoupEcosystem.
+	implicit    bool
 	plugin      Ecosystem
 	container   EcosystemContainer
 	fingerprint Fingerprint
@@ -69,8 +72,11 @@ type repo struct {
 	ecosystems   []*ecosystem
 	dependencies []DependencyState
 	failed       []DependencyState
-	state        *RepoState
-	actions      []Action
+	// skipped are the names of the ecosystems that couldn't be loaded & were skipped.
+	skipped   []string
+	skippedMu sync.Mutex
+	state     *RepoState
+	actions   []Action
 }
 
 // notStarted reports on a repo that never started, as the run was cancelled first.
@@ -232,7 +238,16 @@ func loadRepoConfig(options ...doupconfig.Option) (*repoConfig, error) {
 // ecosystem's read-only on the clone.
 func (p *repo) loadPlugins(ctx context.Context) error {
 	cfg := p.config.merged
-	p.ecosystems = make([]*ecosystem, len(cfg.Ecosystems))
+	ecosystems := make([]*doupconfig.DoupRepoPlugin, len(cfg.Ecosystems), len(cfg.Ecosystems)+1)
+	for i := range cfg.Ecosystems {
+		ecosystems[i] = &cfg.Ecosystems[i]
+	}
+	implicit := implicitDoupEcosystem(p.r.opts.Version, cfg.Plugins())
+	if implicit != nil {
+		implicit.With = maps.Clone(cfg.With)
+		ecosystems = append(ecosystems, implicit)
+	}
+	p.ecosystems = make([]*ecosystem, len(ecosystems))
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
 		platform, err := p.r.loader.LoadPlatform(gctx, &cfg.Platform, p.config.lock)
@@ -245,18 +260,36 @@ func (p *repo) loadPlugins(ctx context.Context) error {
 		}
 		return nil
 	})
-	for i := range cfg.Ecosystems {
-		plugin := &cfg.Ecosystems[i]
+	for i, plugin := range ecosystems {
+		isImplicit := plugin == implicit
 		g.Go(func() error {
+			// Only the implicit ecosystem may fail to load softly: doup added it, so a repo can't have meant to fix it.
+			fail := func(err error) error {
+				err = &RepoError{Stage: StagePlugins, Plugin: plugin.Name(), Err: p.r.safe.pullError(err)}
+				if isImplicit {
+					p.skippedMu.Lock()
+					p.skipped = append(p.skipped, plugin.Name())
+					p.skippedMu.Unlock()
+					p.logger.WarnContext(gctx, "couldn't load the plugin doup adds to every repo, it is skipped, "+
+						"run `doup lock` if its image isn't locked", "plugin", plugin.Name(), "error", err)
+					return nil
+				}
+				return err
+			}
 			loaded, err := p.r.loader.LoadEcosystem(gctx, plugin, p.config.lock)
 			if err != nil {
-				return &RepoError{Stage: StagePlugins, Plugin: plugin.Name(), Err: p.r.safe.pullError(err)}
+				return fail(err)
 			}
-			e := &ecosystem{name: plugin.Name(), plugin: loaded}
-			p.ecosystems[i] = e
+			e := &ecosystem{name: plugin.Name(), implicit: isImplicit, plugin: loaded}
 			if e.container, err = loaded.Start(gctx, Workspace{Dir: p.clone.Path(), ReadOnly: true}); err != nil {
-				return &RepoError{Stage: StagePlugins, Plugin: plugin.Name(), Err: p.r.safe.pullError(err)}
+				if isImplicit {
+					p.warnOn(gctx, loaded.Close(gctx), "failed to close an ecosystem plugin", e.name)
+					return fail(err)
+				}
+				p.ecosystems[i] = e
+				return fail(err)
 			}
+			p.ecosystems[i] = e
 			return nil
 		})
 	}
@@ -273,8 +306,12 @@ func (p *repo) loadPlugins(ctx context.Context) error {
 		return err
 	}
 	for _, e := range p.ecosystems {
+		with := literalWith(p.config.literal, e.name)
+		if e.implicit && p.config.literal != nil {
+			maps.Copy(with, p.config.literal.With)
+		}
 		e.fingerprint = NewFingerprint(p.platform.Digest(), literalWith(p.config.literal, cfg.Platform.Name()),
-			e.plugin.Digest(), literalWith(p.config.literal, e.name))
+			e.plugin.Digest(), with)
 	}
 	return nil
 }

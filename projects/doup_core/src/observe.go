@@ -51,7 +51,12 @@ func (p *repo) observe(ctx context.Context) error {
 		fingerprints[e.name] = e.fingerprint
 	}
 	p.state = &RepoState{
-		Dependencies: p.dependencies, Failed: p.failed, Branches: branches, OpenPRs: open, ClosedPRs: closed,
+		Dependencies: p.dependencies,
+		Failed:       p.failed,
+		Skipped:      p.skipped,
+		Branches:     branches,
+		OpenPRs:      open,
+		ClosedPRs:    closed,
 		Fingerprints: fingerprints,
 	}
 	return nil

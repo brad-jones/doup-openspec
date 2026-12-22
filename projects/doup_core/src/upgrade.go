@@ -18,6 +18,8 @@ type UpgradeOptions struct {
 	StartDir string
 	// Latest raises each range that doesn't reach its image's newest release to a caret range on that release.
 	Latest bool
+	// Version is doup's version, see LockOptions.
+	Version string
 	// Registry lists tags & resolves digests. A new client, with the docker config's credentials, when nil.
 	Registry *doupregistry.Client
 	// Logger gets the registry's debug logs & warnings. Discarded when nil.
@@ -96,7 +98,7 @@ func PlanUpgrade(ctx context.Context, opts UpgradeOptions) (plan *UpgradePlan, e
 	// What each lockable plugin was, before anything changes.
 	fromUse, fromTag := map[string]string{}, map[string]string{}
 	var checks []*upgradeCheck
-	for _, plugin := range config.Plugins() {
+	for _, plugin := range pluginsWithDoup(config, opts.Version) {
 		ref := plugin.Reference()
 		if !ref.Lockable() {
 			continue
@@ -163,7 +165,7 @@ func PlanUpgrade(ctx context.Context, opts UpgradeOptions) (plan *UpgradePlan, e
 		ctx,
 		config,
 		config.LockPath(),
-		LockOptions{UpgradeAll: true, Registry: registry, Logger: opts.Logger},
+		LockOptions{UpgradeAll: true, Version: opts.Version, Registry: registry, Logger: opts.Logger},
 	)
 	if err != nil {
 		return nil, err
@@ -177,7 +179,7 @@ func PlanUpgrade(ctx context.Context, opts UpgradeOptions) (plan *UpgradePlan, e
 		LockChanged:   lockPlan.changed,
 	}
 	uses := map[string]string{}
-	for _, plugin := range config.Plugins() {
+	for _, plugin := range pluginsWithDoup(config, opts.Version) {
 		uses[plugin.Name()] = plugin.Use
 	}
 	for _, locked := range lockPlan.report.Plugins {

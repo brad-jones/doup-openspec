@@ -277,7 +277,12 @@ func planInit(ctx context.Context, opts InitOptions) (*initWork, error) {
 		return nil, fmt.Errorf("%w: the config it renders doesn't load: %w", errInitBug, err)
 	}
 
-	lock, err := planLock(ctx, config, lockPath, LockOptions{Registry: registry, Logger: opts.Logger})
+	lock, err := planLock(
+		ctx,
+		config,
+		lockPath,
+		LockOptions{Version: opts.Version, Registry: registry, Logger: opts.Logger},
+	)
 	if err != nil {
 		return nil, err
 	}

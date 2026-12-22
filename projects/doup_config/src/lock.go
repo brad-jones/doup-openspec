@@ -138,6 +138,23 @@ func (l *DoupLockFile) Retain(refs []PluginRef) {
 	l.images = slices.DeleteFunc(l.images, func(image LockedImage) bool { return len(image.Versions) == 0 })
 }
 
+// Remove removes the entry that matches ref, if any, & the image once it has no versions, leaving every other entry.
+func (l *DoupLockFile) Remove(ref PluginRef) {
+	if !ref.Lockable() {
+		return
+	}
+	for i := range l.images {
+		image := &l.images[i]
+		if image.Name != ref.Image.Repository {
+			continue
+		}
+		image.Versions = slices.DeleteFunc(image.Versions, func(version LockedVersion) bool {
+			return version.matches(*ref.Image)
+		})
+	}
+	l.images = slices.DeleteFunc(l.images, func(image LockedImage) bool { return len(image.Versions) == 0 })
+}
+
 // normalize sorts images by name & their versions by requirement, then tag.
 func (l *DoupLockFile) normalize() {
 	for i := range l.images {

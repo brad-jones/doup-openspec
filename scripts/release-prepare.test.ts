@@ -46,6 +46,7 @@ describe("formatArtifacts", () => {
     );
     expect(table).toContain("`ghcr.io/brad-jones/doup-openspec/ecosystem-go:latest`");
     expect(table).toContain("`ghcr.io/brad-jones/doup-openspec/notes-github:0.2.0`");
+    expect(table).toContain("`ghcr.io/brad-jones/doup-openspec/ecosystem-doup:0.2.0`");
     expect(table).toContain("`ghcr.io/brad-jones/doup-openspec/proxy:latest`");
     expect(table.match(/GitHub release/g)).toHaveLength(15);
     expect(table).toContain("`checksums.txt`");

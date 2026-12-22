@@ -300,6 +300,11 @@ With `--upgrade`, plugins are resolved as though they had no entry, & reported a
 changed. Entries no plugin uses any more (eg: after editing a range) are **removed**. Plugins pinned to a digest
 (`image@sha256:…`) & script plugins aren't locked.
 
+A release of doup also locks the ecosystem plugin `doup:<version>` (`ecosystem-doup`, at doup's own version) that it
+adds to every repo to keep these pins up to date, though it isn't in the repo config. A repo that lists an ecosystem
+named `doup` pins it itself. A development build adds nothing. After upgrading doup, run `doup lock` to lock it: until
+then `doup update` skips it with a warning.
+
 Registry credentials come from the docker config, as `docker login` writes them (`$DOCKER_CONFIG/config.json`, else
 `~/.docker/config.json`), exactly as images are pulled. Registries without credentials are used anonymously, which is
 enough for the official plugins on ghcr.io.
@@ -702,9 +707,9 @@ it needs Docker, GitHub & a token.
 
 ### Running it against this repo
 
-`task run:update` is the end-to-end check. It builds `doup` & the proxy, `platform-github` & `ecosystem-go` images, all
-tagged `0.0.0-dev`, then runs `doup update --local --allow-unlocked` against this repo, with the repo's
-[`doup.yaml`](../../doup.yaml) pointed at those local images through env overrides:
+`task run:update` is the end-to-end check. It builds `doup` & the proxy, `platform-github`, `ecosystem-go`,
+`ecosystem-doup` & `notes-github` images, all tagged `0.0.0-dev`, then runs `doup update --local --allow-unlocked`
+against this repo, with the repo's [`doup.yaml`](../../doup.yaml) pointed at those local images through env overrides:
 
 ```sh
 task run:update -- --dry-run   # plan only: nothing is pushed & no pull request changes

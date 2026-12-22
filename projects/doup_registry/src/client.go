@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 
+	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"github.com/google/go-containerregistry/pkg/v1/remote/transport"
 )
@@ -122,4 +124,54 @@ func (c *Client) Resolve(ctx context.Context, repository, tag string) (digest st
 		return "", classify(ctx, repository, tag, err)
 	}
 	return fetched.Digest.String(), nil
+}
+
+// Labels returns the labels of the image repository's tag points at, from its config. For an image index it reads the
+// first image's, as every platform of an image built together has the same labels. An image without labels gives an
+// empty map, never nil.
+func (c *Client) Labels(ctx context.Context, repository, tag string) (labels map[string]string, err error) {
+	call := startCall(ctx, c.logger, "labels", attrRepository.String(repository), attrTag.String(tag))
+	defer func() { call.end(err) }()
+	ctx = call.ctx
+
+	ref, err := parseTag(repository, tag)
+	if err != nil {
+		return nil, err
+	}
+	fetched, err := c.puller.Get(ctx, ref)
+	if err != nil {
+		return nil, classify(ctx, repository, tag, err)
+	}
+	image, err := firstImage(fetched)
+	if err != nil {
+		return nil, classify(ctx, repository, tag, err)
+	}
+	config, err := image.ConfigFile()
+	if err != nil {
+		return nil, classify(ctx, repository, tag, err)
+	}
+	labels = map[string]string{}
+	maps.Copy(labels, config.Config.Labels)
+	return labels, nil
+}
+
+// firstImage is the image a descriptor is, or an index's first.
+func firstImage(descriptor *remote.Descriptor) (v1.Image, error) {
+	if !descriptor.MediaType.IsIndex() {
+		return descriptor.Image()
+	}
+	index, err := descriptor.ImageIndex()
+	if err != nil {
+		return nil, err
+	}
+	manifest, err := index.IndexManifest()
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range manifest.Manifests {
+		if entry.MediaType.IsImage() {
+			return index.Image(entry.Digest)
+		}
+	}
+	return nil, errors.New("the image index has no image")
 }

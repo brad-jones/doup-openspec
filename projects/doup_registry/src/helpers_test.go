@@ -20,6 +20,8 @@ import (
 	dockerconfig "github.com/docker/go-sdk/config"
 	"github.com/google/go-containerregistry/pkg/name"
 	"github.com/google/go-containerregistry/pkg/registry"
+	v1 "github.com/google/go-containerregistry/pkg/v1"
+	"github.com/google/go-containerregistry/pkg/v1/mutate"
 	"github.com/google/go-containerregistry/pkg/v1/random"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	dockerregistry "github.com/moby/moby/api/types/registry"
@@ -282,4 +284,23 @@ func testClient(logger *slog.Logger, keys *keychain) *Client {
 	}
 	backoff := fastBackoff
 	return newClient(Options{Logger: logger}, internal{backoff: &backoff, keys: keys})
+}
+
+// labelled is a random image whose config has labels.
+func labelled(t *testing.T, labels map[string]string) v1.Image {
+	t.Helper()
+	image, err := random.Image(64, 1)
+	require.NoError(t, err)
+	config, err := image.ConfigFile()
+	require.NoError(t, err)
+	config.Config.Labels = labels
+	image, err = mutate.ConfigFile(image, config)
+	require.NoError(t, err)
+	return image
+}
+
+// pushLabelled pushes a random single-platform image with labels as repository:tag.
+func pushLabelled(t *testing.T, repository, tag string, labels map[string]string) {
+	t.Helper()
+	require.NoError(t, remote.Write(mustTag(t, repository+":"+tag), labelled(t, labels)))
 }

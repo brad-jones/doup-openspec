@@ -13,6 +13,9 @@ import (
 	"testing"
 
 	"github.com/google/go-containerregistry/pkg/name"
+	v1 "github.com/google/go-containerregistry/pkg/v1"
+	"github.com/google/go-containerregistry/pkg/v1/empty"
+	"github.com/google/go-containerregistry/pkg/v1/mutate"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -191,4 +194,61 @@ func TestNewDefaults(t *testing.T) {
 	_, err := New(Options{UserAgent: "doup/1.2.3"}).ListTags(context.Background(), repository)
 	require.NoError(t, err)
 	assert.Contains(t, agent.Load(), "doup/1.2.3")
+}
+
+func TestLabelsOfImage(t *testing.T) {
+	host := startRegistry(t, nil)
+	repository := host + "/acme/plugin"
+	pushLabelled(
+		t,
+		repository,
+		"1.0.0",
+		map[string]string{"org.opencontainers.image.source": "https://github.com/acme/plugin"},
+	)
+
+	got, err := testClient(nil, nil).Labels(context.Background(), repository, "1.0.0")
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"org.opencontainers.image.source": "https://github.com/acme/plugin"}, got)
+}
+
+func TestLabelsOfIndexAreTheFirstImages(t *testing.T) {
+	host := startRegistry(t, nil)
+	repository := host + "/acme/plugin"
+	labels := map[string]string{"a": "b"}
+	index := mutate.AppendManifests(
+		empty.Index,
+		mutate.IndexAddendum{
+			Add:        labelled(t, labels),
+			Descriptor: v1.Descriptor{Platform: &v1.Platform{OS: "linux", Architecture: "amd64"}},
+		},
+		mutate.IndexAddendum{
+			Add:        labelled(t, labels),
+			Descriptor: v1.Descriptor{Platform: &v1.Platform{OS: "linux", Architecture: "arm64"}},
+		},
+	)
+	require.NoError(t, remote.WriteIndex(mustTag(t, repository+":1.0.0"), index))
+
+	got, err := testClient(nil, nil).Labels(context.Background(), repository, "1.0.0")
+	require.NoError(t, err)
+	assert.Equal(t, labels, got)
+}
+
+func TestLabelsWithoutLabels(t *testing.T) {
+	host := startRegistry(t, nil)
+	repository := host + "/acme/plugin"
+	pushImage(t, repository, "1.0.0")
+
+	got, err := testClient(nil, nil).Labels(context.Background(), repository, "1.0.0")
+	require.NoError(t, err)
+	assert.NotNil(t, got)
+	assert.Empty(t, got)
+}
+
+func TestLabelsOfMissingTag(t *testing.T) {
+	host := startRegistry(t, nil)
+	pushImage(t, host+"/acme/plugin", "1.0.0")
+
+	_, err := testClient(nil, nil).Labels(context.Background(), host+"/acme/plugin", "2.0.0")
+	var notFound *NotFoundError
+	require.ErrorAs(t, err, &notFound)
 }
