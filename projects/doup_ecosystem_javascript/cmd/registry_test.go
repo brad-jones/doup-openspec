@@ -85,6 +85,16 @@ func TestBunScopesOfOneRegistryKeepTheirOwnCredentials(t *testing.T) {
 	}
 }
 
+func TestScopeCredentialsStayWithTheirRegistry(t *testing.T) {
+	r := load(t, map[string]string{
+		"bunfig.toml": "[install.scopes]\n\"@a\" = { url = \"https://old.example/\", token = \"secret\" }\n",
+		".yarnrc.yml": "npmScopes:\n  a:\n    npmRegistryServer: https://new.example\n",
+	}, nil)
+	require.Equal(t, "https://new.example", r.registryFor("@a/x"))
+	require.Empty(t, r.authorizationFor("@a/x", "https://new.example"))
+	require.Equal(t, "Bearer secret", r.authorizationFor("@a/x", "https://old.example"))
+}
+
 func TestYarnScopesOfOneRegistryKeepTheirOwnCredentials(t *testing.T) {
 	r := load(
 		t,

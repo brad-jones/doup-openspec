@@ -17,6 +17,12 @@ import (
 
 const defaultRegistry = "https://registry.npmjs.org"
 
+// scopedCredential is a scope's credentials & the registry they are for.
+type scopedCredential struct {
+	credential
+	registry string
+}
+
 type credential struct {
 	token string // sent as a bearer token
 	basic string // base64 of user:password
@@ -26,9 +32,9 @@ type credential struct {
 type registries struct {
 	def    string
 	scopes map[string]string
-	creds  map[string]credential // by `host/path/`
-	scoped map[string]credential // by scope, for scopes that share a registry but not its credentials
-	refs   map[string]string     // env vars the files refer to, with their values when set
+	creds  map[string]credential       // by `host/path/`
+	scoped map[string]scopedCredential // by scope, for scopes that share a registry but not its credentials
+	refs   map[string]string           // env vars the files refer to, with their values when set
 }
 
 var envRef = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\??\}|\$([A-Za-z_][A-Za-z0-9_]*)`)
@@ -79,7 +85,7 @@ func loadRegistries(dir string, env func(string) (string, bool)) (*registries, e
 		def:    defaultRegistry,
 		scopes: map[string]string{},
 		creds:  map[string]credential{},
-		scoped: map[string]credential{},
+		scoped: map[string]scopedCredential{},
 		refs:   map[string]string{},
 	}
 	read := func(name string) ([]byte, error) {
@@ -194,7 +200,7 @@ func (r *registries) bunfig(data []byte, env func(string) (string, bool)) error 
 			}
 			// A scope's credentials are its own, even when other scopes use the same registry.
 			if scope != "" {
-				r.scoped[scope] = c
+				r.scoped[scope] = scopedCredential{c, u}
 			} else {
 				r.creds[credKey(u)] = c
 			}
@@ -244,7 +250,7 @@ func (r *registries) yarnrc(data []byte, env func(string) (string, bool)) error 
 			return server
 		}
 		if scope != "" {
-			r.scoped[scope] = c
+			r.scoped[scope] = scopedCredential{c, server}
 		} else {
 			r.creds[credKey(server)] = c
 		}
@@ -294,8 +300,9 @@ func registryKey(u string) *string {
 func (r *registries) authorizationFor(pkg, registry string) string {
 	if strings.HasPrefix(pkg, "@") {
 		if scope, _, ok := strings.Cut(pkg, "/"); ok {
-			if c, ok := r.scoped[scope]; ok && normalizeURL(r.registryFor(pkg)) == normalizeURL(registry) {
-				return header(c)
+			// Only for the registry they were configured for, which a later file may have moved the scope away from.
+			if c, ok := r.scoped[scope]; ok && normalizeURL(c.registry) == normalizeURL(registry) {
+				return header(c.credential)
 			}
 		}
 	}
