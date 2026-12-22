@@ -318,3 +318,11 @@ func TestCargoConfigIsReadFromTheWorkspaceRootNotAMember(t *testing.T) {
 	require.Len(t, deps, 1)
 	assert.Equal(t, "https://root.example/index/", *deps[0].Registry)
 }
+
+func TestBuiltInCratesIoRegistryIsTheDefault(t *testing.T) {
+	p, dir := newPlugin(t, nil)
+	put(t, dir, "Cargo.toml", "[dependencies]\nserde = { version = \"1\", registry = \"crates-io\" }\n")
+	deps := discover(t, p)
+	require.Len(t, deps, 1)
+	assert.Nil(t, deps[0].Registry)
+}

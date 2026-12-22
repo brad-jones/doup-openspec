@@ -197,7 +197,9 @@ func (d *manifestDoc) declarations() ([]declaration, error) {
 			decl.name = pkg.str
 		}
 		if reg, ok := e.fields["registry"]; ok && reg.kind == leafString {
-			decl.registry = reg.str
+			if reg.str != "crates-io" { // the built-in name of the default registry
+				decl.registry = reg.str
+			}
 		}
 		decls = append(decls, decl)
 	}
