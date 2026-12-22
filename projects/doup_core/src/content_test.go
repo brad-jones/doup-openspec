@@ -111,6 +111,8 @@ func TestNeutralizeLeavesCodeAndAddressesAlone(t *testing.T) {
 		"> ```sh\n> npm i @scope/pkg\n> ```\n@a":                      "> ```sh\n> npm i @scope/pkg\n> ```\n@" + z + "a",
 		"    indented @a\n\n@b":                                       "    indented @a\n\n@" + z + "b",
 		"`npm install\n--save` thanks @a":                             "`npm install\n--save` thanks @" + z + "a",
+		"<pre><code>npm i @scope/pkg</code></pre> @a":                 "<pre><code>npm i @scope/pkg</code></pre> @" + z + "a",
+		"<code>@x</code> @a":                                          "<code>@x</code> @" + z + "a",
 		"\\`Thanks @a`":                                               "\\`Thanks @" + z + "a`",
 		"`Thanks @a`` @b":                                             "`Thanks @" + z + "a`` @" + z + "b",
 		"- Fix `@foo\n- bar":                                          "- Fix `@" + z + "foo\n- bar",

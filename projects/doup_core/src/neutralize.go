@@ -26,6 +26,9 @@ var (
 	// group is the scheme & its second the rest of the address after the host.
 	issueURLPattern = regexp.MustCompile(`(https?://)(?:www\.)?github\.com(/[^/\s]+/[^/\s]+/(?:issues?|pulls?)/\d)`)
 
+	// htmlCodePattern is an HTML <pre> or <code> element, which is code just like markdown's.
+	htmlCodePattern = regexp.MustCompile(`(?is)<(pre|code)\b[^>]*>.*?</(?:pre|code)>`)
+
 	markdown = goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser()
 )
 
@@ -88,6 +91,9 @@ func codeIn(body string) (code []bool, closing string) {
 		for i := s.Start; i < s.Stop && i < len(src); i++ {
 			code[i] = true
 		}
+	}
+	for _, loc := range htmlCodePattern.FindAllIndex(src, -1) {
+		mark(text.NewSegment(loc[0], loc[1]))
 	}
 	_ = ast.Walk(markdown.Parse(text.NewReader(src)), func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
