@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { banner } from "../projects/doup_action/scripts/build";
+import { attestImage } from "./attest";
 import { containsVersion, hostPlatform, isVersionOutput, readDigest, verifyAction } from "./release";
 import {
   actionBanner,
@@ -18,6 +19,14 @@ import {
 } from "./release-artifacts";
 
 const image = (name: string) => images.find((_) => _.name === name)!;
+
+describe("attestImage", () => {
+  test("rejects a subject that isn't a digest", async () => {
+    await expect(attestImage({ name: "ghcr.io/x/y", digest: "latest", token: "t" })).rejects.toThrow(
+      "isn't an image digest",
+    );
+  });
+});
 
 describe("imageTags", () => {
   test("images are also tagged latest", () => {
