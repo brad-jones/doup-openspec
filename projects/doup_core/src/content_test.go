@@ -96,9 +96,9 @@ func TestNoteHeadingsAreEscaped(t *testing.T) {
 func TestNoteBodiesNeverMentionOrLinkBack(t *testing.T) {
 	z := zeroWidthSpace
 	body := "Thanks @someone, @org/team & (@a-b)!\nFixes #12, owner/repo#34 & https://github.com/o/r/pull/5 " +
-		"mail me@example.com, `@x` &#123; plain #heading"
+		"_@emph_ mail me@example.com, `@x` &#123; plain #heading"
 	want := "Thanks @" + z + "someone, @" + z + "org/team & (@" + z + "a-b)!\nFixes #" + z + "12, owner/repo#" + z + "34 & " +
-		"https://redirect.github.com/o/r/pull/5 mail me@example.com, `@x` &#123; plain #heading"
+		"https://redirect.github.com/o/r/pull/5 _@" + z + "emph_ mail me@example.com, `@x` &#123; plain #heading"
 	n := doupplugin.EcosystemReleaseNote{Version: "1.0.0", Body: &body}
 	assert.Equal(t, want, noteBody(n))
 	assert.NotContains(t, noteSection(n, true), "@someone")

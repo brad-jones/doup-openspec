@@ -181,7 +181,7 @@ const zeroWidthSpace = "\u200b"
 
 var (
 	// mentionPattern is an @user or @org/team mention, not part of a word, an email address or an HTML entity.
-	mentionPattern = regexp.MustCompile(`(^|[^A-Za-z0-9_@.&/` + "`" + `])@([A-Za-z0-9])`)
+	mentionPattern = regexp.MustCompile(`(^|[^A-Za-z0-9@.&/` + "`" + `])@([A-Za-z0-9])`)
 	// refPattern is the #123 of an issue or pull request reference, as in owner/repo#123, not part of an entity.
 	refPattern = regexp.MustCompile(`(^|[^&])#(\d)`)
 	// issueURLPattern is a web address of a GitHub issue or pull request, which would be linked back from it.
