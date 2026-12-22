@@ -97,6 +97,24 @@ newest open.
 - **WHEN** a body shows notes for `1.4.0` & `1.3.0`
 - **THEN** `1.4.0`'s section is open & `1.3.0`'s is collapsed, & each links to its URL
 
+### Requirement: Release notes never mention or link back
+
+Release notes shown in a body SHALL NOT notify any user or leave a back link on an upstream repository. `@user` &
+`@org/team` mentions & `#123` or `owner/repo#123` references SHALL be shown as written but broken so GitHub does not act
+on them, & GitHub issue & pull request addresses SHALL point at `redirect.github.com`.
+
+#### Scenario: Mentions
+
+- **GIVEN** a release note saying `Thanks @someone`
+- **WHEN** a body is built
+- **THEN** it shows `@someone` but doesn't mention the user
+
+#### Scenario: References
+
+- **GIVEN** a release note saying `Fixes #12 & https://github.com/o/r/pull/5`
+- **WHEN** a body is built
+- **THEN** neither the reference nor the address links back to the upstream repository
+
 ### Requirement: The body fits a size limit
 
 A body SHALL be at most 60,000 bytes. When the notes don't fit, the oldest notes SHALL become links to their URLs, & any
