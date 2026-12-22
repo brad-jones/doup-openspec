@@ -101,6 +101,8 @@ func TestNoteBodiesNeverMentionOrLinkBack(t *testing.T) {
 		"https://redirect.github.com/o/r/pull/5 _@" + z + "emph_ mail me@example.com, `@x` &#123; plain #heading"
 	n := doupplugin.EcosystemReleaseNote{Version: "1.0.0", Body: &body}
 	assert.Equal(t, want, noteBody(n))
+	fenced := "```sh\nnpm i @types/node #1\n```\nthen @someone"
+	assert.Equal(t, "```sh\nnpm i @types/node #1\n```\nthen @"+z+"someone", neutralize(fenced), "code is left as written")
 	assert.NotContains(t, noteSection(n, true), "@someone")
 }
 

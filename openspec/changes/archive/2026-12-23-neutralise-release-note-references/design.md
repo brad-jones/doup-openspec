@@ -6,9 +6,9 @@ defuses `owner/repo#n`.
 
 ## Decisions
 
-- A literal zero width space is inserted after `@` & `#`, as it also works inside code spans, unlike an HTML entity.
-  Text still reads as written.
-- Mentions inside words, email addresses, code-ish `` `@x` `` & HTML entities are left alone.
+- A literal zero width space is inserted after `@` & `#`, so text still reads as written & no HTML entity is needed.
+- Fenced code blocks & code spans are left as written, as GitHub acts on nothing in them & copied code must still run.
+- Mentions inside words, email addresses & HTML entities are left alone.
 - Issue & pull request addresses are rewritten to `redirect.github.com`, which GitHub doesn't count as a reference.
 - Applied once, where a note's body is rendered, so every body is covered.
 
