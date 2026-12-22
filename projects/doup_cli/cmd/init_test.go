@@ -555,7 +555,9 @@ func TestInitAsksForTheEcosystems(t *testing.T) {
 	require.Equal(t, 0, r.code, r.stderr)
 	ecosystems := r.asked("multiselect", "kinds of dependencies")
 	assert.Equal(t, []string{"go"}, ecosystems.def)
-	assert.Equal(t, []choice{{value: "go", label: "Go", hint: "found go.work & 2 more"}}, ecosystems.options)
+	assert.Equal(t, []choice{
+		{value: "go", label: "Go", hint: "found go.work & 2 more"}, {value: "cargo", label: "Cargo"},
+	}, ecosystems.options)
 	assert.Contains(t, r.p.messages, "invalid: pick at least one")
 	assert.Equal(t, []string{"go"}, r.init.Plan.Ecosystems)
 

@@ -231,7 +231,7 @@ func TestInitRejectsAnUnknownEcosystem(t *testing.T) {
 	var unknown *UnknownEcosystemError
 	require.ErrorAs(t, err, &unknown)
 	assert.Equal(t, "bun", unknown.Name)
-	assert.EqualError(t, err, `"bun" is not an official ecosystem, the official ecosystems are: go`)
+	assert.EqualError(t, err, `"bun" is not an official ecosystem, the official ecosystems are: go, cargo`)
 	assert.Zero(t, r.requests())
 }
 
