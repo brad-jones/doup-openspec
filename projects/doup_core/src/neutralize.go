@@ -101,12 +101,13 @@ func inLinkAddress(text string, i int) bool {
 			start = j + 1
 			break
 		}
-		if c == ')' {
+		switch c {
+		case ')':
 			if closed == 0 {
 				closed = j + 1
 			}
 			depth++
-		} else if c == '(' {
+		case '(':
 			if depth == 0 {
 				return text[max(j-1, 0):j+1] == "](" || strings.Contains(text[j+1:i], "://")
 			}
