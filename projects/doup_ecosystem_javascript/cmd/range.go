@@ -175,6 +175,10 @@ func bump(text string, target *semver.Version) string {
 		t,
 	); m != nil &&
 		(isWild(m[2]) || isWild(m[3]) || isWild(m[4]) || m[3] == "" || m[4] == "") {
+		// A wildcard can't allow a pre-release of another version, so one is written out as it is.
+		if target.Prerelease() != "" {
+			return m[1] + core(target)
+		}
 		return m[1] + bumpWild(m[2:5], target)
 	}
 	if allows(t, target) {
