@@ -137,7 +137,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       id-token: write
-      contents: read
+      # Write, not read, as GitHub's resolveReviewThread mutation is forbidden to the GITHUB_TOKEN without contents: write,
+      # even with pull-requests: write. Nothing here pushes: the checkout doesn't persist its credentials.
+      contents: write
       pull-requests: write
     steps:
       - name: ⬇️ Git Checkout
