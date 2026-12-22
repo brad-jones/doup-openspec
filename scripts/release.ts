@@ -8,7 +8,7 @@ import * as path from "node:path";
 import semver from "semver";
 import { z } from "zod";
 import { attestImage } from "./attest";
-import { imageArchs, output, pushImage } from "./image-build";
+import { imageArchs, pushImage } from "./image-build";
 import { archiveName, binaries, type Platform, platforms } from "./package";
 import { parseMarker, stripReleaseMetadata } from "./release-prepare";
 import {
@@ -17,7 +17,6 @@ import {
   actionManifest,
   actionSource,
   dependencyArgs,
-  digestOutput,
   digestPattern,
   digestRef,
   type Image,
@@ -252,12 +251,9 @@ export async function tagProxy(o: Pick<Options, "version" | "registry" | "proxyD
 
 // Publishes every image: the proxy, by tagging what was already pushed, & the others, by building & pushing them for
 // both platforms from the downloaded binaries. Docker must be logged in to the registry already.
-export async function publishImages(
-  o: Options,
-  attest: typeof attestImage = attestImage,
-  githubToken: () => string = requireToken,
-): Promise<void> {
+export async function publishImages(o: Options): Promise<void> {
   requireCI();
+  const token = requireToken();
   await smokeImages(o);
   const digests = new Map<string, string>();
   for (const image of images) {
@@ -273,9 +269,8 @@ export async function publishImages(
       }, o.registry),
     });
     digests.set(image.name, digest);
-    await output(digestOutput(image), digest);
     // The build job attested the proxy when it pushed it.
-    if (!image.prebuilt) await attest({ name: `${o.registry}/${image.name}`, digest, token: githubToken() });
+    if (!image.prebuilt) await attestImage({ name: `${o.registry}/${image.name}`, digest, token });
   }
 }
 
