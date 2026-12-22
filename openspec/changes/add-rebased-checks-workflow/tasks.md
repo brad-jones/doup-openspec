@@ -27,8 +27,8 @@
 
 - [ ] 3.1 In `.github/workflows/pr-checks.yaml`, replace `checks` & `test` with a `ci` job that calls `checks.yaml` with
       the PR's head SHA & `tier: full`, passes `DOUP_TEST_SSH_KEY` explicitly, & grants `contents: read` &
-      `pull-requests: read`. Make `review` need `ci` (& `conflict-watch` if `skip-ai-review-on-merge-conflicts` has
-      landed). Update the header comment. Verify with `pixi run -- task lint`.
+      `pull-requests: read`. Make `review` need `[needs-to-run, ci]`, never `conflict-watch`, which outlasts it. Update
+      the header comment. Verify with `pixi run -- task lint`.
 - [ ] 3.2 Verify on a real PR that `ci / checks` & all four `ci / Test <target>` legs run & pass, that `pr-gate` waits
       for them, that `review` & `approve` still run after, & that the Go caches are restored (cache hit in the logs).
 - [ ] 3.3 Verify the on-demand run from the Actions tab (`gh workflow run checks.yaml -f pr-number=<n>`): it runs the

@@ -87,9 +87,9 @@ ci:
   secrets: { DOUP_TEST_SSH_KEY: ... }
 ```
 
-`review` needs `[needs-to-run, ci]` (plus `conflict-watch` once `skip-ai-review-on-merge-conflicts` lands). Check runs
-on the PR become `ci / checks` & `ci / Test <target>`. `pr-gate` waits for them like any other, & its `ignored` list
-names none of them, so it needs no change.
+`review` needs `[needs-to-run, ci]`, & never `conflict-watch` (from `skip-ai-review-on-merge-conflicts`), which lasts
+until every other job has finished. Check runs on the PR become `ci / checks` & `ci / Test <target>`. `pr-gate` waits
+for them like any other, & its `ignored` list names none of them, so it needs no change.
 
 ### PRs from forks on the `pull_request` path
 

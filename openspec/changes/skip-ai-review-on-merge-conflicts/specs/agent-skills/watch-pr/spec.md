@@ -9,15 +9,15 @@ the reviewers report, without ever merging the pull request itself.
 
 ### Requirement: A conflicted pull request is rebased, not fixed
 
-When the pull request's conflict watch fails because it conflicts with its base, the skill SHALL rebase the branch onto
-the latest base branch, resolve the conflicts, verify the result with the repo's own checks & push it without
-overwriting work it hasn't seen. It SHALL NOT treat the conflict as a code failure to fix, nor merge the base into the
-branch.
+When the pull request's run reports that it conflicts with its base, whether through its conflict watch, its check
+before the reviews, or its approval, the skill SHALL rebase the branch onto the latest base branch, resolve the
+conflicts, verify the result with the repo's own checks & push it without overwriting work it hasn't seen. It SHALL NOT
+treat the conflict as a code failure to fix, nor merge the base into the branch.
 
-#### Scenario: Conflict watch fails
+#### Scenario: Run reports a conflict
 
 - **GIVEN** the skill is waiting on a pull request's checks
-- **WHEN** the conflict watch fails saying the pull request conflicts with its base
+- **WHEN** the run fails saying the pull request conflicts with its base
 - **THEN** the skill rebases the branch onto the latest base branch, resolves the conflicts, verifies, pushes, & waits
   for the new run
 
@@ -52,5 +52,5 @@ skill's next turn, because the base moved again, the skill SHALL carry on rather
 #### Scenario: Base keeps moving
 
 - **GIVEN** the skill rebased a pull request on its last turn
-- **WHEN** the new run's conflict watch fails again because the base moved again
+- **WHEN** the new run reports a conflict again because the base moved again
 - **THEN** the skill rebases again & counts another turn, stopping only when its turns run out

@@ -7,36 +7,54 @@ conflict watch & its paid AI reviews run.
 
 ## ADDED Requirements
 
-### Requirement: A conflict watch runs alongside the checks
+### Requirement: A conflict watch guards the whole run
 
-Every pull request run SHALL watch whether the pull request can merge into its base, in parallel with its checks & tests
-rather than before or after them. The watch SHALL keep asking until GitHub gives a settled answer, & SHALL NOT act on an
-unsettled one.
+Every pull request run SHALL watch whether the pull request can merge into its base for the whole run, from its start
+until every other job of the run has finished. A mergeable answer SHALL NOT end the watch, as the base can move at any
+time. The watch SHALL NOT act on an unsettled answer.
 
-#### Scenario: Mergeable pull request
+#### Scenario: Mergeable throughout
 
-- **GIVEN** a pull request that merges cleanly into its base
-- **WHEN** a run starts for it
-- **THEN** the conflict watch passes as soon as GitHub reports it mergeable, while the checks & tests carry on
+- **GIVEN** a pull request that stays mergeable for its whole run
+- **WHEN** the run's other jobs have all finished
+- **THEN** the conflict watch passes, & it never held up any other job
+
+#### Scenario: Conflict appears during the tests
+
+- **GIVEN** a pull request reported mergeable when its run started
+- **WHEN** another pull request merges into the base while the tests run, & this one now conflicts with it
+- **THEN** the conflict watch finds the conflict before the tests finish
 
 #### Scenario: Answer not yet settled
 
-- **GIVEN** GitHub reports a pull request's mergeability as unknown when the run starts
-- **WHEN** GitHub later reports it as mergeable
-- **THEN** the conflict watch passes, having never acted on the unknown answer
+- **GIVEN** GitHub reports a pull request's mergeability as unknown
+- **WHEN** the conflict watch asks
+- **THEN** it keeps watching, neither passing nor failing on that answer
+
+#### Scenario: Release pull request
+
+- **GIVEN** the release pull request, whose run skips its checks, tests & reviews
+- **WHEN** a run starts for it
+- **THEN** the conflict watch is skipped too
 
 ### Requirement: A conflicted pull request stops its run
 
-When the conflict watch finds that the pull request conflicts with its base, it SHALL fail with a reason that names the
-conflict & says to rebase onto the base branch, & the rest of the run SHALL be cancelled. A conflicted pull request
-SHALL NOT be reviewed or approved by that run.
+When the pull request is found to conflict with its base, at any point in its run, the run SHALL fail with a reason that
+names the conflict & says to rebase onto the base branch, & the jobs still to come or still running SHALL be cancelled.
+A conflicted pull request SHALL NOT be approved by that run.
 
 #### Scenario: Base moves during the run
 
 - **GIVEN** a pull request whose run has started
 - **WHEN** another pull request merges into the base & this one now conflicts with it
-- **THEN** the conflict watch fails saying the pull request conflicts with its base & must be rebased, & the run's
-  checks, tests, reviews & approval are cancelled or never start
+- **THEN** the run fails saying the pull request conflicts with its base & must be rebased, & its checks, tests, reviews
+  & approval still to come are cancelled or never start
+
+#### Scenario: Base moves during the reviews
+
+- **GIVEN** a pull request whose checks & tests passed & whose reviews have started
+- **WHEN** it starts conflicting with its base
+- **THEN** the reviews still running are stopped, & the pull request is not approved by that run
 
 #### Scenario: Conflict resolved
 
@@ -44,30 +62,27 @@ SHALL NOT be reviewed or approved by that run.
 - **WHEN** its author rebases it onto the base & pushes
 - **THEN** the new run checks, tests, reviews & approves it as normal
 
-### Requirement: An unsettled answer fails the watch
+### Requirement: Reviews start only on a settled mergeable answer
 
-When GitHub has not settled whether the pull request can merge within the conflict watch's time limit, the watch SHALL
-fail as undetermined, saying so, rather than treat the pull request as mergeable or as conflicted.
-
-#### Scenario: Never settles
-
-- **GIVEN** GitHub keeps reporting a pull request's mergeability as unknown
-- **WHEN** the conflict watch's time limit runs out
-- **THEN** the watch fails as undetermined & no AI review is requested by that run
-
-### Requirement: AI reviews wait for the conflict watch
-
-A pull request run SHALL request no AI review until its checks, its tests & its conflict watch have all passed. A run
-whose conflict watch fails SHALL consume no AI reviewer's time or tokens.
+A pull request run SHALL request no AI review until its checks & tests have passed & GitHub has given a settled answer,
+at that moment, that the pull request is mergeable. When GitHub can't settle the answer within a time limit, the run
+SHALL fail as undetermined, saying so, & request no review. The run SHALL NOT approve a pull request that conflicts with
+its base when it would approve it.
 
 #### Scenario: Conflict found before the reviews
 
 - **GIVEN** a pull request run whose checks & tests pass
-- **WHEN** its conflict watch fails
+- **WHEN** GitHub reports the pull request as conflicting when the reviews would start
 - **THEN** no reviewer is asked to review & no review summary is posted by that run
 
-#### Scenario: Release pull request
+#### Scenario: Never settles
 
-- **GIVEN** the release pull request, whose run skips its checks, tests & reviews
-- **WHEN** a run starts for it
-- **THEN** the conflict watch is skipped too
+- **GIVEN** a pull request run whose checks & tests pass
+- **WHEN** GitHub keeps reporting its mergeability as unknown until the time limit runs out
+- **THEN** the run fails as undetermined & no AI review is requested by that run
+
+#### Scenario: Conflicts by the time it would be approved
+
+- **GIVEN** a pull request whose reviewers are all happy
+- **WHEN** it conflicts with its base by the time the run would approve it
+- **THEN** it isn't approved, & the run says it conflicts with its base
