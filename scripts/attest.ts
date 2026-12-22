@@ -1,4 +1,4 @@
-import { attestProvenance } from "@actions/attest";
+import { attestProvenance, createStorageRecord } from "@actions/attest";
 import { attachArtifactToImage, getRegistryCredentials } from "@sigstore/oci";
 import { digestPattern } from "./release-artifacts";
 
@@ -33,5 +33,15 @@ export async function attestImage(o: { name: string; digest: string; token: stri
     },
     fetchOpts: { timeout: 30000, retry: 3 },
   });
+  // As actions/attest does, a failure here, eg: the owner isn't an organization, doesn't fail the release.
+  try {
+    await createStorageRecord(
+      { name: o.name, digest: o.digest },
+      { registryUrl: `https://${o.name.split("/")[0]}` },
+      o.token,
+    );
+  } catch (error) {
+    console.warn(`couldn't create a storage record for ${o.name}: ${error}`);
+  }
   console.log(`attested ${o.name}@${o.digest}`);
 }
