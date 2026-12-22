@@ -5,7 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-### [v0.1.5](https://github.com/brad-jones/doup-openspec/compare/v0.1.4...9539f68cb3990208165467da1f48d8cc7070f1fe) (2026-12-19)
+### [v0.1.6](https://github.com/brad-jones/doup-openspec/compare/v0.1.5...1e0abaf0251ec3c3b1ace4c06b4641b06ab7e9e8) (2026-12-22)
+
+#### Added
+
+* **ecosystem-javascript:** add the javascript ecosystem plugin (#64) ([76d0273](https://github.com/brad-jones/doup-openspec/commit/76d0273eb6bab395648c1ef9ff584c3de7ccde7a)), closes [#64](https://github.com/brad-jones/doup-openspec/issues/64)
+* **ecosystem-cargo:** add the cargo ecosystem plugin (#65) ([72b1aa1](https://github.com/brad-jones/doup-openspec/commit/72b1aa1dfb7856dfa8d84acba824ca5f4e96f24b)), closes [#65](https://github.com/brad-jones/doup-openspec/issues/65) [#39](https://github.com/brad-jones/doup-openspec/issues/39)
+* add the doup ecosystem plugin (#66) ([cf98486](https://github.com/brad-jones/doup-openspec/commit/cf984866951516b318332a3def34d46806796569)), closes [#66](https://github.com/brad-jones/doup-openspec/issues/66)
+* add the github notes plugin (#62) ([eaf7216](https://github.com/brad-jones/doup-openspec/commit/eaf72165eb218a54c74b801eb10df7523cd06d17)), closes [#62](https://github.com/brad-jones/doup-openspec/issues/62)
+* add notes plugins that fill in missing release notes (#60) ([8f0ae49](https://github.com/brad-jones/doup-openspec/commit/8f0ae495a9e7774c5f5c6048eb60dda97da21367)), closes [#60](https://github.com/brad-jones/doup-openspec/issues/60)
+* **skills:** add openspec-factory autopilot skill (#59) ([413f5d8](https://github.com/brad-jones/doup-openspec/commit/413f5d88dcae21127682def79f73b4734af0e14a)), closes [#59](https://github.com/brad-jones/doup-openspec/issues/59)
+* **apm:** add watch-pr skill (#57) ([b66f025](https://github.com/brad-jones/doup-openspec/commit/b66f025a10f013f368360c67eccac4b96c080160)), closes [#57](https://github.com/brad-jones/doup-openspec/issues/57)
+
+#### Changed
+
+* move plugins under projects/doup_plugins & namespace the Taskfiles ([1e0abaf](https://github.com/brad-jones/doup-openspec/commit/1e0abaf0251ec3c3b1ace4c06b4641b06ab7e9e8))
+* attest release images from the release script (#67) ([a546ba4](https://github.com/brad-jones/doup-openspec/commit/a546ba4b66aaff858cd4c6bc1232edbcd3b3570d)), closes [#67](https://github.com/brad-jones/doup-openspec/issues/67)
+* **skills:** leave waiting for reviews to the approve job in watch-pr ([6061003](https://github.com/brad-jones/doup-openspec/commit/60610037949ca80a9a26b91f52dde1a00522f601))
+* approve the pr once every reviewer is happy ([ce074e0](https://github.com/brad-jones/doup-openspec/commit/ce074e0dceb421933d0d3d394feede942bd09b3f))
+* open the release pr as a github app & skip pr checks for it ([897bd03](https://github.com/brad-jones/doup-openspec/commit/897bd032527d086a659d230bd9139ad691ef2e47))
+* run the claude review at high effort ([5b0c50f](https://github.com/brad-jones/doup-openspec/commit/5b0c50f48702b35fc6a851a08890c264e5842ace))
+* grant contents write so the review job can resolve threads ([ce41dc8](https://github.com/brad-jones/doup-openspec/commit/ce41dc8c3fccfcaaac5e4fd1d96c80af9a0788aa))
+* **skills:** let watch-pr detect early whether a Copilot review is coming ([8d79f0f](https://github.com/brad-jones/doup-openspec/commit/8d79f0fe382cdd8dfdb8e55ee26249f598e9d150))
+* resolve fixed Codex review threads before requesting a new review ([a0cc92b](https://github.com/brad-jones/doup-openspec/commit/a0cc92b61341deb64b2df56bcce0b3bb0d8cda8e))
+* let the caveman review job resolve its own fixed review threads ([603d37d](https://github.com/brad-jones/doup-openspec/commit/603d37de2bacc16831b91d1d0f2c2a714a35f2d7))
+* **ecosystem_go:** read module release notes through the github notes plugin (#63) ([a394a20](https://github.com/brad-jones/doup-openspec/commit/a394a20c4aedf09830e6b72a25e857e0f7e27909)), closes [#63](https://github.com/brad-jones/doup-openspec/issues/63)
+* **skills:** make watch-pr wait for Copilot, Claude and Codex reviews ([1160944](https://github.com/brad-jones/doup-openspec/commit/11609440f8a202e2c41b6d8a6658fb19d04f6973))
+* use a PAT connected to my human account so that copilot and codex reviews actually get triggered ([52b9d67](https://github.com/brad-jones/doup-openspec/commit/52b9d6762a9e80f56b35b884029a3d6d14f2deb5))
+* **apm:** remove note about git signing ([9e4f6b3](https://github.com/brad-jones/doup-openspec/commit/9e4f6b37325e8736cfad6b2dc76672210a427a37))
+* request Copilot and Codex reviews in the caveman review job ([30b56d0](https://github.com/brad-jones/doup-openspec/commit/30b56d06db3852a8d05f0fb13fd00b81556fedd8))
+* make the caveman review track open issues across runs ([645caef](https://github.com/brad-jones/doup-openspec/commit/645caefd4784759f2835eb1710887900629a8088))
+* run the caveman review after checks and tests pass ([3f4f50d](https://github.com/brad-jones/doup-openspec/commit/3f4f50dd58cd98db81229edeb00099d00415b828))
+* add caveman pull request review workflow ([0b91e08](https://github.com/brad-jones/doup-openspec/commit/0b91e085eee7f296da6900925f86105196307973))
+* **apm:** add the caveman-review skill ([e5b260d](https://github.com/brad-jones/doup-openspec/commit/e5b260de0966473adde8a4aadbba3eaeed1bacb8))
+* move to new github app ([b59e83a](https://github.com/brad-jones/doup-openspec/commit/b59e83a5699f8f415708886d68d68780ffe3cb0a)), closes [#61](https://github.com/brad-jones/doup-openspec/issues/61)
+* run build in parallel with checks ([d3682ac](https://github.com/brad-jones/doup-openspec/commit/d3682ac2691f19a9ff3b2e9edeb5a196ac574383))
+* **apm:** add the typescript lsp to help agents with ts code ([81cf29d](https://github.com/brad-jones/doup-openspec/commit/81cf29d9047c2bcee8021fa1fbfc8a32f755cb23))
+* **go:** now that we actually have a go workspace, we can remove this ([a7c10e0](https://github.com/brad-jones/doup-openspec/commit/a7c10e0655252e9fb9bd6f11ce47a8d348db535c))
+* **apm:** remove apm init now that we are committing all the generated files ([74e9345](https://github.com/brad-jones/doup-openspec/commit/74e9345d5ce8e740abb692fa7a6f272a871c7d2e))
+* **apm:** accept upstream formatting now that we have ignored these files with dprint ([b1dccd7](https://github.com/brad-jones/doup-openspec/commit/b1dccd782352b315cba10715be18ba4e888dad6a))
+* **dprint:** exclude apm generated outputs from formatting ([2f98953](https://github.com/brad-jones/doup-openspec/commit/2f989532430d066beadb4c1c908dc3ee48d58241))
+* migrate jactionlint to arbitre v3.1.0 ([81055d6](https://github.com/brad-jones/doup-openspec/commit/81055d67dc0199fed3445792a0ed5999e6b653f8))
+* **doup:** bump to v0.1.5 ([9c291ea](https://github.com/brad-jones/doup-openspec/commit/9c291eac5b44c7c4c5eac80d4b5ed2d9dbe6d76d))
+
+### [v0.1.5](https://github.com/brad-jones/doup-openspec/compare/v0.1.4...v0.1.5) (2026-12-19)
 
 #### Added
 
