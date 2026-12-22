@@ -263,7 +263,8 @@ func (p *plugin) staleAliases(
 		v, ok := lockedOf(r, l)
 		// Yarn Berry updates by the package a descriptor resolves to, the others by the name it is declared under.
 		id := l.d.alias
-		if proj.kind == kindYarn2 {
+		// An override's key may be a selector such as `x@^1`, which no update command takes, so it is named by its package.
+		if proj.kind == kindYarn2 || isOverride(l) {
 			id = l.d.name
 		}
 		// An override of a package that is only a transitive dependency has no entry of its own to read, so it can't be
