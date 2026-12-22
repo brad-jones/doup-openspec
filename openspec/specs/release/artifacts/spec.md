@@ -70,7 +70,8 @@ SHALL report `0.0.0-dev`.
 ### Requirement: Official images
 
 Each release SHALL publish these images under `ghcr.io/brad-jones/doup-openspec`, each for `linux/amd64` & `linux/arm64`
-under one tag: `proxy`, `platform-github`, `ecosystem-go`, `ecosystem-doup`, `ecosystem-cargo` & `notes-github`.
+under one tag: `proxy`, `platform-github`, `ecosystem-go`, `ecosystem-doup`, `ecosystem-cargo`, `ecosystem-javascript` &
+`notes-github`.
 
 #### Scenario: Pulled on arm64
 
@@ -90,6 +91,13 @@ under one tag: `proxy`, `platform-github`, `ecosystem-go`, `ecosystem-doup`, `ec
 
 - **GIVEN** release `0.1.0`
 - **WHEN** `ghcr.io/brad-jones/doup-openspec/ecosystem-doup:0.1.0` is pulled
+- **THEN** it is an image for `linux/amd64` & `linux/arm64` that starts & exits successfully when its standard input
+  closes
+
+#### Scenario: JavaScript ecosystem image
+
+- **GIVEN** release `0.1.0`
+- **WHEN** `ghcr.io/brad-jones/doup-openspec/ecosystem-javascript:0.1.0` is pulled
 - **THEN** it is an image for `linux/amd64` & `linux/arm64` that starts & exits successfully when its standard input
   closes
 
@@ -194,8 +202,9 @@ release's URLs are stable.
 
 ### Requirement: Images declare the dependencies of the same release
 
-An official image that depends on another official image (the Go, doup & Cargo ecosystem plugins' notes plugin) SHALL
-declare it as the label its plugin interface names, holding the dependency's image of the same release pinned by digest.
+An official image that depends on another official image (the Go, doup, Cargo & JavaScript ecosystem plugins' notes
+plugin) SHALL declare it as the label its plugin interface names, holding the dependency's image of the same release
+pinned by digest.
 
 #### Scenario: Cargo ecosystem image of a release
 

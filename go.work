@@ -15,6 +15,8 @@ use (
 	./projects/doup_ecosystem_doup/tests
 	./projects/doup_ecosystem_go
 	./projects/doup_ecosystem_go/tests
+	./projects/doup_ecosystem_javascript
+	./projects/doup_ecosystem_javascript/tests
 	./projects/doup_git
 	./projects/doup_git/tests
 	./projects/doup_host
