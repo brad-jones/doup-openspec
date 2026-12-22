@@ -66,6 +66,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0049](0049-describe-a-github-notes-source-by-repository-directory-tag-prefixes-and-ref.md)                        | Describe a GitHub notes source by repository, directory, tag prefixes & ref                                                         | accepted               |
 | [0050](0050-resolve-codex-review-threads-with-a-read-only-ai-sdk-agent-on-opencode.md)                             | Resolve Codex review threads with a read-only AI SDK agent on OpenCode                                                              | accepted               |
 | [0051](0051-keep-doups-own-plugin-pins-current-with-an-implicit-doup-ecosystem.md)                                 | Keep doup's own plugin pins current with an implicit `doup` ecosystem plugin                                                        | accepted               |
+| [0052](0052-write-the-cargo-ecosystem-plugin-in-go-with-cargo-in-a-tool-container.md)                              | Write the Cargo ecosystem plugin in Go, editing manifests in place & refreshing locks with Cargo in a tool container                | accepted               |
 
 ## Open Questions
 

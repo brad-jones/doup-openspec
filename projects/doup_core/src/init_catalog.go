@@ -38,6 +38,7 @@ type EcosystemInfo struct {
 // Ecosystems are the official ecosystem plugins. A new one is a new entry here.
 var Ecosystems = []EcosystemInfo{
 	{Name: "go", Label: "Go", Manifests: []string{"go.mod", "go.work"}},
+	{Name: "cargo", Label: "Cargo", Manifests: []string{"Cargo.toml"}},
 }
 
 // DetectedEcosystem is an ecosystem found in a repo, & the manifests that gave it away.

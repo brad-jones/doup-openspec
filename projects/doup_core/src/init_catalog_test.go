@@ -51,6 +51,13 @@ func TestDetectsNestedModulesShallowestFirst(t *testing.T) {
 	assert.Equal(t, []string{"go.work", "a/go.mod", "b/go.mod", "a/b/c/go.mod"}, detected[0].Manifests)
 }
 
+func TestDetectsCargoCrates(t *testing.T) {
+	detected := DetectEcosystems([]string{"crates/a/Cargo.toml", "Cargo.toml", "Cargo.lock", "cargo.toml.bak"})
+	require.Len(t, detected, 1)
+	assert.Equal(t, "cargo", detected[0].Info.Name)
+	assert.Equal(t, []string{"Cargo.toml", "crates/a/Cargo.toml"}, detected[0].Manifests)
+}
+
 func TestDetectsNoEcosystemWithoutManifests(t *testing.T) {
 	assert.Empty(t, DetectEcosystems([]string{"README.md", "main.c", "go.mod.bak", "notgo.mod"}))
 	assert.Empty(t, DetectEcosystems(nil))

@@ -70,7 +70,7 @@ SHALL report `0.0.0-dev`.
 ### Requirement: Official images
 
 Each release SHALL publish these images under `ghcr.io/brad-jones/doup-openspec`, each for `linux/amd64` & `linux/arm64`
-under one tag: `proxy`, `platform-github`, `ecosystem-go`, `ecosystem-doup` & `notes-github`.
+under one tag: `proxy`, `platform-github`, `ecosystem-go`, `ecosystem-doup`, `ecosystem-cargo` & `notes-github`.
 
 #### Scenario: Pulled on arm64
 
@@ -194,8 +194,15 @@ release's URLs are stable.
 
 ### Requirement: Images declare the dependencies of the same release
 
-An official image that depends on another official image (the Go & doup ecosystem plugins' notes plugin) SHALL declare
-it as the label its plugin interface names, holding the dependency's image of the same release pinned by digest.
+An official image that depends on another official image (the Go, doup & Cargo ecosystem plugins' notes plugin) SHALL
+declare it as the label its plugin interface names, holding the dependency's image of the same release pinned by digest.
+
+#### Scenario: Cargo ecosystem image of a release
+
+- **GIVEN** release `0.2.0`
+- **WHEN** the labels of `ghcr.io/brad-jones/doup-openspec/ecosystem-cargo:0.2.0` are read
+- **THEN** `dev.doup.notes.github` is `github@sha256:<digest>`, & that digest is the one of
+  `ghcr.io/brad-jones/doup-openspec/notes-github:0.2.0`
 
 #### Scenario: Ecosystem image of a release
 
@@ -225,8 +232,8 @@ the dependency first.
 #### Scenario: Release order
 
 - **WHEN** a release publishes its images
-- **THEN** `notes-github` is pushed before `ecosystem-go`, & `ecosystem-go` is built with `dev.doup.notes.github` set to
-  `github@` & the digest `notes-github` was pushed as
+- **THEN** `notes-github` is pushed before `ecosystem-go` & `ecosystem-cargo`, & `ecosystem-go` is built with
+  `dev.doup.notes.github` set to `github@` & the digest `notes-github` was pushed as
 
 #### Scenario: Smoke test
 

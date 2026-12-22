@@ -445,14 +445,15 @@ suggest, what to write & how.
 
 ### The catalogs
 
-`Platforms` & `Ecosystems` are the official plugins `init` knows: GitHub (`github`, detected for `github.com`) & Go
-(`go`, detected by a `go.mod` or `go.work`). Each entry is a short name, a label & how it is detected. Adding an
-official ecosystem is a new `EcosystemInfo` entry. Adding a platform is a new `PlatformInfo` entry & a new
-implementation of `InitPlatform`, whose unexported methods give its shared & own `with` entries & its CI files, so only
-core implements it. `GitHubSettings` is GitHub's: the `Repository`, the `APIURL` of an Enterprise Server ("" for
-github.com) & the `Actions` workflow (nil for none) with its `Schedule`, `TimeZone` ("" for UTC) & `App` (nil for the
-workflow's own token). Its `LocalSecret()` is the bot secret a local run needs, `github_token`, & the only hosts it may
-be sent to: `api.github.com`, `github.com` & `*.githubusercontent.com`, or the API URL's host & port.
+`Platforms` & `Ecosystems` are the official plugins `init` knows: GitHub (`github`, detected for `github.com`), Go
+(`go`, detected by a `go.mod` or `go.work`) & Cargo (`cargo`, detected by a `Cargo.toml`). Each entry is a short name, a
+label & how it is detected. Adding an official ecosystem is a new `EcosystemInfo` entry. Adding a platform is a new
+`PlatformInfo` entry & a new implementation of `InitPlatform`, whose unexported methods give its shared & own `with`
+entries & its CI files, so only core implements it. `GitHubSettings` is GitHub's: the `Repository`, the `APIURL` of an
+Enterprise Server ("" for github.com) & the `Actions` workflow (nil for none) with its `Schedule`, `TimeZone` ("" for
+UTC) & `App` (nil for the workflow's own token). Its `LocalSecret()` is the bot secret a local run needs,
+`github_token`, & the only hosts it may be sent to: `api.github.com`, `github.com` & `*.githubusercontent.com`, or the
+API URL's host & port.
 
 The checks the questions use are exported: `ValidateRepository`, `ValidateAPIURL`, `ValidateTimeZone` (with Go's time
 zone database, which a binary should embed with `time/tzdata`), `ValidateCron` & `ParseActionsRef` (`NAME`,
