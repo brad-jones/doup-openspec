@@ -103,6 +103,17 @@ func TestNoteBodiesNeverMentionOrLinkBack(t *testing.T) {
 	assert.Equal(t, want, noteBody(n))
 	assert.Equal(t, "[d](https://e.com/?user=@someone) @"+z+"x", neutralize("[d](https://e.com/?user=@someone) @x"),
 		"link destinations hold no mentions")
+	assert.Equal(t, "`a` `Thanks @someone`` `b\nc @"+z+"d` @"+z+"e", neutralize("`a` `Thanks @someone`` `b\nc @d` @e"),
+		"code spans pair backtick runs of equal length")
+	multi := "`npm install\n--save` thanks @a"
+	assert.Equal(t, "`npm install\n--save` thanks @"+z+"a", neutralize(multi))
+	assert.Equal(t, "`x @"+z+"b\n\ny` @"+z+"c", neutralize("`x @b\n\ny` @c"), "a span never crosses a blank line")
+	assert.Equal(
+		t,
+		"[d](https://e.com),@"+z+"someone",
+		neutralize("[d](https://e.com),@someone"),
+		"a link ends at its ')'",
+	)
 	links := "[a](https://example.com/log#123) [b](/log#4) https://example.com/x#5 and #6"
 	assert.Equal(t, "[a](https://example.com/log#123) [b](/log#4) https://example.com/x#5 and #"+z+"6", neutralize(links),
 		"link fragments are not references")

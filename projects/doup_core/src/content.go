@@ -182,8 +182,6 @@ const zeroWidthSpace = "\u200b"
 var (
 	openingFencePattern = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 	closingFence        = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})[ \\t]*$")
-	// codeSpanPattern is an inline code span.
-	codeSpanPattern = regexp.MustCompile("`+[^`\\n]*?`+")
 	// mentionPattern is an @user or @org/team mention, not part of a word, an email address or an HTML entity.
 	mentionPattern = regexp.MustCompile(`(^|[^A-Za-z0-9@.&/` + "`" + `])@([A-Za-z0-9])`)
 	// refPattern is the #123 of an issue or pull request reference, as in owner/repo#123, not part of an entity.
@@ -200,7 +198,7 @@ func neutralize(body string) string {
 	flush := func() {
 		last := 0
 		text := prose.String()
-		for _, loc := range codeSpanPattern.FindAllStringIndex(text, -1) {
+		for _, loc := range codeSpans(text) {
 			out.WriteString(neutralizeText(text[last:loc[0]]))
 			out.WriteString(text[loc[0]:loc[1]])
 			last = loc[1]
@@ -231,6 +229,53 @@ func neutralize(body string) string {
 	return out.String()
 }
 
+// codeSpans are the [start, end) offsets of the inline code spans in text. Like in markdown, a span is closed by a run
+// of
+// backticks as long as the one that opened it, may cross a line break & never crosses a blank line. A run with no
+// matching closer is plain text.
+func codeSpans(text string) [][2]int {
+	var spans [][2]int
+	for i := 0; i < len(text); {
+		if text[i] != '`' {
+			i++
+			continue
+		}
+		n := backtickRun(text, i)
+		end := -1
+		for j := i + n; j < len(text); {
+			if strings.HasPrefix(text[j:], "\n\n") || strings.HasPrefix(text[j:], "\r\n\r\n") {
+				break
+			}
+			if text[j] != '`' {
+				j++
+				continue
+			}
+			m := backtickRun(text, j)
+			if m == n {
+				end = j + m
+				break
+			}
+			j += m
+		}
+		if end < 0 {
+			i += n
+			continue
+		}
+		spans = append(spans, [2]int{i, end})
+		i = end
+	}
+	return spans
+}
+
+// backtickRun is how many backticks text holds in a row from offset i.
+func backtickRun(text string, i int) int {
+	n := 0
+	for i+n < len(text) && text[i+n] == '`' {
+		n++
+	}
+	return n
+}
+
 // openingFence is the fence a line opens a fenced code block with, or "" when it opens none. Like in markdown, a fence
 // is at least 3 backticks or tildes, indented at most 3 spaces, & a backtick fence's info string holds no backtick. A
 // block that is never closed runs to the end of the notes.
@@ -254,7 +299,7 @@ func breakMarks(text string, pattern *regexp.Regexp) string {
 	last := 0
 	for _, m := range pattern.FindAllStringSubmatchIndex(text, -1) {
 		mark := m[4] - 1
-		start := strings.LastIndexAny(text[:mark], " \t\r\n(<") + 1
+		start := strings.LastIndexAny(text[:mark], " \t\r\n(<)") + 1
 		inLink := strings.Contains(text[start:mark], "://") || (start >= 2 && text[start-2:start] == "](")
 		if inLink {
 			continue
