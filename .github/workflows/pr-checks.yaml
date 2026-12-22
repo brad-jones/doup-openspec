@@ -24,7 +24,27 @@ env:
   CI: true
 
 jobs:
+  needs-to-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      # The release PR (opened by ci-cd.yaml's release-prepare job) was already built & tested on master.
+      - name: 🚦 Decide whether to run
+        id: decide
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REF" = "release/next" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   checks:
+    needs: [needs-to-run]
+    if: needs.needs-to-run.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -72,6 +92,8 @@ jobs:
   # docs/decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md. Only the Linux legs can run Linux
   # containers, so the others skip the Docker tests. There are no archives to smoke test, as nothing is built for a PR.
   test:
+    needs: [needs-to-run]
+    if: needs.needs-to-run.outputs.run == 'true'
     name: Test ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -132,7 +154,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
   review:
-    needs: [checks, test]
+    needs: [needs-to-run, checks, test]
+    if: needs.needs-to-run.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

@@ -383,8 +383,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       actions: read
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
       - name: ⬇️ Git Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -420,6 +419,16 @@ jobs:
           name: action
           path: projects/doup_action/dist
 
+      - name: 🔑 Authenticate as GitHub App
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app-token
+        with:
+          client-id: ${{ secrets.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-contents: write
+          permission-pull-requests: write
+
       # The PR body is the proposed release notes, then a table of what the merge publishes, then a hidden marker
       # naming this run, which is how the release job finds this run's artifacts.
       - name: 📝 Prepare Release
@@ -429,7 +438,7 @@ jobs:
           VERSION: ${{ needs.context.outputs.next }}
           RUN_ID: ${{ github.run_id }}
           BODY_FILE: ${{ runner.temp }}/release-pr-body.md
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 
       # Commits everything staged or changed: CHANGELOG.md & the force-added action (action.yml & its bundle).
       - name: 🔀 Create or Update Release PR
@@ -442,6 +451,7 @@ jobs:
           commit-message: "release: v${{ needs.context.outputs.next }}"
           body-path: ${{ runner.temp }}/release-pr-body.md
           delete-branch: true
+          token: ${{ steps.app-token.outputs.token }}
 
   # Runs when the release PR is merged, publishing exactly what was built & tested for it. It restores no cache, so
   # nothing another run wrote can reach a release.
