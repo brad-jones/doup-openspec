@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# https://taskfile.dev
+version: 3
+
+run: when_changed
+set: [pipefail]
+shopt: [globstar]
+
+# This file works on its own (`task build` in this directory) & included by the root Taskfile as `action:`. It runs from
+# this directory either way, so its paths are relative to it. Tasks of other projects are named from the root, eg:
+# `:init:bun`, which the includes below, aliased with a leading colon, only make resolve when this file is the one Task
+# started with: included by another Taskfile, the same name finds the task in that one.
+includes:
+  init: { taskfile: ../../taskfiles/init.yaml, internal: true, aliases: [":init"] }
+  stamps: { taskfile: ../../taskfiles/stamps.yaml, internal: true, aliases: [":stamps"] }
+
+tasks:
+  build:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Bundle the GitHub Action into bin/index.js.
+    summary: |
+      VERSION (default 0.0.0-dev) is baked in as the doup version the action runs, & as the bundle's first line.
+      The root action.yml (a copy of this project's action.yml) runs dist/index.js. Only the release PR writes either,
+      see docs/releasing.md.
+    deps: [":init:bun", ":stamps:version"]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    sources:
+      - ../../.task/version
+      - src/**/*.ts
+      - scripts/build.ts
+      - package.json
+      - ../../bun.lock
+    generates:
+      - bin/index.js
+    cmds:
+      - bun scripts/build.ts --version {{.VERSION}} --out bin/index.js

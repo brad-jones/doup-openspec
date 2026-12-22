@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# https://taskfile.dev
+version: 3
+
+# Included by the root Taskfile & by every project's that is built from a version, so each task runs from the repo root,
+# wherever Task was started.
+
+tasks:
+  version:
+    desc: Records VERSION in .task/version, a source of every versioned build, so a new VERSION rebuilds them.
+    summary: |
+      Task fingerprints a task by its sources, not its vars, so without this `VERSION=1.2.3 task build` after a dev
+      build would be "up to date" & keep the 0.0.0-dev binaries. The stamp is only written when VERSION changes, as
+      the plugins' tasks compare modification times (see projects/doup_plugins/Taskfile.yaml).
+    internal: true
+    dir: "{{.TASKFILE_DIR}}/.."
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    cmds:
+      - mkdir -p .task
+      - >-
+        [ "$(cat .task/version 2>/dev/null)" = '{{.VERSION}}' ] || printf '%s' '{{.VERSION}}' > .task/version
+
+  proxy-digest:
+    desc: Records PROXY_DIGEST in .task/proxy-digest, a source of every doup build, so a new digest rebuilds them.
+    summary: |
+      Like stamps:version, & kept apart from it so a new digest rebuilds doup but never the proxy it holds the digest of.
+    internal: true
+    dir: "{{.TASKFILE_DIR}}/.."
+    vars:
+      PROXY_DIGEST: '{{.PROXY_DIGEST | default ""}}'
+    cmds:
+      - mkdir -p .task
+      - >-
+        [ "$(cat .task/proxy-digest 2>/dev/null)" = '{{.PROXY_DIGEST}}' ] || printf '%s' '{{.PROXY_DIGEST}}' > .task/proxy-digest

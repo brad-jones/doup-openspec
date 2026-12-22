@@ -50,8 +50,10 @@ in this order:
 
 1. The images, for `linux/amd64` & `linux/arm64`: `proxy`, `platform-github`, `notes-github`, `ecosystem-go`,
    `ecosystem-doup`, `ecosystem-cargo` & `ecosystem-javascript` under `ghcr.io/brad-jones/doup-openspec/`, each tagged
-   `<version>` & `latest`. All but `proxy` are built & pushed now, in that order: the ecosystems declare `notes-github`
-   as their notes plugin by the digest it was just pushed as
+   `<version>` & `latest`. Every image but `proxy` is a plugin of [`projects/doup_plugins/`](../projects/doup_plugins/),
+   found by its `plugin.yaml`, so a new plugin is published without touching the workflow or the release script. All but
+   `proxy` are built & pushed now, each after the plugins it depends on: the ecosystems declare `notes-github` as their
+   notes plugin by the digest it was just pushed as
    ([ADR-0048](decisions/0048-declare-plugin-dependencies-as-image-labels-pinned-by-digest.md)), so they come after it.
    `proxy` isn't rebuilt: the two tags are added to the image already pushed as `next`, the one `doup` holds the digest
    of.

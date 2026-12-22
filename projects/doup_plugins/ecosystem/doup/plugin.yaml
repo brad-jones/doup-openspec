@@ -1,0 +1,12 @@
+name: ecosystem-doup
+binary: doup_ecosystem_doup
+description: doup's official ecosystem plugin for doup's own plugin pins.
+dependencies:
+  - plugin: notes/github
+    arg: NOTES_GITHUB
+    label: dev.doup.notes.github
+    short: github
+sources:
+  - doup_config
+  - doup_netrule
+  - doup_registry

@@ -18,7 +18,7 @@ func TestEmbeddedMetaSchemaIsFresh(t *testing.T) {
 	source, err := os.ReadFile("../spec.schema.json")
 	require.NoError(t, err)
 	assert.True(t, bytes.Equal(source, metaschema.JSON),
-		"gen/metaschema/spec.schema.json differs from spec.schema.json, run `task generate:doup_openrpc`")
+		"gen/metaschema/spec.schema.json differs from spec.schema.json, run `task openrpc:generate`")
 }
 
 func fixtures(t *testing.T, dir string) []string {

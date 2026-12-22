@@ -9,7 +9,7 @@ import { nextImageRef, proxy, registry as defaultRegistry } from "./release-arti
 
 const root = path.join(import.meta.dir, "..");
 
-// Builds the proxy image from the binaries `task build:doup_proxy` made & pushes it as `next`, returning its digest. It
+// Builds the proxy image from the binaries `task proxy:build` made & pushes it as `next`, returning its digest. It
 // runs before doup is built, so doup can be built holding the digest, & is the image a release later tags, see
 // docs/releasing.md.
 export async function pushProxy(o: { version: string; registry: string }): Promise<string> {

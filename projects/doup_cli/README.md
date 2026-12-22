@@ -8,8 +8,8 @@ plugins & pull requests is `doup_core`'s.
 It is an executable-only project: just [`cmd/`](cmd/), as nothing imports a CLI, & its end-to-end [`tests/`](tests/).
 
 > **The binary is named `doup`, not `doup_cli`.** This is an exception to the repo's rule that an executable is named
-> after its project, because `doup` is the command people type. `task build:doup_cli` writes `bin/doup-<os>-<arch>`
-> (`.exe` on Windows).
+> after its project, because `doup` is the command people type. `task cli:build` writes `bin/doup-<os>-<arch>` (`.exe`
+> on Windows).
 
 It has seven commands: `doup init`, `doup update`, `doup lock`, `doup add`, `doup remove`, `doup cache` & `doup
 self-update`.
@@ -680,9 +680,9 @@ changes its exit status.
 ## Building & testing
 
 ```sh
-task build:doup_cli                 # bin/doup-<os>-<arch>, for linux, darwin & windows on amd64 & arm64
-VERSION=1.2.3 task build:doup_cli   # doup's version, also the tag of the proxy image it runs (default 0.0.0-dev)
-PROXY_DIGEST=sha256:... task build:doup_cli   # run the proxy image pinned by this digest instead, as CI builds releases
+task cli:build                       # bin/doup-<os>-<arch>, for linux, darwin & windows on amd64 & arm64
+VERSION=1.2.3 task cli:build         # doup's version, also the tag of the proxy image it runs (default 0.0.0-dev)
+PROXY_DIGEST=sha256:... task cli:build   # run the proxy image pinned by this digest instead, as CI builds releases
 task test:unit                      # cmd/: flags, levels, redaction, telemetry, progress & report, with a fake pipeline
 task test:e2e                       # tests/e2e/: builds doup & runs `doup lock`, `doup add` & `doup remove` against ghcr.io,
                                     # `doup cache` without a container runtime, `doup self-update` against GitHub &

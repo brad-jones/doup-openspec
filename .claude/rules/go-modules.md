@@ -43,6 +43,10 @@ There are three kinds of project. All of them follow the rules below unless a ru
 
 - **One module per project.** Each `projects/<project_name>/` has its own `go.mod`. The module path mirrors the
   directory path, rooted at `<git_origin>`.
+- **Official plugins are projects too, grouped by kind.** They live at `projects/doup_plugins/<kind>/<name>/` (eg:
+  `projects/doup_plugins/ecosystem/go`), each following this layout with a `plugin.yaml` beside its `Dockerfile`.
+  `projects/doup_plugins/` itself is only a directory of them, not a module. Their binaries keep the
+  `doup_<kind>_<name>` names. See `projects/doup_plugins/README.md`.
 - Where possible `<project_name>` should be a single word. Otherwise directory names are `snake_case`. But the package
   name is still a single work, eg: `package snakecase`.
 - **`lib.go` is the public API.** It lives at the module root, it contains _only_ re-exports of what needs to be public
@@ -101,13 +105,17 @@ project's module, **not** a separate module (no `cmd/go.mod`). It is installable
   the library through its public API.
 - **Naming.** The binary is named after the project (`<project_name>`). Name the output explicitly when building (`go
   build -o <name> ./cmd`) as `go build` would otherwise name it `cmd`.
-- **Every executable project MUST have a `build:<project_name>` task** (eg: `task build:<project_name>`) that produces
-  its binary. If the project has generated code, the build task MUST depend on its `generate:<project_name>` task (see
-  [Generated code](#generated-code)). Wire every such task into the top level `build` task, so `task build` builds all
-  executable projects. Adding an executable project means adding its `build:<project_name>` task _and_ registering it
-  there, otherwise `task build` silently skips it. The build must work with `CGO_ENABLED=0`.
-- **Cross compile by default.** Because the build is CGO free, every executable project's `build:<project_name>` task
-  builds for all of these platforms (`GOOS`-`GOARCH`), unless the project's README documents why it ships fewer:
+- **Every executable project MUST have a `build` task** in its own `Taskfile.yaml`, run as `task build` inside the
+  project & as `task <project>:build` from the root (eg: `task cli:build` for `projects/doup_cli`), that produces its
+  binary. If the project has generated code, the build task MUST depend on its `generate` task (see
+  [Generated code](#generated-code)). Include the Taskfile in the root `Taskfile.yaml` & wire its `<project>:build` into
+  the top level `build` task, so `task build` builds all executable projects. Adding an executable project means doing
+  both, otherwise `task build` silently skips it. The build must work with `CGO_ENABLED=0`. **The exception is the
+  official plugins**, which have no tasks of their own: `projects/doup_plugins/Taskfile.yaml` builds all of them from
+  their `plugin.yaml` (`task plugins:compile:plugin PLUGIN=<kind>/<name>`, & `task plugins:compile` for all, which `task
+  build` runs, with `plugins:build:image` & `plugins:build` for their images), so adding a plugin edits no Taskfile.
+- **Cross compile by default.** Because the build is CGO free, every executable project's `build` task builds for all of
+  these platforms (`GOOS`-`GOARCH`), unless the project's README documents why it ships fewer:
   - `linux-amd64`
   - `linux-arm64`
   - `darwin-amd64`
@@ -147,12 +155,12 @@ project root, and nowhere else. Generated code is never mixed into `src/`, `cmd/
 - **No logic in `gen/`.** Hand written code that wraps or adapts generated code belongs in `src/` (or `cmd/` for an
   executable-only project).
 - **Unit tests** are not written for generated code, test the `src/` code that uses it.
-- **Generation MUST be a task.** All generated code MUST be re-generatable by a Taskfile task (eg: `task
-  generate:<project_name>`). The task may do the actual work however is appropriate: calling other commands, a script in
-  `scripts/` (see the task runner instructions) or `go generate`. But it MUST be callable as a task so that the module's
-  build task(s) can depend on it and the output never goes stale. Declare the generator's inputs as `sources:` and
-  `gen/` as `generates:`, so the task is skipped when nothing changed. Generation must be deterministic, re-running it
-  on unchanged inputs must produce no diff.
+- **Generation MUST be a task.** All generated code MUST be re-generatable by a Taskfile task (a `generate` task in the
+  project's `Taskfile.yaml`, eg: `task <project>:generate`). The task may do the actual work however is appropriate:
+  calling other commands, a script in `scripts/` (see the task runner instructions) or `go generate`. But it MUST be
+  callable as a task so that the module's build task(s) can depend on it and the output never goes stale. Declare the
+  generator's inputs as `sources:` and `gen/` as `generates:`, so the task is skipped when nothing changed. Generation
+  must be deterministic, re-running it on unchanged inputs must produce no diff.
 - **Document the generator.** Say in the project's `README.md` which task regenerates `gen/` & what its inputs are.
 
 #### Why `go.work` registration matters

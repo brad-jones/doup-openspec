@@ -9,27 +9,27 @@ use (
 	./projects/doup_config/tests
 	./projects/doup_core
 	./projects/doup_core/tests
-	./projects/doup_ecosystem_cargo
-	./projects/doup_ecosystem_cargo/tests
-	./projects/doup_ecosystem_doup
-	./projects/doup_ecosystem_doup/tests
-	./projects/doup_ecosystem_go
-	./projects/doup_ecosystem_go/tests
-	./projects/doup_ecosystem_javascript
-	./projects/doup_ecosystem_javascript/tests
 	./projects/doup_git
 	./projects/doup_git/tests
 	./projects/doup_host
 	./projects/doup_host/tests
 	./projects/doup_jsonrpc
 	./projects/doup_netrule
-	./projects/doup_notes_github
-	./projects/doup_notes_github/tests
 	./projects/doup_openrpc
-	./projects/doup_platform_github
-	./projects/doup_platform_github/tests
 	./projects/doup_plugin
 	./projects/doup_plugin/tests
+	./projects/doup_plugins/ecosystem/cargo
+	./projects/doup_plugins/ecosystem/cargo/tests
+	./projects/doup_plugins/ecosystem/doup
+	./projects/doup_plugins/ecosystem/doup/tests
+	./projects/doup_plugins/ecosystem/go
+	./projects/doup_plugins/ecosystem/go/tests
+	./projects/doup_plugins/ecosystem/javascript
+	./projects/doup_plugins/ecosystem/javascript/tests
+	./projects/doup_plugins/notes/github
+	./projects/doup_plugins/notes/github/tests
+	./projects/doup_plugins/platform/github
+	./projects/doup_plugins/platform/github/tests
 	./projects/doup_proxy
 	./projects/doup_proxy/tests
 	./projects/doup_registry

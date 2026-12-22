@@ -41,7 +41,7 @@ func TestGeneratedBindingsAreFresh(t *testing.T) {
 				got, err := os.ReadFile(filepath.Join(committed, name))
 				require.NoError(t, err)
 				assert.True(t, bytes.Equal(want, got),
-					"%s/%s is stale, run `pixi run -- task generate:doup_bindgen`", committed, name)
+					"%s/%s is stale, run `pixi run -- task bindgen:generate`", committed, name)
 			}
 		})
 	}

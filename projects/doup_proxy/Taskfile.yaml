@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# https://taskfile.dev
+version: 3
+
+run: when_changed
+set: [pipefail]
+shopt: [globstar]
+
+# This file works on its own (`task build` in this directory) & included by the root Taskfile as `proxy:`. It runs from
+# this directory either way, so its paths are relative to it. Tasks of other projects are named from the root, eg:
+# `:openrpc:generate`, which the includes below, aliased with a leading colon, only make resolve when this file is the
+# one Task started with: included by another Taskfile, the same name finds the task in that one.
+includes:
+  init: { taskfile: ../../taskfiles/init.yaml, internal: true, aliases: [":init"] }
+  stamps: { taskfile: ../../taskfiles/stamps.yaml, internal: true, aliases: [":stamps"] }
+  openrpc: { taskfile: ../doup_openrpc/Taskfile.yaml, internal: true, aliases: [":openrpc"] }
+
+tasks:
+  build:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Cross compile the doup_proxy executable for linux on amd64 & arm64, the image's platforms, into bin/.
+    deps: [generate, ":stamps:version"]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    sources:
+      - ../../.task/version
+      - "**/*.go"
+      - go.mod
+      - go.sum
+      - ../doup_jsonrpc/**/*.go
+      - ../doup_netrule/**/*.go
+    generates:
+      - bin/*
+    cmds:
+      # Only ever run in its linux image, see README.md.
+      - for: [linux-amd64, linux-arm64]
+        cmd: >-
+          GOOS={{index (splitList "-" .ITEM) 0}} GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
+          go build -trimpath
+          -ldflags "-X github.com/brad-jones/doup-openspec/projects/doup_proxy/src.Version={{.VERSION}}"
+          -o bin/doup_proxy-{{.ITEM}}
+          ./cmd
+
+  image:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Package the linux doup_proxy binary of the host's architecture into a local FROM scratch OCI image.
+    deps: [build]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    cmds:
+      # No provenance attestation, which would give every rebuild a new image ID & so a new fingerprint under
+      # `doup update --allow-unlocked`, rebuilding every pull request.
+      - >-
+        docker build --provenance=false
+        --file Dockerfile
+        --build-arg TARGETARCH={{ARCH}}
+        --tag ghcr.io/brad-jones/doup-openspec/proxy:{{.VERSION}}
+        bin
+
+  generate:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Regenerate doup_proxy's Go bindings, from its management interface document, into gen/management/.
+    deps: [":openrpc:generate"]
+    sources:
+      - proxy.openrpc.yaml
+      - ../doup_bindgen/lib.go
+      - ../doup_bindgen/cmd/**/*
+      - ../doup_bindgen/src/**/*
+      - ../doup_openrpc/lib.go
+      - ../doup_openrpc/src/**/*.go
+      - ../doup_openrpc/gen/**/*
+    generates:
+      - gen/**/*
+    cmds:
+      - go run ../doup_bindgen/cmd --target go --out gen/management proxy.openrpc.yaml

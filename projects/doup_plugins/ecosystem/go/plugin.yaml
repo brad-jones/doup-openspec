@@ -1,0 +1,8 @@
+name: ecosystem-go
+binary: doup_ecosystem_go
+description: doup's official Go ecosystem plugin.
+dependencies:
+  - plugin: notes/github
+    arg: NOTES_GITHUB
+    label: dev.doup.notes.github
+    short: github

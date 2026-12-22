@@ -435,7 +435,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:6d8f53aff42f4864765b7f14bb0de431aff7bf0d4001234c087092f8df0593bb
+  content_hash: sha256:48086658b24b909edf3e2c62822368ba7ddfb43e137898e64b682f502de34177
 - kind: project-relative
   target: claude
   value: .claude/rules/go-tidy.md
@@ -1929,7 +1929,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:f80a38658b2678d6ecaf0836c0d51391b906193790b367d7ff1c315b0f6f61c2
+  content_hash: sha256:13701b471d72da31701f5f244c84f5f016384e34478f4fc1a8e94c93900beb14
 - kind: project-relative
   target: copilot
   value: .github/instructions/go-tidy.instructions.md
@@ -1974,7 +1974,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:65fc9bf3ead2cb5bdc8d70ec51c78b827eaff0f8d1fc9f8623c0132260127f6b
+  content_hash: sha256:798d569a525607fcdaf359ba0f7dd58447b0d6fd4bae9526641c25ae7555e458
 - kind: uri
   target: lsp
   value: gopls
@@ -2083,7 +2083,7 @@ local_deployed_file_hashes:
   .agents/skills/openspec-review-change/SKILL.md: sha256:ca7eef30602cc0ffea87632b6470b27901a74c74e41abd9b77b7708c0a555eeb
   .agents/skills/watch-pr/SKILL.md: sha256:9968d68fea6c9dd90adeea531e4a7b850ded18443b14903cc1337a199a8daa61
   .claude/rules/cgo.md: sha256:24ea0a514a0c8d07e57f23ba9b4a1daf56f8162db6a4112e8c530dae9ac006ef
-  .claude/rules/go-modules.md: sha256:6d8f53aff42f4864765b7f14bb0de431aff7bf0d4001234c087092f8df0593bb
+  .claude/rules/go-modules.md: sha256:48086658b24b909edf3e2c62822368ba7ddfb43e137898e64b682f502de34177
   .claude/rules/go-tidy.md: sha256:63ce0edea394267f40f7864c2c7188b9f316f090ec04096807a02f54ee9ab2b0
   .claude/skills/adr/SKILL.md: sha256:470b0349c42b41a37d1c89bbe1e7d3712f9da148211fd9c58b0e47d92b6b4fc1
   .claude/skills/openspec-factory/SKILL.md: sha256:e6f9b880a4f5e932cb69f88d201e6c795dfd0ca06e1b2cd7d581d7489c33d0af
@@ -2093,9 +2093,9 @@ local_deployed_file_hashes:
   .github/instructions/apm.instructions.md: sha256:248cba2eb533768e960dbc31c78f660581f4b5457075aaaa3bcb6786b258fc65
   .github/instructions/cgo.instructions.md: sha256:4040633a68903658f2afa9b70b887949cc4343f16ff5f0100bea99885ed8bcd1
   .github/instructions/git.instructions.md: sha256:6aa4074dac0f5050e00d185fa230f85ec4f7ddc39ac4de80e3f90b0412685336
-  .github/instructions/go-modules.instructions.md: sha256:f80a38658b2678d6ecaf0836c0d51391b906193790b367d7ff1c315b0f6f61c2
+  .github/instructions/go-modules.instructions.md: sha256:13701b471d72da31701f5f244c84f5f016384e34478f4fc1a8e94c93900beb14
   .github/instructions/go-tidy.instructions.md: sha256:41eabda502473e1b8aecaafc0fa72668a95910ca53188d572d974f38d1f6dc07
   .github/instructions/no-backwards-compat.instructions.md: sha256:77dfe91f5586705f2959615c2d3e99a45b20da2412ecb49615f732e632d2e32a
   .github/instructions/openspec.instructions.md: sha256:ff671efe64e0143caea3e3efff10f348edb030f50d0cafb633f2f9f0d168b318
   .github/instructions/pixi.instructions.md: sha256:c3a5360c33971848c33df370d464f2e12df2f1ab7ef974812c114465f9c05c38
-  .github/instructions/task.instructions.md: sha256:65fc9bf3ead2cb5bdc8d70ec51c78b827eaff0f8d1fc9f8623c0132260127f6b
+  .github/instructions/task.instructions.md: sha256:798d569a525607fcdaf359ba0f7dd58447b0d6fd4bae9526641c25ae7555e458

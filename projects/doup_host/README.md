@@ -116,9 +116,9 @@ disabled, & never otherwise. It runs as the runtime's gateway, reached by plugin
 
 - **Image**: the bot config's `proxy.image`, else the official proxy image pinned by the digest this doup was built
   with, `ghcr.io/brad-jones/doup-openspec/proxy@<digest>`. CI pushes the image & sets the digest when building doup
-  (`task build:doup_cli` with `PROXY_DIGEST`, which is `-X`'d into the unexported `proxyDigest` of `src`). A build
-  without one runs `ghcr.io/brad-jones/doup-openspec/proxy:<Options.Version>` instead. The default version, `0.0.0-dev`,
-  is the tag of the image `task build:doup_proxy:image` builds locally.
+  (`task cli:build` with `PROXY_DIGEST`, which is `-X`'d into the unexported `proxyDigest` of `src`). A build without
+  one runs `ghcr.io/brad-jones/doup-openspec/proxy:<Options.Version>` instead. The default version, `0.0.0-dev`, is the
+  tag of the image `task proxy:image` builds locally.
 - **Container**: `--cache-dir /cache`, with `Options.CacheDir` (made `0700`) mounted there & run as its owner, on a
   read-only root. Its stderr lines are logged at debug, tagged `component=proxy`.
 - **Initialize**: with the bot config's cache limits, or no cache when it is off, & the bot-wide allow & deny rules. Its
@@ -311,11 +311,11 @@ Logs go through `log/slog` & spans through OpenTelemetry's global tracer provide
   `tests/e2e/fixture/main.go` (`CGO_ENABLED=0`, linux, the host's arch) into `doup-host-fixture-ecosystem:test`,
   `doup-host-fixture-platform:test` & `doup-host-fixture-notes:test`, `FROM scratch`, & an ecosystem image,
   `doup-host-fixture-ecosystem-notes:test`, labelled with the notes image's local ID as its notes plugin `fixture`. The
-  proxy image comes from `task build:doup_proxy:image`, which `task test:e2e` runs first. Tools run `busybox:stable`. An
-  HTTP server on the host's addresses stands in for upstreams, allowed by IP, as the proxy denies addresses that aren't
+  proxy image comes from `task proxy:image`, which `task test:e2e` runs first. Tools run `busybox:stable`. An HTTP
+  server on the host's addresses stands in for upstreams, allowed by IP, as the proxy denies addresses that aren't
   public otherwise. Each test checks nothing of its runtime's session is left behind.
 
 ```sh
-pixi run -- task build:doup_proxy:image
+pixi run -- task proxy:image
 cd projects/doup_host/tests && pixi run -- go test -race -count=1 ./e2e/...
 ```

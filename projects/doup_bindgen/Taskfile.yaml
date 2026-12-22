@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# https://taskfile.dev
+version: 3
+
+run: when_changed
+set: [pipefail]
+shopt: [globstar]
+
+# This file works on its own (`task build` in this directory) & included by the root Taskfile as `bindgen:`. It runs
+# from this directory either way, so its paths are relative to it. Tasks of other projects are named from the root, eg:
+# `:openrpc:generate`, which the includes below, aliased with a leading colon, only make resolve when this file is the
+# one Task started with: included by another Taskfile, the same name finds the task in that one.
+includes:
+  init: { taskfile: ../../taskfiles/init.yaml, internal: true, aliases: [":init"] }
+  openrpc: { taskfile: ../doup_openrpc/Taskfile.yaml, internal: true, aliases: [":openrpc"] }
+
+tasks:
+  build:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Cross compile the doup_bindgen executable for every supported platform, into bin/.
+    deps: [":openrpc:generate"]
+    sources:
+      - "**/*.go"
+      - src/templates/**/*
+      - go.mod
+      - go.sum
+      - ../doup_openrpc/**/*.go
+      - ../doup_openrpc/gen/**/*
+      - ../doup_openrpc/go.mod
+      - ../doup_openrpc/go.sum
+    generates:
+      - bin/*
+    cmds:
+      - for: [linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64, windows-arm64]
+        cmd: >-
+          GOOS={{index (splitList "-" .ITEM) 0}} GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
+          go build -trimpath -o bin/doup_bindgen-{{.ITEM}}{{if hasPrefix "windows" .ITEM}}.exe{{end}}
+          ./cmd
+
+  generate:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Regenerate the bindings doup_bindgen's end to end tests use, into tests/gen/.
+    summary: |
+      Each fixture document is generated into its own package, named after the fixture: the tests' own
+      testdata/types.openrpc.yaml & testdata/calls.openrpc.yaml, & the standard's examples/plugin.openrpc.yaml.
+    deps: [":openrpc:generate"]
+    sources:
+      - lib.go
+      - cmd/**/*
+      - src/**/*
+      - ../doup_openrpc/lib.go
+      - ../doup_openrpc/src/**/*.go
+      - ../doup_openrpc/gen/**/*
+      - tests/testdata/*.openrpc.yaml
+      - ../doup_openrpc/examples/plugin.openrpc.yaml
+    generates:
+      - tests/gen/**/*
+    cmds:
+      - for:
+          - types=tests/testdata/types.openrpc.yaml
+          - calls=tests/testdata/calls.openrpc.yaml
+          - plugin=../doup_openrpc/examples/plugin.openrpc.yaml
+        cmd: >-
+          go run ./cmd --target go
+          --out tests/gen/{{index (splitList "=" .ITEM) 0}}
+          {{index (splitList "=" .ITEM) 1}}

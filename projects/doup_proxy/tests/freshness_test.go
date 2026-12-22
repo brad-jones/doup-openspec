@@ -29,7 +29,7 @@ func TestGeneratedBindingsAreFresh(t *testing.T) {
 		require.NoError(t, err)
 		got, err := os.ReadFile(filepath.Join(committed, name))
 		require.NoError(t, err)
-		assert.True(t, bytes.Equal(want, got), "%s/%s is stale, run `pixi run -- task generate:doup_proxy`", committed,
+		assert.True(t, bytes.Equal(want, got), "%s/%s is stale, run `pixi run -- task proxy:generate`", committed,
 			name)
 	}
 }

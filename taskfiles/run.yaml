@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# https://taskfile.dev
+version: 3
+
+tasks:
+  update:
+    desc: Runs a freshly built doup, plugins & proxy against this repo in local mode.
+    summary: |
+      Really opens, updates & closes pull requests on brad-jones/doup-openspec, unless given `-- --dry-run`.
+      Anything after `--` is passed to `doup update`. Needs a Docker daemon, & GITHUB_TOKEN or `gh`.
+      The repo's doup.yaml names the official plugins; the env overrides below point them at the local 0.0.0-dev images.
+    env:
+      GITHUB_TOKEN:
+        sh: echo "${GITHUB_TOKEN:-$(gh auth token -u brad-jones)}"
+      DOUP_BOT_REPOS__0__ORIGIN: https://github.com/brad-jones/doup-openspec.git
+      DOUP_BOT_REPOS__0__AUTH__USER: x-access-token
+      DOUP_BOT_REPOS__0__AUTH__PASS: "${env:GITHUB_TOKEN}"
+      DOUP_BOT_SECRETS__GITHUB_TOKEN__VALUE: "${env:GITHUB_TOKEN}"
+      DOUP_BOT_SECRETS__GITHUB_TOKEN__HOSTS__0: api.github.com
+      DOUP_BOT_SECRETS__GITHUB_TOKEN__HOSTS__1: github.com
+      DOUP_BOT_SECRETS__GITHUB_TOKEN__HOSTS__2: "*.githubusercontent.com"
+      DOUP_REPO_PLATFORM__USE: github:0.0.0-dev
+      DOUP_REPO_ECOSYSTEMS__0__USE: go:0.0.0-dev
+    cmds:
+      - doup update --local --allow-unlocked {{.CLI_ARGS}}
+
+  preview-progress:
+    desc: Plays a mocked update through doup's real progress rendering, to develop it without a real run.
+    summary: |
+      Builds doup with the `preview` build tag to a temp path & runs its `preview-progress` command, which needs no
+      Docker, network, GitHub token or `gh`. Anything after `--` is passed to it: a scenario name (`typical` by
+      default), `--list` to list them, `--speed N` (0 is instant) & the global flags, eg: `--progress plain` to see
+      the records CI gets instead of the live region. The release build has no such command.
+    deps: [":openrpc:generate", ":plugin:generate", ":proxy:generate"]
+    cmds:
+      - >-
+        exe="$(mktemp -d)/doup-preview{{exeExt}}" &&
+        CGO_ENABLED=0 go build -tags preview -o "$exe" ./projects/doup_cli/cmd &&
+        { "$exe" preview-progress {{.CLI_ARGS}}; status=$?; rm -rf "$(dirname "$exe")"; exit $status; }

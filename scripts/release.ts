@@ -33,7 +33,7 @@ export const actions = ["verify", "smoke-images", "images", "github"] as const;
 export type Action = (typeof actions)[number];
 
 // Where the release job downloads the artifacts of the run named by the release PR's marker. The images artifact holds
-// each image's projects/<project>/bin/, without the leading projects/.
+// each image's projects/<project>/bin/, without the leading projects/, eg: doup_plugins/ecosystem/go/bin/.
 export const defaultArchives = path.join(root, "artifacts", "archives");
 export const defaultImages = path.join(root, "artifacts", "images");
 
@@ -90,7 +90,7 @@ export function readDigest(text: string): string {
 }
 
 export function imageBinary(dir: string, image: Image, arch: string): string {
-  return path.join(dir, image.project, "bin", `${image.project}-linux-${arch}`);
+  return path.join(dir, image.project, "bin", `${image.binary}-linux-${arch}`);
 }
 
 function requirePr(pr: string | undefined): string {

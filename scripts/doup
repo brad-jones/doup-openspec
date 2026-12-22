@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Map uname output onto the GOOS & GOARCH names the build:doup_cli:host task names its binary with.
+# Map uname output onto the GOOS & GOARCH names the cli:build:host task names its binary with.
 case "$(uname -s)" in
 Linux*) os=linux exe_ext="" ;;
 Darwin*) os=darwin exe_ext="" ;;
@@ -24,7 +24,7 @@ if [ -t 1 ] && [ -t 2 ]; then
   # Build in the terminal's alternate screen, so leaving it restores the screen & scrollback exactly as they were.
   log="$(mktemp)"
   printf '\033[?1049h' >&2
-  task build:doup_cli:host build:doup_plugins build:doup_proxy:image 2>&1 | tee "$log" >&2
+  task cli:build:host plugins:build proxy:image 2>&1 | tee "$log" >&2
   status="${PIPESTATUS[0]}"
   printf '\033[?1049l' >&2
   if [ "$status" -ne 0 ]; then
@@ -34,7 +34,7 @@ if [ -t 1 ] && [ -t 2 ]; then
   fi
   rm -f "$log"
 else
-  task build:doup_cli:host build:doup_plugins build:doup_proxy:image >&2 || exit $?
+  task cli:build:host plugins:build proxy:image >&2 || exit $?
 fi
 
 exec "$script_dir/../projects/doup_cli/bin/doup-${os}-${arch}${exe_ext}" "$@"

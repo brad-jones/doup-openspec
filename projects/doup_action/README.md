@@ -177,8 +177,8 @@ scripts/build.ts    # bundles the action into one file
 ## Building & testing
 
 ```sh
-task build:doup_action                  # bundles into projects/doup_action/bin/index.js, as version 0.0.0-dev
-VERSION=1.2.3 task build:doup_action    # bakes in version 1.2.3
+task action:build                       # bundles into projects/doup_action/bin/index.js, as version 0.0.0-dev
+VERSION=1.2.3 task action:build         # bakes in version 1.2.3
 task test:unit                          # includes bun test ./projects/doup_action/
 ```
 

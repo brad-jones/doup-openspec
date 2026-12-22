@@ -41,7 +41,11 @@ describe("imageTags", () => {
       "ghcr.io/brad-jones/doup-openspec/notes-github:0.2.0",
       "ghcr.io/brad-jones/doup-openspec/notes-github:latest",
     ]);
-    expect(image("notes-github")).toMatchObject({ project: "doup_notes_github", prebuilt: false });
+    expect(image("notes-github")).toMatchObject({
+      project: "doup_plugins/notes/github",
+      binary: "doup_notes_github",
+      prebuilt: false,
+    });
   });
 
   test("the Cargo ecosystem plugin is too", () => {
@@ -49,7 +53,11 @@ describe("imageTags", () => {
       "ghcr.io/brad-jones/doup-openspec/ecosystem-cargo:0.2.0",
       "ghcr.io/brad-jones/doup-openspec/ecosystem-cargo:latest",
     ]);
-    expect(image("ecosystem-cargo")).toMatchObject({ project: "doup_ecosystem_cargo", prebuilt: false });
+    expect(image("ecosystem-cargo")).toMatchObject({
+      project: "doup_plugins/ecosystem/cargo",
+      binary: "doup_ecosystem_cargo",
+      prebuilt: false,
+    });
   });
 
   test("the proxy is too", () => {

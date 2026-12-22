@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# https://taskfile.dev
+version: 3
+
+tasks:
+  context:
+    desc: Works out the current & next versions, & whether SHA is the merge of a release PR, writing them to $GITHUB_OUTPUT.
+    deps: [":init:bun"]
+    requires:
+      vars: [SHA]
+    cmds:
+      - bun scripts/release-context.ts {{.SHA}}
+
+  prepare:
+    desc: Prepares the release PR for VERSION, built by RUN_ID, writing CHANGELOG.md & the PR body to BODY_FILE.
+    deps: [":init:bun"]
+    requires:
+      vars: [VERSION, RUN_ID, BODY_FILE]
+    cmds:
+      - bun scripts/release-prepare.ts --run-id {{.RUN_ID}} --body-file {{.BODY_FILE}} {{.VERSION}}
+
+  verify:
+    desc: Checks the downloaded artifacts of release PR PR_NUMBER are VERSION, & that VERSION isn't released yet.
+    deps: [":init:bun"]
+    requires:
+      vars: [VERSION, PR_NUMBER]
+    cmds:
+      - bun scripts/release.ts verify {{.VERSION}} --pr {{.PR_NUMBER}}
+
+  proxy-image:
+    desc: Pushes the proxy image of VERSION, built by proxy:build, as `next`, writing its digest to $GITHUB_OUTPUT & PROXY_DIGEST_FILE. CI only.
+    deps: [":init:bun", ":proxy:build"]
+    requires:
+      vars: [VERSION, PROXY_DIGEST_FILE]
+    cmds:
+      - bun scripts/proxy-image.ts --out {{.PROXY_DIGEST_FILE}} {{.VERSION}}
+
+  smoke-images:
+    desc: Builds each image for this machine's architecture from the downloaded binaries & checks it starts.
+    deps: [":init:bun"]
+    requires:
+      vars: [VERSION]
+    cmds:
+      - bun scripts/release.ts smoke-images {{.VERSION}}
+
+  images:
+    desc: Tags the proxy image of VERSION & pushes the other multi-arch images from the downloaded binaries. CI only, after `release:verify`.
+    deps: [":init:bun"]
+    requires:
+      vars: [VERSION]
+    cmds:
+      - bun scripts/release.ts images {{.VERSION}}
+
+  github:
+    desc: Tags VERSION & creates its GitHub release, with the archives & release PR PR_NUMBER's notes. CI only.
+    deps: [":init:bun"]
+    requires:
+      vars: [VERSION, PR_NUMBER]
+    cmds:
+      - bun scripts/release.ts github {{.VERSION}} --pr {{.PR_NUMBER}}

@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# https://taskfile.dev
+version: 3
+
+run: when_changed
+set: [pipefail]
+shopt: [globstar]
+
+# This file works on its own (`task generate` in this directory) & included by the root Taskfile as `openrpc:`. It runs
+# from this directory either way, so its paths are relative to it. Tasks of other projects are named from the root, eg:
+# `:init:bun`, which the includes below, aliased with a leading colon, only make resolve when this file is the one Task
+# started with: included by another Taskfile, the same name finds the task in that one.
+includes:
+  init: { taskfile: ../../taskfiles/init.yaml, internal: true, aliases: [":init"] }
+
+tasks:
+  generate:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Generate doup_openrpc's gen/, an embeddable copy of the extended OpenRPC meta-schema.
+    deps: [":init:bun"]
+    sources:
+      - spec.schema.json
+      - scripts/generate.ts
+    generates:
+      - gen/**/*
+    cmds:
+      - bun scripts/generate.ts
+
+  test:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Check the extended OpenRPC meta-schema against its examples, fixtures & embedded documents.
+    sources:
+      - "**/*"
+    cmds:
+      - bun scripts/check.ts

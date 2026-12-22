@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../../../doup_openrpc/spec.schema.json
 # Every row of doup_bindgen's type mapping, for the end to end tests' round trips. `go generate` it with
-# `task generate:doup_bindgen`.
+# `task bindgen:generate`.
 openrpc: "2.0.0-rc1"
 info:
   title: Types

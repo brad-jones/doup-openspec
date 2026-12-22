@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# https://taskfile.dev
+version: 3
+
+# Included by the root Taskfile & by every project's, so each task runs from the repo root, wherever Task was started.
+
+tasks:
+  git:
+    desc: Setup git configuration for the project.
+    dir: "{{.TASKFILE_DIR}}/.."
+    sources:
+      - Taskfile.yaml
+    generates:
+      - .git/initialized
+    cmds:
+      - git config pull.rebase true
+      - git config core.editor "code --wait"
+      - git config commit.template "$PWD/.gitmsgtpl"
+      - echo "1" > .git/initialized
+
+  lefthook:
+    desc: Install git hooks using lefthook for the project.
+    summary: |
+      see: <https://lefthook.dev/>
+    dir: "{{.TASKFILE_DIR}}/.."
+    if: '[ -z "$CI" ]'
+    sources:
+      - ./.lefthook/**/*
+      - lefthook.yaml
+    generates:
+      - .git/hooks/**/*
+    cmds:
+      - lefthook install -f
+
+  bun:
+    desc: Install node_modules using Bun.
+    summary: |
+      see: <https://bun.com/>
+    dir: "{{.TASKFILE_DIR}}/.."
+    sources:
+      - package.json
+      - projects/doup_action/package.json
+    generates:
+      - bun.lock
+    cmds:
+      - bun install {{if .CI}}--frozen-lockfile{{end}}
+
+  go:
+    desc: Download Go module dependencies for every module in the go.work workspace.
+    summary: |
+      see: <https://go.dev/ref/mod#go-mod-download>
+    dir: "{{.TASKFILE_DIR}}/.."
+    sources:
+      - go.work
+      - go.work.sum
+      - projects/**/go.mod
+      - projects/**/go.sum
+    cmds:
+      - go mod download

@@ -280,7 +280,7 @@ HTTP server on every interface of the host, to prove the gateway & direct sandbo
 can't.
 
 `tests/e2e/proxy_e2e_test.go` is [ADR-0006](../../docs/decisions/0006-share-one-proxy-across-plugins.md)'s end to end
-test: the real proxy image (`task build:doup_proxy:image`, which `task test:e2e` runs first) as the gateway, with a
-session for each of two sandboxes. A plugin in one can't open a raw socket, take the other's address, add a route to it,
-or reach the proxy's address there, & its own requests are attributed to its own session. It skips without the image,
-unless `CI` is set.
+test: the real proxy image (`task proxy:image`, which `task test:e2e` runs first) as the gateway, with a session for
+each of two sandboxes. A plugin in one can't open a raw socket, take the other's address, add a route to it, or reach
+the proxy's address there, & its own requests are attributed to its own session. It skips without the image, unless `CI`
+is set.

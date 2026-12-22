@@ -1,0 +1,104 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# https://taskfile.dev
+version: 3
+
+run: when_changed
+set: [pipefail]
+shopt: [globstar]
+
+# Every official plugin is <kind>/<name>/ below this directory, described by its plugin.yaml, see README.md. These tasks
+# serve all of them, so adding a plugin never means editing a Taskfile: `compile:plugin` & `build:image` take the plugin's
+# directory as PLUGIN (eg: `task compile:plugin PLUGIN=ecosystem/go`) & read its manifest with jaq, & `compile` & `build`
+# run them for every plugin. A plugin is compiled into its binaries & built into its final artifact, its OCI image.
+#
+# This file works on its own (`task build` in this directory) & included by the root Taskfile as `plugins:`. It runs from
+# this directory either way, so its paths are relative to it. Tasks of other projects are named from the root, eg:
+# `:plugin:generate`, which the includes below, aliased with a leading colon, only make resolve when this file is the one
+# Task started with: included by another Taskfile, the same name finds the task in that one.
+#
+# The build tasks compare modification times, not the checksums of their sources, which Task keeps one of per task name &
+# so would share between every plugin & rebuild them all when any one changed.
+includes:
+  init: { taskfile: ../../taskfiles/init.yaml, internal: true, aliases: [":init"] }
+  stamps: { taskfile: ../../taskfiles/stamps.yaml, internal: true, aliases: [":stamps"] }
+  openrpc: { taskfile: ../doup_openrpc/Taskfile.yaml, internal: true, aliases: [":openrpc"] }
+  plugin: { taskfile: ../doup_plugin/Taskfile.yaml, internal: true, aliases: [":plugin"] }
+
+tasks:
+  compile:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Cross compile every official plugin for linux on amd64 & arm64, into each plugin's bin/.
+    vars:
+      PLUGINS: &plugins
+        sh: ls -d */*/plugin.yaml | sed 's|/plugin.yaml$||'
+    deps:
+      - for: { var: PLUGINS }
+        task: compile:plugin
+        vars: { PLUGIN: "{{.ITEM}}" }
+
+  build:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Build the local OCI image of every official plugin.
+    vars:
+      PLUGINS: *plugins
+    deps:
+      - for: { var: PLUGINS }
+        task: build:image
+        vars: { PLUGIN: "{{.ITEM}}" }
+
+  compile:plugin:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: "Cross compile the plugin PLUGIN (eg: ecosystem/go) for linux on amd64 & arm64, the image's platforms, into its bin/."
+    summary: |
+      Only ever run in its linux image, see its README. The plugin is built from its cmd/, doup_plugin & doup_jsonrpc,
+      & the other projects its plugin.yaml lists as `sources`.
+    requires:
+      vars: [PLUGIN]
+    deps: [":plugin:generate", ":stamps:version"]
+    method: timestamp
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+      BINARY:
+        sh: jaq --from yaml -r .binary {{.PLUGIN}}/plugin.yaml
+      LIBS:
+        sh: jaq --from yaml -r '(["doup_plugin", "doup_jsonrpc"] + (.sources // [])) | join(",")' {{.PLUGIN}}/plugin.yaml
+    sources:
+      - ../../.task/version
+      - "{{.PLUGIN}}/cmd/*.go"
+      - "{{.PLUGIN}}/cmd/**/*.go"
+      - "{{.PLUGIN}}/go.mod"
+      - "{{.PLUGIN}}/go.sum"
+      - '../{{"{"}}{{.LIBS}}{{"}"}}/**/*.go'
+    generates:
+      - "{{.PLUGIN}}/bin/{{.BINARY}}-linux-amd64"
+      - "{{.PLUGIN}}/bin/{{.BINARY}}-linux-arm64"
+    cmds:
+      - for: [linux-amd64, linux-arm64]
+        cmd: >-
+          GOOS={{index (splitList "-" .ITEM) 0}} GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
+          go build -trimpath
+          -ldflags "-X main.buildVersion={{.VERSION}}"
+          -o {{.PLUGIN}}/bin/{{.BINARY}}-{{.ITEM}}
+          ./{{.PLUGIN}}/cmd
+
+  build:image:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: "Package the host architecture's binary of the plugin PLUGIN (eg: ecosystem/go) into a local FROM scratch OCI image."
+    summary: |
+      The images of the plugins its plugin.yaml lists as `dependencies` are built first, & it declares each by its local
+      image ID, as a release declares the digest it pushed it as, see ADR-0048 & scripts/plugins.ts.
+    requires:
+      vars: [PLUGIN]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+      DEPENDENCIES:
+        sh: jaq --from yaml -r '.dependencies[]?.plugin' {{.PLUGIN}}/plugin.yaml
+    deps:
+      - ":init:bun"
+      - task: compile:plugin
+        vars: { PLUGIN: "{{.PLUGIN}}" }
+      - for: { var: DEPENDENCIES }
+        task: build:image
+        vars: { PLUGIN: "{{.ITEM}}" }
+    cmds:
+      - bun ../../scripts/plugins.ts {{.PLUGIN}} --version {{.VERSION}} --arch {{ARCH}}

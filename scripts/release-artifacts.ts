@@ -1,75 +1,55 @@
 import { archiveName, binaries, platforms } from "./package";
+import { discoverPlugins, registry as officialRegistry } from "./plugins";
 
 // Official images are published under this namespace, see openspec/specs/release/artifacts & doup_config's
 // OfficialNamespace.
-export const registry = "ghcr.io/brad-jones/doup-openspec";
+export const registry = officialRegistry;
 
 export const source = "https://github.com/brad-jones/doup-openspec";
+
+export type Image = {
+  name: string;
+  // The image's directory below projects/, which holds its Dockerfile & bin/.
+  project: string;
+  // The executable, & the prefix of its files in bin/.
+  binary: string;
+  latest: boolean;
+  prebuilt: boolean;
+  dependencies: { arg: string; label: string; short: string; image: string }[];
+  description: string;
+};
 
 // The images each release publishes, each built from projects/<project>/Dockerfile with its bin/ as the context.
 // Every image is also tagged latest. The proxy is the exception to being built at release time: every push builds &
 // pushes it as `next`, before doup is built, so doup holds its digest, & a release only adds tags to that image, see
-// docs/releasing.md.
-export const images = [
+// docs/releasing.md. Every other image is a plugin, discovered from the plugin.yaml of projects/doup_plugins/, after
+// the plugins it depends on, see dependencyArgs.
+const plugins = discoverPlugins();
+export const images: Image[] = [
   {
     name: "proxy",
     project: "doup_proxy",
+    binary: "doup_proxy",
     latest: true,
     prebuilt: true,
     dependencies: [],
     description: "The proxy every doup plugin container reaches the network through.",
   },
-  {
-    name: "platform-github",
-    project: "doup_platform_github",
+  ...plugins.map((plugin) => ({
+    name: plugin.name,
+    project: plugin.project,
+    binary: plugin.binary,
     latest: true,
     prebuilt: false,
-    dependencies: [],
-    description: "doup's official GitHub platform plugin.",
-  },
-  {
-    name: "notes-github",
-    project: "doup_notes_github",
-    latest: true,
-    prebuilt: false,
-    dependencies: [],
-    description: "doup's official GitHub notes plugin.",
-  },
-  {
-    // An image comes after the images it depends on, see dependencyArgs.
-    name: "ecosystem-go",
-    project: "doup_ecosystem_go",
-    latest: true,
-    prebuilt: false,
-    dependencies: [{ arg: "NOTES_GITHUB", label: "dev.doup.notes.github", short: "github", image: "notes-github" }],
-    description: "doup's official Go ecosystem plugin.",
-  },
-  {
-    name: "ecosystem-doup",
-    project: "doup_ecosystem_doup",
-    latest: true,
-    prebuilt: false,
-    dependencies: [{ arg: "NOTES_GITHUB", label: "dev.doup.notes.github", short: "github", image: "notes-github" }],
-    description: "doup's official ecosystem plugin for doup's own plugin pins.",
-  },
-  {
-    name: "ecosystem-cargo",
-    project: "doup_ecosystem_cargo",
-    latest: true,
-    prebuilt: false,
-    dependencies: [{ arg: "NOTES_GITHUB", label: "dev.doup.notes.github", short: "github", image: "notes-github" }],
-    description: "doup's official Cargo ecosystem plugin.",
-  },
-  {
-    name: "ecosystem-javascript",
-    project: "doup_ecosystem_javascript",
-    latest: true,
-    prebuilt: false,
-    dependencies: [{ arg: "NOTES_GITHUB", label: "dev.doup.notes.github", short: "github", image: "notes-github" }],
-    description: "doup's official JavaScript ecosystem plugin, for Bun, npm, pnpm & Yarn.",
-  },
-] as const;
-export type Image = (typeof images)[number];
+    dependencies: plugin.dependencies.map((dependency) => ({
+      arg: dependency.arg,
+      label: dependency.label,
+      short: dependency.short,
+      image: plugins.find((_) => _.dir === dependency.plugin)!.name,
+    })),
+    description: plugin.description,
+  })),
+];
 
 // The build arguments that make an image declare the images it depends on, each as `<short name>@<digest>`, see
 // ADR-0048, or as `<registry>/<image>@<digest>` when the images are pushed to a namespace other than the official one,

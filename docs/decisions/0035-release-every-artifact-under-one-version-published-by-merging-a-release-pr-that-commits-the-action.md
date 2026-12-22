@@ -54,7 +54,7 @@ still stands, except what the release PR commits & what the release checks:
 - **Set at build time.** CI builds every push to master with the next version, passing `VERSION` to the Taskfile build
   tasks. The binaries get it through `-ldflags`, & the action's bundle has it baked in by its bundler. No source file in
   the repo holds the version. Local builds default to `0.0.0-dev`.
-- **The action.** Its source `action.yml` lives in `projects/doup_action/`, & holds no version. `task build:doup_action`
+- **The action.** Its source `action.yml` lives in `projects/doup_action/`, & holds no version. `task action:build`
   writes the bundle to the git ignored `projects/doup_action/bin/`, so local builds never change a tracked file. The
   `build` job uploads it as a run artifact, like the archives & images. The root `action.yml`, which `uses:
   owner/repo@ref` reads, runs the bundle from `projects/doup_action/dist/index.js`. Both are git ignored, so neither can

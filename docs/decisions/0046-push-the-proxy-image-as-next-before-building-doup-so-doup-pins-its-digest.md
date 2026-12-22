@@ -39,7 +39,7 @@ Chosen option: "Push the proxy image as `next` on every build, & bake its digest
 Every push to master builds the proxy binaries first, pushes the multi-platform image as
 `ghcr.io/brad-jones/doup-openspec/proxy:next`, & builds doup with that digest (`-ldflags -X` on the host package), so
 doup runs `proxy@sha256:...` by default. The bot config's `proxy.image` still overrides it. A build without a digest,
-eg: a development build, runs `proxy:<version>` as before, the image `task build:doup_proxy:image` builds locally.
+eg: a development build, runs `proxy:<version>` as before, the image `task proxy:image` builds locally.
 
 `next` moves with every push, so only the digest is ever relied on. The digest is uploaded with the run's other
 artifacts. At release time nothing is rebuilt: the release checks the released doup holds that digest, then adds the

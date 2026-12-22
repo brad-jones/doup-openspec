@@ -1,4 +1,4 @@
-# The doup proxy, built by `task build:doup_proxy:image` with projects/doup_proxy/bin as the context. It has nothing
+# The doup proxy, built by `task proxy:image` with projects/doup_proxy/bin as the context. It has nothing
 # but the static binary, which trusts Mozilla's roots (golang.org/x/crypto/x509roots/fallback) as there are none here.
 FROM scratch
 ARG TARGETARCH

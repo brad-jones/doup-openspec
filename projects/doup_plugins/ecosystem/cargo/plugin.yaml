@@ -1,0 +1,8 @@
+name: ecosystem-cargo
+binary: doup_ecosystem_cargo
+description: doup's official Cargo ecosystem plugin.
+dependencies:
+  - plugin: notes/github
+    arg: NOTES_GITHUB
+    label: dev.doup.notes.github
+    short: github

@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../../../doup_openrpc/spec.schema.json
 # Methods of every kind & param structure, for the end to end tests' calls. `go generate` it with
-# `task generate:doup_bindgen`.
+# `task bindgen:generate`.
 openrpc: "2.0.0-rc1"
 info:
   title: Calls

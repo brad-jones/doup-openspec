@@ -1,0 +1,8 @@
+name: ecosystem-javascript
+binary: doup_ecosystem_javascript
+description: doup's official JavaScript ecosystem plugin, for Bun, npm, pnpm & Yarn.
+dependencies:
+  - plugin: notes/github
+    arg: NOTES_GITHUB
+    label: dev.doup.notes.github
+    short: github

@@ -212,19 +212,14 @@ jobs:
           retention-days: 30
 
       # The linux binaries the release packages into the images. Uploaded from under projects/, so the artifact holds
-      # <project>/bin/, each image's build context.
+      # <project>/bin/, each image's build context. Every plugin is under projects/doup_plugins/, see its README.
       - name: ⬆️ Upload Image Binaries
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: images
           path: |
             projects/doup_proxy/bin/doup_proxy-linux-*
-            projects/doup_platform_github/bin/doup_platform_github-linux-*
-            projects/doup_ecosystem_go/bin/doup_ecosystem_go-linux-*
-            projects/doup_notes_github/bin/doup_notes_github-linux-*
-            projects/doup_ecosystem_doup/bin/doup_ecosystem_doup-linux-*
-            projects/doup_ecosystem_cargo/bin/doup_ecosystem_cargo-linux-*
-            projects/doup_ecosystem_javascript/bin/doup_ecosystem_javascript-linux-*
+            projects/doup_plugins/*/*/bin/*-linux-*
           if-no-files-found: error
           retention-days: 30
 

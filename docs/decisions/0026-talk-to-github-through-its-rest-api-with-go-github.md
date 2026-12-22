@@ -73,8 +73,8 @@ What GraphQL would save, per repo run, with B branches whose closed pull request
 
 ### Confirmation
 
-`projects/doup_platform_github` imports go-github & no GraphQL client, & sends no request it builds itself. Its tests
-drive the plugin against a fake GitHub, & an opt-in live test runs every method against a real repository.
+`projects/doup_plugins/platform/github` imports go-github & no GraphQL client, & sends no request it builds itself. Its
+tests drive the plugin against a fake GitHub, & an opt-in live test runs every method against a real repository.
 
 ## Pros and Cons of the Options
 
@@ -104,7 +104,7 @@ Recorded while planning the `add-doup-platform-github` OpenSpec change (see its 
 plugin is
 [`projects/plugins/platform/github`](https://github.com/brad-jones/doup/tree/master/projects/plugins/platform/github).
 
-Accepted once the change was implemented & verified: `projects/doup_platform_github` imports go-github & no GraphQL
-client, its tests pass against a fake GitHub & through `doup_host`, & its live test passed against a real repository,
-confirming GitHub's matching-refs prefix rule, paging through a 120 commit comparison & its `404` for unrelated
-histories.
+Accepted once the change was implemented & verified: `projects/doup_plugins/platform/github` imports go-github & no
+GraphQL client, its tests pass against a fake GitHub & through `doup_host`, & its live test passed against a real
+repository, confirming GitHub's matching-refs prefix rule, paging through a 120 commit comparison & its `404` for
+unrelated histories.

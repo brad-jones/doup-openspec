@@ -9,6 +9,30 @@ We use [Task (go-task)](https://taskfile.dev/) (`Taskfile.yaml`) for orchestrati
 documented interface to our tooling — it wraps extra setup (env vars, flags, pre-steps, package-manager detection) that
 a bare `npm test` or `go build` would skip. Read it before guessing.
 
+#### Where Tasks Live
+
+The root `Taskfile.yaml` is only settings, `includes:` & the tasks that span the repo (`build`, `lint`, `tidy`…). Don't
+add a project's tasks to it, and never one task per plugin:
+
+- Cross cutting tasks are in `taskfiles/<topic>.yaml` (`init`, `test`, `release`, `review`, `run`…), each included under
+  its topic's name (`task test:unit`).
+- A project's own `build` & `generate` tasks are in its `projects/<project_name>/Taskfile.yaml`, included under the
+  project's name without `doup_` (`task action:build` from the root). Inside the project directory `task build` runs the
+  same task, so the file must work on its own:
+  - Its tasks run in its own directory (`dir: "{{.TASKFILE_DIR}}"`, as an included Taskfile's tasks would otherwise run
+    in the root's) so every path is relative to the project, eg: `../doup_openrpc/**/*.go`.
+  - Tasks of other projects are named from the root with a leading colon (`:openrpc:generate`, `:init:bun`). The
+    Taskfile includes what it needs, with `internal: true` & `aliases: [":openrpc"]`, so that name also resolves when
+    the project's file is the one Task started with (Task only strips the colon when the caller is itself included).
+    Include the dependencies' own dependencies too, or their `:` names don't resolve.
+- Anything that scales with the number of plugins is **parametrized**, not repeated:
+  `projects/doup_plugins/Taskfile.yaml` serves every official plugin from its `plugin.yaml`. Prefer a manifest, a glob &
+  one task taking a var over a copy of a task per item.
+
+Task keeps one checksum per task name, so a task that runs with different vars (eg: once per plugin) must use `method:
+timestamp` or every var set shares one fingerprint. Run on its own, a project's Taskfile keeps its checksums in its own
+`.task/` (git ignored), apart from the root's.
+
 #### Additional Scripts & Automation
 
 The `scripts/` directory holds automation that does not easily fit into a Taskfile. **Rule of thumb:** if you are

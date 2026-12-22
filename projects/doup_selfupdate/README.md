@@ -129,7 +129,7 @@ warns & defaults its question to no.
 ## Binary size
 
 sigstore-go & its dependencies are most of this module's weight in `doup`. Measured when it was added, with `task
-build:doup_cli` (`CGO_ENABLED=0`, `-trimpath`), `doup-linux-amd64` grew by about 7.0 MB (20%): from 34,985,543 bytes for
+cli:build` (`CGO_ENABLED=0`, `-trimpath`), `doup-linux-amd64` grew by about 7.0 MB (20%): from 34,985,543 bytes for
 `v0.1.2` to 41,946,295, of which 6,845,174 bytes is this module (against the same commit built without it). That's below
 the 10 to 18 MB
 [ADR-0038](../../docs/decisions/0038-verify-self-updates-against-their-build-provenance-natively-with-sigstore-go.md)

@@ -69,6 +69,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0052](0052-write-the-cargo-ecosystem-plugin-in-go-with-cargo-in-a-tool-container.md)                              | Write the Cargo ecosystem plugin in Go, editing manifests in place & refreshing locks with Cargo in a tool container                | accepted               |
 | [0053](0053-one-javascript-ecosystem-plugin-with-an-adapter-per-package-manager.md)                                | One JavaScript ecosystem plugin with an adapter per package manager                                                                 | accepted               |
 | [0054](0054-write-official-plugins-in-go-unless-another-language-is-materially-easier.md)                          | Write official plugins in Go unless another language is materially easier                                                           | accepted               |
+| [0055](0055-group-official-plugins-under-doup-plugins-and-build-them-from-a-manifest.md)                           | Group official plugins under `projects/doup_plugins` & build them from a `plugin.yaml` manifest                                     | accepted               |
 
 ## Open Questions
 

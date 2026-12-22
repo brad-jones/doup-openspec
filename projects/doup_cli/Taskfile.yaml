@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# https://taskfile.dev
+version: 3
+
+run: when_changed
+set: [pipefail]
+shopt: [globstar]
+
+# This file works on its own (`task build` in this directory) & included by the root Taskfile as `cli:`. It runs from
+# this directory either way, so its paths are relative to it. Tasks of other projects are named from the root, eg:
+# `:openrpc:generate`, which the includes below, aliased with a leading colon, only make resolve when this file is the
+# one Task started with: included by another Taskfile, the same name finds the task in that one.
+includes:
+  init: { taskfile: ../../taskfiles/init.yaml, internal: true, aliases: [":init"] }
+  stamps: { taskfile: ../../taskfiles/stamps.yaml, internal: true, aliases: [":stamps"] }
+  openrpc: { taskfile: ../doup_openrpc/Taskfile.yaml, internal: true, aliases: [":openrpc"] }
+  plugin: { taskfile: ../doup_plugin/Taskfile.yaml, internal: true, aliases: [":plugin"] }
+  proxy: { taskfile: ../doup_proxy/Taskfile.yaml, internal: true, aliases: [":proxy"] }
+
+tasks:
+  build:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Cross compile the doup CLI for every supported platform, into bin/doup-<os>-<arch>.
+    summary: |
+      The binary is named doup rather than doup_cli, see README.md.
+      VERSION (default 0.0.0-dev) is doup's version, which is also the tag of the proxy image it runs, unless
+      PROXY_DIGEST (default none) is set, the digest of the proxy image of VERSION, which doup then runs pinned by it.
+      CI pushes the proxy image & sets it, see docs/releasing.md.
+    deps: &deps
+      - ":openrpc:generate"
+      - ":plugin:generate"
+      - ":proxy:generate"
+      - ":stamps:version"
+      - ":stamps:proxy-digest"
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+      PROXY_DIGEST: '{{.PROXY_DIGEST | default ""}}'
+    sources: &sources
+      - ../../.task/version
+      - ../../.task/proxy-digest
+      - cmd/**/*.go
+      - ../*/lib.go
+      - ../*/src/**/*.go
+      - ../*/gen/**/*
+      - ../*/go.mod
+      - ../*/go.sum
+    generates:
+      - bin/*
+    cmds:
+      - for: [linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64, windows-arm64]
+        cmd: >-
+          GOOS={{index (splitList "-" .ITEM) 0}} GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
+          go build -trimpath -ldflags "-X main.version={{.VERSION}}{{if .PROXY_DIGEST}} -X github.com/brad-jones/doup-openspec/projects/doup_host/src.proxyDigest={{.PROXY_DIGEST}}{{end}}"
+          -o bin/doup-{{.ITEM}}{{if hasPrefix "windows" .ITEM}}.exe{{end}}
+          ./cmd
+
+  build:host:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Compile the doup CLI for the host platform only, into bin/doup-<os>-<arch>.
+    summary: |
+      A faster build for local use, as scripts/doup does. It has its own fingerprint, so it never makes build think the
+      other platforms are built.
+    deps: *deps
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+      PROXY_DIGEST: '{{.PROXY_DIGEST | default ""}}'
+    sources: *sources
+    generates:
+      - bin/doup-{{OS}}-{{ARCH}}{{exeExt}}
+    cmds:
+      - >-
+        CGO_ENABLED=0
+        go build -trimpath -ldflags "-X main.version={{.VERSION}}{{if .PROXY_DIGEST}} -X github.com/brad-jones/doup-openspec/projects/doup_host/src.proxyDigest={{.PROXY_DIGEST}}{{end}}"
+        -o bin/doup-{{OS}}-{{ARCH}}{{exeExt}}
+        ./cmd

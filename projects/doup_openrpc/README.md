@@ -47,11 +47,11 @@ Every change is listed in SPEC.md's [Changes from OpenRPC 1.4.1](./SPEC.md#chang
 | [spec.schema.json](./spec.schema.json)       | The meta-schema, a JSON Schema draft 2020-12 schema every valid document passes.                                        |
 | [examples/](./examples/)                     | Example documents.                                                                                                      |
 | [testdata/](./testdata/)                     | Fixtures: `valid/` & `invalid/` documents, & `unchecked/` ones that break a rule the meta-schema doesn't check.         |
-| [scripts/check.ts](./scripts/check.ts)       | The check run by `task test:doup_openrpc`, see [Validating a document](#validating-a-document).                         |
+| [scripts/check.ts](./scripts/check.ts)       | The check run by `task openrpc:test`, see [Validating a document](#validating-a-document).                              |
 | [go.mod](./go.mod) & [lib.go](./lib.go)      | The Go library that loads documents & checks every rule, see [Loading a document from Go](#loading-a-document-from-go). |
 | [src/](./src/)                               | The Go library's implementation & unit tests.                                                                           |
 | [gen/](./gen/)                               | Generated code: `gen/metaschema/` embeds a copy of the meta-schema in the Go library.                                   |
-| [scripts/generate.ts](./scripts/generate.ts) | Regenerates `gen/`, run by `task generate:doup_openrpc` whenever `spec.schema.json` changes.                            |
+| [scripts/generate.ts](./scripts/generate.ts) | Regenerates `gen/`, run by `task openrpc:generate` whenever `spec.schema.json` changes.                                 |
 | [LICENSE](./LICENSE)                         | The Apache-2.0 license of SPEC.md & spec.schema.json, see [Licensing](#licensing).                                      |
 
 ## Writing a document
@@ -81,8 +81,8 @@ the examples:
 
 ## Validating a document
 
-In this repo, `pixi run -- task test:doup_openrpc` (also run by `task test`) checks that the meta-schema compiles, that
-every example, fixture & complete document embedded in SPEC.md or this README behaves as expected, & that YAML & JSON
+In this repo, `pixi run -- task openrpc:test` (also run by `task test`) checks that the meta-schema compiles, that every
+example, fixture & complete document embedded in SPEC.md or this README behaves as expected, & that YAML & JSON
 documents map onto JSON, with no duplicate keys. The Go library's tests (`task test:unit`) then check that every
 `invalid/` & `unchecked/` fixture fails to load, with a problem at or under the JSON pointer on its first line (`#
 expect: <pointer>`).

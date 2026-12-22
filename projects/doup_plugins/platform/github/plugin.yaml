@@ -1,0 +1,3 @@
+name: platform-github
+binary: doup_platform_github
+description: doup's official GitHub platform plugin.

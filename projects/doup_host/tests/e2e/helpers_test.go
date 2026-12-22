@@ -34,7 +34,7 @@ const (
 	notesImage     = "doup-host-fixture-notes:test"
 	// labelledImage is the ecosystem image, declaring the notes image as its notes plugin `fixture`.
 	labelledImage = "doup-host-fixture-ecosystem-notes:test"
-	// proxyImage is built by `task build:doup_proxy:image`, which `task test:e2e` runs first.
+	// proxyImage is built by `task proxy:image`, which `task test:e2e` runs first.
 	proxyImage = douphost.DefaultProxyRepository + ":" + douphost.DefaultVersion
 	toolImage  = "docker.io/library/busybox:stable"
 )
@@ -127,9 +127,9 @@ func requireProxyImage(t *testing.T) {
 	skipIfDockerDisabled(t)
 	if err := exec.Command("docker", "image", "inspect", proxyImage).Run(); err != nil {
 		if os.Getenv("CI") != "" {
-			t.Fatalf("%s is missing, run `task build:doup_proxy:image`: %v", proxyImage, err)
+			t.Fatalf("%s is missing, run `task proxy:image`: %v", proxyImage, err)
 		}
-		t.Skipf("%s is missing, run `task build:doup_proxy:image`", proxyImage)
+		t.Skipf("%s is missing, run `task proxy:image`", proxyImage)
 	}
 }
 

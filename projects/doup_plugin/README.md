@@ -226,7 +226,7 @@ encodes as `null`, which isn't an array, so return an empty slice, never `nil`, 
 documents & committed. Regenerate them after changing a document with:
 
 ```sh
-pixi run -- task generate:doup_plugin
+pixi run -- task plugin:generate
 ```
 
 Never edit them by hand. `tests/` fails when they are stale.
