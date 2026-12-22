@@ -347,6 +347,17 @@ func TestApplyUpdatesARootlessWorkspaceRecursively(t *testing.T) {
 	)
 }
 
+func TestApplyKeepsTheNameOfAnAliasedOverride(t *testing.T) {
+	root := writeTree(t, map[string]string{
+		"package.json":      `{"name":"root","overrides":{"foo":"npm:bar@^1.2.3"}}`,
+		"package-lock.json": `{"packages":{}}`,
+	})
+	host := &fakeHost{}
+	d := dep("bar", nil, "1.2.3", occ("package.json", "^1.2.3", ptr("package-lock.json")))
+	_ = newPlugin(t, root, host, nil).apply(t.Context(), d, "1.4.0")
+	require.Equal(t, "foo", host.commands()[1][2])
+}
+
 func TestApplyNamesAnOverrideSelectorsPackage(t *testing.T) {
 	root := writeTree(t, map[string]string{
 		"package.json":      `{"name":"root","overrides":{"x@^1":"^1.2.3"}}`,
