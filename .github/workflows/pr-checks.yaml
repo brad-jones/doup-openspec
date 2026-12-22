@@ -1,11 +1,12 @@
 # Lints & tests every pull request, as .github/workflows/ci-cd.yaml does for every push to master. Its jobs mirror
 # ci-cd's `checks` & `test` jobs & keep their ids, so a PR restores the Go caches master's runs saved. pr-gate.yaml
 # waits for all of them, & is the one check to require. Its `review` job asks the AI reviewers to look at the PR, & its
-# `approve` job approves the PR once they are happy.
+# `approve` job approves the PR once they are happy. Draft PRs aren't checked until they're marked ready for review.
 name: Pull Request Checks
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - master
 
@@ -25,7 +26,9 @@ env:
   CI: true
 
 jobs:
+  # Skipped for a draft, which skips every job after it, so pushes to a draft cost no runners or AI reviews.
   needs-to-run:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:

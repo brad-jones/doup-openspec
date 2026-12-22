@@ -39,6 +39,7 @@ thread or approve the PR yourself either, the reviewers & the `approve` job do.
 Stop the loop and report to the user, as soon as any of these is true:
 
 - The PR is closed or merged (`gh pr view --json state -q .state` is not `OPEN`).
+- The PR is a draft, as CI doesn't run on drafts (see step 2).
 - A reviewer says something to the effect of "Needs a closer look...", "Human review is needed...".
 - The reviewers contradict each other on a point that matters, & you can't settle it on the merits (see step 5).
 - You are going in circles, ie: a reviewer asks for something you already fixed (or already answered), or CI fails again
@@ -69,6 +70,10 @@ gh pr create --base "$(gh repo view --json defaultBranchRef -q .defaultBranchRef
 - The base is always the repo's default branch, never a hardcoded `main`.
 - The title is a Conventional Commit style summary & the body says what changed & why. Add `--draft` only if the user
   asked.
+
+**CI doesn't run on draft PRs.** `pr-checks.yaml` & `pr-gate.yaml` skip them, & run once the PR is marked ready for
+review. So if the PR is a draft (`gh pr view --json isDraft -q .isDraft`), don't wait for checks: stop & tell the user
+CI starts when it's marked ready (`gh pr ready`). Never mark it ready yourself unless the user asked.
 
 ## 3. Wait for CI
 
