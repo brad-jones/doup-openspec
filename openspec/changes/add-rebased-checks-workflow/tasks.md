@@ -16,21 +16,29 @@
 - [ ] 2.2 Add the `resolve` job: for a dispatch, read the PR (open, head repository is this one, else fail with "pull
       requests from forks aren't accepted") & take its head SHA; take `base-sha` if given, else `git ls-remote` the
       default branch's tip. Output `head` & `base`. Verify with `pixi run -- task lint`, & later in 3.3.
-- [ ] 2.3 Move the `checks` job from `pr-checks.yaml`, keeping its id & steps, using `checkout-rebased` & linting with
-      `COMMIT_RANGE=<base>..HEAD`. Verify with `pixi run -- task lint`.
-- [ ] 2.4 Move the `test` matrix from `pr-checks.yaml`, keeping its id, rows & steps, using `checkout-rebased`, running
-      only when `tier == 'full'`. Verify with `pixi run -- task lint`.
-- [ ] 2.5 Write the workflow's header comment: what it is for, the two triggers, the tiers, & that its job ids match
+- [ ] 2.3 Give `scripts/pr-scope.ts` a git mode (`--base` & `--head`, both paths of a rename from `git diff
+      --name-status`), & have `resolve` output `scope` from it (checkout with `fetch-depth: 0`, pixi). Verify with new
+      cases in `scripts/pr-scope.test.ts` for the git mode, & `bun scripts/pr-scope.ts --base <sha> --head <sha>`
+      locally on a docs-only & a code range.
+- [ ] 2.4 Move the `checks` job from `pr-checks.yaml`, keeping its id & steps, using `checkout-rebased` & linting with
+      `COMMIT_RANGE=<base>..HEAD`, & running only `task lint:docs` (no Go cache or test steps) when `scope == 'docs'`.
+      Verify with `pixi run -- task lint`.
+- [ ] 2.5 Move the `test` matrix from `pr-checks.yaml`, keeping its id, rows & steps, using `checkout-rebased`, running
+      only when `tier == 'full'` & `scope == 'code'`. Verify with `pixi run -- task lint`.
+- [ ] 2.6 Write the workflow's header comment: what it is for, the two triggers, the tiers, & that its job ids match
       `ci-cd.yaml`'s for the shared caches (& link ADR-0056). Verify by reading it against `design.md`.
 
 ## 3. Pull request checks call it
 
 - [ ] 3.1 In `.github/workflows/pr-checks.yaml`, replace `checks` & `test` with a `ci` job that calls `checks.yaml` with
       the PR's head SHA & `tier: full`, passes `DOUP_TEST_SSH_KEY` explicitly, & grants `contents: read` &
-      `pull-requests: read`. Make `review` need `[needs-to-run, ci]`, never `conflict-watch`, which outlasts it. Update
-      the header comment. Verify with `pixi run -- task lint`.
+      `pull-requests: read`. Make `review` need `[needs-to-run, ci]`, never `conflict-watch`, which outlasts it, & drop
+      the skipped-`test` allowance from its `if`. Take the scope out of `needs-to-run` (`checks.yaml` works it out).
+      Update the header comment. Verify with `pixi run -- task lint`.
 - [ ] 3.2 Verify on a real PR that `ci / checks` & all four `ci / Test <target>` legs run & pass, that `pr-gate` waits
       for them, that `review` & `approve` still run after, & that the Go caches are restored (cache hit in the logs).
+      Verify too that a docs-only PR runs `ci / checks` with only the docs lint, skips every `Test` leg, & is still
+      reviewed.
 - [ ] 3.3 Verify the on-demand run from the Actions tab (`gh workflow run checks.yaml -f pr-number=<n>`): it runs the
       full tier for an open PR rebased onto the current `master`, & leaves that PR's checks alone. Verify the conflict
       path by dispatching it for a PR that conflicts with `master`, which fails in the `checks` job's rebase step with

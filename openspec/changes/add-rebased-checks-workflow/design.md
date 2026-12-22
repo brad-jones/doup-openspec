@@ -44,8 +44,14 @@ Jobs:
   repository must be this one (else it fails with "pull requests from forks aren't accepted"), & `head` is its head SHA.
   `base` is the `base-sha` input if given, else the current tip of the default branch (`git ls-remote`). So a PR push is
   checked against `master` as it is when the run starts, as GitHub's merge commit was. It runs no PR code.
-- `checks` & `test` keep their ids, so the Go cache keys stay shared with `ci-cd.yaml`. They need `resolve`. `test` only
-  runs when `tier == 'full'`.
+- `resolve` also works out the PR's **scope**, with `skip-tests-for-docs-only-prs`'s rule: `docs` when every file
+  changed between `base` & `head` is documentation, else `code`. `scripts/pr-scope.ts` gains a git mode (`--base` &
+  `--head`, listing paths with `git diff --name-status`), so the scope comes from the same commits the checks test, for
+  a PR push, a dispatch or the merge queue alike. This needs a checkout of the commits (`fetch-depth: 0`) & pixi, but
+  still runs no PR code.
+- `checks` & `test` keep their ids, so the Go cache keys stay shared with `ci-cd.yaml`. They need `resolve`. A `docs`
+  scope overrides the tier: `checks` runs only `task lint:docs`, & `test` is skipped. Otherwise `test` only runs when
+  `tier == 'full'`.
 
 `run-name` names the PR & tier for dispatches (eg: `Checks #41 (full)`), so on-demand runs are easy to find.
 
@@ -88,8 +94,10 @@ ci:
 ```
 
 `review` needs `[needs-to-run, ci]`, & never `conflict-watch` (from `skip-ai-review-on-merge-conflicts`), which lasts
-until every other job has finished. Check runs on the PR become `ci / checks` & `ci / Test <target>`. `pr-gate` waits
-for them like any other, & its `ignored` list names none of them, so it needs no change.
+until every other job has finished. `needs-to-run` goes back to deciding only whether to run: the scope it worked out
+for `skip-tests-for-docs-only-prs` is now `resolve`'s job, & `review` no longer needs to allow for a skipped `test`, as
+`ci` succeeds either way. Check runs on the PR become `ci / checks` & `ci / Test <target>`. `pr-gate` waits for them
+like any other, & its `ignored` list names none of them, so it needs no change.
 
 ### PRs from forks on the `pull_request` path
 

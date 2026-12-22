@@ -100,7 +100,9 @@ flowchart TD
   master@<short sha>".
 - **`test`** is `uses: ./.github/workflows/checks.yaml` with `tier: full`, the head & the base, & `DOUP_TEST_SSH_KEY`.
   The caller job grants `contents: read` & `pull-requests: read` only. It runs the `master` copy of `checks.yaml`, so a
-  PR can't change what the queue checks. `checks.yaml` gains a `tree` output: `HEAD^{tree}` after the rebase.
+  PR can't change what the queue checks. `checks.yaml` gains a `tree` output: `HEAD^{tree}` after the rebase. A
+  docs-only PR (by `skip-tests-for-docs-only-prs`'s rule, which `checks.yaml` applies itself) is only linted, so it
+  passes the queue in about a minute, but still in turn & on the latest `master`.
 - **`report`** runs `if: ${{ !cancelled() && needs.plan.outputs.test == 'true' }}`, takes a fresh snapshot, & decides
   with the test's result & tree. A cancelled tick reports nothing; the next tick finds a `testing` lane whose run isn't
   in progress & drops it.
