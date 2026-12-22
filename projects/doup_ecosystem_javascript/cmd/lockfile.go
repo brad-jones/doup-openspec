@@ -193,7 +193,12 @@ func cleanPnpmVersion(raw, alias, name string) string {
 			return ""
 		}
 		v = rest[slash+1:]
-	} else if at := strings.LastIndex(v, "@"); at > 0 {
+	} else if v != "" && v[0] >= '0' && v[0] <= '9' {
+		// A plain version, possibly with a legacy `_peer@x` suffix whose `@` isn't a name separator.
+		if alias != name {
+			return ""
+		}
+	} else if at := strings.Index(v[min(1, len(v)):], "@") + 1; at > 0 {
 		if v[:at] != name {
 			return ""
 		}

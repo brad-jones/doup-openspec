@@ -111,6 +111,13 @@ func TestPnpmCatalogsAndOlderFormats(t *testing.T) {
 	}
 }
 
+func TestPnpmLegacyPeerSuffixOfAPlainVersion(t *testing.T) {
+	require.Equal(t, "1.0.0", cleanPnpmVersion("1.0.0_react@18.0.0", "bar", "bar"))
+	require.Equal(t, "", cleanPnpmVersion("1.0.0_react@18.0.0", "foo", "bar"))
+	require.Equal(t, "1.0.0", cleanPnpmVersion("bar@1.0.0_react@18.0.0", "foo", "bar"))
+	require.Equal(t, "1.0.0", cleanPnpmVersion("@s/b@1.0.0_react@18.0.0", "foo", "@s/b"))
+}
+
 func TestPnpmCatalogDefinitionIsLockedThroughItsMembers(t *testing.T) {
 	ix := discover(t, map[string]string{
 		"package.json":              `{"name":"root"}`,
