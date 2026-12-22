@@ -261,12 +261,17 @@ func (p *plugin) updateLock(
 		if err != nil {
 			return err
 		}
+		locked, err := readLock(lock)
+		if err != nil {
+			return err
+		}
 		if len(pending) == 0 {
 			break
 		}
 		pkg := pending[0]
 		spec := pkg.Name + "@" + pkg.Version
-		if g.registry != nil {
+		// A spec must identify one package: qualify it with the source when another source locks the same version.
+		if g.registry != nil || lockedFrom(locked, pkg) > 1 {
 			spec = pkg.Source + "#" + spec
 		}
 		if tried[spec] {
@@ -302,4 +307,15 @@ func (p *plugin) updateLock(
 		}
 	}
 	return sdk.NewError(sdk.ErrInvalidWorkspace, lock+" doesn't lock "+g.name+" "+target.String(), nil)
+}
+
+// lockedFrom is how many sources lock the version of the package's crate.
+func lockedFrom(lf *lockFile, pkg lockPackage) int {
+	n := 0
+	for _, other := range lf.Packages {
+		if sameCrate(other.Name, pkg.Name) && other.Version == pkg.Version {
+			n++
+		}
+	}
+	return n
 }

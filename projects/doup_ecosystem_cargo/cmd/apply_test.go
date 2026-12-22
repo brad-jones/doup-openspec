@@ -454,3 +454,21 @@ func TestApplyLeavesAnAlternateRegistryVersionKeptTransitively(t *testing.T) {
 	require.NoError(t, p.apply(t.Context(), dependencyOf(t, p, "foo"), "2.0.0"))
 	assert.Equal(t, []string{"update --workspace --manifest-path /workspace/Cargo.toml"}, h.cargoArgs())
 }
+
+func TestApplyQualifiesAnAmbiguousCratesIoSpec(t *testing.T) {
+	p, dir := newPlugin(t, nil)
+	const corp = "sparse+https://corp.example/index/"
+	put(t, dir, "Cargo.toml", memberHeader+"[dependencies]\nfoo = \"1\"\n")
+	put(t, dir, "Cargo.lock", lockFor([]string{"foo@1.0.0"}, "foo@1.0.0", corp+"#foo@1.0.0"))
+	h := &host{fn: func(args []string) error {
+		put(t, dir, "Cargo.lock", lockFor([]string{"foo@1.0.5"}, "foo@1.0.5", corp+"#foo@1.0.0"))
+		return nil
+	}}
+	p.host = h
+	require.NoError(t, p.apply(t.Context(), dependencyOf(t, p, "foo"), "1.0.5"))
+	assert.Equal(
+		t,
+		[]string{"update --manifest-path /workspace/Cargo.toml --package " + crates + "#foo@1.0.0 --precise 1.0.5"},
+		h.cargoArgs(),
+	)
+}
