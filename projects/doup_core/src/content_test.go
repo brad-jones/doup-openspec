@@ -107,6 +107,9 @@ func TestNoteBodiesNeverMentionOrLinkBack(t *testing.T) {
 		"code spans pair backtick runs of equal length")
 	multi := "`npm install\n--save` thanks @a"
 	assert.Equal(t, "`npm install\n--save` thanks @"+z+"a", neutralize(multi))
+	for _, in := range []string{"`x @b\n \t\ny` @c", "- Support ` in names\n- Thanks @b for `bar` @c", "## Fix `x\nThanks @b `y` @c"} {
+		assert.Equal(t, 2, strings.Count(neutralize(in), "@"+z), "a span never crosses a block boundary in %q", in)
+	}
 	assert.Equal(t, "`x @"+z+"b\n\ny` @"+z+"c", neutralize("`x @b\n\ny` @c"), "a span never crosses a blank line")
 	assert.Equal(
 		t,

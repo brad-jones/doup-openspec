@@ -180,6 +180,8 @@ func noteBody(note doupplugin.EcosystemReleaseNote) string {
 const zeroWidthSpace = "\u200b"
 
 var (
+	headingStart        = regexp.MustCompile(`^ {0,3}#{1,6}(?:\s|$)`)
+	blockStart          = regexp.MustCompile(`^ {0,3}(?:[-*+]\s|\d+[.)]\s|#{1,6}(?:\s|$)|>)`)
 	openingFencePattern = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 	closingFence        = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})[ \\t]*$")
 	// mentionPattern is an @user or @org/team mention, not part of a word, an email address or an HTML entity.
@@ -231,7 +233,7 @@ func neutralize(body string) string {
 
 // codeSpans are the [start, end) offsets of the inline code spans in text. Like in markdown, a span is closed by a run
 // of
-// backticks as long as the one that opened it, may cross a line break & never crosses a blank line. A run with no
+// backticks as long as the one that opened it, may cross a line break & never crosses a block boundary. A run with no
 // matching closer is plain text.
 func codeSpans(text string) [][2]int {
 	var spans [][2]int
@@ -242,8 +244,10 @@ func codeSpans(text string) [][2]int {
 		}
 		n := backtickRun(text, i)
 		end := -1
+		lineStart := strings.LastIndexByte(text[:i], '\n') + 1
+		heading := headingStart.MatchString(text[lineStart:])
 		for j := i + n; j < len(text); {
-			if strings.HasPrefix(text[j:], "\n\n") || strings.HasPrefix(text[j:], "\r\n\r\n") {
+			if text[j] == '\n' && (heading || startsBlock(text[j+1:])) {
 				break
 			}
 			if text[j] != '`' {
@@ -265,6 +269,14 @@ func codeSpans(text string) [][2]int {
 		i = end
 	}
 	return spans
+}
+
+// startsBlock is whether the line at the start of text is blank or opens a new block, ie: a list item, heading or
+// quote,
+// so ends any code span that is open.
+func startsBlock(text string) bool {
+	line, _, _ := strings.Cut(text, "\n")
+	return strings.TrimSpace(line) == "" || blockStart.MatchString(line)
 }
 
 // backtickRun is how many backticks text holds in a row from offset i.
