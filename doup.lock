@@ -3,6 +3,14 @@
 version = 1
 
 [[images]]
+name = 'ghcr.io/brad-jones/doup-openspec/ecosystem-doup'
+
+[[images.versions]]
+requirement = '^0.1.6'
+tag = '0.1.6'
+digest = 'sha256:f49f49213d36b4d507d3c1583dec92386da5695f3b0e9a97c7b6bea4a3f5e758'
+
+[[images]]
 name = 'ghcr.io/brad-jones/doup-openspec/ecosystem-go'
 
 [[images.versions]]
