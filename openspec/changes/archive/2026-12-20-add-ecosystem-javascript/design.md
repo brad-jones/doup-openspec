@@ -49,7 +49,7 @@ the one job that npm packages would do, resolving a dependency tree & writing a 
 managers (D4). What is left is plain data handling, all available in Go: npm style ranges (`Masterminds/semver`), JSON
 edits that keep formatting (`tidwall/sjson`), YAML (`yaml.v3` nodes, whose line & column let us edit a scalar in place),
 TOML (`go-toml`), glob matching (`doublestar`) & `.gitignore` rules. Decision recorded as
-[ADR-0051](../../../docs/decisions/0051-write-official-plugins-in-go-unless-another-language-is-materially-easier.md).
+[ADR-0054](../../../docs/decisions/0054-write-official-plugins-in-go-unless-another-language-is-materially-easier.md).
 Alternative: wait for #36 & write it in TypeScript with generated bindings, rejected because it would only cost a
 runtime image & a second toolchain for the same behavior.
 
@@ -58,7 +58,7 @@ runtime image & a second toolchain for the same behavior.
 A project is `{dir, tool, lockPath, members}`. `tool` is an interface with `readLock` (locked version of an alias in a
 workspace member), `refresh` & `update` (the commands, see D4) & `image`. The five implementations (bun, npm, pnpm,
 yarn1, yarn berry) are small files; everything else takes a `project` & is tool agnostic. Decision recorded as
-[ADR-0050](../../../docs/decisions/0050-one-javascript-ecosystem-plugin-with-an-adapter-per-package-manager.md).
+[ADR-0053](../../../docs/decisions/0053-one-javascript-ecosystem-plugin-with-an-adapter-per-package-manager.md).
 Alternative: a plugin per package manager, rejected in the issue.
 
 ### D3: Project & workspace discovery

@@ -67,8 +67,8 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0050](0050-resolve-codex-review-threads-with-a-read-only-ai-sdk-agent-on-opencode.md)                             | Resolve Codex review threads with a read-only AI SDK agent on OpenCode                                                              | accepted               |
 | [0051](0051-keep-doups-own-plugin-pins-current-with-an-implicit-doup-ecosystem.md)                                 | Keep doup's own plugin pins current with an implicit `doup` ecosystem plugin                                                        | accepted               |
 | [0052](0052-write-the-cargo-ecosystem-plugin-in-go-with-cargo-in-a-tool-container.md)                              | Write the Cargo ecosystem plugin in Go, editing manifests in place & refreshing locks with Cargo in a tool container                | accepted               |
-| [0050](0050-one-javascript-ecosystem-plugin-with-an-adapter-per-package-manager.md)                                | One JavaScript ecosystem plugin with an adapter per package manager                                                                 | accepted               |
-| [0051](0051-write-official-plugins-in-go-unless-another-language-is-materially-easier.md)                          | Write official plugins in Go unless another language is materially easier                                                           | accepted               |
+| [0053](0053-one-javascript-ecosystem-plugin-with-an-adapter-per-package-manager.md)                                | One JavaScript ecosystem plugin with an adapter per package manager                                                                 | accepted               |
+| [0054](0054-write-official-plugins-in-go-unless-another-language-is-materially-easier.md)                          | Write official plugins in Go unless another language is materially easier                                                           | accepted               |
 
 ## Open Questions
 

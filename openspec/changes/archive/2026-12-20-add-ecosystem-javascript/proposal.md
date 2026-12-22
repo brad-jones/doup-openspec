@@ -38,7 +38,7 @@ Made without a human in the loop (openspec-factory), for review:
 - **Go, not TypeScript.** The issue asked whether this depends on #36. It doesn't: nothing needs an npm package, as lock
   files are refreshed by the real package managers in containers, & Go has what is left (npm-style semver ranges, JSON,
   YAML & TOML, glob matching). See
-  [ADR-0051](../../../docs/decisions/0051-write-official-plugins-in-go-unless-another-language-is-materially-easier.md).
+  [ADR-0054](../../../docs/decisions/0054-write-official-plugins-in-go-unless-another-language-is-materially-easier.md).
 - **Name `javascript`**, project `doup_ecosystem_javascript`, image `ecosystem-javascript`. No `bun`, `npm`, `pnpm` or
   `yarn` alias: aliases would need a new, special case in plugin references for no gain.
 - **Conflicting lock files in one dir** (eg: `package-lock.json` & `pnpm-lock.yaml`) fail discovery with
@@ -81,5 +81,5 @@ Made without a human in the loop (openspec-factory), for review:
 - `Taskfile.yaml`: `build:doup_ecosystem_javascript` & `:image` tasks, wired into `build` & `build:doup_plugins`.
 - `scripts/release-artifacts.ts`, `scripts/image-build.ts`, `scripts/release.ts`, CI workflow: the new image, built
   after `notes-github`, labelled with its digest, then attested.
-- Docs: the README of the module & `docs/releasing.md` (ADR-0050 & ADR-0051 are recorded with this change).
+- Docs: the README of the module & `docs/releasing.md` (ADR-0053 & ADR-0054 are recorded with this change).
 - No change to the host, the plugin interface or the SDK.

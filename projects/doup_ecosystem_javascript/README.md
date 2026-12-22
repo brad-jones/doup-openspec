@@ -2,10 +2,10 @@
 
 The official JavaScript ecosystem plugin serves the [ecosystem interface](../doup_plugin/ecosystem.openrpc.yaml) over
 stdin/stdout, for **Bun, npm, pnpm & Yarn** (Classic & Berry) from a single `use`
-([ADR-0050](../../docs/decisions/0050-one-javascript-ecosystem-plugin-with-an-adapter-per-package-manager.md)). It takes
+([ADR-0053](../../docs/decisions/0053-one-javascript-ecosystem-plugin-with-an-adapter-per-package-manager.md)). It takes
 no flags, exits successfully on EOF & reports a serving failure on stderr with exit code 1. It is written in Go, not
 TypeScript, as nothing in it needs an npm package
-([ADR-0051](../../docs/decisions/0051-write-official-plugins-in-go-unless-another-language-is-materially-easier.md)):
+([ADR-0054](../../docs/decisions/0054-write-official-plugins-in-go-unless-another-language-is-materially-easier.md)):
 the package managers themselves resolve & write the lock files.
 
 ```yaml

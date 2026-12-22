@@ -36,7 +36,7 @@ as it would multiply toolchains & images for no gain where Go suffices.
 ### Consequences
 
 - Good, because the JavaScript plugin is Go: the tools themselves do the resolving
-  ([ADR-0050](0050-one-javascript-ecosystem-plugin-with-an-adapter-per-package-manager.md)), so no npm package was
+  ([ADR-0053](0053-one-javascript-ecosystem-plugin-with-an-adapter-per-package-manager.md)), so no npm package was
   needed.
 - Bad, because ecosystems with rich native libraries may cost more Go code than a native plugin would.
 
