@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
   agentInstructions,
+  alreadyExplained,
   codexLogin,
   fetchThreads,
   filterPaths,
+  openComment,
   parseRepo,
   selectThreads,
   shouldResolve,
@@ -39,6 +41,18 @@ describe("shouldResolve", () => {
     expect(shouldResolve({ resolved: true, reason: "fixed" })).toBe(true);
     expect(shouldResolve({ resolved: false, reason: "still there" })).toBe(false);
     expect(shouldResolve(undefined)).toBe(false);
+  });
+});
+
+describe("openComment", () => {
+  test("states the reason & is recognised on a later run", () => {
+    const verdict = { resolved: false, reason: "the fix drops the neutralisation" };
+    const body = openComment(verdict, "abcdef1234567");
+    expect(body).toContain("Left open at abcdef12: the fix drops the neutralisation");
+    const t = thread({});
+    expect(alreadyExplained(t, verdict)).toBe(false);
+    t.comments.push({ author: "github-actions", body, url: "u2" });
+    expect(alreadyExplained(t, verdict)).toBe(true);
   });
 });
 

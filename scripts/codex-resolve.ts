@@ -153,6 +153,27 @@ async function resolveThread(octokit: Octokit, threadId: string) {
   );
 }
 
+const openMarker = "<!-- codex-resolve:open -->";
+
+// The comment that tells other agents & humans why a thread was left open.
+export function openComment(verdict: Verdict, headSha: string): string {
+  return `${openMarker}\nLeft open at ${headSha.slice(0, 8)}: ${verdict.reason.trim()}`;
+}
+
+// Re-running on an unchanged judgement must not pile up identical comments.
+export function alreadyExplained(thread: Thread, verdict: Verdict): boolean {
+  return thread.comments.some((_) => _.body.startsWith(openMarker) && _.body.includes(`: ${verdict.reason.trim()}`));
+}
+
+async function replyToThread(octokit: Octokit, threadId: string, body: string) {
+  await octokit.graphql(
+    `mutation($threadId: ID!, $body: String!) {
+      addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $threadId, body: $body}) { comment { id } }
+    }`,
+    { threadId, body },
+  );
+}
+
 // The paths that start with prefix & contain the text, capped so a big repo can't flood the model's context.
 export function filterPaths(paths: string[], opts: { prefix?: string; contains?: string }, max = 300): string {
   const hits = paths.filter((_) => _.startsWith(opts.prefix ?? "") && _.includes(opts.contains ?? ""));
@@ -437,6 +458,13 @@ export async function codexResolve(opts: Options) {
       const verdict = await judgeThread(model, pr, thread, opts.decisionModel, opts.debug);
       const resolve = shouldResolve(verdict);
       if (resolve && !opts.dryRun) await resolveThread(octokit, thread.id);
+      if (!resolve && !opts.dryRun && !alreadyExplained(thread, verdict)) {
+        try {
+          await replyToThread(octokit, thread.id, openComment(verdict, pr.headSha));
+        } catch (err) {
+          log(`[${i + 1}/${threads.length}] could not comment the reason: ${err instanceof Error ? err.message : err}`);
+        }
+      }
       const action = resolve ? (opts.dryRun ? "would resolve" : "resolved") : "left open";
       log(`[${i + 1}/${threads.length}] ${action}: ${oneLine(verdict.reason, 200)}`);
       lines.push(`- ${action}: ${where} - ${verdict.reason}`);
