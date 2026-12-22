@@ -211,8 +211,7 @@ func neutralize(body string) string {
 	fence := ""
 	for _, line := range strings.SplitAfter(body, "\n") {
 		bare := strings.TrimRight(line, "\r\n")
-		switch {
-		case fence == "":
+		if fence == "" {
 			if opened := openingFence(bare); opened != "" {
 				flush()
 				fence = opened
@@ -220,12 +219,12 @@ func neutralize(body string) string {
 			} else {
 				prose.WriteString(line)
 			}
-		default:
-			out.WriteString(line)
-			if closing := closingFence.FindStringSubmatch(bare); closing != nil &&
-				closing[1][0] == fence[0] && len(closing[1]) >= len(fence) {
-				fence = ""
-			}
+			continue
+		}
+		out.WriteString(line)
+		if closing := closingFence.FindStringSubmatch(bare); closing != nil &&
+			closing[1][0] == fence[0] && len(closing[1]) >= len(fence) {
+			fence = ""
 		}
 	}
 	flush()
