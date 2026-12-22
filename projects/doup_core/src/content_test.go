@@ -118,6 +118,8 @@ func TestNeutralizeLeavesCodeAndAddressesAlone(t *testing.T) {
 		"[s][t]\n\n[t]: /changelog#123 @a":                                 "[s][t]\n\n[t]: /changelog#123 @" + z + "a",
 		"[d](/releases/v(1)#123) #4":                                       "[d](/releases/v(1)#123) #" + z + "4",
 		"@https://github.com/o/r/issues/1":                                 "@https://redirect.github.com/o/r/issues/1",
+		`<a href="/changelog#123">x</a> #4`:                                `<a href="/changelog#123">x</a> #` + z + `4`,
+		"x <pre><code>@s/one</code> @s/two</pre> @a":                       "x <pre><code>@s/one</code> @s/two</pre> @" + z + "a",
 		"\\`Thanks @a`":                                                    "\\`Thanks @" + z + "a`",
 		"`Thanks @a`` @b":                                                  "`Thanks @" + z + "a`` @" + z + "b",
 		"- Fix `@foo\n- bar":                                               "- Fix `@" + z + "foo\n- bar",
@@ -137,6 +139,7 @@ func TestUnclosedFenceIsClosed(t *testing.T) {
 	assert.Equal(t, "~~~~\nx\n~~~~", neutralize("~~~~\nx"))
 	assert.Equal(t, "<pre>\nx @a\n</pre>", neutralize("<pre>\nx @a"), "so does an HTML block")
 	assert.Equal(t, "<!-- x\n-->", neutralize("<!-- x"))
+	assert.Equal(t, "  <pre>\nx\n</pre>", neutralize("  <pre>\nx"), "even when indented")
 	assert.Equal(t, "> ```\n> x", neutralize("> ```\n> x"), "a quote ends its fence")
 }
 

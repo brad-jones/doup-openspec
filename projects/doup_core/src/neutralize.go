@@ -28,13 +28,11 @@ var (
 
 	// referenceDefinition is the start of a link reference definition's line, up to a mark in its address.
 	referenceDefinition = regexp.MustCompile(`^ {0,3}\[[^\]]+\]:\s*\S*$`)
-	// htmlOpenPattern & htmlClosePattern are the tags of an HTML <pre> or <code> element, which is code just like
-	// markdown's.
-	// htmlBlockCodePattern is such an element in an HTML block, which markdown doesn't parse, up to the end of the block
-	// when never closed.
-	htmlBlockCodePattern = regexp.MustCompile(`(?is)<(pre|code)\b.*?(?:</(?:pre|code)\s*>|\z)`)
-	htmlOpenPattern      = regexp.MustCompile(`(?i)^<(?:pre|code)\b`)
-	htmlClosePattern     = regexp.MustCompile(`(?i)^</(?:pre|code)\s*>`)
+	// htmlCodeTagPattern is a tag of an HTML <pre> or <code> element, which is code just like markdown's. Its first group
+	// is the slash of a closing tag.
+	htmlCodeTagPattern = regexp.MustCompile(`(?i)^<(/?)(?:pre|code)\b`)
+	// htmlTagPattern is any HTML tag.
+	htmlTagPattern = regexp.MustCompile(`(?s)</?[A-Za-z][^>]*>`)
 
 	markdown = goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser()
 )
@@ -94,6 +92,13 @@ func inLinkAddress(text string, i int) bool {
 	if referenceDefinition.MatchString(text[strings.LastIndexByte(text[:i], '\n')+1 : i]) {
 		return true
 	}
+	if lt := strings.LastIndexByte(
+		text[:i],
+		'<',
+	); lt > strings.LastIndexByte(text[:i], '>') &&
+		htmlTagPattern.MatchString(text[lt:]) {
+		return true
+	}
 	depth, closed, start := 0, 0, 0
 	for j := i - 1; j >= 0; j-- {
 		c := text[j]
@@ -130,13 +135,29 @@ func codeIn(body string) (code []bool, closing string) {
 			code[i] = true
 		}
 	}
-	htmlOpen := -1
+	htmlOpen, htmlDepth := -1, 0
+	htmlTag := func(tag text.Segment) {
+		m := htmlCodeTagPattern.FindSubmatch(src[tag.Start:tag.Stop])
+		switch {
+		case m == nil:
+		case len(m[1]) == 0:
+			if htmlDepth == 0 {
+				htmlOpen = tag.Stop
+			}
+			htmlDepth++
+		case htmlDepth > 0:
+			htmlDepth--
+			if htmlDepth == 0 {
+				mark(text.NewSegment(htmlOpen, tag.Start))
+			}
+		}
+	}
 	_ = ast.Walk(markdown.Parse(text.NewReader(src)), func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
 		if n.Type() == ast.TypeBlock {
-			htmlOpen = -1
+			htmlOpen, htmlDepth = -1, 0
 		}
 		switch n := n.(type) {
 		case *ast.HTMLBlock:
@@ -146,20 +167,17 @@ func codeIn(body string) (code []bool, closing string) {
 					closing = "\n" + htmlBlockEnd(src[lines.At(0).Start:lines.At(0).Stop])
 				}
 				start, stop := lines.At(0).Start, lines.At(lines.Len()-1).Stop
-				for _, loc := range htmlBlockCodePattern.FindAllIndex(src[start:stop], -1) {
-					mark(text.NewSegment(start+loc[0], start+loc[1]))
+				htmlDepth = 0
+				for _, loc := range htmlTagPattern.FindAllIndex(src[start:stop], -1) {
+					htmlTag(text.NewSegment(start+loc[0], start+loc[1]))
+				}
+				if htmlDepth > 0 {
+					mark(text.NewSegment(htmlOpen, stop))
 				}
 			}
 		case *ast.RawHTML:
 			for i := range n.Segments.Len() {
-				tag := n.Segments.At(i)
-				switch {
-				case htmlOpenPattern.Match(src[tag.Start:tag.Stop]):
-					htmlOpen = tag.Stop
-				case htmlOpen >= 0 && htmlClosePattern.Match(src[tag.Start:tag.Stop]):
-					mark(text.NewSegment(htmlOpen, tag.Start))
-					htmlOpen = -1
-				}
+				htmlTag(n.Segments.At(i))
 			}
 		case *ast.FencedCodeBlock:
 			lines := n.Lines()
@@ -200,7 +218,7 @@ func fenceBefore(src []byte, start int) string {
 // htmlBlockEnd is what ends an HTML block that starts with line, when it is one that only an end condition ends. Blocks
 // of the other kinds end at a blank line, which the notes are followed by.
 func htmlBlockEnd(line []byte) string {
-	lower := strings.ToLower(string(line))
+	lower := strings.ToLower(strings.TrimLeft(string(line), " "))
 	for _, tag := range []string{"pre", "script", "style", "textarea"} {
 		if strings.HasPrefix(lower, "<"+tag) {
 			return "</" + tag + ">"
