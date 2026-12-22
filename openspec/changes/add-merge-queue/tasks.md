@@ -86,6 +86,8 @@
       cancelled), & move `master` mid-test (no pass is reported & it is retested).
 - [ ] 6.4 Verify failure: queue a PR whose full tier fails (eg: a deliberately failing end to end test on one platform).
       Its `queue` status fails with a link, its auto-merge goes off, & the next PR is tested without anyone acting.
+- [ ] 6.5 Verify a queued docs-only PR is only linted in the queue (no `Test` leg runs) & passes on the then-current
+      `master`.
 
 ## 7. Gate
 

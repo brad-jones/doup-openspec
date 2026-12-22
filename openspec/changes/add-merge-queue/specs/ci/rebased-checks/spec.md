@@ -26,5 +26,5 @@ SHALL run everything the fast tier does, plus the end to end tests on every supp
 #### Scenario: Merge queue
 
 - **WHEN** the merge queue tests a pull request
-- **THEN** its checks run in the full tier, so no pull request merges without its end to end tests passing on the
-  `master` it merges into
+- **THEN** its checks run in the full tier, so no pull request that changes code merges without its end to end tests
+  passing on the `master` it merges into

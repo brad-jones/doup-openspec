@@ -99,3 +99,21 @@ The on-demand run SHALL refuse a pull request whose head is in another repositor
 - **GIVEN** an open pull request from a fork
 - **WHEN** a maintainer starts the on-demand run for it
 - **THEN** the run fails saying pull requests from forks aren't accepted, & none of the fork's code runs
+
+### Requirement: A docs-only pull request is only linted, in either tier
+
+When every file the pull request changes between the base & its head is documentation, by the same rule as pull request
+runs use, the checks SHALL lint its commit messages & formatting only, & run no unit, integration or end to end tests,
+whichever tier was asked for.
+
+#### Scenario: Docs-only pull request in the full tier
+
+- **GIVEN** a pull request that only changes OpenSpec plans
+- **WHEN** its checks run in the full tier
+- **THEN** its commit messages & formatting are linted, & no test runs
+
+#### Scenario: Code pull request
+
+- **GIVEN** a pull request that changes a Go file
+- **WHEN** its checks run in the full tier
+- **THEN** lint, unit, integration & end to end tests all run

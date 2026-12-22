@@ -69,13 +69,21 @@ request already being tested, or already passed against the current `master`, SH
 ### Requirement: A pull request is tested on the latest master
 
 The queue SHALL run the full checks on the pull request's commits rebased onto the commit `master` is at when the test
-starts. It SHALL NOT push to the pull request's branch & SHALL NOT merge the pull request itself.
+starts, which only lint a docs-only pull request. It SHALL NOT push to the pull request's branch & SHALL NOT merge the
+pull request itself.
 
 #### Scenario: Pull request behind master
 
 - **GIVEN** a queued pull request branched from an older `master`
 - **WHEN** the queue tests it
 - **THEN** the full checks run on its commits on top of the current `master`, & its branch is unchanged
+
+#### Scenario: Docs-only pull request
+
+- **GIVEN** a queued pull request that only changes documentation
+- **WHEN** the queue tests it
+- **THEN** only its commit messages & formatting are linted, on top of the current `master`, & it passes without any
+  test running
 
 ### Requirement: Passing the queue lets auto-merge merge
 
