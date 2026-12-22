@@ -436,3 +436,21 @@ func TestApplyLeavesAVersionOnlyAPathDependencyNeeds(t *testing.T) {
 	require.NoError(t, p.apply(t.Context(), dependencyOf(t, p, "foo"), "2.0.0"))
 	assert.Equal(t, []string{"update --workspace --manifest-path /workspace/Cargo.toml"}, h.cargoArgs())
 }
+
+func TestApplyLeavesAnAlternateRegistryVersionKeptTransitively(t *testing.T) {
+	p, dir := newPlugin(t, nil)
+	const corp = "sparse+https://corp.example/index/"
+	put(t, dir, ".cargo/config.toml", "[registries.corp]\nindex = \""+corp+"\"\n")
+	put(t, dir, "Cargo.toml", memberHeader+"[dependencies]\nfoo = { version = \"1\", registry = \"corp\" }\n")
+	put(t, dir, "Cargo.lock", lockWith(corp+"#foo@1.0.0"))
+	h := &host{fn: func(args []string) error {
+		// The workspace also depends on crates.io foo 1.0.0 directly, & corp's foo 1.0.0 is kept for a dependency.
+		lock := lockFor([]string{corp + "#foo@2.0.0"}, corp+"#foo@1.0.0", corp+"#foo@2.0.0")
+		lock = strings.Replace(lock, "\"foo 2.0.0\",", "\"foo 2.0.0 ("+corp+")\",\n  \"foo 1.0.0 ("+crates+")\",", 1)
+		put(t, dir, "Cargo.lock", lock)
+		return nil
+	}}
+	p.host = h
+	require.NoError(t, p.apply(t.Context(), dependencyOf(t, p, "foo"), "2.0.0"))
+	assert.Equal(t, []string{"update --workspace --manifest-path /workspace/Cargo.toml"}, h.cargoArgs())
+}

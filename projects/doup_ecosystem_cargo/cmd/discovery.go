@@ -345,8 +345,9 @@ func (lf *lockFile) direct(pkg lockPackage, members map[string]bool) bool {
 		}
 		for _, dep := range member.Dependencies {
 			name, rest, _ := strings.Cut(dep, " ")
-			ver, _, _ := strings.Cut(rest, " ")
-			if sameCrate(name, pkg.Name) && (ver == "" || ver == pkg.Version) {
+			ver, src, _ := strings.Cut(rest, " ")
+			src = strings.Trim(src, "()")
+			if sameCrate(name, pkg.Name) && (ver == "" || ver == pkg.Version) && (src == "" || src == pkg.Source) {
 				return true
 			}
 		}
