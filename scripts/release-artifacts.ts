@@ -107,11 +107,6 @@ export function imageTags(image: Image, version: string, to: string = registry):
   return [`${repo}:${version}`, ...(image.latest ? [`${repo}:latest`] : [])];
 }
 
-// The name a step output carries an image's digest under, eg: platform_github_digest.
-export function digestOutput(image: Image): string {
-  return `${image.name.replaceAll("-", "_")}_digest`;
-}
-
 // Every archive a release publishes.
 export function archiveNames(): string[] {
   return binaries.flatMap((binary) => platforms.map((platform) => archiveName(binary.name, platform)));

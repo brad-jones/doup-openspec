@@ -55,8 +55,9 @@ in this order:
    ([ADR-0048](decisions/0048-declare-plugin-dependencies-as-image-labels-pinned-by-digest.md)), so they come after it.
    `proxy` isn't rebuilt: the two tags are added to the image already pushed as `next`, the one `doup` holds the digest
    of.
-2. Build provenance attestations for every image but `proxy`. The archives & the proxy image were already attested by
-   the run that built them.
+2. Build provenance attestations for every image but `proxy`, signed by the release script itself as each image is
+   pushed (so a new plugin image is attested without touching the workflow). The archives & the proxy image were already
+   attested by the run that built them.
 3. The tag `v<version>`, on the merge commit, & a GitHub release with the 12 archives, `checksums.txt` & the install
    scripts `install.sh` & `install.ps1` (from [`scripts/install/`](../scripts/install/), see
    [ADR-0045](decisions/0045-install-with-release-asset-scripts-verified-by-checksum-and-provenance.md)). As the merge

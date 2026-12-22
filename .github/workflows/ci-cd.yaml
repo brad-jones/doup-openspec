@@ -530,52 +530,11 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # Images first, so a downloadable doup never lacks its proxy image. The proxy was pushed by the build, so it is
-      # only tagged here.
-      - name: 🚀 Publish Images
-        id: images
+      # only tagged here. Every other image is attested by the script as it is pushed.
+      - name: 🚀 Publish & Attest Images
         run: task release:images
-
-      - name: 🏷️ Attest the platform-github image
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ghcr.io/brad-jones/doup-openspec/platform-github
-          subject-digest: ${{ steps.images.outputs.platform_github_digest }}
-          push-to-registry: true
-
-      - name: 🏷️ Attest the ecosystem-go image
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ghcr.io/brad-jones/doup-openspec/ecosystem-go
-          subject-digest: ${{ steps.images.outputs.ecosystem_go_digest }}
-          push-to-registry: true
-
-      - name: 🏷️ Attest the notes-github image
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ghcr.io/brad-jones/doup-openspec/notes-github
-          subject-digest: ${{ steps.images.outputs.notes_github_digest }}
-          push-to-registry: true
-
-      - name: 🏷️ Attest the ecosystem-doup image
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ghcr.io/brad-jones/doup-openspec/ecosystem-doup
-          subject-digest: ${{ steps.images.outputs.ecosystem_doup_digest }}
-          push-to-registry: true
-
-      - name: 🏷️ Attest the ecosystem-cargo image
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ghcr.io/brad-jones/doup-openspec/ecosystem-cargo
-          subject-digest: ${{ steps.images.outputs.ecosystem_cargo_digest }}
-          push-to-registry: true
-
-      - name: 🏷️ Attest the ecosystem-javascript image
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ghcr.io/brad-jones/doup-openspec/ecosystem-javascript
-          subject-digest: ${{ steps.images.outputs.ecosystem_javascript_digest }}
-          push-to-registry: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 🚀 Publish GitHub Release
         run: task release:github
