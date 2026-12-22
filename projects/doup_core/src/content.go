@@ -3,6 +3,7 @@ package src
 import (
 	"fmt"
 	"html"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -171,7 +172,30 @@ func noteBody(note doupplugin.EcosystemReleaseNote) string {
 	if !hasBody(note) {
 		return noNotes
 	}
-	return strings.TrimSpace(*note.Body)
+	return neutralize(strings.TrimSpace(*note.Body))
+}
+
+// zeroWidthSpace is inserted into text GitHub would otherwise act on, so it shows as written but links & notifies no
+// one.
+const zeroWidthSpace = "\u200b"
+
+var (
+	// mentionPattern is an @user or @org/team mention, not part of a word, an email address or an HTML entity.
+	mentionPattern = regexp.MustCompile(`(^|[^A-Za-z0-9_@.&/` + "`" + `])@([A-Za-z0-9])`)
+	// refPattern is the #123 of an issue or pull request reference, as in owner/repo#123, not part of an entity.
+	refPattern = regexp.MustCompile(`(^|[^&])#(\d)`)
+	// issueURLPattern is a web address of a GitHub issue or pull request, which would be linked back from it.
+	issueURLPattern = regexp.MustCompile(`(https?://)(?:www\.)?github\.com(/[^/\s]+/[^/\s]+/(?:issues?|pulls?)/\d)`)
+)
+
+// neutralize makes release notes copied from upstream safe to post: no @mention notifies a user, & no issue or pull
+// request reference or address leaves a back link on an upstream repository. Addresses go via redirect.github.com,
+// which
+// GitHub does not count as a reference.
+func neutralize(body string) string {
+	body = issueURLPattern.ReplaceAllString(body, "${1}redirect.github.com${2}")
+	body = mentionPattern.ReplaceAllString(body, "${1}@"+zeroWidthSpace+"${2}")
+	return refPattern.ReplaceAllString(body, "${1}#"+zeroWidthSpace+"${2}")
 }
 
 // hasBody is whether a note holds any notes: a null or blank body holds none.

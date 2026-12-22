@@ -93,6 +93,17 @@ func TestNoteHeadingsAreEscaped(t *testing.T) {
 		"only web addresses are linked")
 }
 
+func TestNoteBodiesNeverMentionOrLinkBack(t *testing.T) {
+	z := zeroWidthSpace
+	body := "Thanks @someone, @org/team & (@a-b)!\nFixes #12, owner/repo#34 & https://github.com/o/r/pull/5 " +
+		"mail me@example.com, `@x` &#123; plain #heading"
+	want := "Thanks @" + z + "someone, @" + z + "org/team & (@" + z + "a-b)!\nFixes #" + z + "12, owner/repo#" + z + "34 & " +
+		"https://redirect.github.com/o/r/pull/5 mail me@example.com, `@x` &#123; plain #heading"
+	n := doupplugin.EcosystemReleaseNote{Version: "1.0.0", Body: &body}
+	assert.Equal(t, want, noteBody(n))
+	assert.NotContains(t, noteSection(n, true), "@someone")
+}
+
 // Scenario: "Shared notes": each pull request only shows notes up to its own version.
 func TestNotesUpToTheUpdatesVersion(t *testing.T) {
 	all := notes("1.3.0", "1.4.0", "2.0.0")
