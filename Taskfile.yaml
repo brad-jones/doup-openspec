@@ -487,6 +487,27 @@ tasks:
         {{if eq .DRY_RUN "true"}}--dry-run{{end}}
         {{if eq .DEBUG "true"}}--debug{{end}}
 
+  review:auto-approve:
+    desc: Approves pull request PR_NUMBER once every reviewer that returned is happy & no review thread is open.
+    summary: |
+      Waits for Claude, Copilot & Codex (see scripts/auto-approve.ts for how long, & when a reviewer is taken to be absent), then approves only if
+      every one that returned is happy & no review thread is unresolved. Needs GITHUB_TOKEN (or a gh login) & GITHUB_RUN_ID, the workflow run whose
+      `review` job asked for the reviews (without it every review counts). The repository is GITHUB_REPOSITORY, or the current directory's.
+      Set DRY_RUN=true to only say what would happen, & START_GRACE (seconds, default 120) to change how long Copilot's run or Codex's 👀
+      reaction has to appear before that reviewer is taken to be absent.
+    deps: [init:bun]
+    requires:
+      vars: [PR_NUMBER]
+    vars:
+      DRY_RUN: '{{.DRY_RUN | default "false"}}'
+      START_GRACE: '{{.START_GRACE | default "120"}}'
+    cmds:
+      - >-
+        bun scripts/auto-approve.ts
+        --pr {{.PR_NUMBER}}
+        --start-grace {{.START_GRACE}}
+        {{if eq .DRY_RUN "true"}}--dry-run{{end}}
+
   release:context:
     desc: Works out the current & next versions, & whether SHA is the merge of a release PR, writing them to $GITHUB_OUTPUT.
     deps: [init:bun]

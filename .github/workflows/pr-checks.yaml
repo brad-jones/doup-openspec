@@ -1,6 +1,7 @@
 # Lints & tests every pull request, as .github/workflows/ci-cd.yaml does for every push to master. Its jobs mirror
 # ci-cd's `checks` & `test` jobs & keep their ids, so a PR restores the Go caches master's runs saved. pr-gate.yaml
-# waits for all of them, & is the one check to require.
+# waits for all of them, & is the one check to require. Its `review` job asks the AI reviewers to look at the PR, & its
+# `approve` job approves the PR once they are happy.
 name: Pull Request Checks
 
 on:
@@ -291,3 +292,37 @@ jobs:
                - <severity emoji> [<short title>](<inline comment html_url>)
 
                </details>
+
+  # Waits for Copilot & Codex (Claude is done by now), then approves the PR when every reviewer that returned is happy
+  # & no review thread is open. Otherwise it just ends, & whoever authored the PR addresses the open threads. The
+  # review job may have failed (eg: a reviewer out of credits) & this must still run, but not when it was skipped.
+  approve:
+    needs: [needs-to-run, review]
+    if: >-
+      !cancelled() && needs.needs-to-run.outputs.run == 'true' &&
+      (needs.review.result == 'success' || needs.review.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
+    steps:
+      - name: ⬇️ Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
+        with:
+          pixi-version: v0.87.0
+          activate-environment: true
+
+      - name: ✅ Approve When Every Review Is Happy
+        run: task review:auto-approve PR_NUMBER=${{ github.event.pull_request.number }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
