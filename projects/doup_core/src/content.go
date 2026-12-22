@@ -208,7 +208,26 @@ func neutralize(body string) string {
 func neutralizeText(text string) string {
 	text = issueURLPattern.ReplaceAllString(text, "${1}redirect.github.com${2}")
 	text = mentionPattern.ReplaceAllString(text, "${1}@"+zeroWidthSpace+"${2}")
-	return refPattern.ReplaceAllString(text, "${1}#"+zeroWidthSpace+"${2}")
+	return breakRefs(text)
+}
+
+// breakRefs breaks each #123 reference in text, except in link destinations, where a number is a fragment.
+func breakRefs(text string) string {
+	var b strings.Builder
+	last := 0
+	for _, m := range refPattern.FindAllStringSubmatchIndex(text, -1) {
+		hash := m[4] - 1
+		start := strings.LastIndexAny(text[:hash], " \t\r\n(<") + 1
+		inLink := strings.Contains(text[start:hash], "://") || (start >= 2 && text[start-2:start] == "](")
+		if inLink {
+			continue
+		}
+		b.WriteString(text[last:m[4]])
+		b.WriteString(zeroWidthSpace)
+		last = m[4]
+	}
+	b.WriteString(text[last:])
+	return b.String()
 }
 
 // hasBody is whether a note holds any notes: a null or blank body holds none.
