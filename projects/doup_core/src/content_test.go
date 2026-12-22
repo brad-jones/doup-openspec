@@ -120,6 +120,8 @@ func TestNeutralizeLeavesCodeAndAddressesAlone(t *testing.T) {
 		"@https://github.com/o/r/issues/1":                                 "@https://redirect.github.com/o/r/issues/1",
 		`<a href="/changelog#123">x</a> #4`:                                `<a href="/changelog#123">x</a> #` + z + `4`,
 		"x <pre><code>@s/one</code> @s/two</pre> @a":                       "x <pre><code>@s/one</code> @s/two</pre> @" + z + "a",
+		"[d](</changelog#123>) #4":                                         "[d](</changelog#123>) #" + z + "4",
+		"- Requires Python < 3.13, thanks @a\n- Fixed <br> in titles":      "- Requires Python < 3.13, thanks @" + z + "a\n- Fixed <br> in titles",
 		"\\`Thanks @a`":                                                    "\\`Thanks @" + z + "a`",
 		"`Thanks @a`` @b":                                                  "`Thanks @" + z + "a`` @" + z + "b",
 		"- Fix `@foo\n- bar":                                               "- Fix `@" + z + "foo\n- bar",

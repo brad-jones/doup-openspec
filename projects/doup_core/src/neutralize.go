@@ -31,6 +31,8 @@ var (
 	// htmlCodeTagPattern is a tag of an HTML <pre> or <code> element, which is code just like markdown's. Its first group
 	// is the slash of a closing tag.
 	htmlCodeTagPattern = regexp.MustCompile(`(?i)^<(/?)(?:pre|code)\b`)
+	// htmlStartTag is an HTML tag at the start of a string.
+	htmlStartTag = regexp.MustCompile(`(?s)^</?[A-Za-z][^>]*>`)
 	// htmlTagPattern is any HTML tag.
 	htmlTagPattern = regexp.MustCompile(`(?s)</?[A-Za-z][^>]*>`)
 
@@ -92,16 +94,17 @@ func inLinkAddress(text string, i int) bool {
 	if referenceDefinition.MatchString(text[strings.LastIndexByte(text[:i], '\n')+1 : i]) {
 		return true
 	}
-	if lt := strings.LastIndexByte(
-		text[:i],
-		'<',
-	); lt > strings.LastIndexByte(text[:i], '>') &&
-		htmlTagPattern.MatchString(text[lt:]) {
-		return true
+	if lt := strings.LastIndexByte(text[:i], '<'); lt > strings.LastIndexByte(text[:i], '>') {
+		if loc := htmlStartTag.FindStringIndex(text[lt:]); loc != nil && lt+loc[1] > i {
+			return true
+		}
 	}
 	depth, closed, start := 0, 0, 0
 	for j := i - 1; j >= 0; j-- {
 		c := text[j]
+		if c == '<' && j >= 2 && text[j-2:j] == "](" && !strings.Contains(text[j:i], ">") {
+			return true
+		}
 		if c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '<' {
 			start = j + 1
 			break
