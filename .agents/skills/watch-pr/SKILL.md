@@ -12,18 +12,27 @@ Take the current work from local commits to a green, reviewed pull request, usin
 
 ## How reviews happen
 
-Three AI reviewers look at every PR: **Copilot**, **Claude** & **Codex**. You never request them yourself. The `review`
-job in `.github/workflows/pr-checks.yaml` triggers all three, after every push, once the deterministic checks & tests
-have passed (AI reviews cost money, so they only run on green code).
+Three AI reviewers look at every PR: **Copilot**, **Claude** & **Codex**. You never request them, wait for them or poll
+for them. CI does all of that. After every push, once the deterministic checks & tests have passed (AI reviews cost
+money, so they only run on green code), `.github/workflows/pr-checks.yaml` runs two more jobs:
 
-| Reviewer | Triggered by                  | Posts as                             | Where its verdict lives                                                                                                 |
-| -------- | ----------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Claude   | runs inside the `review` job  | `claude[bot]`                        | a PR comment starting `<!-- claude-caveman-review -->`, plus inline comments                                            |
-| Copilot  | `gh pr edit --add-reviewer`   | `copilot-pull-request-reviewer[bot]` | a PR review (with `commit_id`), plus inline comments                                                                    |
-| Codex    | an `@codex review` PR comment | `chatgpt-codex-connector[bot]`       | a PR comment holding `<!-- codex-review-state:v1 {...} -->`, plus a PR review with inline comments if it found anything |
+- `review` asks all three to review the head commit. Claude reviews inside that job.
+- `approve` runs `task review:auto-approve` (`scripts/auto-approve.ts`), which is deterministic. It waits for every
+  reviewer that is going to return (it gives up on one that never starts), then:
+  - if any review thread is unresolved, it ends without approving, & those threads are your work;
+  - otherwise, if every reviewer that returned is happy, it approves the PR as `github-actions[bot]`.
+
+So the `approve` check only finishes once the reviews are in, & **waiting for CI is waiting for the reviews**.
+
+| Reviewer | Posts as                             | Resolves its own threads                                                           |
+| -------- | ------------------------------------ | ---------------------------------------------------------------------------------- |
+| Claude   | `claude[bot]`                        | yes, in the `review` job                                                           |
+| Copilot  | `copilot-pull-request-reviewer[bot]` | yes                                                                                |
+| Codex    | `chatgpt-codex-connector[bot]`       | no, the `review` job resolves the ones whose issues are fixed before it asks again |
 
 Never request a review yourself (`gh pr edit --add-reviewer`, an `@codex review` comment, re-running the `review` job).
-The next push does that. Extra requests cost money & muddle which review belongs to which commit.
+The next push does that. Extra requests cost money & muddle which review belongs to which commit. Never resolve a review
+thread or approve the PR yourself either, the reviewers & the `approve` job do.
 
 ## Stop conditions
 
@@ -34,10 +43,10 @@ Stop the loop and report to the user, as soon as any of these is true:
 - The reviewers contradict each other on a point that matters, & you can't settle it on the merits (see step 5).
 - You are going in circles, ie: a reviewer asks for something you already fixed (or already answered), or CI fails again
   on the same thing you already tried to fix.
-- No reviewer returned a review within the wait (see step 4).
+- CI is green, but the PR is not approved & nothing is left for you to fix (see step 4), eg: no reviewer returned.
 - You have used the max of **10 turns**. A turn is one pass through steps 3 to 6 (a CI fix attempt counts as a turn
   too). Keep count & tell the user how many are left when you stop.
-- CI is green and none of the reviewers that returned has an outstanding concern. This is success, not a failure.
+- CI is green & the PR is approved by `github-actions[bot]` on the head commit. This is success, not a failure.
 
 Never merge the PR, that is the user's decision.
 
@@ -79,119 +88,65 @@ before anything has been scheduled) because the runners have not picked the run 
 
 Exit codes of `gh pr checks`: `0` all passed, `1` something failed, `8` checks still pending.
 
-The `review` job is one of the checks, & Claude reviews inside it, so when CI is green Claude has finished & Copilot &
-Codex have been asked.
+The `review` & `approve` jobs are checks too, so this wait also covers the reviews: when CI is green Claude has
+reviewed, Copilot & Codex have either returned or been given up on, & the PR is approved if everyone who returned was
+happy.
 
 ### If a check fails
 
 1. Find the failed run: `gh pr checks --json name,state,link` then `gh run view <run-id> --log-failed`.
-2. If only the `review` job failed, it is not a problem with the code (eg: a reviewer ran out of credits). Note from its
-   log which reviewers were triggered & carry on to step 4 with those. Don't try to fix it, it is not yours to fix.
+2. If only the `review` or `approve` job failed, it is not a problem with the code (eg: a reviewer ran out of credits,
+   or the script hit an API error). Don't try to fix it, it is not yours to fix. Carry on to step 4 once the other
+   checks are done, & tell the user about it when you report.
 3. Otherwise reproduce & fix it locally with the repo's own tooling (see the Taskfile), not by guessing.
 4. Commit the fix with the `git-commit` skill, push, and go back to the start of step 3.
 
 Fix the cause. Never disable, skip or loosen a check to get green.
 
-## 4. Wait for all three reviews
+## 4. Read the outcome
 
-Always wait for **all three** reviewers before acting on any of them, so you can weigh their feedback together. But
-reviews don't always come back (eg: a reviewer is out of credits), so wait at most **15 minutes**, counted from when the
-`review` check completed (`gh pr checks --json name,completedAt`). After that, act on whichever reviews returned.
+Once CI is done, work out where the PR stands. Only the current head commit counts (`gh pr view --json headRefOid -q
+.headRefOid`).
 
-Only a review of the current head commit counts (`gh pr view --json headRefOid -q .headRefOid`). Older ones are for code
-that has since changed.
+1. **Approved?** The PR has an `APPROVED` review by `github-actions[bot]` whose `commit_id` is the head commit. This is
+   success, stop.
 
-### Shortcut: tell early whether Copilot is coming
+   ```bash
+   gh api --paginate "repos/<owner>/<repo>/pulls/<n>/reviews" \
+     --jq '.[] | select(.user.login == "github-actions[bot]" and .state == "APPROVED") | {commit_id, submitted_at}'
+   ```
 
-Copilot's review runs as its own GitHub Actions run (workflow `Copilot`, run name `Running Copilot Code Review`, event
-`dynamic`). It is not a check on the PR, but it can be found by branch & head commit, so there is no need to sit out the
-whole 15 minutes to learn that Copilot is not coming:
+2. **Unresolved review threads?** If not approved, these are what is left for you to fix (the `approve` job stops at
+   them). List them, with the first comment of each:
 
-```bash
-gh run list --event dynamic --branch "$(git branch --show-current)" --limit 10 \
-  --json databaseId,headSha,status,conclusion,createdAt,url \
-  --jq '[.[] | select(.headSha == "<head commit>")] | first'
-```
+   ```bash
+   gh api graphql --paginate -F owner='<owner>' -F name='<repo>' -F number=<n> -f query='
+     query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+       repository(owner: $owner, name: $name) {
+         pullRequest(number: $number) {
+           reviewThreads(first: 100, after: $endCursor) {
+             pageInfo { hasNextPage endCursor }
+             nodes { id isResolved isOutdated path line comments(first: 20) { nodes { databaseId url body author { login } } } }
+           }
+         }
+       }
+     }' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not)'
+   ```
 
-- **No such run**, 2 minutes after the `Request Copilot Review` step of the `review` job finished (`gh run view <review
-  run-id> --json jobs`, the step's `completedAt`; the run id is in the `review` check's link): Copilot is not coming.
-  Stop waiting for it.
-- **`status` is `queued` or `in_progress`**: Copilot is coming. Keep waiting for it, it usually takes 5 to 15 minutes.
-  Watch the run instead of polling the PR: `gh run watch <run-id> --exit-status`.
-- **`conclusion` is `success`**: the review is posted (or about to be). Read it with the Copilot query below, retrying
-  for a few seconds if it has not landed yet.
-- **`conclusion` is `failure`, `cancelled` or `timed_out`**: Copilot is not coming. Stop waiting for it.
-
-Only a finished run for the head commit settles it. Runs for older commits don't count, & a Copilot run never makes the
-Claude or Codex wait shorter. Carry on waiting for those until they return or the 15 minutes are up, then act on
-whatever returned.
-
-Rather than polling, block on events (needs a recent `gh`, so check that `gh event listen --help` works, otherwise poll
-the state below every ~30 seconds):
-
-```bash
-gh event listen --resource <pr-url> --timeout <time left of the 15m> \
-  --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1
-```
-
-It exits after the first event, & exits with status 8 on timeout. Events carry no details & are not replayed, & Codex's
-summary is a comment, not a review, so after it returns (& right after it attaches, in case a review landed first) read
-the current state of each reviewer below. Keep listening until all three have returned or the 15 minutes are up. Also
-re-check the stop conditions while waiting (PR closed or merged).
-
-`--paginate` is required on these endpoints, they return 30 items per page, oldest first, & `--jq` runs per page, so
-take the last line of the combined output rather than using `last` inside the filter.
-
-**Claude** has returned when there is a summary comment newer than the `review` check's `startedAt`:
-
-```bash
-gh api --paginate "repos/<owner>/<repo>/issues/<n>/comments" \
-  --jq '.[] | select(.user.login == "claude[bot]" and (.body | startswith("<!-- claude-caveman-review -->"))) | {id, created_at, body}' | tail -n 1
-```
-
-**Copilot** has returned when there is a review whose `commit_id` is the head commit:
-
-```bash
-gh api --paginate "repos/<owner>/<repo>/pulls/<n>/reviews" \
-  --jq '.[] | select(.user.login == "copilot-pull-request-reviewer[bot]") | {id, state, submitted_at, commit_id, body}' | tail -n 1
-```
-
-A body like "Copilot was unable to review this pull request..." (eg: out of quota) means Copilot is not coming, stop
-waiting for it.
-
-**Codex** has returned when its review state comment has a `code_review` with `status` `completed` & `commit_sha` equal
-to the head commit:
-
-```bash
-gh api --paginate "repos/<owner>/<repo>/issues/<n>/comments" \
-  --jq '.[] | select(.user.login == "chatgpt-codex-connector[bot]") | {id, created_at, updated_at, body}'
-```
-
-The state is the JSON in the `<!-- codex-review-state:v1 {...} -->` line of the comment starting `<!--
-codex-pull-request-review-summary -->` (Codex edits that one comment in place, so check `updated_at`). With
-`has_any_findings: false` Codex is happy (it also reacts 👍), otherwise its findings are in a review by the same bot
-with `commit_id` equal to the head commit. A reply like "To use Codex here, create a Codex account..." after the latest
-`@codex review` comment means Codex is not coming, stop waiting for it.
-
-If none of the three returned within the 15 minutes, tell the user & stop.
+3. **Neither?** Then the `approve` job's result says why. Its log ends with a line `<result>: <reason>` (`gh run view
+   <run-id> --log`, or the job's summary):
+   - `no-reviews`: no reviewer returned. Stop & tell the user.
+   - `concerns:<who>`: a reviewer has concerns but left no thread. Read its summary (Claude's is the newest PR comment
+     starting `<!-- claude-caveman-review -->`, Copilot's the body of its latest review, Codex's its latest comment) &
+     treat what it says as the concerns. If you can't tell what to change, stop & tell the user.
+   - `superseded`: a newer push replaced this commit. Go back to step 3.
 
 ## 5. Weigh the feedback together
 
-Read each returned review in full, the summary & every inline comment:
+Read every open thread in full (step 4 listed them with all their comments). Each thread's author is the first comment's
+`author.login`.
 
-```bash
-gh api --paginate "repos/<owner>/<repo>/pulls/<n>/reviews/<review-id>/comments"
-```
-
-Claude's inline comments are posted as reviews of their own, so for Claude list the PR's inline comments instead & match
-them to the links in its summary:
-
-```bash
-gh api --paginate "repos/<owner>/<repo>/pulls/<n>/comments" \
-  --jq '.[] | select(.user.login == "claude[bot]") | {id, path, line, created_at, html_url, body}'
-```
-
-Then merge everything into one list of **distinct concerns**, grouping the comments from different reviewers that are
+Then merge everything into one list of **distinct concerns**, grouping the threads from different reviewers that are
 about the same problem, & note who raised each one. Weigh them holistically:
 
 - **Raised by all three:** a strong signal. Fix it, unless you are sure it is wrong, in which case explain why in detail
@@ -207,8 +162,7 @@ disagreeing with one that has.
 
 Then, before changing anything:
 
-- If any review or comment matches a "needs a human" stop condition, stop & report.
-- If no returned review has a concern left, you are done.
+- If any comment matches a "needs a human" stop condition, stop & report.
 - Compare every concern with what you have already fixed or answered in earlier turns. If it is the same concern again
   you are going in circles, stop & report.
 - A concern that is wrong or not worth it is answered with a reply that explains why (& no commit), rather than a change
@@ -230,16 +184,17 @@ Each distinct concern is its own commit. Never bundle several concerns in one "f
    ```
 
    Use the full commit URL (a bare short SHA is not always linked). Add a sentence if the fix isn't obvious. Replies to
-   review comments need the numeric `id` of the inline comment, not the review's id. Reply to declined concerns too,
-   with your reasons: Claude reads the replies on its next run & treats a concern with a sound reason as resolved.
+   review comments need the numeric `databaseId` of the thread's comment (the REST `id`). Reply to declined concerns
+   too, with your reasons: Claude reads the replies on its next run & treats a concern with a sound reason as resolved.
+   Don't resolve any thread yourself, the reviewers do that on their next run.
 
-Concerns raised only in a review's summary, with no inline comment, are answered with `gh pr comment <n> --body "..."`.
+Concerns raised only in a reviewer's summary, with no thread, are answered with `gh pr comment <n> --body "..."`.
 
-Once every concern has a commit or a reasoned reply, go back to step 3. The push re-runs CI, & then the `review` job
-requests all three reviews again, so repeat from step 4 when CI is green.
+Once every concern has a commit or a reasoned reply, go back to step 3. The push re-runs CI, & then the `review` &
+`approve` jobs run again, so repeat from step 4 when CI is green.
 
 ## Reporting
 
-When you stop, for any reason, tell the user briefly: why you stopped, the PR URL, the CI state, how many turns were
-used, which reviewers returned in the last round (& which didn't), the concerns you fixed & declined (& which reviewers
-raised them), and anything left that needs a human.
+When you stop, for any reason, tell the user briefly: why you stopped, the PR URL, the CI state & whether the PR is
+approved, how many turns were used, the `approve` job's result (& which reviewers didn't return) in the last round, the
+concerns you fixed & declined (& which reviewers raised them), and anything left that needs a human.
