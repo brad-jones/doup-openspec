@@ -167,8 +167,9 @@ func (p *plugin) apply(ctx context.Context, dep sdk.Dependency, to string) error
 			return sdk.NewError(sdk.ErrIo, "failed to write "+rel, err)
 		}
 	}
+	members := s.memberNames()
 	for _, lock := range slices.Sorted(mapsKeys(locks)) {
-		if err := p.updateLock(ctx, g, target, lock, locks[lock], changed[lock], newReqs[lock]); err != nil {
+		if err := p.updateLock(ctx, g, target, lock, locks[lock], changed[lock], newReqs[lock], members); err != nil {
 			return err
 		}
 	}
@@ -206,6 +207,7 @@ func (p *plugin) updateLock(
 	occs []occurrence,
 	requirementsChanged bool,
 	newReqs []requirement,
+	members map[string]bool,
 ) error {
 	dir := path.Join("/workspace", path.Dir(lock))
 	manifest := path.Join(dir, "Cargo.toml")
@@ -241,7 +243,8 @@ func (p *plugin) updateLock(
 				continue
 			}
 			// Only what a workspace member depends on directly is moved: a version kept for another package stays.
-			allowed := slices.ContainsFunc(newReqs, func(r requirement) bool { return r.matches(v) }) && lf.direct(pkg)
+			allowed := slices.ContainsFunc(newReqs, func(r requirement) bool { return r.matches(v) }) &&
+				lf.direct(pkg, members)
 			switch c := compareVersions(v, target); {
 			case c < 0 && allowed:
 				out = append(out, pkg)

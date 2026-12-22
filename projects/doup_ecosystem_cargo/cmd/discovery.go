@@ -335,11 +335,12 @@ func (s *scan) find(dep sdk.Dependency) *group {
 	return nil
 }
 
-// direct is whether a workspace member, which has no source, depends on the package, as opposed to only a dependency
+// direct is whether a workspace member (a source-less package that is one of the scanned manifests, not a path
+// dependency) depends on the package, as opposed to only a dependency
 // of another package, which keeps a version a member's requirement no longer needs.
-func (lf *lockFile) direct(pkg lockPackage) bool {
+func (lf *lockFile) direct(pkg lockPackage, members map[string]bool) bool {
 	for _, member := range lf.Packages {
-		if member.Source != "" {
+		if member.Source != "" || !members[member.Name] {
 			continue
 		}
 		for _, dep := range member.Dependencies {
@@ -351,4 +352,17 @@ func (lf *lockFile) direct(pkg lockPackage) bool {
 		}
 	}
 	return false
+}
+
+// memberNames are the package names of the scanned manifests.
+func (s *scan) memberNames() map[string]bool {
+	names := map[string]bool{}
+	for _, m := range s.manifests {
+		for _, l := range m.doc.leaves {
+			if l.kind == leafString && len(l.path) == 2 && l.path[0] == "package" && l.path[1] == "name" {
+				names[l.str] = true
+			}
+		}
+	}
+	return names
 }

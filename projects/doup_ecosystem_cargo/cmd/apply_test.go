@@ -42,6 +42,8 @@ func (h *host) cargoArgs() []string {
 }
 
 // lockWith is a lock file of a workspace member that depends directly on every package given.
+const memberHeader = "[package]\nname = \"app\"\nversion = \"0.1.0\"\n"
+
 func lockWith(pkgs ...string) string { return lockFor(pkgs, pkgs...) }
 
 // lockFor is a lock file whose workspace member depends directly on only the direct packages, `name@version`.
@@ -87,7 +89,7 @@ func read(t *testing.T, dir, name string) string {
 
 func TestApplyLocksPreciselyWhenTheRequirementAllowsTheTarget(t *testing.T) {
 	p, dir := newPlugin(t, nil)
-	manifest := "[dependencies]\nserde = \"1\" # keep\n"
+	manifest := memberHeader + "[dependencies]\nserde = \"1\" # keep\n"
 	put(t, dir, "Cargo.toml", manifest)
 	put(t, dir, "Cargo.lock", lockWith("serde@1.0.100", "syn@1.0.109"))
 	h := &host{fn: func(args []string) error {
@@ -119,7 +121,7 @@ func TestApplyBumpsRequirementsAndReresolves(t *testing.T) {
 		t,
 		dir,
 		"a/Cargo.toml",
-		"[dependencies]\nrand = { version = \"0.8\", features = [\"std\"] }\n[dev-dependencies]\nrand = '0.8'\n",
+		memberHeader+"[dependencies]\nrand = { version = \"0.8\", features = [\"std\"] }\n[dev-dependencies]\nrand = '0.8'\n",
 	)
 	put(t, dir, "Cargo.lock", lockWith("rand@0.8.5"))
 	h := &host{fn: func(args []string) error {
@@ -139,7 +141,7 @@ func TestApplyBumpsRequirementsAndReresolves(t *testing.T) {
 	)
 	assert.Equal(
 		t,
-		"[dependencies]\nrand = { version = \"0.9\", features = [\"std\"] }\n[dev-dependencies]\nrand = '0.9'\n",
+		memberHeader+"[dependencies]\nrand = { version = \"0.9\", features = [\"std\"] }\n[dev-dependencies]\nrand = '0.9'\n",
 		read(t, dir, "a/Cargo.toml"),
 	)
 	assert.Equal(t, []string{
@@ -153,7 +155,7 @@ func TestApplyBumpsRequirementsAndReresolves(t *testing.T) {
 
 func TestApplyLeavesOtherMajorsAlone(t *testing.T) {
 	p, dir := newPlugin(t, nil)
-	put(t, dir, "Cargo.toml", "[dependencies]\nsyn = \"2\"\n")
+	put(t, dir, "Cargo.toml", memberHeader+"[dependencies]\nsyn = \"2\"\n")
 	put(t, dir, "Cargo.lock", lockWith("syn@1.0.109", "syn@2.0.50"))
 	h := &host{fn: func(args []string) error {
 		put(t, dir, "Cargo.lock", lockWith("syn@1.0.109", "syn@2.0.60"))
@@ -171,7 +173,7 @@ func TestApplyLeavesOtherMajorsAlone(t *testing.T) {
 func TestApplyRunsCargoBesideTheLockFile(t *testing.T) {
 	p, dir := newPlugin(t, nil)
 	put(t, dir, "tool/.cargo/config.toml", "[registries.corp]\nindex = \"sparse+https://corp.example/index/\"\n")
-	put(t, dir, "tool/Cargo.toml", "[dependencies]\nserde = \"1\"\n")
+	put(t, dir, "tool/Cargo.toml", memberHeader+"[dependencies]\nserde = \"1\"\n")
 	put(t, dir, "tool/Cargo.lock", lockWith("serde@1.0.100"))
 	h := &host{fn: func(args []string) error {
 		put(t, dir, "tool/Cargo.lock", lockWith("serde@1.0.228"))
@@ -192,7 +194,7 @@ func TestApplyRunsCargoBesideTheLockFile(t *testing.T) {
 func TestApplyAlternateRegistrySpec(t *testing.T) {
 	p, dir := newPlugin(t, nil)
 	put(t, dir, ".cargo/config.toml", "[registries.corp]\nindex = \"sparse+https://corp.example/index/\"\n")
-	put(t, dir, "Cargo.toml", "[dependencies]\ninternal = { version = \"1\", registry = \"corp\" }\n")
+	put(t, dir, "Cargo.toml", memberHeader+"[dependencies]\ninternal = { version = \"1\", registry = \"corp\" }\n")
 	put(t, dir, "Cargo.lock", lockWith("sparse+https://corp.example/index/#internal@1.0.0"))
 	h := &host{fn: func(args []string) error {
 		put(t, dir, "Cargo.lock", lockWith("sparse+https://corp.example/index/#internal@1.1.0"))
@@ -200,7 +202,11 @@ func TestApplyAlternateRegistrySpec(t *testing.T) {
 	}}
 	p.host = h
 	require.NoError(t, p.apply(t.Context(), dependencyOf(t, p, "internal"), "1.1.0"))
-	assert.Equal(t, "[dependencies]\ninternal = { version = \"1\", registry = \"corp\" }\n", read(t, dir, "Cargo.toml"))
+	assert.Equal(
+		t,
+		memberHeader+"[dependencies]\ninternal = { version = \"1\", registry = \"corp\" }\n",
+		read(t, dir, "Cargo.toml"),
+	)
 	assert.Equal(
 		t,
 		[]string{
@@ -213,7 +219,7 @@ func TestApplyAlternateRegistrySpec(t *testing.T) {
 func TestApplyTwoOccurrencesLockedDifferently(t *testing.T) {
 	p, dir := newPlugin(t, nil)
 	put(t, dir, "Cargo.toml", "[workspace]\n[dependencies]\nserde = \"1.0.100\"\n")
-	put(t, dir, "a/Cargo.toml", "[dependencies]\nserde = \"^1.0.150\"\n")
+	put(t, dir, "a/Cargo.toml", memberHeader+"[dependencies]\nserde = \"^1.0.150\"\n")
 	put(t, dir, "Cargo.lock", lockWith("serde@1.0.150"))
 	h := &host{fn: func(args []string) error {
 		put(t, dir, "Cargo.lock", lockWith("serde@1.0.228"))
@@ -222,7 +228,7 @@ func TestApplyTwoOccurrencesLockedDifferently(t *testing.T) {
 	p.host = h
 	require.NoError(t, p.apply(t.Context(), dependencyOf(t, p, "serde"), "1.0.228"))
 	assert.Equal(t, "[workspace]\n[dependencies]\nserde = \"1.0.228\"\n", read(t, dir, "Cargo.toml"))
-	assert.Equal(t, "[dependencies]\nserde = \"^1.0.228\"\n", read(t, dir, "a/Cargo.toml"))
+	assert.Equal(t, memberHeader+"[dependencies]\nserde = \"^1.0.228\"\n", read(t, dir, "a/Cargo.toml"))
 }
 
 func TestApplyCRLFAndTwoTables(t *testing.T) {
@@ -245,7 +251,7 @@ func TestApplyCRLFAndTwoTables(t *testing.T) {
 
 func TestApplyFailsWhenTheTargetIsNotLocked(t *testing.T) {
 	p, dir := newPlugin(t, nil)
-	put(t, dir, "Cargo.toml", "[dependencies]\nserde = \"1\"\n")
+	put(t, dir, "Cargo.toml", memberHeader+"[dependencies]\nserde = \"1\"\n")
 	put(t, dir, "Cargo.lock", lockWith("serde@1.0.100"))
 	p.host = &host{}
 	err := p.apply(t.Context(), dependencyOf(t, p, "serde"), "1.0.228")
@@ -254,7 +260,7 @@ func TestApplyFailsWhenTheTargetIsNotLocked(t *testing.T) {
 
 func TestApplyFailedToolIsAContainerError(t *testing.T) {
 	p, dir := newPlugin(t, map[string]string{"CARGO_REGISTRIES_CORP_TOKEN": "s3cret"})
-	put(t, dir, "Cargo.toml", "[dependencies]\nserde = \"1\"\n")
+	put(t, dir, "Cargo.toml", memberHeader+"[dependencies]\nserde = \"1\"\n")
 	put(t, dir, "Cargo.lock", lockWith("serde@1.0.100"))
 	p.host = &host{fn: func([]string) error { return sdk.NewError(sdk.ErrRunFailed, "boom s3cret", nil) }}
 	err := p.apply(t.Context(), dependencyOf(t, p, "serde"), "1.0.228")
@@ -264,7 +270,7 @@ func TestApplyFailedToolIsAContainerError(t *testing.T) {
 
 func TestApplyValidatesBeforeEditing(t *testing.T) {
 	p, dir := newPlugin(t, nil)
-	manifest := "[dependencies]\nserde = \"1\"\n"
+	manifest := memberHeader + "[dependencies]\nserde = \"1\"\n"
 	put(t, dir, "Cargo.toml", manifest)
 	h := &host{}
 	p.host = h
@@ -289,7 +295,7 @@ func TestApplyValidatesBeforeEditing(t *testing.T) {
 func TestApplyRejectsSymlinkedManifests(t *testing.T) {
 	p, dir := newPlugin(t, nil)
 	outside := t.TempDir()
-	put(t, outside, "Cargo.toml", "[dependencies]\nserde = \"1\"\n")
+	put(t, outside, "Cargo.toml", memberHeader+"[dependencies]\nserde = \"1\"\n")
 	require.NoError(t, os.Symlink(outside, filepath.Join(dir, "linked")))
 	p.host = &host{}
 	dep := sdk.Dependency{
@@ -298,12 +304,12 @@ func TestApplyRejectsSymlinkedManifests(t *testing.T) {
 		Occurrences:    []sdk.Occurrence{{ManifestPath: "linked/Cargo.toml", CurrentVersion: "1"}},
 	}
 	require.ErrorIs(t, p.apply(t.Context(), dep, "1.0.2"), sdk.ErrInvalidInput)
-	assert.Equal(t, "[dependencies]\nserde = \"1\"\n", read(t, outside, "Cargo.toml"))
+	assert.Equal(t, memberHeader+"[dependencies]\nserde = \"1\"\n", read(t, outside, "Cargo.toml"))
 }
 
 func TestApplyGivesCargoTheCratesIoMirror(t *testing.T) {
 	p, dir := newPlugin(t, map[string]string{"CRATES_IO_INDEX": "https://mirror.example/index"})
-	put(t, dir, "Cargo.toml", "[dependencies]\nserde = \"1\"\n")
+	put(t, dir, "Cargo.toml", memberHeader+"[dependencies]\nserde = \"1\"\n")
 	put(t, dir, "Cargo.lock", lockWith("serde@1.0.100"))
 	h := &host{fn: func(args []string) error {
 		put(t, dir, "Cargo.lock", lockWith("serde@1.0.228"))
@@ -321,7 +327,7 @@ func TestApplyGivesCargoTheCratesIoMirror(t *testing.T) {
 
 func TestApplyBringsAResolverPickedNewerVersionBackToTheTarget(t *testing.T) {
 	p, dir := newPlugin(t, nil)
-	put(t, dir, "Cargo.toml", "[dependencies]\nfoo = \"^1.0.0\"\n")
+	put(t, dir, "Cargo.toml", memberHeader+"[dependencies]\nfoo = \"^1.0.0\"\n")
 	put(t, dir, "Cargo.lock", lockWith("foo@1.0.0"))
 	h := &host{fn: func(args []string) error {
 		if strings.Contains(strings.Join(args, " "), "--workspace") {
@@ -347,7 +353,7 @@ func TestApplyKeepsTheProjectsOwnCratesIoReplacement(t *testing.T) {
 		".cargo/config.toml",
 		"[source.crates-io]\nreplace-with = \"corp\"\n[source.corp]\nregistry = \"sparse+https://corp.example/index/\"\n",
 	)
-	put(t, dir, "Cargo.toml", "[dependencies]\nserde = \"1\"\n")
+	put(t, dir, "Cargo.toml", memberHeader+"[dependencies]\nserde = \"1\"\n")
 	put(t, dir, "Cargo.lock", lockWith("serde@1.0.100"))
 	h := &host{fn: func(args []string) error {
 		put(t, dir, "Cargo.lock", lockWith("serde@1.0.228"))
@@ -364,7 +370,7 @@ func TestApplyKeepsTheProjectsOwnCratesIoReplacement(t *testing.T) {
 
 func TestApplyLeavesAnObsoleteMajorKeptForADependant(t *testing.T) {
 	p, dir := newPlugin(t, nil)
-	put(t, dir, "Cargo.toml", "[dependencies]\nfoo = \"1\"\n")
+	put(t, dir, "Cargo.toml", memberHeader+"[dependencies]\nfoo = \"1\"\n")
 	put(t, dir, "Cargo.lock", lockWith("foo@1.0.0", "bar@0.1.0"))
 	h := &host{fn: func(args []string) error {
 		put(t, dir, "Cargo.lock", lockWith("foo@1.0.0", "foo@2.0.0", "bar@0.1.0"))
@@ -377,9 +383,9 @@ func TestApplyLeavesAnObsoleteMajorKeptForADependant(t *testing.T) {
 
 func TestApplyScopesNewRequirementsToEachLockFile(t *testing.T) {
 	p, dir := newPlugin(t, nil)
-	put(t, dir, "a/Cargo.toml", "[dependencies]\nfoo = \"1\"\n")
+	put(t, dir, "a/Cargo.toml", memberHeader+"[dependencies]\nfoo = \"1\"\n")
 	put(t, dir, "a/Cargo.lock", lockWith("foo@1.0.0", "foo@2.0.0"))
-	put(t, dir, "b/Cargo.toml", "[dependencies]\nfoo = \">=1\"\n")
+	put(t, dir, "b/Cargo.toml", memberHeader+"[dependencies]\nfoo = \">=1\"\n")
 	put(t, dir, "b/Cargo.lock", lockWith("foo@1.0.0"))
 	h := &host{fn: func(args []string) error {
 		put(t, dir, "b/Cargo.lock", lockWith("foo@2.0.0"))
@@ -404,6 +410,26 @@ func TestApplyLeavesAVersionOnlyADependencyNeeds(t *testing.T) {
 	h := &host{fn: func(args []string) error {
 		// bar needs foo 1.0.0, & only the member's dependency moved to 2.0.0.
 		put(t, dir, "Cargo.lock", lockFor([]string{"foo@2.0.0", "bar@0.1.0"}, "foo@1.0.0", "foo@2.0.0", "bar@0.1.0"))
+		return nil
+	}}
+	p.host = h
+	require.NoError(t, p.apply(t.Context(), dependencyOf(t, p, "foo"), "2.0.0"))
+	assert.Equal(t, []string{"update --workspace --manifest-path /workspace/Cargo.toml"}, h.cargoArgs())
+}
+
+func TestApplyLeavesAVersionOnlyAPathDependencyNeeds(t *testing.T) {
+	p, dir := newPlugin(t, nil)
+	put(
+		t,
+		dir,
+		"Cargo.toml",
+		"[package]\nname = \"app\"\nversion = \"0.1.0\"\n[dependencies]\nfoo = \"1\"\n[dev-dependencies]\nfoo = \">=1\"\n",
+	)
+	put(t, dir, "Cargo.lock", lockWith("foo@1.0.0"))
+	h := &host{fn: func(args []string) error {
+		// vendored is a path dependency (no source, not a scanned manifest) that needs foo 1.0.0.
+		put(t, dir, "Cargo.lock", lockFor([]string{"foo@2.0.0"}, "foo@1.0.0", "foo@2.0.0")+
+			"\n[[package]]\nname = \"vendored\"\nversion = \"0.1.0\"\ndependencies = [\n \"foo 1.0.0\",\n]\n")
 		return nil
 	}}
 	p.host = h
