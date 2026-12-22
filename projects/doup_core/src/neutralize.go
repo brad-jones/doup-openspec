@@ -66,11 +66,19 @@ func neutralize(body string) string {
 			}
 		}
 	}
-	sort.Slice(edits, func(i, j int) bool { return edits[i].start < edits[j].start })
+	sort.Slice(edits, func(i, j int) bool {
+		if edits[i].start != edits[j].start {
+			return edits[i].start < edits[j].start
+		}
+		return edits[i].end > edits[j].end
+	})
 
 	var b strings.Builder
 	last := 0
 	for _, e := range edits {
+		if e.start < last {
+			continue
+		}
 		b.WriteString(body[last:e.start])
 		b.WriteString(e.text)
 		last = e.end
@@ -86,8 +94,26 @@ func inLinkAddress(text string, i int) bool {
 	if referenceDefinition.MatchString(text[strings.LastIndexByte(text[:i], '\n')+1 : i]) {
 		return true
 	}
-	start := strings.LastIndexAny(text[:i], " \t\r\n(<)") + 1
-	return strings.Contains(text[start:i], "://") || (start >= 2 && text[start-2:start] == "](")
+	depth, closed, start := 0, 0, 0
+	for j := i - 1; j >= 0; j-- {
+		c := text[j]
+		if c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '<' {
+			start = j + 1
+			break
+		}
+		if c == ')' {
+			if closed == 0 {
+				closed = j + 1
+			}
+			depth++
+		} else if c == '(' {
+			if depth == 0 {
+				return text[max(j-1, 0):j+1] == "](" || strings.Contains(text[j+1:i], "://")
+			}
+			depth--
+		}
+	}
+	return strings.Contains(text[max(start, closed):i], "://")
 }
 
 // endMarker is appended to the notes to see whether they leave a fenced code block open.

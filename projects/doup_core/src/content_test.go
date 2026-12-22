@@ -116,6 +116,8 @@ func TestNeutralizeLeavesCodeAndAddressesAlone(t *testing.T) {
 		"- Escape `<code>` in titles\n- Thanks @a\n- Handle `</code>` too": "- Escape `<code>` in titles\n- Thanks @" + z + "a\n- Handle `</code>` too",
 		"`<code>` Thanks @a `</code>`":                                     "`<code>` Thanks @" + z + "a `</code>`",
 		"[s][t]\n\n[t]: /changelog#123 @a":                                 "[s][t]\n\n[t]: /changelog#123 @" + z + "a",
+		"[d](/releases/v(1)#123) #4":                                       "[d](/releases/v(1)#123) #" + z + "4",
+		"@https://github.com/o/r/issues/1":                                 "@https://redirect.github.com/o/r/issues/1",
 		"\\`Thanks @a`":                                                    "\\`Thanks @" + z + "a`",
 		"`Thanks @a`` @b":                                                  "`Thanks @" + z + "a`` @" + z + "b",
 		"- Fix `@foo\n- bar":                                               "- Fix `@" + z + "foo\n- bar",
