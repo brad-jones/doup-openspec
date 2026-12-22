@@ -3,7 +3,7 @@
 The official Cargo ecosystem plugin serves the [ecosystem interface](../doup_plugin/ecosystem.openrpc.yaml) over
 stdin/stdout, so doup can update Rust projects. It takes no flags, exits successfully on EOF & reports a serving failure
 on stderr with exit code 1. It is written in Go
-([ADR-0051](../../docs/decisions/0051-write-the-cargo-ecosystem-plugin-in-go-with-cargo-in-a-tool-container.md)).
+([ADR-0052](../../docs/decisions/0052-write-the-cargo-ecosystem-plugin-in-go-with-cargo-in-a-tool-container.md)).
 
 ```yaml
 ecosystems:
