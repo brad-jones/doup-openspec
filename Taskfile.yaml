@@ -78,6 +78,7 @@ tasks:
       - task: build:doup_proxy
       - task: build:doup_platform_github
       - task: build:doup_ecosystem_go
+      - task: build:doup_ecosystem_cargo
       - task: build:doup_notes_github
       - task: build:doup_ecosystem_doup
       - task: build:doup_action
@@ -224,6 +225,47 @@ tasks:
         --tag ghcr.io/brad-jones/doup-openspec/ecosystem-go:{{.VERSION}}
         projects/doup_ecosystem_go/bin
 
+  build:doup_ecosystem_cargo:
+    desc: Cross compile the Cargo ecosystem plugin for the linux amd64 & arm64 images.
+    deps: [generate:doup_plugin, version:stamp]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    sources:
+      - .task/version
+      - projects/doup_ecosystem_cargo/cmd/**/*.go
+      - projects/doup_ecosystem_cargo/go.mod
+      - projects/doup_ecosystem_cargo/go.sum
+      - projects/doup_plugin/**/*.go
+      - projects/doup_jsonrpc/**/*.go
+    generates:
+      - projects/doup_ecosystem_cargo/bin/doup_ecosystem_cargo-linux-amd64
+      - projects/doup_ecosystem_cargo/bin/doup_ecosystem_cargo-linux-arm64
+    cmds:
+      - for: [linux-amd64, linux-arm64]
+        cmd: >-
+          GOOS=linux GOARCH={{index (splitList "-" .ITEM) 1}} CGO_ENABLED=0
+          go build -trimpath
+          -ldflags "-X main.buildVersion={{.VERSION}}"
+          -o projects/doup_ecosystem_cargo/bin/doup_ecosystem_cargo-{{.ITEM}}
+          ./projects/doup_ecosystem_cargo/cmd
+
+  build:doup_ecosystem_cargo:image:
+    desc: Package the host architecture's Cargo ecosystem plugin in a local scratch image, declaring the local notes-github image.
+    deps: [build:doup_ecosystem_cargo, build:doup_notes_github:image]
+    vars:
+      VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+    cmds:
+      # No provenance attestation, which would give every rebuild a new image ID & so a new fingerprint under
+      # `doup update --allow-unlocked`, rebuilding every pull request.
+      # The notes plugin is declared by its local image ID, a content digest doup never pulls, see ADR-0048.
+      - >-
+        docker build --provenance=false
+        --file projects/doup_ecosystem_cargo/Dockerfile
+        --build-arg TARGETARCH={{ARCH}}
+        --build-arg NOTES_GITHUB=$(docker image inspect --format '{{"{{.Id}}"}}' ghcr.io/brad-jones/doup-openspec/notes-github:{{.VERSION}})
+        --tag ghcr.io/brad-jones/doup-openspec/ecosystem-cargo:{{.VERSION}}
+        projects/doup_ecosystem_cargo/bin
+
   build:doup_notes_github:
     desc: Cross compile the GitHub notes plugin for linux on amd64 & arm64, the image's platforms, into projects/doup_notes_github/bin/.
     deps: [generate:doup_plugin, version:stamp]
@@ -314,6 +356,7 @@ tasks:
     deps:
       - build:doup_platform_github:image
       - build:doup_ecosystem_go:image
+      - build:doup_ecosystem_cargo:image
       - build:doup_ecosystem_doup:image
       - build:doup_notes_github:image
 

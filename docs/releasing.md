@@ -48,15 +48,15 @@ holds the digest in the `proxy-digest` artifact, in every platform's archive. It
 action: the root `action.yml`, a copy of its source, & the bundle, built with this version. Only then does it publish,
 in this order:
 
-1. The images, for `linux/amd64` & `linux/arm64`: `proxy`, `platform-github`, `notes-github`, `ecosystem-go` &
-   `ecosystem-doup` under `ghcr.io/brad-jones/doup-openspec/`, each tagged `<version>` & `latest`. `platform-github`,
-   `notes-github`, `ecosystem-go` & `ecosystem-doup` are built & pushed now, in that order: `ecosystem-go` &
-   `ecosystem-doup` declare `notes-github` as their notes plugin by the digest it was just pushed as
-   ([ADR-0048](decisions/0048-declare-plugin-dependencies-as-image-labels-pinned-by-digest.md)), so it comes after it.
+1. The images, for `linux/amd64` & `linux/arm64`: `proxy`, `platform-github`, `notes-github`, `ecosystem-go`,
+   `ecosystem-doup` & `ecosystem-cargo` under `ghcr.io/brad-jones/doup-openspec/`, each tagged `<version>` & `latest`.
+   All but `proxy` are built & pushed now, in that order: the ecosystems declare `notes-github` as their notes plugin by
+   the digest it was just pushed as
+   ([ADR-0048](decisions/0048-declare-plugin-dependencies-as-image-labels-pinned-by-digest.md)), so they come after it.
    `proxy` isn't rebuilt: the two tags are added to the image already pushed as `next`, the one `doup` holds the digest
    of.
-2. Build provenance attestations for the `platform-github`, `ecosystem-go`, `notes-github` & `ecosystem-doup` images.
-   The archives & the proxy image were already attested by the run that built them.
+2. Build provenance attestations for every image but `proxy`. The archives & the proxy image were already attested by
+   the run that built them.
 3. The tag `v<version>`, on the merge commit, & a GitHub release with the 12 archives, `checksums.txt` & the install
    scripts `install.sh` & `install.ps1` (from [`scripts/install/`](../scripts/install/), see
    [ADR-0045](decisions/0045-install-with-release-asset-scripts-verified-by-checksum-and-provenance.md)). As the merge
@@ -76,9 +76,9 @@ doup's interfaces stable`. That push's release PR proposes `v1.0.0`, & merging i
 
 - **A new image must be public.** The `org.opencontainers.image.source` label links each package to this public repo, &
   `proxy`, `platform-github` & `ecosystem-go` were public from their first push. If a new image starts private, as
-  `notes-github` & `ecosystem-doup` may with the first release that has them, set it to public, once, in
-  [the repo's packages](https://github.com/brad-jones?tab=packages&repo_name=doup-openspec), so doup can pull it without
-  credentials.
+  `notes-github`, `ecosystem-doup` & `ecosystem-cargo` may with the first release that has them, set it to public, once,
+  in [the repo's packages](https://github.com/brad-jones?tab=packages&repo_name=doup-openspec), so doup can pull it
+  without credentials.
 - **A release PR whose artifacts expired.** Build artifacts are kept for 30 days. Merging an older release PR fails in
   the `release` job's download step, before anything is published. Run the workflow on master again (Actions → CI/CD →
   Run workflow) to refresh the PR with new artifacts, then merge that.

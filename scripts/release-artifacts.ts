@@ -52,6 +52,14 @@ export const images = [
     dependencies: [{ arg: "NOTES_GITHUB", label: "dev.doup.notes.github", short: "github", image: "notes-github" }],
     description: "doup's official ecosystem plugin for doup's own plugin pins.",
   },
+  {
+    name: "ecosystem-cargo",
+    project: "doup_ecosystem_cargo",
+    latest: true,
+    prebuilt: false,
+    dependencies: [{ arg: "NOTES_GITHUB", label: "dev.doup.notes.github", short: "github", image: "notes-github" }],
+    description: "doup's official Cargo ecosystem plugin.",
+  },
 ] as const;
 export type Image = (typeof images)[number];
 
