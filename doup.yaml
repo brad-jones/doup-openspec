@@ -8,3 +8,4 @@ platform:
     github_repository: brad-jones/doup-openspec
 ecosystems:
   - use: go@^0.1
+  - use: javascript@^0.1.6
