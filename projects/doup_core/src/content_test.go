@@ -107,20 +107,22 @@ func TestNoteBodiesNeverMentionOrLinkBack(t *testing.T) {
 func TestNeutralizeLeavesCodeAndAddressesAlone(t *testing.T) {
 	z := zeroWidthSpace
 	for in, want := range map[string]string{
-		"```sh\nnpm i @types/node #1\n```\nthen @a":                   "```sh\nnpm i @types/node #1\n```\nthen @" + z + "a",
-		"> ```sh\n> npm i @scope/pkg\n> ```\n@a":                      "> ```sh\n> npm i @scope/pkg\n> ```\n@" + z + "a",
-		"    indented @a\n\n@b":                                       "    indented @a\n\n@" + z + "b",
-		"`npm install\n--save` thanks @a":                             "`npm install\n--save` thanks @" + z + "a",
-		"<pre><code>npm i @scope/pkg</code></pre> @a":                 "<pre><code>npm i @scope/pkg</code></pre> @" + z + "a",
-		"<code>@x</code> @a":                                          "<code>@x</code> @" + z + "a",
-		"\\`Thanks @a`":                                               "\\`Thanks @" + z + "a`",
-		"`Thanks @a`` @b":                                             "`Thanks @" + z + "a`` @" + z + "b",
-		"- Fix `@foo\n- bar":                                          "- Fix `@" + z + "foo\n- bar",
-		"Fix `x\n---\nThanks @b `y`":                                  "Fix `x\n---\nThanks @" + z + "b `y`",
-		"Fixed ``` in titles.\n\nThanks @a!":                          "Fixed ``` in titles.\n\nThanks @" + z + "a!",
-		"[a](https://e.com/log#123) [b](/log#4) https://e.com/x#5 #6": "[a](https://e.com/log#123) [b](/log#4) https://e.com/x#5 #" + z + "6",
-		"[d](https://e.com/?user=@a),@b":                              "[d](https://e.com/?user=@a),@" + z + "b",
-		"```sh\necho '~~~'\n```\n@a":                                  "```sh\necho '~~~'\n```\n@" + z + "a",
+		"```sh\nnpm i @types/node #1\n```\nthen @a":                        "```sh\nnpm i @types/node #1\n```\nthen @" + z + "a",
+		"> ```sh\n> npm i @scope/pkg\n> ```\n@a":                           "> ```sh\n> npm i @scope/pkg\n> ```\n@" + z + "a",
+		"    indented @a\n\n@b":                                            "    indented @a\n\n@" + z + "b",
+		"`npm install\n--save` thanks @a":                                  "`npm install\n--save` thanks @" + z + "a",
+		"<pre><code>npm i @scope/pkg</code></pre> @a":                      "<pre><code>npm i @scope/pkg</code></pre> @" + z + "a",
+		"<code>@x</code> @a":                                               "<code>@x</code> @" + z + "a",
+		"- Escape `<code>` in titles\n- Thanks @a\n- Handle `</code>` too": "- Escape `<code>` in titles\n- Thanks @" + z + "a\n- Handle `</code>` too",
+		"`<code>` Thanks @a `</code>`":                                     "`<code>` Thanks @" + z + "a `</code>`",
+		"\\`Thanks @a`":                                                    "\\`Thanks @" + z + "a`",
+		"`Thanks @a`` @b":                                                  "`Thanks @" + z + "a`` @" + z + "b",
+		"- Fix `@foo\n- bar":                                               "- Fix `@" + z + "foo\n- bar",
+		"Fix `x\n---\nThanks @b `y`":                                       "Fix `x\n---\nThanks @" + z + "b `y`",
+		"Fixed ``` in titles.\n\nThanks @a!":                               "Fixed ``` in titles.\n\nThanks @" + z + "a!",
+		"[a](https://e.com/log#123) [b](/log#4) https://e.com/x#5 #6":      "[a](https://e.com/log#123) [b](/log#4) https://e.com/x#5 #" + z + "6",
+		"[d](https://e.com/?user=@a),@b":                                   "[d](https://e.com/?user=@a),@" + z + "b",
+		"```sh\necho '~~~'\n```\n@a":                                       "```sh\necho '~~~'\n```\n@" + z + "a",
 	} {
 		assert.Equal(t, want, neutralize(in), in)
 	}

@@ -26,8 +26,13 @@ var (
 	// group is the scheme & its second the rest of the address after the host.
 	issueURLPattern = regexp.MustCompile(`(https?://)(?:www\.)?github\.com(/[^/\s]+/[^/\s]+/(?:issues?|pulls?)/\d)`)
 
-	// htmlCodePattern is an HTML <pre> or <code> element, which is code just like markdown's.
-	htmlCodePattern = regexp.MustCompile(`(?is)<(pre|code)\b[^>]*>.*?</(?:pre|code)>`)
+	// htmlOpenPattern & htmlClosePattern are the tags of an HTML <pre> or <code> element, which is code just like
+	// markdown's.
+	// htmlBlockCodePattern is such an element in an HTML block, which markdown doesn't parse, up to the end of the block
+	// when never closed.
+	htmlBlockCodePattern = regexp.MustCompile(`(?is)<(pre|code)\b.*?(?:</(?:pre|code)\s*>|\z)`)
+	htmlOpenPattern      = regexp.MustCompile(`(?i)^<(?:pre|code)\b`)
+	htmlClosePattern     = regexp.MustCompile(`(?i)^</(?:pre|code)\s*>`)
 
 	markdown = goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser()
 )
@@ -92,14 +97,34 @@ func codeIn(body string) (code []bool, closing string) {
 			code[i] = true
 		}
 	}
-	for _, loc := range htmlCodePattern.FindAllIndex(src, -1) {
-		mark(text.NewSegment(loc[0], loc[1]))
-	}
+	htmlOpen := -1
 	_ = ast.Walk(markdown.Parse(text.NewReader(src)), func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
+		if n.Type() == ast.TypeBlock {
+			htmlOpen = -1
+		}
 		switch n := n.(type) {
+		case *ast.HTMLBlock:
+			lines := n.Lines()
+			if lines.Len() > 0 {
+				start, stop := lines.At(0).Start, lines.At(lines.Len()-1).Stop
+				for _, loc := range htmlBlockCodePattern.FindAllIndex(src[start:stop], -1) {
+					mark(text.NewSegment(start+loc[0], start+loc[1]))
+				}
+			}
+		case *ast.RawHTML:
+			for i := range n.Segments.Len() {
+				tag := n.Segments.At(i)
+				switch {
+				case htmlOpenPattern.Match(src[tag.Start:tag.Stop]):
+					htmlOpen = tag.Stop
+				case htmlOpen >= 0 && htmlClosePattern.Match(src[tag.Start:tag.Stop]):
+					mark(text.NewSegment(htmlOpen, tag.Start))
+					htmlOpen = -1
+				}
+			}
 		case *ast.FencedCodeBlock:
 			lines := n.Lines()
 			for i := range lines.Len() {
