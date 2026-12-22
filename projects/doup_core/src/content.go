@@ -180,8 +180,10 @@ func noteBody(note doupplugin.EcosystemReleaseNote) string {
 const zeroWidthSpace = "\u200b"
 
 var (
-	// codePattern is a fenced code block (to the end of the notes when never closed) or an inline code span.
-	codePattern = regexp.MustCompile("(?s)(?:```|~~~).*?(?:```|~~~|\\z)|(`+)[^`\\n]*?`+")
+	openingFencePattern = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
+	closingFence        = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})[ \\t]*$")
+	// codeSpanPattern is an inline code span.
+	codeSpanPattern = regexp.MustCompile("`+[^`\\n]*?`+")
 	// mentionPattern is an @user or @org/team mention, not part of a word, an email address or an HTML entity.
 	mentionPattern = regexp.MustCompile(`(^|[^A-Za-z0-9@.&/` + "`" + `])@([A-Za-z0-9])`)
 	// refPattern is the #123 of an issue or pull request reference, as in owner/repo#123, not part of an entity.
@@ -194,31 +196,67 @@ var (
 // request reference or address leaves a back link on an upstream repository. Addresses go via redirect.github.com,
 // which GitHub does not count as a reference. Code is left as written, as GitHub acts on nothing in it.
 func neutralize(body string) string {
-	var b strings.Builder
-	last := 0
-	for _, loc := range codePattern.FindAllStringIndex(body, -1) {
-		b.WriteString(neutralizeText(body[last:loc[0]]))
-		b.WriteString(body[loc[0]:loc[1]])
-		last = loc[1]
+	var out, prose strings.Builder
+	flush := func() {
+		last := 0
+		text := prose.String()
+		for _, loc := range codeSpanPattern.FindAllStringIndex(text, -1) {
+			out.WriteString(neutralizeText(text[last:loc[0]]))
+			out.WriteString(text[loc[0]:loc[1]])
+			last = loc[1]
+		}
+		out.WriteString(neutralizeText(text[last:]))
+		prose.Reset()
 	}
-	b.WriteString(neutralizeText(body[last:]))
-	return b.String()
+	fence := ""
+	for _, line := range strings.SplitAfter(body, "\n") {
+		bare := strings.TrimRight(line, "\r\n")
+		switch {
+		case fence == "":
+			if opened := openingFence(bare); opened != "" {
+				flush()
+				fence = opened
+				out.WriteString(line)
+			} else {
+				prose.WriteString(line)
+			}
+		default:
+			out.WriteString(line)
+			if closing := closingFence.FindStringSubmatch(bare); closing != nil &&
+				closing[1][0] == fence[0] && len(closing[1]) >= len(fence) {
+				fence = ""
+			}
+		}
+	}
+	flush()
+	return out.String()
+}
+
+// openingFence is the fence a line opens a fenced code block with, or "" when it opens none. Like in markdown, a fence
+// is at least 3 backticks or tildes, indented at most 3 spaces, & a backtick fence's info string holds no backtick. A
+// block that is never closed runs to the end of the notes.
+func openingFence(line string) string {
+	m := openingFencePattern.FindStringSubmatch(line)
+	if m == nil || (m[1][0] == '`' && strings.Contains(m[2], "`")) {
+		return ""
+	}
+	return m[1]
 }
 
 func neutralizeText(text string) string {
 	text = issueURLPattern.ReplaceAllString(text, "${1}redirect.github.com${2}")
-	text = mentionPattern.ReplaceAllString(text, "${1}@"+zeroWidthSpace+"${2}")
-	return breakRefs(text)
+	return breakMarks(breakMarks(text, mentionPattern), refPattern)
 }
 
-// breakRefs breaks each #123 reference in text, except in link destinations, where a number is a fragment.
-func breakRefs(text string) string {
+// breakMarks breaks each @mention or #123 reference pattern finds in text, except in link destinations, where they are
+// part of an address. The pattern's second group is the character after the mark.
+func breakMarks(text string, pattern *regexp.Regexp) string {
 	var b strings.Builder
 	last := 0
-	for _, m := range refPattern.FindAllStringSubmatchIndex(text, -1) {
-		hash := m[4] - 1
-		start := strings.LastIndexAny(text[:hash], " \t\r\n(<") + 1
-		inLink := strings.Contains(text[start:hash], "://") || (start >= 2 && text[start-2:start] == "](")
+	for _, m := range pattern.FindAllStringSubmatchIndex(text, -1) {
+		mark := m[4] - 1
+		start := strings.LastIndexAny(text[:mark], " \t\r\n(<") + 1
+		inLink := strings.Contains(text[start:mark], "://") || (start >= 2 && text[start-2:start] == "](")
 		if inLink {
 			continue
 		}
