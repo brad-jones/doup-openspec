@@ -70,6 +70,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0053](0053-one-javascript-ecosystem-plugin-with-an-adapter-per-package-manager.md)                                | One JavaScript ecosystem plugin with an adapter per package manager                                                                 | accepted               |
 | [0054](0054-write-official-plugins-in-go-unless-another-language-is-materially-easier.md)                          | Write official plugins in Go unless another language is materially easier                                                           | accepted               |
 | [0055](0055-group-official-plugins-under-doup-plugins-and-build-them-from-a-manifest.md)                           | Group official plugins under `projects/doup_plugins` & build them from a `plugin.yaml` manifest                                     | accepted               |
+| [0056](0056-parse-release-notes-with-goldmark-to-neutralise-them.md)                                               | Parse release notes with goldmark to neutralise them                                                                                | accepted               |
 
 ## Open Questions
 

@@ -101,35 +101,34 @@ func TestNoteBodiesNeverMentionOrLinkBack(t *testing.T) {
 		"https://redirect.github.com/o/r/pull/5 _@" + z + "emph_ mail me@example.com, `@x` &#123; plain #heading"
 	n := doupplugin.EcosystemReleaseNote{Version: "1.0.0", Body: &body}
 	assert.Equal(t, want, noteBody(n))
-	assert.Equal(t, "[d](https://e.com/?user=@someone) @"+z+"x", neutralize("[d](https://e.com/?user=@someone) @x"),
-		"link destinations hold no mentions")
-	assert.Equal(t, "`a` `Thanks @someone`` `b\nc @"+z+"d` @"+z+"e", neutralize("`a` `Thanks @someone`` `b\nc @d` @e"),
-		"code spans pair backtick runs of equal length")
-	multi := "`npm install\n--save` thanks @a"
-	assert.Equal(t, "`npm install\n--save` thanks @"+z+"a", neutralize(multi))
-	for _, in := range []string{"`x @b\n \t\ny` @c", "- Support ` in names\n- Thanks @b for `bar` @c", "## Fix `x\nThanks @b `y` @c"} {
-		assert.Equal(t, 2, strings.Count(neutralize(in), "@"+z), "a span never crosses a block boundary in %q", in)
-	}
-	assert.Equal(t, "`x @"+z+"b\n\ny` @"+z+"c", neutralize("`x @b\n\ny` @c"), "a span never crosses a blank line")
-	assert.Equal(
-		t,
-		"[d](https://e.com),@"+z+"someone",
-		neutralize("[d](https://e.com),@someone"),
-		"a link ends at its ')'",
-	)
-	links := "[a](https://example.com/log#123) [b](/log#4) https://example.com/x#5 and #6"
-	assert.Equal(t, "[a](https://example.com/log#123) [b](/log#4) https://example.com/x#5 and #"+z+"6", neutralize(links),
-		"link fragments are not references")
-	tricky := "Fixed ``` in titles.\n\nThanks @someone!\n```sh\necho '~~~'\n```\nthen @other"
-	assert.Equal(
-		t,
-		"Fixed ``` in titles.\n\nThanks @"+z+"someone!\n```sh\necho '~~~'\n```\nthen @"+z+"other",
-		neutralize(tricky),
-		"only a fence at the start of a line opens code, & only a matching one closes it",
-	)
-	fenced := "```sh\nnpm i @types/node #1\n```\nthen @someone"
-	assert.Equal(t, "```sh\nnpm i @types/node #1\n```\nthen @"+z+"someone", neutralize(fenced), "code is left as written")
 	assert.NotContains(t, noteSection(n, true), "@someone")
+}
+
+func TestNeutralizeLeavesCodeAndAddressesAlone(t *testing.T) {
+	z := zeroWidthSpace
+	for in, want := range map[string]string{
+		"```sh\nnpm i @types/node #1\n```\nthen @a":                   "```sh\nnpm i @types/node #1\n```\nthen @" + z + "a",
+		"> ```sh\n> npm i @scope/pkg\n> ```\n@a":                      "> ```sh\n> npm i @scope/pkg\n> ```\n@" + z + "a",
+		"    indented @a\n\n@b":                                       "    indented @a\n\n@" + z + "b",
+		"`npm install\n--save` thanks @a":                             "`npm install\n--save` thanks @" + z + "a",
+		"\\`Thanks @a`":                                               "\\`Thanks @" + z + "a`",
+		"`Thanks @a`` @b":                                             "`Thanks @" + z + "a`` @" + z + "b",
+		"- Fix `@foo\n- bar":                                          "- Fix `@" + z + "foo\n- bar",
+		"Fix `x\n---\nThanks @b `y`":                                  "Fix `x\n---\nThanks @" + z + "b `y`",
+		"Fixed ``` in titles.\n\nThanks @a!":                          "Fixed ``` in titles.\n\nThanks @" + z + "a!",
+		"[a](https://e.com/log#123) [b](/log#4) https://e.com/x#5 #6": "[a](https://e.com/log#123) [b](/log#4) https://e.com/x#5 #" + z + "6",
+		"[d](https://e.com/?user=@a),@b":                              "[d](https://e.com/?user=@a),@" + z + "b",
+		"```sh\necho '~~~'\n```\n@a":                                  "```sh\necho '~~~'\n```\n@" + z + "a",
+	} {
+		assert.Equal(t, want, neutralize(in), in)
+	}
+}
+
+// An unclosed fence would otherwise swallow the closing tag of its note's section & the next note.
+func TestUnclosedFenceIsClosed(t *testing.T) {
+	assert.Equal(t, "```sh\nnpm i @a\n```", neutralize("```sh\nnpm i @a"))
+	assert.Equal(t, "~~~~\nx\n~~~~", neutralize("~~~~\nx"))
+	assert.Equal(t, "> ```\n> x", neutralize("> ```\n> x"), "a quote ends its fence")
 }
 
 // Scenario: "Shared notes": each pull request only shows notes up to its own version.
