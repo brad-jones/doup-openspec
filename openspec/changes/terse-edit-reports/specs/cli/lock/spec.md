@@ -33,6 +33,13 @@ standard output.
 - **WHEN** `doup lock` is run
 - **THEN** standard output only says that the lock is up to date, & the file isn't written
 
+#### Scenario: Rewritten with every entry kept
+
+- **GIVEN** a lock that pins every plugin & has no unused entries, but whose file differs from what doup would write
+  (eg: it was reformatted by hand)
+- **WHEN** `doup lock` is run
+- **THEN** standard output only says that the lock was written
+
 #### Scenario: Kept plugins at a verbose log level
 
 - **GIVEN** a lock that already pins every plugin & has no unused entries
@@ -41,7 +48,8 @@ standard output.
 
 #### Scenario: Nothing to lock
 
-- **GIVEN** a repo config whose only plugins are pinned to digests or are scripts, & no `doup.lock`
+- **GIVEN** a repo config whose only plugins are pinned to digests or are scripts, & no `doup.lock`, run by a doup that
+  isn't a release (so no implicit `doup` ecosystem is locked)
 - **WHEN** `doup lock` is run
 - **THEN** standard output says there are no plugins to lock, & no `doup.lock` is written
 

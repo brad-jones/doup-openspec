@@ -37,9 +37,11 @@ No ADR is created or relied on. Each decision below is either the report's obser
 ### Leave kept entries out of the report, at every log level
 
 `writeLockEntries` skips plugins whose `Status` is `LockKept`, for `doup lock`, `doup add` & `doup remove` alike. The
-name column is as wide as the longest name it does print, so a long name that is only kept doesn't pad the others.
-Whether the lock has nothing to lock still depends on the whole report, not on the lines printed, so an up to date lock
-still says `<lock> is up to date` rather than `no plugins to lock`.
+name column is as wide as the longest name it does print, so a long name that is only kept doesn't pad the others. When
+no plugin row is printed at all, the name column is dropped, so `removed` rows go straight from their status to the
+entry, as they do today when no plugin is locked. Whether the lock has nothing to lock still depends on the whole
+report, not on the lines printed, so an up to date lock still says `<lock> is up to date` rather than `no plugins to
+lock`. A lock rewritten without any entry changing (eg: one reformatted by hand) prints no rows, only `wrote <lock>`.
 
 - _Alternative: list kept entries only when logging at `debug` (`-vv`), as the issue also suggested._ The report goes to
   standard output & logs to standard error (see the `cli/logging` spec), so the report would change with a flag that is

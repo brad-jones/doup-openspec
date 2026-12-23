@@ -67,7 +67,8 @@ file was written, is up to date, or has no plugins to lock. The config SHALL NOT
 
 #### Scenario: Nothing to lock
 
-- **GIVEN** a config whose only ecosystem is `ghcr.io/acme/doup-bar@sha256:cd…`, & no `doup.lock`
+- **GIVEN** a config whose only ecosystem is `ghcr.io/acme/doup-bar@sha256:cd…`, & no `doup.lock`, run by a doup that
+  isn't a release (so no implicit `doup` ecosystem is locked)
 - **WHEN** `doup add ghcr.io/acme/doup-foo@sha256:ab…` is run
 - **THEN** the report's last line is `wrote <config>, no plugins to lock`, & no `doup.lock` is written
 
