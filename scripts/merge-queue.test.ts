@@ -1162,6 +1162,24 @@ describe("a rebuild never runs alongside a dependency update", () => {
     expect(statuses(d.actions)[43]).toBe(rebuilding);
   });
 
+  test("a fresh ask survives master moving, so the tick after still holds back", () => {
+    const recent = asked(42, { at: new Date(t0 - minute / 2).toISOString() });
+    const moved = { master: { sha: M2, tree: "tree2" } };
+    const first = decide(snap({ ...moved, prs: [doup(42), doup(43)], state: withAsks(recent) }));
+    expect(of(first.actions, "rebase")).toEqual([]);
+    expect(first.state.rebases).toEqual([recent]);
+    const second = decide(snap({ ...moved, now: t0 + 1000, prs: [doup(42), doup(43)], state: first.state }));
+    expect(of(second.actions, "rebase")).toEqual([]);
+    expect(statuses(second.actions)[42]).toBe(rebuilding);
+  });
+
+  test("once that ask is stale, its PR is asked for again on the new master", () => {
+    const moved = { master: { sha: M2, tree: "tree2" } };
+    const d = decide(snap({ ...moved, prs: [doup(42)], state: withAsks(asked(42)) }));
+    expect(of(d.actions, "rebase").map((_) => _.prs)).toEqual([[42]]);
+    expect(d.state.rebases.map((_) => _.base)).toEqual([M2]);
+  });
+
   test("an older ask doesn't hold another back", () => {
     const d = decide(snap({ prs: [doup(42), doup(43)], state: withAsks(asked(42)) }));
     expect(of(d.actions, "rebase").map((_) => _.prs)).toEqual([[43]]);

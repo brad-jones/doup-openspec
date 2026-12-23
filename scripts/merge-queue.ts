@@ -432,9 +432,12 @@ export function decide(s: Snapshot): Decision {
   // 4. doup rebuilds its own queued PRs that conflict, one ask per PR, head & master, & only when no run of update.yaml
   // is going or waiting, nor was asked for moments ago, as GitHub cancels a waiting run when another one queues.
   const fresh = (r: Rebase) => s.now - Date.parse(r.at) < rebaseStartMinutes * 60_000;
+  // An ask is kept while its PR & master are as they were, & any ask younger than rebaseStartMinutes is kept whatever
+  // moved, so a later tick still sees that a run may be about to start. A PR whose fresh ask was made on an older master
+  // counts as asked until that ask is stale, & is then asked for again on the new one.
   const kept = s.state.rebases.filter((r) => {
     const pr = byNumber.get(r.pr);
-    return pr !== undefined && pr.head === r.head && r.base === s.master.sha;
+    return fresh(r) || (pr !== undefined && pr.head === r.head && r.base === s.master.sha);
   });
   const asked = new Map(kept.map((_) => [_.pr, _]));
   const due = candidates.filter((_) =>
