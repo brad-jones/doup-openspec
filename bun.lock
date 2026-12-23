@@ -9,7 +9,7 @@
         "@ai-sdk/typesafe-ai": "^3.0.57",
         "@crustjs/core": "^0.6.1",
         "@crustjs/extensions": "^0.6.1",
-        "@sigstore/oci": "^0.7.2",
+        "@sigstore/oci": "^0.8.1",
         "@types/bun": "^1.4.4",
         "@types/semver": "^7.8.0",
         "ai": "^7.1.16",
@@ -142,7 +142,7 @@
 
     "@sigstore/core": ["@sigstore/core@2.0.0", "", {}, "sha512-nYxaSb/MtlSI+JWcwTHQxyNmWeWrUXJJ/G4liLrGG7+tS4vAz6LF3xRXqLH6wPIVUoZQel2Fs4ddLx4NCpiIYg=="],
 
-    "@sigstore/oci": ["@sigstore/oci@0.7.2", "", { "dependencies": { "@gar/promise-retry": "^1.0.2", "make-fetch-happen": "^16.0.1", "proc-log": "^7.0.0" } }, "sha512-dhqphH/gjg8IFB0xAeD1Ppb/aSNwA2HUG+7A5mVJwiZt6rn5YoYMVc+esZREdhQLZ1H4JFyGZlTQXaZYx/l7yQ=="],
+    "@sigstore/oci": ["@sigstore/oci@0.8.1", "", { "dependencies": { "@gar/promise-retry": "^1.0.2", "make-fetch-happen": "^16.0.2", "proc-log": "^7.0.0" } }, "sha512-oHyh8gsIt7VeRN6iopLoj+vKhwGITQV8S+5q75TfLatkt0rGi6lPApi+1dc6yQjXDq2Fw9zS5NHhjXEFaqKzSQ=="],
 
     "@sigstore/protobuf-specs": ["@sigstore/protobuf-specs@0.4.3", "", {}, "sha512-fk2zjD9117RL9BjqEwF7fwv7Q/P9yGsMV4MUJZ/DocaQJ6+3pKr+syBq1owU5Q5qGw5CUbXzm+4yJ2JVRDQeSA=="],
 
