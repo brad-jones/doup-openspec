@@ -177,9 +177,9 @@ version but the plugins weren't upgraded, & to run `doup self-update` again, & S
 ### Requirement: A report is written
 
 `doup self-update` SHALL write a report to standard output: a line saying what became of doup (updated from its old to
-its new version at its path, up to date, kept, a development build, or no archive for the platform), then, as `doup
-lock` reports them, every upgraded plugin, any raised range & newer release outside its range, & every removed entry, &
-last what became of each file. Logs & errors SHALL never be written to standard output.
+its new version at its path, up to date, kept, a development build, or no archive for the platform), then, in the line
+format `doup lock` uses, every locked plugin, kept ones included, with any raised range & newer release outside its
+range, & every removed entry, & last what became of each file. Logs & errors SHALL never be written to standard output.
 
 #### Scenario: Updated
 
