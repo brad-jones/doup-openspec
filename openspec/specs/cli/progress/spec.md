@@ -190,9 +190,14 @@ record SHALL also name its event in an attribute.
 
 #### Scenario: Tool finished
 
-- **WHEN** a tool run for an update exits with code 1 in a plain run
-- **THEN** standard error has a `tool finished` record at warn, with the repo, action, image, command, exit code & how
-  long it took in milliseconds as attributes
+- **WHEN** a tool run for an update in `/workspace/projects/app` exits with code 1 in a plain run
+- **THEN** standard error has a `tool finished` record at warn, with the repo, action, image, command, `dir` of
+  `/workspace/projects/app`, exit code & how long it took in milliseconds as attributes
+
+#### Scenario: Tool couldn't be run
+
+- **WHEN** a tool run for an update can't be run, or is killed, in a plain run
+- **THEN** standard error has a `tool finished` record at warn, with its dir & why as attributes, & no exit code
 
 #### Scenario: Action started
 
@@ -202,9 +207,9 @@ record SHALL also name its event in an attribute.
 ### Requirement: Plain progress skips the noise
 
 Plain progress SHALL write no record for a branch starting to be inspected, a task's updates, a task's child tasks, a
-task done for one repo, eg: looking up its versions, an action's steps, a tool starting or an output line. A top level
-task of no one repo, eg: a pull, SHALL get a record when it starts & one when it finishes, naming it & saying whether it
-succeeded or failed & why.
+task done for one repo, eg: looking up its versions, an action's steps, a tool starting, a tool that exits with code 0
+or an output line. A top level task of no one repo, eg: a pull, SHALL get a record when it starts & one when it
+finishes, naming it & saying whether it succeeded or failed & why.
 
 #### Scenario: Image pulled
 
@@ -226,9 +231,23 @@ succeeded or failed & why.
 
 #### Scenario: Tool output
 
-- **GIVEN** an update whose plugin runs a tool that writes 50 lines
+- **GIVEN** an update whose plugin runs a tool that writes 50 lines & exits with code 0
 - **WHEN** `doup update` is run with plain progress at the default log level
-- **THEN** there is one `tool finished` record for it, & no record for its start, its steps or any of its lines
+- **THEN** there is no `tool finished` record for it, & no record for its start, its steps or any of its lines
+
+#### Scenario: Successful tool when verbose
+
+- **GIVEN** an update whose plugin runs a tool in `/workspace/projects/app` that exits with code 0
+- **WHEN** `doup update -vv` is run with plain progress
+- **THEN** standard error has one `tool finished` record for it, at debug, with its repo, action, image, command, `dir`
+  of `/workspace/projects/app`, exit code & how long it took in milliseconds, & none at info
+
+#### Scenario: Live progress unchanged
+
+- **GIVEN** a run of 1 repo applying an update whose plugin runs tools that exit with code 0
+- **WHEN** `doup update` is run in a terminal
+- **THEN** the region shows each tool's command & latest line under its action as before, & the scrollback has no line
+  for any tool
 
 ### Requirement: Progress holds no secrets
 
