@@ -77,6 +77,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0060](0060-never-hold-a-ci-runner-to-wait-for-our-own-jobs-and-wait-in-the-merge-queues-ticks-instead.md)           | Never hold a CI runner to wait for our own jobs, & wait in the merge queue's ticks instead                                          | accepted               |
 | [0061](0061-address-a-doup-pull-request-by-its-url-matched-to-a-bot-repo-and-to-the-platforms-own-url.md)            | Address a doup pull request by its URL, matched to a bot repo by its origin & to the platform's own URL                             | accepted               |
 | [0062](0062-let-doup-rebuild-its-own-queued-pull-requests-and-keep-them-queued-through-its-own-pushes.md)            | Let doup rebuild its own queued pull requests, & keep them queued through its own pushes                                            | accepted               |
+| [0063](0063-count-pull-request-limits-from-the-platform-per-utc-clock-hour.md)                                       | Count pull request limits from the platform's own record, per UTC clock hour                                                        | accepted               |
 
 ## Open Questions
 
