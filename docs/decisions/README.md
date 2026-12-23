@@ -74,6 +74,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0057](0057-merge-through-an-actions-native-queue-that-gates-github-auto-merge-with-a-status-from-our-github-app.md) | Merge through an Actions-native queue that gates GitHub auto-merge with a status from our GitHub App                                | accepted               |
 | [0058](0058-run-fast-checks-on-every-pull-request-push-and-the-end-to-end-matrix-only-in-the-merge-queue.md)         | Run fast checks on every pull request push & the end to end matrix only in the merge queue                                          | accepted               |
 | [0059](0059-render-release-notes-to-html-and-defuse-the-html-tree-before-posting-them.md)                            | Render release notes to HTML & defuse the HTML tree before posting them                                                             | accepted               |
+| [0060](0060-never-hold-a-ci-runner-to-wait-for-our-own-jobs-and-wait-in-the-merge-queues-ticks-instead.md)           | Never hold a CI runner to wait for our own jobs, & wait in the merge queue's ticks instead                                          | proposed               |
 
 ## Open Questions
 
