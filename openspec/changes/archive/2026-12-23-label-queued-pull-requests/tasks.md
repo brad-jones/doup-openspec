@@ -41,7 +41,7 @@
 
 - [x] 3.1 Add a `labels` job to `.github/workflows/merge-queue-events.yaml`, with the same `if:` as `wake`, in its own
       `merge-queue-labels` concurrency group with `cancel-in-progress: false`. It checks out only the default branch,
-      sets `timeout-minutes: 10`, mints the App's token with `contents: read`, `issues: write`, `pull-requests: write` &
+      sets `timeout-minutes: 10`, mints the App's token with `contents: read`, `issues: write`, `pull-requests: read` &
       `statuses: read` (no `checks`), gives its own token `actions: read` & `contents: read`, & runs `task
       queue:labels`, as `unqueue` runs its task. Update the header comment. Add no trigger. Verify with `pixi run --
       task lint` (which lints the workflows) & by reading the `if:` against `wake`'s

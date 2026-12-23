@@ -147,10 +147,12 @@ reused because it means "the noticeboard issue", & `readNoticeboard` looks for i
 ### Permissions
 
 The `labels` job mints the App's token with what `gather` reads & the labels need: `contents: read`, `issues: write`,
-`pull-requests: write` & `statuses: read` (labels on a PR are the issues API). These are the tick's own, less the writes
-it doesn't need, so the App's installation has them already. No `checks` permission: a PR's checks are read through the
-Actions API with the job's own token, & the installation doesn't grant it. Its own `GITHUB_TOKEN` gets `actions: read`
-(to list "Pull Request Checks" runs & whether the lane's run is going) & `contents: read` for the checkout.
+`pull-requests: read` & `statuses: read` (labels on a PR are the issues API, so `issues: write` covers them). These are
+the tick's own, less the writes it doesn't need, so the App's installation has them already. `pull-requests` was `write`
+until PR review, when the maintainer chose `read`, so the token can't review, approve or edit a PR. No `checks`
+permission: a PR's checks are read through the Actions API with the job's own token, & the installation doesn't grant
+it. Its own `GITHUB_TOKEN` gets `actions: read` (to list "Pull Request Checks" runs & whether the lane's run is going) &
+`contents: read` for the checkout.
 
 ### No ADR
 
