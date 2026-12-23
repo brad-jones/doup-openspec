@@ -139,11 +139,25 @@ func defuse(n *xhtml.Node, code, link bool) {
 	}
 }
 
-// shows is whether n holds anything that shows: an element or text that isn't only whitespace.
+// showsOnItsOwn are elements that show something even when empty, eg: an image or a rule.
+var showsOnItsOwn = map[atom.Atom]bool{
+	atom.Img: true, atom.Hr: true, atom.Input: true, atom.Video: true, atom.Audio: true, atom.Picture: true,
+	atom.Svg: true, atom.Math: true, atom.Object: true, atom.Embed: true, atom.Canvas: true,
+}
+
+// shows is whether n holds anything that shows: text that isn't only whitespace, or an element that shows on its own,
+// at any depth. Elements left empty (eg: by prune) show nothing.
 func shows(n *xhtml.Node) bool {
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		if c.Type == xhtml.ElementNode || c.Type == xhtml.TextNode && strings.TrimSpace(c.Data) != "" {
-			return true
+		switch c.Type {
+		case xhtml.TextNode:
+			if strings.TrimSpace(c.Data) != "" {
+				return true
+			}
+		case xhtml.ElementNode:
+			if showsOnItsOwn[c.DataAtom] || shows(c) {
+				return true
+			}
 		}
 	}
 	return false

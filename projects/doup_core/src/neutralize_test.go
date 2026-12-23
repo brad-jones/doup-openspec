@@ -233,8 +233,12 @@ func TestUnclosedNotesDontRunOn(t *testing.T) {
 // shows are no notes.
 func TestCommentsAreDropped(t *testing.T) {
 	assert.Equal(t, "<div>&#10;<p>x</p>&#10;</div>", Neutralize("<!-- doup:version=9.9.9 -->\n\nx"))
-	body := "<!-- only a comment -->"
-	assert.Equal(t, noNotes, noteBody(doupplugin.EcosystemReleaseNote{Version: "1.0.0", Body: &body}))
+	for _, body := range []string{"<!-- only a comment -->", "<div></div>", "<p><script>x</script></p>", "<div>\n<br>\n</div>"} {
+		assert.Equal(t, noNotes, noteBody(doupplugin.EcosystemReleaseNote{Version: "1.0.0", Body: &body}), body)
+	}
+	for _, body := range []string{`<p><img src="x.png"></p>`, "---", "<p><!-- x -->y</p>"} {
+		assert.NotEqual(t, noNotes, noteBody(doupplugin.EcosystemReleaseNote{Version: "1.0.0", Body: &body}), body)
+	}
 }
 
 // Scenario: "Mentions", as a pull request body shows them.
