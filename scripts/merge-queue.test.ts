@@ -1221,11 +1221,6 @@ describe("a rebuild is asked for once per head & master", () => {
     const body = of(d.actions, "noticeboard")[0]!.body;
     expect(parseState(body).rebases).toEqual(d.state.rebases);
   });
-
-  test("a saved state from before rebuilds reads as none asked", () => {
-    const body = `<!-- merge-queue-state ${JSON.stringify({ version: 1, lane: null, history: [] })} -->`;
-    expect(parseState(body).rebases).toEqual([]);
-  });
 });
 
 describe("the labels of doup's pull requests", () => {

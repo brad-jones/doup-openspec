@@ -70,7 +70,7 @@ export const stateSchema = z.object({
   version: z.literal(1),
   lane: laneSchema.nullable(),
   history: z.array(outcomeSchema),
-  rebases: z.array(rebaseSchema).default([]),
+  rebases: z.array(rebaseSchema),
 });
 export type State = z.infer<typeof stateSchema>;
 
