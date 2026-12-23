@@ -40,6 +40,9 @@ type DoupRepoConfigFile struct {
 	// Ecosystems are the ecosystems of dependencies doup keeps up to date, eg: npm, go modules. At least one.
 	Ecosystems []DoupRepoPlugin `json:"ecosystems"`
 
+	// PullRequests limits how many new pull requests doup opens, see PullRequestLimits.
+	PullRequests PullRequestLimits `json:"pull_requests,omitzero"`
+
 	source string
 }
 
@@ -146,8 +149,10 @@ func (c *DoupRepoConfigFile) checkPluginNames() error {
 	return nil
 }
 
-// applyDefaults merges the top-level With into every plugin's With, key by key: a plugin's own key wins.
+// applyDefaults fills in the pull request limits left out, & merges the top-level With into every plugin's With, key
+// by key: a plugin's own key wins.
 func (c *DoupRepoConfigFile) applyDefaults() {
+	c.PullRequests = c.PullRequests.withDefaults()
 	if len(c.With) == 0 {
 		return
 	}
@@ -304,4 +309,46 @@ func repoRoot(dir string) string {
 func within(root, path string) bool {
 	rel, err := filepath.Rel(root, path)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// The pull request limits' defaults, used when a repo config leaves a limit out.
+const (
+	// DefaultMaxOpen is the default PullRequestLimits.MaxOpen.
+	DefaultMaxOpen = 10
+	// DefaultMaxNewPerHour is the default PullRequestLimits.MaxNewPerHour: no limit.
+	DefaultMaxNewPerHour = 0
+)
+
+// PullRequestLimits limits how many new pull requests doup opens in a repo, see the schema. A nil limit was left out of
+// the config: in ViewResolved it is filled in with its default, while ViewLiteral keeps it nil so saving never writes
+// a default into the file. Read the limits through MaxOpen & MaxNewPerHour, which give the default for a nil. A
+// limit of 0 is off.
+type PullRequestLimits struct {
+	// MaxOpenLimit is `max_open`: the most pull requests from doup's branches open at once.
+	MaxOpenLimit *int `json:"max_open,omitzero"`
+	// MaxNewPerHourLimit is `max_new_per_hour`: the most new pull requests in each UTC clock hour.
+	MaxNewPerHourLimit *int `json:"max_new_per_hour,omitzero"`
+}
+
+// MaxOpen is the most pull requests from doup's branches that may be open at once, 0 for no limit.
+func (l PullRequestLimits) MaxOpen() int { return valueOr(l.MaxOpenLimit, DefaultMaxOpen) }
+
+// MaxNewPerHour is the most new pull requests doup may open in each UTC clock hour, 0 for no limit.
+func (l PullRequestLimits) MaxNewPerHour() int {
+	return valueOr(l.MaxNewPerHourLimit, DefaultMaxNewPerHour)
+}
+
+// IsZero reports whether both limits were left out, so `pull_requests` is left out when saving.
+func (l PullRequestLimits) IsZero() bool { return l.MaxOpenLimit == nil && l.MaxNewPerHourLimit == nil }
+
+func (l PullRequestLimits) withDefaults() PullRequestLimits {
+	maxOpen, maxNew := l.MaxOpen(), l.MaxNewPerHour()
+	return PullRequestLimits{MaxOpenLimit: &maxOpen, MaxNewPerHourLimit: &maxNew}
+}
+
+func valueOr(value *int, def int) int {
+	if value == nil {
+		return def
+	}
+	return *value
 }

@@ -133,6 +133,12 @@ func TestRepoSchemaRules(t *testing.T) {
 		{"top level with", `{"with": {"a": 1}, "platform": ` + plugin + `, "ecosystems": [` + plugin + `]}`, true},
 		{"nested top level with", `{"with": {"a": {"b": 1}}, "platform": ` + plugin + `, "ecosystems": [` + plugin + `]}`, false},
 		{"top level with key not snake_case", `{"with": {"A": 1}, "platform": ` + plugin + `, "ecosystems": [` + plugin + `]}`, false},
+		{"pull request limits", `{"pull_requests": {"max_open": 0, "max_new_per_hour": 2}, "platform": ` + plugin + `, "ecosystems": [` + plugin + `]}`, true},
+		{"pull request limit as digits", `{"pull_requests": {"max_open": "5"}, "platform": ` + plugin + `, "ecosystems": [` + plugin + `]}`, true},
+		{"negative pull request limit", `{"pull_requests": {"max_open": -1}, "platform": ` + plugin + `, "ecosystems": [` + plugin + `]}`, false},
+		{"pull request limit not digits", `{"pull_requests": {"max_open": "-1"}, "platform": ` + plugin + `, "ecosystems": [` + plugin + `]}`, false},
+		{"fractional pull request limit", `{"pull_requests": {"max_open": 1.5}, "platform": ` + plugin + `, "ecosystems": [` + plugin + `]}`, false},
+		{"unknown pull request limit", `{"pull_requests": {"max_hourly": 2}, "platform": ` + plugin + `, "ecosystems": [` + plugin + `]}`, false},
 	} {
 		assert.Equal(t, tc.valid, validRepo(jsonValue(t, tc.config)), tc.name)
 	}

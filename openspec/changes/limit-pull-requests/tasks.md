@@ -2,12 +2,12 @@
 
 ## 1. The repo config's pull request limits
 
-- [ ] 1.1 In `projects/doup_config/src/schemas/repo.schema.json`, add a `nonNegativeInteger` def (an integer `0` or
+- [x] 1.1 In `projects/doup_config/src/schemas/repo.schema.json`, add a `nonNegativeInteger` def (an integer `0` or
       more, or a string of digits) & an optional `pull_requests` object (`additionalProperties: false`) with `max_open`
       (default `10`) & `max_new_per_hour` (default `0`), each described, saying `0` turns it off. Verify with schema
       tests in `src/schema_test.go` or `src/repo_test.go`: `-1` fails at `/pull_requests/max_open`, an unknown key fails
       at `/pull_requests/max_hourly`, `"5"` & `0` are accepted.
-- [ ] 1.2 In `projects/doup_config/src/repo.go`, add `PullRequests PullRequestLimits` (`json:"pull_requests,omitzero"`)
+- [x] 1.2 In `projects/doup_config/src/repo.go`, add `PullRequests PullRequestLimits` (`json:"pull_requests,omitzero"`)
       to `DoupRepoConfigFile`, with `*int` limits filled in with their defaults by `hydrate` in the merged view only,
       `MaxOpen()` / `MaxNewPerHour()` accessors returning the default for a nil, & an `IsZero()`; re-export the type &
       the `DefaultMaxOpen` & `DefaultMaxNewPerHour` constants from `lib.go`. Verify with unit tests for the spec's "Pull
@@ -15,7 +15,7 @@
       `DOUP_REPO_PULL_REQUESTS__MAX_OPEN=5` applied to every repo; & a round trip: a config without `pull_requests`,
       loaded, changed & saved, still has no `pull_requests` & its literal view's limits are nil, while one with
       `max_open: 0` keeps it.
-- [ ] 1.3 Document `pull_requests` in `projects/doup_config/README.md` beside the repo config's other settings, & verify
+- [x] 1.3 Document `pull_requests` in `projects/doup_config/README.md` beside the repo config's other settings, & verify
       `pixi run -- task lint` passes for the module.
 
 ## 2. The platform interface's `listNewPrs`

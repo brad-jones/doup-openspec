@@ -63,6 +63,13 @@
       "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
       "additionalProperties": { "type": ["string", "number", "boolean"] }
     },
+    "nonNegativeInteger": {
+      "description": "A whole number of 0 or more. Also accepted as a string of digits, as env vars are always strings.",
+      "oneOf": [
+        { "type": "integer", "minimum": 0 },
+        { "type": "string", "pattern": "^[0-9]+$" }
+      ]
+    },
     "networkRules": {
       "description": "Hosts (`example.com`, or `*.example.com` for its subdomains), IP addresses & CIDR ranges, each host or IP address optionally limited to a port, eg: `example.com:8443` or `[::1]:8080`. Addresses that are not public (loopback, private, link-local, ...) are only matched by an IP/CIDR rule or by a host without a wildcard.",
       "type": "array",
@@ -77,6 +84,23 @@
     "with": {
       "description": "Settings shared by every plugin: merged into the `with` of the platform & every ecosystem key by key, a plugin's own key wins. Plugins ignore keys they don't know, so values needed by several plugins can be given once here.",
       "$ref": "#/$defs/with"
+    },
+    "pull_requests": {
+      "description": "Limits how many new pull requests doup opens, so a first run or a batch of releases doesn't flood reviewers & CI. Only new pull requests are held back: doup still keeps the ones it has open up to date, closes them & deletes their branches. An update held back is reported as skipped & proposed by a later run once there is room. Every limit is optional, & `0` turns it off.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_open": {
+          "description": "The most pull requests from doup's branches that may be open at once, counting every open one except those the run is closing. `0` turns the limit off.",
+          "$ref": "#/$defs/nonNegativeInteger",
+          "default": 10
+        },
+        "max_new_per_hour": {
+          "description": "The most new pull requests doup may open in each UTC clock hour, counting those it opened earlier in the hour whether or not they are still open. `0` turns the limit off.",
+          "$ref": "#/$defs/nonNegativeInteger",
+          "default": 0
+        }
+      }
     },
     "platform": {
       "description": "The platform that doup will operate against, submitting pull requests with it's dependency updates. Think github, gitlab, bitbucket, etc. ONE MUST BE GIVEN.",
