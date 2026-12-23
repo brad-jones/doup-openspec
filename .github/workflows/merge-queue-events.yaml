@@ -1,6 +1,7 @@
 # Wakes the merge queue (merge-queue.yaml) up on the PR events that can change it, within seconds, see
 # docs/merge-queue.md. A push to a PR takes it out of the queue: its auto-merge is turned off, so it needs a maintainer
-# to queue it again, & a test of it still running is cancelled. Every other event dispatches a tick, which works out
+# to queue it again, & a test of it still running is cancelled. doup's own push to its own PR (a doup/ branch of this
+# repo, opened by the App) is the exception: the test is still cancelled, but auto-merge stays on (ADR-0062). Every other event dispatches a tick, which works out
 # what changed from GitHub's current state, & brings the will-merge labels up to date straight away (the labels job),
 # as a tick may wait behind a test.
 #
@@ -79,7 +80,9 @@ jobs:
           activate-environment: true
 
       # Turning auto-merge off is what keeps a human in the loop: otherwise `approve` would approve the new commit once
-      # the AI reviewers were happy, & auto-merge would merge it. Contents write is for that: nothing here pushes.
+      # the AI reviewers were happy, & auto-merge would merge it. doup's own push to its own PR is left queued, so its
+      # rebuild can merge with no person seeing it, which ADR-0062 accepts. Contents write is for turning it off: nothing
+      # here pushes.
       - name: 🔑 Authenticate as GitHub App
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
@@ -91,9 +94,11 @@ jobs:
           permission-pull-requests: write
 
       - name: 🚏 Take the PR out of the queue
-        run: task queue:unqueue PR_NUMBER="$PR_NUMBER"
+        run: task queue:unqueue PR_NUMBER="$PR_NUMBER" PUSHER="$PUSHER"
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          # Who pushed, which GitHub sets: doup's own pushes keep a doup PR queued.
+          PUSHER: ${{ github.event.sender.login }}
           QUEUE_APP_TOKEN: ${{ steps.app-token.outputs.token }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}

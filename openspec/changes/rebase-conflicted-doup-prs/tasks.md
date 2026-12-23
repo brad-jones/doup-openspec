@@ -45,7 +45,7 @@
       queued pull request unqueues it" scenarios: doup rebuilds its PR while tested (cancel & dispatch, no disable);
       someone else pushes to a doup PR; the App pushes to a doup branch someone else opened; the App pushes to a
       non-doup PR it opened; & the existing tests.
-- [ ] 2.2 In `taskfiles/queue.yaml`, make `unqueue` require `PUSHER` & pass `--pusher "{{.PUSHER}}"`, & say so in its
+- [x] 2.2 In `taskfiles/queue.yaml`, make `unqueue` require `PUSHER` & pass `--pusher "{{.PUSHER}}"`, & say so in its
       summary. In `.github/workflows/merge-queue-events.yaml`'s `unqueue` job, pass `PUSHER: ${{
       github.event.sender.login }}` through `env`, & update the header comment & the comment on the App token step
       ("Turning auto-merge off is what keeps a human in the loop…"): a push unqueues a PR unless it is doup's own, whose
@@ -54,7 +54,7 @@
 
 ## 3. `update.yaml` rebuilds the pull requests it is given
 
-- [ ] 3.1 Add the `pull-requests` `workflow_dispatch` input (string, default empty, described as a JSON array of PR
+- [x] 3.1 Add the `pull-requests` `workflow_dispatch` input (string, default empty, described as a JSON array of PR
       numbers to rebuild with `doup rebase`), a `run-name` that says `Rebase #<n> …` when it is set, an `if` on the
       `update` job so it only runs without it, & the `rebase` job of the design (matrix over
       `fromJSON(inputs.pull-requests || '[0]')`, `fail-fast: false`, `max-parallel: 3`, `timeout-minutes: 60` as
