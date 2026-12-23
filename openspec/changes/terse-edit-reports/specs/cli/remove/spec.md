@@ -37,9 +37,10 @@ Logs & errors SHALL never be written to standard output.
 
 ### Requirement: The report's last line says what became of both files
 
-The last line of `doup remove`'s report SHALL say, with each file's path, that the config is unchanged when no plugin is
-present, that nothing was written in a dry run, & otherwise that the config was written together with whether the lock
-file was written, is up to date, or has no plugins to lock. The config SHALL NOT get a line of its own.
+The last line of `doup remove`'s report SHALL say, naming each file by its path, that the config is unchanged when no
+plugin is present, that nothing was written in a dry run, & otherwise that the config was written together with whether
+the lock file was written, is up to date, or has no plugins to lock. When the config is written, it SHALL NOT get a
+separate `wrote <config>` line.
 
 #### Scenario: Both written
 

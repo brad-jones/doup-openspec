@@ -43,6 +43,7 @@ None.
 - `projects/doup_cli/cmd/*_test.go` & `projects/doup_cli/tests/e2e/{add,lock,remove}_test.go`: the expected output.
 - `projects/doup_cli/README.md`: the lock, add & remove report sections & their examples, & one sentence of the
   self-update report section.
+- `projects/doup_cli/cmd/self_update.go`: one doc comment, no code.
 - No dependencies, config, lock file or plugin interface changes.
 
 ## Assumptions

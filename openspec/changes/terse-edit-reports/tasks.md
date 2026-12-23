@@ -7,7 +7,10 @@
       Update `lock_test.go` for the `cli/lock` scenarios ("Added, kept & removed" with no `github` line, "Upgraded" with
       no kept line, "Up to date" & "Kept plugins at a verbose log level" printing only the up to date line, "Rewritten
       with every entry kept" printing only `wrote <lock>`, "Nothing to lock"). Also cover `--upgrade` with nothing newer
-      printing only the up to date line. Verify with `pixi run -- go test ./projects/doup_cli/cmd/ -run '^TestLock'`.
+      printing only the up to date line. Drop the now always-true `LockKept` styling branch, give
+      `TestLockReportColoursOnlyAddEmphasis` no kept plugin to rely on, & reword the doc comments of `writeLockReport` &
+      `writeLockEntries` (they list changed plugins only). Verify with `pixi run -- go test ./projects/doup_cli/cmd/
+      -run '^TestLock'`.
 - [ ] 1.2 Update `projects/doup_cli/tests/e2e/lock_test.go`: the second `doup lock` in `TestLockTheOfficialPlugins`
       asserts no plugin rows (only the up to date line); `TestLockUpgradeOnePlugin` expects one row, `go` upgraded, &
       proves `github` was kept by the existing lock file comparison rather than a report row; & `kept` is dropped from
@@ -23,7 +26,8 @@
 - [ ] 2.1 Add a helper beside `lockFileLine` that builds the last line after a config write (`wrote <config> & <lock>`,
       `wrote <config>, <lock> is up to date`, `wrote <config>, no plugins to lock`), & use it in `writeAddReport` &
       `writeRemoveReport` in place of the separate `wrote <config>` line & `lockFileLine`. Keep the dry run & `<config>
-      is unchanged` endings. Verify with `pixi run -- go build ./projects/doup_cli/...`.
+      is unchanged` endings. Reword the doc comments of `writeAddReport` & `writeRemoveReport` to match. Verify with
+      `pixi run -- go build ./projects/doup_cli/...`.
 - [ ] 2.2 Update `add_test.go` & `remove_test.go` for the `cli/add` & `cli/remove` scenarios, with `removed` rows losing
       the name column where no plugin row is printed ("Added & present" / "Removed & not present" with no kept lock
       lines & one last line naming both files, "Lock up to date", the dry runs, "Everything present" / "Nothing
