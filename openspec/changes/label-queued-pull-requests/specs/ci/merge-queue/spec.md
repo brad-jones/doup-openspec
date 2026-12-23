@@ -169,14 +169,24 @@ take it off one that doesn't.
 The label SHALL be updated within about a minute of any pull request event that wakes the queue, eg: auto-merge being
 enabled or disabled, a draft being marked ready or converted, a pull request closing, or its checks finishing, even
 while another pull request is being tested. Changes no event announces, eg: a person approving or resolving a thread,
-SHALL be reflected the next time the queue runs. A failure to update a label SHALL NOT stop the queue or change any
-queue status.
+SHALL be reflected the next time the queue runs.
 
 #### Scenario: Queued while another is tested
 
 - **GIVEN** the queue is testing #41, & #42 is approved with no threads or conflicts
 - **WHEN** `brad-jones` enables auto-merge on #42
 - **THEN** #42 carries the `queued` label within about a minute, before #41's test ends
+
+### Requirement: A label failure never affects the queue
+
+A failure to read which pull requests carry the `queued` label, or to add or remove it, SHALL NOT stop the queue, delay
+a test or change any queue status. The labels SHALL be corrected the next time the queue runs.
+
+#### Scenario: Reading the labels fails
+
+- **GIVEN** queued pull requests, one of them ready
+- **WHEN** reading which pull requests carry the `queued` label fails, eg: GitHub's API errors
+- **THEN** the queue still updates every queue status & tests the ready pull request, & changes no label that time
 
 #### Scenario: Labelling fails
 

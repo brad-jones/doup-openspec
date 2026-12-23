@@ -112,6 +112,9 @@ No trigger is added, so the "Merge queue events" Actions policy is unchanged. It
 
 - `label` & `unlabel` actions are emitted after every other action, so the noticeboard, the statuses, the cancels & the
   test go first.
+- `gather` catches & logs a failed read of the labelled PRs, & leaves `labelled` as `null` (unknown). `decide` then
+  emits no label actions at all that time, so it neither re-adds nor removes labels blind, & every other action is the
+  same as it would be.
 - `apply` catches & logs a failed label call (eg: a 404 removing a label someone already removed), rather than failing
   the tick, & carries on with the next action. The next tick tries again. A unit test drives `apply` with a stub client
   whose label calls reject, so that path is tested without a network.
@@ -154,6 +157,10 @@ here contradicts ADR-0057, or ADR-0060 (the `labels` job waits for nothing: it r
   out only the default branch & runs nothing from the PR, as `unqueue` does, & its token can't post statuses.
 - [Every event now also gathers a full snapshot, which settles `UNKNOWN` mergeables for up to 30 seconds] → A few API
   calls per event, & the concurrency group collapses bursts. Its timeout covers the wait.
+- [The `labels` job's group is global, so an event on one PR cancels a `labels` run started by another PR's event, & a
+  cancelled run may show among that PR's workflow runs] → Accepted: it is noise, not a failure, as the ruleset requires
+  only `queue`, & cancelling is what makes the newest run, which read GitHub last, the one that counts. A group per PR
+  would let an older snapshot finish after a newer one.
 
 ## Migration Plan
 
