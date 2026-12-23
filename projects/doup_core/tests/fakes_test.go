@@ -71,6 +71,9 @@ type world struct {
 	// beforeCreate runs before a pull request is created.
 	beforeCreate func(branch string)
 
+	// prBase is where pull requests' URLs are, eg: `http://127.0.0.1:1234/origin` for `.../origin/pull/<n>`, so a
+	// rebase's URL can match its repo's origin. `https://example.com/<dir>` when empty.
+	prBase string
 	// prs are every pull request, by remote.
 	prs    map[string][]*fakePR
 	number int64
@@ -393,6 +396,9 @@ type fakePlatformContainer struct {
 func (c *fakePlatformContainer) Close(context.Context) error { return nil }
 
 func (c *fakePlatformContainer) url(number int64) string {
+	if c.w.prBase != "" {
+		return fmt.Sprintf("%s/pull/%d", c.w.prBase, number)
+	}
 	return fmt.Sprintf("https://example.com/%s/pull/%d", filepath.Base(filepath.Dir(c.remote)), number)
 }
 

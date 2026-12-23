@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"sync"
 
@@ -28,6 +29,8 @@ type repoJob struct {
 	envAllow func(name string) bool
 	// preloaded is the repo's config, already loaded (local mode), nil to load it from the clone.
 	preloaded *repoConfig
+	// target is the pull request a rebase brings up to date, nil for an update of the whole repo. See Rebase.
+	target *pullRequestURL
 }
 
 // repoConfig is a repo's config & lock file.
@@ -77,6 +80,8 @@ type repo struct {
 	skippedMu sync.Mutex
 	state     *RepoState
 	actions   []Action
+	// target is the open pull request a rebase targets, once found.
+	target *doupplugin.PullRequest
 }
 
 // notStarted reports on a repo that never started, as the run was cancelled first.
@@ -112,19 +117,22 @@ func (r *run) updateRepo(ctx context.Context, job repoJob) *RepoReport {
 
 // run takes the repo through every stage, stopping at the first that fails or once ctx is done.
 func (p *repo) run(ctx context.Context) {
-	stages := []struct {
+	type stage struct {
 		stage Stage
 		do    func(context.Context) error
-	}{
-		{StageClone, p.doClone},
-		{StageConfig, p.loadConfig},
-		{StagePlugins, p.loadPlugins},
+	}
+	stages := []stage{{StageClone, p.doClone}, {StageConfig, p.loadConfig}, {StagePlugins, p.loadPlugins}}
+	// Only a rebase finds its pull request.
+	if p.job.target != nil {
+		stages = append(stages, stage{StageFind, p.find})
+	}
+	stages = append(stages, []stage{
 		{StageDiscover, p.discover},
 		{StageLookup, p.lookup},
 		{StageObserve, p.observe},
 		{StageReconcile, p.reconcile},
 		{StageExecute, p.execute},
-	}
+	}...)
 	for _, s := range stages {
 		if err := ctx.Err(); err != nil {
 			p.fail(s.stage, err)
@@ -344,6 +352,12 @@ func (p *repo) discover(ctx context.Context) error {
 // lookup looks up the versions of every dependency, at most `concurrency.plugin_calls` at once. A failed lookup is a
 // dependency error, & protects the dependency's branches.
 func (p *repo) lookup(ctx context.Context) error {
+	// A rebase only looks up the dependency of its pull request's branch, both of its kinds so its pair is reconciled.
+	if p.target != nil {
+		p.dependencies = slices.DeleteFunc(p.dependencies, func(d DependencyState) bool {
+			return !onBranch(&d, p.target.HeadBranch)
+		})
+	}
 	errs := make([]error, len(p.dependencies))
 	id, repoID := TaskID("lookup:"+strconv.Itoa(p.job.id.Index)), p.job.id
 	counted := len(p.dependencies) > 0
@@ -439,6 +453,16 @@ func (p *repo) ecosystem(name string) *ecosystem {
 // reconcile decides the repo's actions, & reports each as planned.
 func (p *repo) reconcile(ctx context.Context) error {
 	p.actions = reconcile(p.state)
+	// A rebase reconciles its pull request's whole dependency, so its pair links as an update's would, but only acts on
+	// its branch: the narrowed state makes every other pull request & branch look unwanted.
+	if p.target != nil {
+		actions, err := narrowToTarget(p.state, p.actions, p.target, p.job.target.display,
+			len(p.report.DependencyErrors) > 0)
+		if err != nil {
+			return err
+		}
+		p.actions = actions
+	}
 	for i, action := range p.actions {
 		p.logger.DebugContext(ctx, "planned "+action.Describe(), "action", action.Describe(),
 			"reason", action.Reason.String())

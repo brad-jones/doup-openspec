@@ -12,6 +12,8 @@ const (
 	StageClone Stage = iota
 	StageConfig
 	StagePlugins
+	// StageFind finds the pull request a rebase targets, see Rebase. Only a rebase's repo goes through it.
+	StageFind
 	StageDiscover
 	StageLookup
 	StageObserve
@@ -27,6 +29,8 @@ func (s Stage) String() string {
 		return "config"
 	case StagePlugins:
 		return "plugins"
+	case StageFind:
+		return "find"
 	case StageDiscover:
 		return "discover"
 	case StageLookup:
@@ -49,6 +53,8 @@ func (s Stage) failure() string {
 		return "failed to load the repo's config"
 	case StagePlugins:
 		return "failed to load the repo's plugins"
+	case StageFind:
+		return "failed to find the pull request"
 	case StageDiscover:
 		return "failed to discover the repo's dependencies"
 	case StageLookup:
