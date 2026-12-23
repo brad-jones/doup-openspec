@@ -80,6 +80,11 @@ clone -> config -> plugins -> FIND -> discover -> lookup* -> observe -> reconcil
   pull request is never touched. Every other open pull request looks unclaimed to the narrowed reconcile & would be
   closed, every other branch unused & deleted: filtering is what stops that, so it MUST stay after reconcile & before
   `ActionPlanned` is emitted.
+- **A rebase never creates.** Find & observe list the open pull requests separately, so the target can be closed or
+  merged in between. Observe would then see no pull request on its branch, & reconcile would plan an `ActionCreatePr`
+  there, re-proposing what was just merged. So before filtering, when the target's number isn't among observe's
+  `OpenPRs`, the repo fails with the same `*PullRequestNotFoundError` as find's, & the filter also drops any
+  `ActionCreatePr` as a second guard.
 - **A pair's create doesn't rebuild the target.** `linkPairs` turns an up-to-date pull request into an
   `UpdatePairChanged` rebuild when its pair's other update is being created, to link to the new pull request. A rebase
   filters that create out, so the rebuild would push an unchanged pull request & claim a link that never comes. After
@@ -166,6 +171,9 @@ interface. So it is recorded as an ADR. The narrowing of the pipeline is how thi
 - [When the target is rebuilt & its pair's other pull request has gone stale (eg: its update disappeared), the other is
   left open with an out of date link until the next `doup update`] -> Accepted: "Nothing else is changed" is the point
   of a rebase, & the scheduled update tidies the pair.
+- [The pull request closes or merges between find & execute] -> Checked again against observe's list, & creates are
+  never kept, so the worst case is a rebuild pushed to a branch whose pull request closed in the seconds since observe,
+  which the next `doup update` deletes with its branch.
 - [Rebuilding pushes to the pull request, which in this repo's merge queue turns auto-merge off] -> Out of scope here,
   the follow-up change must re-enable auto-merge (or exempt doup's pushes). Noted in proposal.md.
 - [A rebase & a scheduled `doup update` racing on the same branch] -> Leases already make the loser's push fail rather

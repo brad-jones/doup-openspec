@@ -46,8 +46,9 @@ straight away, without running a whole update of the repo.
   one pull request, which adds a stage that finds it, narrows the dependencies whose versions are looked up & the
   actions that are carried out. No change to the plugin interface or to any plugin.
 - `projects/doup_cli`: a new `rebase` command, reusing `update`'s progress, report & exit status.
-- Docs: `projects/doup_cli/README.md` & `projects/doup_action/README.md`.
-- Tests: unit tests in `doup_core/src` & `doup_cli/cmd`, & integration tests in `doup_core/tests` with the fake plugins.
+- Docs: `projects/doup_core/README.md`, `projects/doup_cli/README.md` & `projects/doup_action/README.md`.
+- Tests: unit tests in `doup_core/src` & `doup_cli/cmd`, integration tests in `doup_core/tests` with the fake plugins, &
+  a test of running `rebase` through the action in `projects/doup_action/src`.
 
 ### Assumptions
 

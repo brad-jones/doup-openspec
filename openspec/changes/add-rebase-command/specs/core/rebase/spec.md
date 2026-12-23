@@ -160,6 +160,19 @@ create that pull request, so it SHALL NOT rebuild the pull request for that reas
 - **WHEN** the `next` pull request is rebased
 - **THEN** it is skipped as up to date, nothing is pushed, & no `latest` pull request is created
 
+### Requirement: A pull request closed mid-rebase isn't reopened
+
+A rebase SHALL NOT create a pull request. When the pull request is no longer open by the time the repo's branches & pull
+requests are observed, eg: someone closed or merged it after it was found, the repo SHALL fail saying it isn't an open
+doup pull request, & nothing SHALL be changed.
+
+#### Scenario: Closed while rebasing
+
+- **GIVEN** a doup pull request that is open when it is found, & merged before the repo's pull requests are observed
+- **WHEN** the rebase carries on
+- **THEN** the repo fails saying the pull request isn't an open doup pull request, no pull request is created, & its
+  branch isn't pushed to
+
 ### Requirement: Nothing else is changed
 
 A rebase SHALL NOT create, update or close any other pull request, & SHALL NOT push to or delete any other branch, even

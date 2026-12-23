@@ -18,9 +18,11 @@
       `doup_core` unit & integration tests still pass unchanged
 - [ ] 2.2 Narrow lookup to the dependencies with an update on the target's branch, & reconcile to the actions on the
       target's branch, failing with `PullRequestUndecidedError` when none is left & no dependency error explains it, &
-      turning an `UpdatePairChanged` caused only by a filtered-out pair create back into `SkipUpToDate`; add unit tests
-      that the narrowed reconcile keeps the pair link (`OtherPR`) of the target's update, & that an up-to-date target
-      with an unopened pair is skipped
+      turning an `UpdatePairChanged` caused only by a filtered-out pair create back into `SkipUpToDate`, failing with
+      `PullRequestNotFoundError` when the target's number isn't in observe's open pull requests, & never keeping an
+      `ActionCreatePr`; add unit tests for the no-longer-open failure & the dropped create, & tests that the narrowed
+      reconcile keeps the pair link (`OtherPR`) of the target's update, & that an up-to-date target with an unopened
+      pair is skipped
 - [ ] 2.3 Add `Rebase(ctx, prURL, opts)` in `src/rebase.go` & re-export it, its errors & `StageFind` from `lib.go`, with
       a doc comment matching `UpdateLocal`'s style
 - [ ] 2.4 Add `tests/rebase_test.go` integration tests with the fake plugins for the `core/rebase` scenarios: found, not
@@ -40,8 +42,9 @@
       `cobra.ExactArgs(1)`, `--dry-run`, its own no-repos message without `--local`), registered in `root.go`; verify
       `doup update`'s unit tests still pass
 - [ ] 3.2 Add `cmd/rebase_test.go` unit tests for the `cli/rebase` scenarios that need no plugin: no argument, two
-      arguments, no bot config, URL of no repo, & that a run's report & exit status follow its repo (with
-      `doupcore.Options.Plugins` fakes or the test seam `update_test.go` uses); verify with `pixi run -- task test:unit`
+      arguments, no bot config, URL of no repo, & that a run's report & exit status follow its repo (with the stubbed
+      `runRebase` seam), that `--dry-run` reaches `Options.DryRun`, that `-q` writes no progress but still writes the
+      report, & that a cancelled run still writes the report & exits non-zero; verify with `pixi run -- task test:unit`
 - [ ] 3.3 Document `doup rebase` (usage, flags, exit statuses, how the repo & pull request are found) in
       `projects/doup_cli/README.md`, & update its command count
 
@@ -55,5 +58,6 @@
 
 - [ ] 5.1 Run `pixi run -- task lint` & `pixi run -- task test` (unit & integration) & fix what they find, &
       `CGO_ENABLED=0 go build ./...` in `doup_core` & `doup_cli`
-- [ ] 5.2 Run `doup rebase --dry-run` with a built binary against a URL that matches no repo & check its error &
-      non-zero exit status
+- [ ] 5.2 Run a built `doup rebase --dry-run` with `DOUP_BOT_REPOS__0__ORIGIN=https://github.com/acme/app.git` & the URL
+      `https://github.com/acme/api/pull/1`, & check it fails saying no repo of the bot config has that pull request,
+      with a non-zero exit status & no report
