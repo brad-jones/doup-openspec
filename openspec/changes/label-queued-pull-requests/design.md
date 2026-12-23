@@ -105,13 +105,20 @@ never gets a run until someone pushes or re-runs, & a PR the `approve` job appro
 - Alternative: read the label from each open PR in the existing GraphQL query & search closed ones separately. Rejected,
   as one REST list of labelled issues gives both open & closed PRs in one place.
 
-### The `labels` job runs one at a time, newest first, & briefly
+### The `labels` job runs one at a time, newest last, & briefly
 
-The job's concurrency group is `merge-queue-labels`, with `cancel-in-progress: true`, so a burst of events collapses
-into one run, & the run that finishes last read GitHub after every earlier event. The workflow level group stays keyed
-by PR & action, as it is today. Like `unqueue`, the job checks out only the default branch & runs nothing from the PR.
-No trigger is added, so the "Merge queue events" Actions policy is unchanged. Its `timeout-minutes` is 10, as
-`unqueue`'s is: `gather` may wait up to 30 seconds for `UNKNOWN` mergeables to settle, & the rest is a few API calls.
+The job's concurrency group is `merge-queue-labels`, with `cancel-in-progress: false`: one run at a time, & at most one
+waits, the newest, which replaces any older waiting run. So a burst of events collapses into at most one more run, which
+reads GitHub after every one of them, & nothing is cancelled.
+
+- Alternative: `cancel-in-progress: true`, so the newest event's run starts at once. Rejected, as a run cancelled by
+  another PR's event would show as cancelled among that PR's runs, which arbitre's `concurrency-cancels-prs` rule flags,
+  & waiting for one short run costs at most a few seconds.
+- Alternative: a group per PR. Rejected, as each run relabels every PR, so an older snapshot could finish after a newer
+  one. The workflow level group stays keyed by PR & action, as it is today. Like `unqueue`, the job checks out only the
+  default branch & runs nothing from the PR. No trigger is added, so the "Merge queue events" Actions policy is
+  unchanged. Its `timeout-minutes` is 10, as `unqueue`'s is: `gather` may wait up to 30 seconds for `UNKNOWN` mergeables
+  to settle, & the rest is a few API calls.
 
 ### The label is cosmetic, so it never gets in the way
 
@@ -162,10 +169,8 @@ here contradicts ADR-0057, or ADR-0060 (the `labels` job waits for nothing: it r
   out only the default branch & runs nothing from the PR, as `unqueue` does, & its token can't post statuses.
 - [Every event now also gathers a full snapshot, which settles `UNKNOWN` mergeables for up to 30 seconds] → A few API
   calls per event, & the concurrency group collapses bursts. Its timeout covers the wait.
-- [The `labels` job's group is global, so an event on one PR cancels a `labels` run started by another PR's event, & a
-  cancelled run may show among that PR's workflow runs] → Accepted: it is noise, not a failure, as the ruleset requires
-  only `queue`, & cancelling is what makes the newest run, which read GitHub last, the one that counts. A group per PR
-  would let an older snapshot finish after a newer one.
+- [The `labels` job's group is global, so a PR event's run may wait for another PR's run to finish] → A run is a few API
+  calls, plus up to 30 seconds settling mergeables, so the label still follows within about a minute.
 
 ## Migration Plan
 
