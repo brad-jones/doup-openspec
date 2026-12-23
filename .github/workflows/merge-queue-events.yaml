@@ -117,7 +117,7 @@ jobs:
   # The will-merge label follows the PR within seconds, rather than waiting for a tick, which waits behind a test. It
   # runs the tick's own snapshot & decision, & applies only their label changes, for every PR at once. One run at a time,
   # & at most one waits, the newest, so a burst of events collapses into one more run, which reads GitHub after them all.
-  # Nothing is cancelled, as a cancelled run would show among another PR's runs.
+  # A running one is never cancelled. A waiting one is, when a newer one replaces it, which is only noise on its PR.
   labels:
     name: merge-queue-labels
     if: github.event_name != 'pull_request_target' || github.event.action != 'synchronize'

@@ -807,7 +807,8 @@ async function isRunActive(ctx: Ctx, runId: number): Promise<boolean> {
   }
 }
 
-// Every PR carrying the will-merge label, open or closed, so merged & closed PRs lose it too. The list stays short, as
+// Every PR carrying the will-merge label, open or closed, so merged & closed PRs lose it too, & any ordinary issue
+// someone put it on. The list stays short, as
 // the queue keeps clearing it. A failure is logged & gives null, so this tick changes no label but does all else.
 async function readLabelled(ctx: Ctx): Promise<number[] | null> {
   try {
@@ -818,7 +819,7 @@ async function readLabelled(ctx: Ctx): Promise<number[] | null> {
       state: "all",
       per_page: 100,
     });
-    return issues.filter((_) => _.pull_request).map((_) => _.number);
+    return issues.map((_) => _.number);
   } catch (e) {
     log(`Couldn't read the PRs with the ${willMergeLabel.name} label, so no label changes: ${message(e)}`);
     return null;

@@ -24,13 +24,13 @@
 
 ## 2. Talking to GitHub
 
-- [x] 2.1 In `gather`, read `labelled` with one paged list of the repository's issues with the label, `state: all`,
-      keeping only pull requests, catching & logging a failure as `null`. In `apply`, carry out `label` (creating the
-      label with its colour & description before the first one, ignoring "already exists") & `unlabel`, catching &
-      logging any error so a label failure never fails a tick. Unit test `apply` with a stub client typed as
-      `Parameters<typeof apply>[0]` (an `app` with stub label calls, `dryRun: false`) whose create, add & remove label
-      calls reject, & verify the error is logged & the actions after it still run. Verify too with `pixi run -- task
-      queue:plan DRY_RUN=true` against the repository, which prints the label actions it would take & changes nothing
+- [x] 2.1 In `gather`, read `labelled` with one paged list of the repository's issues with the label, `state: all`, PRs
+      & issues alike, catching & logging a failure as `null`. In `apply`, carry out `label` (creating the label with its
+      colour & description before the first one, ignoring "already exists") & `unlabel`, catching & logging any error so
+      a label failure never fails a tick. Unit test `apply` with a stub client typed as `Parameters<typeof apply>[0]`
+      (an `app` with stub label calls, `dryRun: false`) whose create, add & remove label calls reject, & verify the
+      error is logged & the actions after it still run. Verify too with `pixi run -- task queue:plan DRY_RUN=true`
+      against the repository, which prints the label actions it would take & changes nothing
 - [x] 2.2 Add a `labels` subcommand: gather a `plan` snapshot, run `decide`, & apply only its `label` & `unlabel`
       actions through `apply`. Unit test the filtering as a pure function (eg: `labelActions(decision)`) on a decision
       that also holds a test, statuses, a noticeboard & a disable. Add the `queue:labels` task (`DRY_RUN`) to
