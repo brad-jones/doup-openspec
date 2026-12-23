@@ -221,8 +221,9 @@ On top of what `update.yaml` & `release-prepare` already use, the App's installa
 - **Contents**: read & write (already granted), as turning auto-merge off is a merge permission.
 
 Its token is only minted in `merge-queue.yaml`'s `plan` & `report` jobs & `merge-queue-events.yaml`'s `unqueue` &
-`labels` jobs, none of which check out or run PR code. The `labels` job's token can write only labels (`issues: write`),
-so it can't post statuses, change auto-merge or review a PR. The `test` job never sees it.
+`labels` jobs, none of which check out or run PR code. The `labels` job's token writes only through `issues: write`
+(labels on PRs are issues), so it can't post statuses, change auto-merge or review a PR, & the job writes nothing but
+labels. The `test` job never sees it.
 
 ### The Actions policy for `merge-queue-events.yaml`
 
