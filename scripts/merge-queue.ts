@@ -123,6 +123,8 @@ export type Snapshot = {
   laneRunActive?: boolean;
   // For `report`: how this run's test ended, & the tree it tested.
   report?: { result: TestResult; tree: string; conflict?: boolean };
+  // The PRs carrying the will-merge label, open or closed, or null when they couldn't be read.
+  labelled: number[] | null;
 };
 
 export type Action =
@@ -131,7 +133,9 @@ export type Action =
   | { type: "disable-auto-merge"; pr: number; id: string; reason: string }
   | { type: "cancel-run"; runId: number; reason: string }
   | { type: "test"; pr: number; head: string; base: string }
-  | { type: "dispatch"; reason: string };
+  | { type: "dispatch"; reason: string }
+  | { type: "label"; pr: number }
+  | { type: "unlabel"; pr: number };
 
 export type Decision = { state: State; actions: Action[]; notes: string[] };
 
@@ -244,6 +248,30 @@ export function waitingFor(pr: PullRequest, repo: string, branch: string, config
   if (pr.mergeable !== "MERGEABLE") return status("pending", "waiting: GitHub is checking for conflicts");
   return null;
 }
+
+// --- The will-merge label ------------------------------------------------------------------------------------------
+
+// Cosmetic & output only: it never queues or unqueues anything, see docs/merge-queue.md.
+export const willMergeLabel = {
+  name: "will-merge",
+  color: "0e8a16",
+  description: "On its way to merging through the merge queue. Set & cleared by the queue",
+};
+
+// Checks that need nobody: passed, or still running. MISSING means no run on the head, eg: a PR retargeted onto master,
+// which needs someone to push or re-run, & so does any other conclusion.
+const goodChecks = new Set(["SUCCESS", "PENDING"]);
+
+// Whether a PR carries the will-merge label: queued & on its way to merging with nobody acting, once its tests pass.
+export const wantsLabel = (pr: PullRequest, repo: string, config: Config) =>
+  isQueued(pr, config) &&
+  !isRelease(pr, repo) &&
+  pr.headRepository === repo &&
+  !pr.isDraft &&
+  pr.reviewDecision === "APPROVED" &&
+  pr.unresolvedThreads === 0 &&
+  pr.mergeable !== "CONFLICTING" &&
+  goodChecks.has(pr.checks.state);
 
 // --- The decision ---------------------------------------------------------------------------------------------------
 
@@ -434,6 +462,19 @@ export function decide(s: Snapshot): Decision {
   // 7. `report` ends a tick that tested something, so it wakes the next one when there is more to test.
   if (s.mode === "report" && !lane && ready.length > 0) {
     actions.push({ type: "dispatch", reason: `#${ready[0]!.number} is ready to be tested` });
+  }
+
+  // 8. The will-merge label, last, as it is only cosmetic. A PR whose auto-merge this decision turns off is no longer
+  // queued. Unknown labels change nothing, rather than re-adding or removing them blind.
+  if (s.labelled) {
+    const unqueuing = new Set(actions.flatMap((_) => _.type === "disable-auto-merge" ? [_.pr] : []));
+    const wanted = new Set(
+      s.prs.filter((_) => !unqueuing.has(_.number) && wantsLabel(_, s.repo, s.config)).map((_) => _.number),
+    );
+    const has = new Set(s.labelled);
+    const byNum = (a: number, b: number) => a - b;
+    for (const pr of [...wanted].sort(byNum)) if (!has.has(pr)) actions.push({ type: "label", pr });
+    for (const pr of [...has].sort(byNum)) if (!wanted.has(pr)) actions.push({ type: "unlabel", pr });
   }
   return { state, actions, notes };
 }
@@ -766,6 +807,26 @@ async function isRunActive(ctx: Ctx, runId: number): Promise<boolean> {
   }
 }
 
+// Every PR carrying the will-merge label, open or closed, so merged & closed PRs lose it too. The list stays short, as
+// the queue keeps clearing it. A failure is logged & gives null, so this tick changes no label but does all else.
+async function readLabelled(ctx: Ctx): Promise<number[] | null> {
+  try {
+    const issues = await ctx.app.paginate(ctx.app.rest.issues.listForRepo, {
+      owner: ctx.owner,
+      repo: ctx.name,
+      labels: willMergeLabel.name,
+      state: "all",
+      per_page: 100,
+    });
+    return issues.filter((_) => _.pull_request).map((_) => _.number);
+  } catch (e) {
+    log(`Couldn't read the PRs with the ${willMergeLabel.name} label, so no label changes: ${message(e)}`);
+    return null;
+  }
+}
+
+const message = (e: unknown) => e instanceof Error ? e.message : String(e);
+
 export async function gather(
   ctx: Ctx,
   mode: Snapshot["mode"],
@@ -800,6 +861,7 @@ export async function gather(
     ...(lanePr ? { lanePr } : {}),
     ...(laneRunActive !== undefined ? { laneRunActive } : {}),
     ...(report ? { report } : {}),
+    labelled: await readLabelled(ctx),
   };
 }
 
@@ -817,6 +879,10 @@ export function describeAction(a: Action): string {
       return `test #${a.pr} (${short(a.head)}) on ${short(a.base)}`;
     case "dispatch":
       return `dispatch the next tick (${a.reason})`;
+    case "label":
+      return `#${a.pr}: add the ${willMergeLabel.name} label`;
+    case "unlabel":
+      return `#${a.pr}: remove the ${willMergeLabel.name} label`;
   }
 }
 
@@ -850,13 +916,37 @@ async function writeNoticeboard(ctx: Ctx, noticeboard: Snapshot["noticeboard"], 
       id: issue.node_id,
     });
   } catch (e) {
-    log(`Couldn't lock or pin the noticeboard: ${e instanceof Error ? e.message : String(e)}`);
+    log(`Couldn't lock or pin the noticeboard: ${message(e)}`);
   }
 }
 
 const gh = (ctx: Ctx) => ({ ...Bun.env, GH_TOKEN: ctx.actionsToken });
 
+// The will-merge label is created with its colour & description before it is first added, as adding a missing label
+// creates it grey. Failures are only logged: the label is cosmetic, & the next tick tries again.
+async function writeLabel(ctx: Ctx, a: Extract<Action, { type: "label" | "unlabel" }>, created: { done: boolean }) {
+  const repo = { owner: ctx.owner, repo: ctx.name };
+  try {
+    if (a.type === "unlabel") {
+      await ctx.app.rest.issues.removeLabel({ ...repo, issue_number: a.pr, name: willMergeLabel.name });
+      return;
+    }
+    if (!created.done) {
+      created.done = true;
+      try {
+        await ctx.app.rest.issues.createLabel({ ...repo, ...willMergeLabel });
+      } catch {
+        // It exists already, or can't be made, in which case adding it says why.
+      }
+    }
+    await ctx.app.rest.issues.addLabels({ ...repo, issue_number: a.pr, labels: [willMergeLabel.name] });
+  } catch (e) {
+    log(`Couldn't ${a.type === "label" ? "add" : "remove"} #${a.pr}'s ${willMergeLabel.name} label: ${message(e)}`);
+  }
+}
+
 export async function apply(ctx: Ctx, snapshot: Pick<Snapshot, "noticeboard" | "defaultBranch">, actions: Action[]) {
+  const created = { done: false };
   for (const a of actions) {
     log(`${ctx.dryRun ? "Would " : ""}${describeAction(a)}`);
     if (ctx.dryRun) continue;
@@ -893,6 +983,10 @@ export async function apply(ctx: Ctx, snapshot: Pick<Snapshot, "noticeboard" | "
         break;
       case "test":
         // Not an API call: `plan` hands it to the `test` job through $GITHUB_OUTPUT.
+        break;
+      case "label":
+      case "unlabel":
+        await writeLabel(ctx, a, created);
         break;
     }
   }
@@ -942,6 +1036,23 @@ export async function report(opts: CommonOptions & { result: TestResult; tree: s
   await apply(ctx, snapshot, decision.actions);
   await summarise(`report (${opts.result})`, decision.notes, decision.actions, opts.dryRun);
   return decision;
+}
+
+// Only the label actions of a decision, for `labels`.
+export const labelActions = (d: Pick<Decision, "actions">) =>
+  d.actions.filter((_): _ is Extract<Action, { type: "label" | "unlabel" }> =>
+    _.type === "label" || _.type === "unlabel"
+  );
+
+// On any PR event: brings every PR's will-merge label up to date, from the same snapshot & decision as a tick, without
+// waiting behind a tick that is testing. Writes no status, noticeboard, auto-merge or run.
+export async function labels(opts: CommonOptions) {
+  const ctx = await connect(opts);
+  const snapshot = await gather(ctx, "plan", opts.config);
+  const actions = labelActions(decide(snapshot));
+  await apply(ctx, snapshot, actions);
+  await summarise("labels", [], actions, opts.dryRun);
+  return actions;
 }
 
 // On a push to a PR: turns its auto-merge off, stops its test & wakes the queue.
@@ -1051,6 +1162,13 @@ if (import.meta.main) {
           tree: flags.tree,
           conflict: flags.conflict,
         });
+      }))
+    .command("labels", {
+      description:
+        "On a PR event: adds & removes the will-merge label on every PR, as a tick would, without waiting for one.",
+    }, (cmd) =>
+      cmd.flags(common).action(async ({ flags }) => {
+        await labels(options(flags));
       }))
     .command(
       "unqueue",

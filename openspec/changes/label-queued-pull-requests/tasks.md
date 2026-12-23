@@ -2,14 +2,14 @@
 
 ## 1. The rule & the tick's reconciliation
 
-- [ ] 1.1 Add `willMergeLabel` (`will-merge`, its colour & description) & `wantsLabel(pr, repo, config)` to
+- [x] 1.1 Add `willMergeLabel` (`will-merge`, its colour & description) & `wantsLabel(pr, repo, config)` to
       `scripts/merge-queue.ts`: queued, not the release PR, from this repository, not a draft, approved, no unresolved
       threads, not conflicting, & checks `SUCCESS` or `PENDING`. Unit test it in `scripts/merge-queue.test.ts` for a
       ready PR, checks running, an `UNKNOWN` mergeable, & each reason it is false: no auto-merge, auto-merge by a login
       that isn't allowed, the release PR, a fork, a draft, not approved, an unresolved thread, a conflict, & checks
       missing, failed, cancelled, timed out, failed to start (`STARTUP_FAILURE`) & waiting for approval to run
       (`ACTION_REQUIRED`). Verify with `pixi run -- bun test scripts/merge-queue.test.ts`
-- [ ] 1.2 Add `labelled: number[] | null` (the PRs carrying the label, open or closed, or `null` when it couldn't be
+- [x] 1.2 Add `labelled: number[] | null` (the PRs carrying the label, open or closed, or `null` when it couldn't be
       read) to `Snapshot`, & `label` & `unlabel` actions to `Action`. In `decide`, after every other action, emit
       `label` for each open PR that `wantsLabel` & isn't labelled, & `unlabel` for each labelled PR that isn't wanted,
       treating a PR whose auto-merge the same decision turns off as not queued. Default `labelled` to `[]` in the tests'
@@ -20,18 +20,18 @@
       PR without auto-merge, a label removed by hand from a qualifying PR, & that label actions come after every other
       action, & that a `null` `labelled` gives no label actions & otherwise the same actions, & that the whole of `pixi
       run -- bun test scripts/merge-queue.test.ts` passes
-- [ ] 1.3 Make `describeAction` describe the new actions, & verify with a unit test of their descriptions
+- [x] 1.3 Make `describeAction` describe the new actions, & verify with a unit test of their descriptions
 
 ## 2. Talking to GitHub
 
-- [ ] 2.1 In `gather`, read `labelled` with one paged list of the repository's issues with the label, `state: all`,
+- [x] 2.1 In `gather`, read `labelled` with one paged list of the repository's issues with the label, `state: all`,
       keeping only pull requests, catching & logging a failure as `null`. In `apply`, carry out `label` (creating the
       label with its colour & description before the first one, ignoring "already exists") & `unlabel`, catching &
       logging any error so a label failure never fails a tick. Unit test `apply` with a stub client typed as
       `Parameters<typeof apply>[0]` (an `app` with stub label calls, `dryRun: false`) whose create, add & remove label
       calls reject, & verify the error is logged & the actions after it still run. Verify too with `pixi run -- task
       queue:plan DRY_RUN=true` against the repository, which prints the label actions it would take & changes nothing
-- [ ] 2.2 Add a `labels` subcommand: gather a `plan` snapshot, run `decide`, & apply only its `label` & `unlabel`
+- [x] 2.2 Add a `labels` subcommand: gather a `plan` snapshot, run `decide`, & apply only its `label` & `unlabel`
       actions through `apply`. Unit test the filtering as a pure function (eg: `labelActions(decision)`) on a decision
       that also holds a test, statuses, a noticeboard & a disable. Add the `queue:labels` task (`DRY_RUN`) to
       `taskfiles/queue.yaml`. Verify with the unit tests & `pixi run -- task queue:labels DRY_RUN=true`, which prints
