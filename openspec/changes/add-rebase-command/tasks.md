@@ -1,0 +1,53 @@
+# Tasks
+
+## 1. Finding the repo & the pull request (`doup_core`)
+
+- [ ] 1.1 Add `samePullRequestURL` & the repo picker (`pickRepoForPullRequest`: bot repos by
+      `doupgit.ParseRemoteLocation`, whole-segment path prefix, longest wins) in `src/rebase.go`, with unit tests in
+      `src/rebase_test.go` covering every scenario of "The URL picks a repo of the bot config" & "URLs are compared
+      without their decoration"; verify with `pixi run -- task test:unit`
+- [ ] 1.2 Add `StageFind` (`"find"`, "failed to find the pull request") between `StagePlugins` & `StageDiscover`, the
+      `NotAPullRequestURLError`, `ErrNoRepoForPullRequest`, `PullRequestNotFoundError` & `PullRequestUndecidedError`
+      errors (redacting URL passwords), & their unit tests for messages & `errors.Is`/`As`; verify with `pixi run --
+      task test:unit`
+
+## 2. Narrowing the pipeline (`doup_core`)
+
+- [ ] 2.1 Add `target` to `repoJob` & the find stage to `repo.run` only for a targeted job (listing open doup pull
+      requests under `concurrency.plugin_calls`), so untargeted jobs emit no `StageEntered` for it; verify the existing
+      `doup_core` unit & integration tests still pass unchanged
+- [ ] 2.2 Narrow lookup to the dependencies with an update on the target's branch, & reconcile to the actions on the
+      target's branch, failing with `PullRequestUndecidedError` when none is left & no dependency error explains it; add
+      a unit test that the narrowed reconcile keeps the pair link (`OtherPR`) of the target's update
+- [ ] 2.3 Add `Rebase(ctx, prURL, opts)` in `src/rebase.go` & re-export it, its errors & `StageFind` from `lib.go`, with
+      a doc comment matching `UpdateLocal`'s style
+- [ ] 2.4 Add `tests/rebase_test.go` integration tests with the fake plugins for the `core/rebase` scenarios: found, not
+      a doup pull request, already merged, one lookup, dependency removed, behind, up to date, someone else pushed,
+      superseded, newer version, other work pending, pair kept linked, lookup failed, plugin skipped, dry run & cleaned
+      up (adjusting the fakes' pull request URLs to follow an http origin where needed); verify with `pixi run -- task
+      test:integration`
+- [ ] 2.5 Document `Rebase` in `projects/doup_core/README.md`
+
+## 3. The `doup rebase` command (`doup_cli`)
+
+- [ ] 3.1 Extract `update`'s shared run tail (progress, report, exit status) into a helper, & add `cmd/rebase.go`
+      (`rebase PR_URL`, `cobra.ExactArgs(1)`, `--dry-run`), registered in `root.go`; verify `doup update`'s unit tests
+      still pass
+- [ ] 3.2 Add `cmd/rebase_test.go` unit tests for the `cli/rebase` scenarios that need no plugin: no argument, two
+      arguments, no bot config, URL of no repo, & that a run's report & exit status follow its repo (with
+      `doupcore.Options.Plugins` fakes or the test seam `update_test.go` uses); verify with `pixi run -- task test:unit`
+- [ ] 3.3 Document `doup rebase` (usage, flags, exit statuses, how the repo & pull request are found) in
+      `projects/doup_cli/README.md`, & update its command count
+
+## 4. The GitHub Action
+
+- [ ] 4.1 Add a test to `projects/doup_action/src/main.test.ts` (or `env.test.ts`) that `args: rebase <url>` runs doup
+      with `rebase` & the URL & gives it the workflow's repo, & document running `doup rebase` in
+      `projects/doup_action/README.md`; verify with the action's tests (`pixi run -- task test:unit`)
+
+## 5. Integration checks
+
+- [ ] 5.1 Run `pixi run -- task lint` & `pixi run -- task test` (unit & integration) & fix what they find, &
+      `CGO_ENABLED=0 go build ./...` in `doup_core` & `doup_cli`
+- [ ] 5.2 Run `doup rebase --dry-run` with a built binary against a URL that matches no repo & check its error &
+      non-zero exit status

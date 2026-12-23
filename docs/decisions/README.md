@@ -75,6 +75,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0058](0058-run-fast-checks-on-every-pull-request-push-and-the-end-to-end-matrix-only-in-the-merge-queue.md)         | Run fast checks on every pull request push & the end to end matrix only in the merge queue                                          | accepted               |
 | [0059](0059-render-release-notes-to-html-and-defuse-the-html-tree-before-posting-them.md)                            | Render release notes to HTML & defuse the HTML tree before posting them                                                             | accepted               |
 | [0060](0060-never-hold-a-ci-runner-to-wait-for-our-own-jobs-and-wait-in-the-merge-queues-ticks-instead.md)           | Never hold a CI runner to wait for our own jobs, & wait in the merge queue's ticks instead                                          | accepted               |
+| [0061](0061-address-a-doup-pull-request-by-its-url-matched-to-a-bot-repo-and-to-the-platforms-own-url.md)            | Address a doup pull request by its URL, matched to a bot repo by its origin & to the platform's own URL                             | accepted               |
 
 ## Open Questions
 
