@@ -17,22 +17,28 @@
       requests under `concurrency.plugin_calls`), so untargeted jobs emit no `StageEntered` for it; verify the existing
       `doup_core` unit & integration tests still pass unchanged
 - [ ] 2.2 Narrow lookup to the dependencies with an update on the target's branch, & reconcile to the actions on the
-      target's branch, failing with `PullRequestUndecidedError` when none is left & no dependency error explains it; add
-      a unit test that the narrowed reconcile keeps the pair link (`OtherPR`) of the target's update
+      target's branch, failing with `PullRequestUndecidedError` when none is left & no dependency error explains it, &
+      turning an `UpdatePairChanged` caused only by a filtered-out pair create back into `SkipUpToDate`; add unit tests
+      that the narrowed reconcile keeps the pair link (`OtherPR`) of the target's update, & that an up-to-date target
+      with an unopened pair is skipped
 - [ ] 2.3 Add `Rebase(ctx, prURL, opts)` in `src/rebase.go` & re-export it, its errors & `StageFind` from `lib.go`, with
       a doc comment matching `UpdateLocal`'s style
 - [ ] 2.4 Add `tests/rebase_test.go` integration tests with the fake plugins for the `core/rebase` scenarios: found, not
       a doup pull request, already merged, one lookup, dependency removed, behind, up to date, someone else pushed,
       superseded, newer version, other work pending, pair kept linked, lookup failed, plugin skipped, dry run & cleaned
-      up (adjusting the fakes' pull request URLs to follow an http origin where needed); verify with `pixi run -- task
-      test:integration`
+      up, plus "pair's other update not yet opened". Serve each rebased remote over HTTP with the existing
+      `remote.serveHTTP(user, pass)` (giving the bot repo that auth), as `file://` origins never match a URL, & have the
+      fake platform build its pull request URLs from that origin's host & path (eg: from the platform's `with`), so the
+      URLs it lists match the ones the tests rebase. Served remotes share `127.0.0.1/origin`, so a test with two repos
+      relies on the first-in-config tie rule. Verify with `pixi run -- task test:integration`
 - [ ] 2.5 Document `Rebase` in `projects/doup_core/README.md`
 
 ## 3. The `doup rebase` command (`doup_cli`)
 
-- [ ] 3.1 Extract `update`'s shared run tail (progress, report, exit status) into a helper, & add `cmd/rebase.go`
-      (`rebase PR_URL`, `cobra.ExactArgs(1)`, `--dry-run`), registered in `root.go`; verify `doup update`'s unit tests
-      still pass
+- [ ] 3.1 Extract `update`'s shared run tail (progress, report, exit status) into a helper, add a `runRebase` field to
+      `app` (default `doupcore.Rebase`) beside `runUpdate` & `runLocal`, & add `cmd/rebase.go` (`rebase PR_URL`,
+      `cobra.ExactArgs(1)`, `--dry-run`, its own no-repos message without `--local`), registered in `root.go`; verify
+      `doup update`'s unit tests still pass
 - [ ] 3.2 Add `cmd/rebase_test.go` unit tests for the `cli/rebase` scenarios that need no plugin: no argument, two
       arguments, no bot config, URL of no repo, & that a run's report & exit status follow its repo (with
       `doupcore.Options.Plugins` fakes or the test seam `update_test.go` uses); verify with `pixi run -- task test:unit`

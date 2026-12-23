@@ -55,6 +55,8 @@ would ignore the bot config's auth & env scope for the repo.
 - Bad, because an origin whose host isn't the web host (an SSH host alias such as `git@github-work:acme/app`, or a forge
   serving git & web on different hosts) never matches. Such a repo needs an origin on its web host, or a later ADR
   adding a platform method.
+- Bad, because paths are compared case-sensitively, as doup can't know which platforms fold case: an origin whose case
+  differs from the platform's URLs (`Acme/app` vs `acme/app`) never matches until it is corrected.
 - Neutral, because a URL of another page of the pull request (eg: `/pull/42/files`) doesn't match: doup refuses rather
   than guesses.
 

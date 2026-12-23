@@ -10,8 +10,9 @@ work is done for it, which outcomes it can have, & when it fails.
 ### Requirement: The URL picks a repo of the bot config
 
 A rebase SHALL be given a pull request's URL, & SHALL pick the bot config's repo whose origin is on the URL's host, at a
-path the URL's path starts with, whole path segments only. When several match, the longest path SHALL win. A URL that
-isn't an `http` or `https` URL, or that no repo matches, SHALL fail the rebase before any repo is cloned.
+path the URL's path starts with, in whole, case-sensitive path segments. The longest path SHALL win, & of equally long
+ones the first in the bot config. A URL that isn't `http` or `https`, or that no repo matches, SHALL fail the rebase
+before any repo is cloned.
 
 #### Scenario: Pull request of a repo
 
@@ -29,6 +30,18 @@ isn't an `http` or `https` URL, or that no repo matches, SHALL fail the rebase b
 
 - **GIVEN** a bot config whose only repo is `https://github.com/acme/app.git`
 - **WHEN** `https://github.com/acme/application/pull/1` is rebased
+- **THEN** it fails saying no repo of the bot config has that pull request, & nothing is cloned
+
+#### Scenario: Same repo listed twice
+
+- **GIVEN** a bot config whose repos 0 & 1 are both `https://github.com/acme/app.git`, with different auth
+- **WHEN** `https://github.com/acme/app/pull/42` is rebased
+- **THEN** only repo 0 is cloned, with its own auth
+
+#### Scenario: Different case
+
+- **GIVEN** a bot config whose only repo is `https://github.com/Acme/app.git`
+- **WHEN** `https://github.com/acme/app/pull/42` is rebased
 - **THEN** it fails saying no repo of the bot config has that pull request, & nothing is cloned
 
 #### Scenario: Not a URL
@@ -64,7 +77,7 @@ discovered. When none has that URL, the repo SHALL fail saying so, & nothing SHA
 ### Requirement: URLs are compared without their decoration
 
 Two pull request URLs SHALL be the same when their hosts are the same, ignoring case, & their paths are the same,
-ignoring a trailing `/`. Their scheme, port, query & fragment SHALL be ignored.
+ignoring a trailing `/`. Their scheme, user info, port, query & fragment SHALL be ignored.
 
 #### Scenario: Copied from the browser
 
@@ -93,7 +106,8 @@ that have an update on the pull request's branch, whatever their versions.
 
 - **GIVEN** a rebase of a pull request whose branch no discovered dependency has
 - **WHEN** it runs
-- **THEN** no versions are looked up
+- **THEN** no versions are looked up, the pull request is closed, saying the dependency is no longer used, & its branch
+  is deleted
 
 ### Requirement: The pull request is decided as an update decides
 
@@ -133,6 +147,18 @@ when no update claims it.
 - **GIVEN** a doup pull request at `1.3.0`, & its update is now to `1.4.0`
 - **WHEN** it is rebased
 - **THEN** it is rebuilt at `1.4.0`, & its pull request updated, saying a newer version is available
+
+### Requirement: A pair's unopened pull request doesn't rebuild the pull request
+
+An update rebuilds an up-to-date pull request to link it to its pair's pull request being created. A rebase doesn't
+create that pull request, so it SHALL NOT rebuild the pull request for that reason alone, & SHALL skip it as up to date.
+
+#### Scenario: Pair's other update not yet opened
+
+- **GIVEN** an up-to-date `next` pull request for `serde`, linked to no other pull request, & a new `latest` version of
+  `serde` that has no pull request yet
+- **WHEN** the `next` pull request is rebased
+- **THEN** it is skipped as up to date, nothing is pushed, & no `latest` pull request is created
 
 ### Requirement: Nothing else is changed
 

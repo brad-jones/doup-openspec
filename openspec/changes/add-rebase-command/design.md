@@ -80,6 +80,12 @@ clone -> config -> plugins -> FIND -> discover -> lookup* -> observe -> reconcil
   pull request is never touched. Every other open pull request looks unclaimed to the narrowed reconcile & would be
   closed, every other branch unused & deleted: filtering is what stops that, so it MUST stay after reconcile & before
   `ActionPlanned` is emitted.
+- **A pair's create doesn't rebuild the target.** `linkPairs` turns an up-to-date pull request into an
+  `UpdatePairChanged` rebuild when its pair's other update is being created, to link to the new pull request. A rebase
+  filters that create out, so the rebuild would push an unchanged pull request & claim a link that never comes. After
+  filtering, a target whose reason is `UpdatePairChanged`, whose other update was an `ActionCreatePr`, & whose recorded
+  pair (`PairOf(fingerprint)`) is none, goes back to `ActionSkip` with `SkipUpToDate`. One whose recorded pair is a pull
+  request that is gone keeps its rebuild, as its link really is stale.
 - **No action on the target** after filtering means reconcile protected it (a failed lookup, or a skipped implicit
   plugin). With a dependency error already recorded, that error already makes the repo unsuccessful. Otherwise reconcile
   fails the repo with `*PullRequestUndecidedError` ("doup can't tell whether <url> is still wanted, so it's left
@@ -101,9 +107,10 @@ Alternatives considered:
 ### The URL picks the repo by its origin's location
 
 The repo is the bot config's repo whose `doupgit.ParseRemoteLocation(origin)` has the URL's host (lowercased, without
-port) & a path that is a whole-segment prefix of the URL's path. The longest path wins, so nested GitLab groups work. An
-origin `ParseRemoteLocation` can't parse (eg: a local path) never matches. This is all in `doup_core`, as it needs no
-platform knowledge. See ADR-0061 for why not a plugin method.
+port) & a path that is a whole-segment prefix of the URL's path, compared case-sensitively as the pull request URL is.
+The longest path wins, so nested GitLab groups work, & equally long ones go to the first in the bot config, as local
+mode's `SameRepo` match does. An origin `ParseRemoteLocation` can't parse (eg: a local path) never matches. This is all
+in `doup_core`, as it needs no platform knowledge. See ADR-0061 for why not a plugin method.
 
 Alternatives considered:
 
@@ -124,9 +131,14 @@ as `/pull/42/files` doesn't match: being strict is safer than guessing which pul
 ### The CLI command reuses `update`'s plumbing
 
 `cmd/rebase.go` adds `rebase PR_URL` with `cobra.ExactArgs(1)` & a `--dry-run` flag. It loads the bot config with
-`loadBot(false)` (so no repos is `errNoRepos`), adds its secrets to the redactor, & reuses `update`'s progress, report &
-exit status code by extracting the shared tail of `app.update` into a helper both commands call. Progress uses bot
-mode's view. The redactor also gets the URL's password, if it has one.
+`loadBot(false)`, but maps its `errNoRepos` onto a rebase message of its own (`errNoReposRebase`: "the bot config has no
+repos: add the pull request's repo to a doupbot.* file or as DOUP_BOT_REPOS__<n>__ORIGIN env vars"), as `update`'s
+points to `--local`, which rebase doesn't have. It adds the bot config's secrets to the redactor, & reuses `update`'s
+progress, report & exit status code by extracting the shared tail of `app.update` into a helper both commands call.
+Progress uses bot mode's view. The redactor also gets the URL's password, if it has one.
+
+The pipeline is called through a new `runRebase` field of `app` (`doupcore.Rebase` by default), beside `runUpdate` &
+`runLocal`, so `cmd/rebase_test.go` can stub it as `update_test.go` stubs those.
 
 ### No new progress event
 
@@ -148,6 +160,12 @@ interface. So it is recorded as an ADR. The narrowing of the pipeline is how thi
 - [Narrowed reconcile closes everything else if the filter is ever moved or dropped] -> Integration test "Other work
   pending" asserts no other pull request or branch changes, & the filter sits in the same function as the reconcile
   call.
+- [An origin whose path differs in case from the platform's URL (`https://github.com/Acme/app.git` with pull requests at
+  `.../acme/app/pull/1`) never matches] -> The error names the URL. GitHub redirects either case, but doup can't know a
+  platform folds case, so it doesn't guess; fixing the origin's case fixes it.
+- [When the target is rebuilt & its pair's other pull request has gone stale (eg: its update disappeared), the other is
+  left open with an out of date link until the next `doup update`] -> Accepted: "Nothing else is changed" is the point
+  of a rebase, & the scheduled update tidies the pair.
 - [Rebuilding pushes to the pull request, which in this repo's merge queue turns auto-merge off] -> Out of scope here,
   the follow-up change must re-enable auto-merge (or exempt doup's pushes). Noted in proposal.md.
 - [A rebase & a scheduled `doup update` racing on the same branch] -> Leases already make the loser's push fail rather

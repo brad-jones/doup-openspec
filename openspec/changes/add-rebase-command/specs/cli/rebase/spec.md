@@ -33,7 +33,8 @@ accepted. A bot config that can't be loaded, or has no repos, SHALL fail the com
 
 - **GIVEN** no `doupbot.*` file & no `DOUP_BOT_*` env vars
 - **WHEN** `doup rebase https://github.com/acme/app/pull/42` is run
-- **THEN** it fails with an error saying the bot config has no repos, & nothing is cloned
+- **THEN** it fails with an error saying the bot config has no repos & how to add the pull request's repo, without
+  suggesting `--local`, & nothing is cloned
 
 #### Scenario: URL of no repo
 
