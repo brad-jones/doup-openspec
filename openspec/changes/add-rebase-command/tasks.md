@@ -53,7 +53,7 @@
 
 ## 4. The GitHub Action
 
-- [ ] 4.1 Add a test to `projects/doup_action/src/main.test.ts` (or `env.test.ts`) that `args: rebase <url>` runs doup
+- [x] 4.1 Add a test to `projects/doup_action/src/main.test.ts` (or `env.test.ts`) that `args: rebase <url>` runs doup
       with `rebase` & the URL & gives it the workflow's repo, & document running `doup rebase` in
       `projects/doup_action/README.md`; verify with the action's tests (`pixi run -- task test:unit`)
 

@@ -88,6 +88,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 ```
 
+### Rebasing one pull request
+
+`args: rebase <PR_URL>` runs [`doup rebase`](../doup_cli/README.md#doup-rebase): it brings that one doup pull request of
+the workflow's repository up to date with its default branch, & touches no other pull request or branch. It's for a
+workflow that reacts to one pull request, eg: a merge queue that finds a doup pull request conflicting after a merge
+ahead of it, rather than waiting for the next scheduled update. It needs the same token & permissions:
+
+```yaml
+- name: 🔁 Rebase the doup pull request
+  uses: brad-jones/doup-openspec@<sha> # v0.2.0
+  with:
+    token: ${{ steps.app-token.outputs.token }}
+    args: rebase ${{ github.event.pull_request.html_url }}
+```
+
+Share a `concurrency` group with the scheduled update's workflow, so the two don't race on the same branch.
+
 ## Inputs
 
 | Input     | Default               | Description                                                                                                                                               |

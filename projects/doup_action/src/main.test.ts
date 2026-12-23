@@ -51,6 +51,13 @@ describe("main", () => {
     expect(runs[0]!.args).toEqual(["update", "--dry-run"]);
   });
 
+  test("rebases one pull request of the workflow's repo", async () => {
+    const { deps, runs } = fakeDeps({ ...defaults, args: "rebase https://github.com/acme/app/pull/42" });
+    await main(deps);
+    expect(runs[0]!.args).toEqual(["rebase", "https://github.com/acme/app/pull/42"]);
+    expect(runs[0]!.env).toMatchObject({ DOUP_BOT_REPOS__0__ORIGIN: "https://github.com/acme/app.git" });
+  });
+
   test("installs the doup of the version input", async () => {
     const { deps, calls } = fakeDeps({ ...defaults, version: "v0.1.1" });
     await main(deps);
