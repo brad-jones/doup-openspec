@@ -9,6 +9,7 @@ import {
   judgeCodex,
   judgeCopilot,
   type Memory,
+  refuseConflicts,
   type Review,
   type Snapshot,
   startGrace,
@@ -211,5 +212,31 @@ describe("evaluate & giveUp", () => {
     ]);
     expect(body).toContain("- Claude: 🟢 No open issues");
     expect(body).toContain("- Copilot: no review, never started a review");
+  });
+});
+
+describe("refuseConflicts", () => {
+  const approved = { approve: true, result: "approved", reason: "Every review that landed is happy." };
+
+  test("doesn't approve a PR that conflicts with its base", () => {
+    const decision = refuseConflicts(approved, { result: "conflicting", base: "master" });
+    expect(decision.approve).toBe(false);
+    expect(decision.result).toBe("conflicting");
+    expect(decision.reason).toContain("Rebase it onto `origin/master`");
+  });
+
+  test("still approves a mergeable PR", () => {
+    expect(refuseConflicts(approved, { result: "mergeable", base: "master" })).toEqual(approved);
+  });
+
+  test("doesn't approve when GitHub can't say whether it can merge", () => {
+    const decision = refuseConflicts(approved, { result: "undetermined", base: "master" });
+    expect(decision.approve).toBe(false);
+    expect(decision.result).toBe("undetermined");
+  });
+
+  test("leaves a decision not to approve alone", () => {
+    const concerns = { approve: false, result: "concerns:Claude", reason: "Claude still has concerns." };
+    expect(refuseConflicts(concerns, { result: "conflicting", base: "master" })).toEqual(concerns);
   });
 });

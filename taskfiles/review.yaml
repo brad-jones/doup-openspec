@@ -25,11 +25,42 @@ tasks:
         {{if eq .DRY_RUN "true"}}--dry-run{{end}}
         {{if eq .DEBUG "true"}}--debug{{end}}
 
+  conflict-watch:
+    desc: Watches pull request PR_NUMBER for a merge conflict until every other job of workflow run RUN_ID has finished.
+    summary: |
+      Polls GitHub's `mergeable` every INTERVAL seconds (default 30). Fails with an annotation & a step summary that say to rebase as soon as the
+      PR conflicts with its base, & passes once every other job of the run has finished. A mergeable or unknown answer keeps it watching, & API
+      errors are retried. Needs GITHUB_TOKEN (or a gh login). The repository is GITHUB_REPOSITORY, or the current directory's. See
+      scripts/pr-mergeable.ts.
+    deps: [":init:bun"]
+    requires:
+      vars: [PR_NUMBER, RUN_ID]
+    vars:
+      INTERVAL: '{{.INTERVAL | default "30"}}'
+    cmds:
+      - bun scripts/pr-mergeable.ts watch --pr {{.PR_NUMBER}} --run-id {{.RUN_ID}} --interval {{.INTERVAL}}
+
+  conflict-gate:
+    desc: Passes once GitHub settles that pull request PR_NUMBER can merge, & fails on a conflict or no settled answer.
+    summary: |
+      Polls GitHub's `mergeable` every INTERVAL seconds (default 10) until it is mergeable (passes) or conflicting (fails, saying to rebase). If it
+      is still unknown after TIMEOUT seconds (default 300) it fails as undetermined. Needs GITHUB_TOKEN (or a gh login). The repository is
+      GITHUB_REPOSITORY, or the current directory's. See scripts/pr-mergeable.ts.
+    deps: [":init:bun"]
+    requires:
+      vars: [PR_NUMBER]
+    vars:
+      INTERVAL: '{{.INTERVAL | default "10"}}'
+      TIMEOUT: '{{.TIMEOUT | default "300"}}'
+    cmds:
+      - bun scripts/pr-mergeable.ts gate --pr {{.PR_NUMBER}} --interval {{.INTERVAL}} --timeout {{.TIMEOUT}}
+
   auto-approve:
     desc: Approves pull request PR_NUMBER once every reviewer that returned is happy & no review thread is open.
     summary: |
       Waits for Claude, Copilot & Codex (see scripts/auto-approve.ts for how long, & when a reviewer is taken to be absent), then approves only if
-      every one that returned is happy & no review thread is unresolved. Needs GITHUB_TOKEN (or a gh login) & GITHUB_RUN_ID, the workflow run whose
+      every one that returned is happy & no review thread is unresolved, & the PR can still merge into its base: it ends `conflicting` without
+      approving when the PR conflicts, & `undetermined` when GitHub can't settle that in time. Needs GITHUB_TOKEN (or a gh login) & GITHUB_RUN_ID, the workflow run whose
       `review` job asked for the reviews (without it every review counts). The repository is GITHUB_REPOSITORY, or the current directory's.
       Set DRY_RUN=true to only say what would happen, & START_GRACE (seconds, default 120) to change how long Copilot's run or Codex's 👀
       reaction has to appear before that reviewer is taken to be absent.
