@@ -65,7 +65,7 @@ None.
   at the download, & the pull request's status goes back to `conflicts with master, rebase`, which is today's behaviour.
   The `version` input is dropped when the action is next bumped to v0.2.0 or later, which is done as soon as v0.2.0 is
   published, so the two jobs don't run different doup versions for long.
-- **#108 merges before this change.** It brings ADR-0061 (which this change's design & ADR-0062 link to) & the `doup
+- **#108 merged before this change.** It brought ADR-0061 (which this change's design & ADR-0062 link to) & the `doup
   rebase` specs. ADR-0062 is numbered after #108's ADR-0061.
 - **Only queued doup pull requests are rebuilt by the queue.** Unqueued ones are rebuilt by the scheduled update, as
   now. The queue's job is getting queued pull requests merged.

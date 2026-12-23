@@ -55,7 +55,7 @@
 ## 3. `update.yaml` rebuilds the pull requests it is given
 
 - [x] 3.1 Add the `pull-requests` `workflow_dispatch` input (string, default empty, described as a JSON array of PR
-      numbers to rebuild with `doup rebase`), a `run-name` that says `Rebase #<n> …` when it is set, an `if` on the
+      numbers to rebuild with `doup rebase`), a `run-name` that says `Rebase [<n>, …]` when it is set, an `if` on the
       `update` job so it only runs without it, & the `rebase` job of the design (matrix over
       `fromJSON(inputs.pull-requests || '[0]')`, `fail-fast: false`, `max-parallel: 3`, `timeout-minutes: 60` as
       `update` has, a step that checks the number is a positive integer, the same App token step as `update`, & the same
@@ -83,7 +83,6 @@
 
 ## Workflow follow-up
 
-- Merge #108 before this change.
 - As soon as v0.2.0 (with #108) is released, bump `update.yaml`'s two `uses:` to it & drop the `rebase` job's `version`
   input, so the two jobs run the same doup.
 - Confirm on a real burst: a queued doup PR that conflicts after another PR merges is rebuilt, stays queued, & merges

@@ -1,9 +1,9 @@
 # Wakes the merge queue (merge-queue.yaml) up on the PR events that can change it, within seconds, see
 # docs/merge-queue.md. A push to a PR takes it out of the queue: its auto-merge is turned off, so it needs a maintainer
 # to queue it again, & a test of it still running is cancelled. doup's own push to its own PR (a doup/ branch of this
-# repo, opened by the App) is the exception: the test is still cancelled, but auto-merge stays on (ADR-0062). Every other event dispatches a tick, which works out
-# what changed from GitHub's current state, & brings the will-merge labels up to date straight away (the labels job),
-# as a tick may wait behind a test.
+# repo, opened by the App) is the exception: the test is still cancelled, but auto-merge stays on (ADR-0062). Every
+# other event dispatches a tick, which works out what changed from GitHub's current state, & brings the will-merge
+# labels up to date straight away (the labels job), as a tick may wait behind a test.
 #
 # `pull_request_target` & `workflow_run` always run the default branch's copy of this workflow, so a PR can't change
 # what it does, & it never checks out PR code: the unqueue & labels jobs check out the default branch, & the wake job

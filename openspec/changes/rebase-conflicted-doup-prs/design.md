@@ -16,9 +16,9 @@ See proposal.md for why. What exists today:
 - `update.yaml` runs doup's action (`uses: brad-jones/doup-openspec@<sha> # v0.1.7`) daily with the App's token, in the
   `update` concurrency group. doup pushes its branches & opens its pull requests as `brad-jones[bot]`, from `doup/...`
   branches of this repository.
-- `doup rebase <PR_URL>` (PR #108, not merged yet) rebuilds one doup pull request on the latest default branch exactly
-  as `doup update` would, never creates one, & doesn't push one that is already up to date. The action runs it with
-  `args: rebase <url>`, & addresses the pull request by its URL
+- `doup rebase <PR_URL>` (PR #108, merged but not released yet) rebuilds one doup pull request on the latest default
+  branch exactly as `doup update` would, never creates one, & doesn't push one that is already up to date. The action
+  runs it with `args: rebase <url>`, & addresses the pull request by its URL
   ([ADR-0061](../../../docs/decisions/0061-address-a-doup-pull-request-by-its-url-matched-to-a-bot-repo-and-to-the-platforms-own-url.md),
   added by #108). Its design's Risks leave three things to this change: the push turning auto-merge off, sharing
   `update.yaml`'s concurrency group, & (accepted there) a stale pair link left until the next `doup update`.
@@ -72,7 +72,8 @@ update.yaml --ref <default branch> -f pull-requests=<JSON array>` with the run's
   the expression valid when the job is skipped), `fail-fast: false` & `max-parallel: 3`. Each leg checks its number is a
   positive integer, mints the same App token as `update`, & runs the action with `args: rebase ${{ github.server_url
   }}/${{ github.repository }}/pull/<n>`, passed through `env` & a step output rather than interpolated into a script;
-- `run-name` says `Rebase #41 #42` for a rebuild, & stays `Update Dependencies` otherwise.
+- `run-name` says `Rebase [41,42]` (the input as given, as an expression can't map over the array) for a rebuild, &
+  stays `Update Dependencies` otherwise.
 
 Alternatives considered:
 
@@ -185,8 +186,8 @@ Alternatives considered:
 - _Leave this change unmerged until v0.2.0._ Possible, but the `version` input makes the order of merging this change &
   the release not matter at runtime.
 
-#108 must still merge before this change: ADR-0061, which this design & ADR-0062 link to, & the `doup rebase` specs this
-change relies on arrive with it, & ADR-0062's number assumes #108 keeps 0061 (see proposal.md - Assumptions).
+#108 has merged ahead of this change, so ADR-0061, which this design & ADR-0062 link to, & the `doup rebase` specs this
+change relies on are on `master`, & ADR-0062 follows ADR-0061.
 
 ## Risks / Trade-offs
 
