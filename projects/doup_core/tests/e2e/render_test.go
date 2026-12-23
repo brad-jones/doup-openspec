@@ -28,6 +28,7 @@ var hostileNotes = []string{
 	"<pre>\nunclosed @octocat",
 	"[elsewhere](https://example.com/github.com/octocat/Hello-World/issues/1)",
 	"Thanks @<!-- x -->octocat, #<!-- -->1 & https://github.com/octocat/Hello-World/<!-- -->issues/1",
+	"<p>https://redirect.github.com/octocat/Hello-World/issues/1</p>",
 	"<plaintext>@octocat",
 	"Thanks @octocat",
 }

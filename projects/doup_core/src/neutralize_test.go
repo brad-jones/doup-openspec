@@ -80,6 +80,11 @@ var neutralizeCases = []neutralizeCase{
 			"https://example.com/github.com/o/r/issues/3/%zz",
 		},
 	},
+	// In text, GitHub takes an issue's address as a reference even on redirect.github.com or another subdomain.
+	{
+		in:    "<p>https://redirect.github.com/o/r/issues/1 & see api.github.com/o/r/pull/2</p>",
+		hrefs: []string{"https://redirect.github.com/o/r/issues/1", "https://redirect.github.com/o/r/pull/2"},
+	},
 	// What is dropped can't join the text either side of it into a mark that wasn't defused.
 	{in: "Thanks @<!-- x -->someone, Fixes #<!-- -->1 & GH-<!-- -->2"},
 	{in: "@<script>x</script>someone <code>@<!-- -->x</code>", code: []string{"@x"}},

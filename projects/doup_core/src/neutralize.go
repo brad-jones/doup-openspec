@@ -30,10 +30,11 @@ var (
 	// A zero width space goes before its last character.
 	markPattern = regexp.MustCompile(`@[A-Za-z0-9]|#[0-9]|(?i:\bgh)-[0-9]`)
 	// issueURLPattern is the address of a GitHub issue, pull request or discussion in text, which would be linked back
-	// from wherever it is posted. Its groups are what comes before it, its scheme & its path. It is broad on purpose, as
-	// GitHub finds such addresses in text even within another address.
+	// from wherever it is posted, on GitHub's host or any of its subdomains. Its groups are what comes before it, its
+	// scheme & its path. It is broad on purpose, as GitHub finds such addresses in text even within another address,
+	// & even on redirect.github.com, so in text that host is defused too.
 	issueURLPattern = regexp.MustCompile(
-		`(?i)(^|[^a-z0-9.-])(https?://)?(?:www\.)?github\.com(/[^/\s"'<>]+/[^/\s"'<>]+/(?:issues|pulls?|discussions)/[0-9]+(?:[/#?][^\s"'<>]*[^\s"'<>.,;:!?)])?)`,
+		`(?i)(^|[^a-z0-9.-])(https?://)?(?:[a-z0-9-]+\.)*github\.com(/[^/\s"'<>]+/[^/\s"'<>]+/(?:issues|pulls?|discussions)/[0-9]+(?:[/#?][^\s"'<>]*[^\s"'<>.,;:!?)])?)`,
 	)
 	// issuePathPattern is the path of a GitHub issue, pull request or discussion.
 	issuePathPattern = regexp.MustCompile(`(?i)^/[^/]+/[^/]+/(?:issues|pulls?|discussions)/[0-9]+(?:[/#?]|$)`)
