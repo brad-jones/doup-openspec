@@ -62,14 +62,19 @@ const outcomeSchema = z.object({
 });
 export type Outcome = z.infer<typeof outcomeSchema>;
 
+// A rebuild the queue asked doup for: of which PR, at which head, on which master, & when.
+const rebaseSchema = z.object({ pr: z.number().int(), head: z.string(), base: z.string(), at: z.string() });
+export type Rebase = z.infer<typeof rebaseSchema>;
+
 export const stateSchema = z.object({
   version: z.literal(1),
   lane: laneSchema.nullable(),
   history: z.array(outcomeSchema),
+  rebases: z.array(rebaseSchema),
 });
 export type State = z.infer<typeof stateSchema>;
 
-export const emptyState = (): State => ({ version: 1, lane: null, history: [] });
+export const emptyState = (): State => ({ version: 1, lane: null, history: [], rebases: [] });
 
 // How many outcomes the noticeboard keeps.
 export const historyLength = 20;
@@ -88,6 +93,8 @@ export type PullRequest = {
   headRef: string;
   // The head's repository, eg: owner/name, or "" when a fork was deleted.
   headRepository: string;
+  // Who opened it, as a REST login (a bot as `name[bot]`), or "" when the account is gone.
+  author: string;
   isDraft: boolean;
   // Who enabled auto-merge, as a REST login (a bot as `name[bot]`), or null when it is off.
   autoMerge: { enabledBy: string } | null;
@@ -125,6 +132,10 @@ export type Snapshot = {
   report?: { result: TestResult; tree: string; conflict?: boolean };
   // The PRs carrying the will-merge label, open or closed, or null when they couldn't be read.
   labelled: number[] | null;
+  // The App's login, eg: brad-jones[bot], which opens & pushes doup's PRs. Empty trusts nobody as doup.
+  appLogin: string;
+  // Whether a run of update.yaml (a dependency update or a rebuild) is going or waiting, or couldn't be read.
+  updateBusy: boolean;
 };
 
 export type Action =
@@ -134,6 +145,7 @@ export type Action =
   | { type: "cancel-run"; runId: number; reason: string }
   | { type: "test"; pr: number; head: string; base: string }
   | { type: "dispatch"; reason: string }
+  | { type: "rebase"; prs: number[]; reason: string }
   | { type: "label"; pr: number }
   | { type: "unlabel"; pr: number };
 
@@ -142,6 +154,23 @@ export type Decision = { state: State; actions: Action[]; notes: string[] };
 // The release PR, opened by ci-cd.yaml's release-prepare job.
 export const releaseBranch = "release/next";
 export const statusContext = "queue";
+
+// --- doup's pull requests -----------------------------------------------------------------------------------------
+
+// The workflow that runs doup, both the scheduled `doup update` & the queue's rebuilds, in one concurrency group.
+export const updateWorkflow = "update.yaml";
+export const doupBranchPrefix = "doup/";
+// How long after asking for a rebuild the queue treats it as started, as a dispatched run takes a few seconds to be
+// listed. A constant, not a config key.
+export const rebaseStartMinutes = 2;
+
+// A doup PR: from a doup/ branch of this repository, opened by the App. An empty login (`--app-login ""`) makes none,
+// as a deleted author's login is empty too.
+export const isDoupPr = (
+  pr: Pick<PullRequest, "headRef" | "headRepository" | "author">,
+  repo: string,
+  appLogin: string,
+) => appLogin !== "" && pr.author === appLogin && pr.headRepository === repo && pr.headRef.startsWith(doupBranchPrefix);
 
 // --- A pull request's own checks -----------------------------------------------------------------------------------
 
@@ -367,6 +396,9 @@ export function decide(s: Snapshot): Decision {
     }
   }
 
+  // A PR whose auto-merge this decision turns off is no longer queued.
+  const unqueuing = new Set(actions.flatMap((_) => _.type === "disable-auto-merge" ? [_.pr] : []));
+
   // 2. Work out who is ready, & what everyone else waits for.
   const candidates = s.prs.filter((_) => !isRelease(_, s.repo)).sort((a, b) => a.number - b.number);
   const waiting = new Map<number, QueueStatus>();
@@ -397,7 +429,35 @@ export function decide(s: Snapshot): Decision {
   }
   const order = [...inLane, ...behind.map((_) => _.number)];
 
-  // 4. Every open PR's status says where it stands.
+  // 4. doup rebuilds its own queued PRs that conflict, one ask per PR, head & master, & only when no run of update.yaml
+  // is going or waiting, nor was asked for moments ago, as GitHub cancels a waiting run when another one queues.
+  const fresh = (r: Rebase) => s.now - Date.parse(r.at) < rebaseStartMinutes * 60_000;
+  // An ask is kept while its PR & master are as they were, & any ask younger than rebaseStartMinutes is kept whatever
+  // moved, so a later tick still sees that a run may be about to start. A PR whose fresh ask was made on an older master
+  // counts as asked until that ask is stale, & is then asked for again on the new one.
+  const kept = s.state.rebases.filter((r) => {
+    const pr = byNumber.get(r.pr);
+    return fresh(r) || (pr !== undefined && pr.head === r.head && r.base === s.master.sha);
+  });
+  const asked = new Map(kept.map((_) => [_.pr, _]));
+  const due = candidates.filter((_) =>
+    isQueued(_, s.config) && !unqueuing.has(_.number) && _.mergeable === "CONFLICTING" &&
+    isDoupPr(_, s.repo, s.appLogin)
+  );
+  const idle = !s.updateBusy && !s.state.rebases.some(fresh);
+  const asks: Rebase[] = idle
+    ? due.filter((_) => !asked.has(_.number)).map((_) => ({ pr: _.number, head: _.head, base: s.master.sha, at }))
+    : [];
+  // Due & not asked yet, or asked & its run may still be going. One asked for whose run is over still conflicts, so it
+  // asks for a rebase like any other PR.
+  const rebuilding = new Set(
+    due.filter((_) => {
+      const r = asked.get(_.number);
+      return !r || s.updateBusy || fresh(r);
+    }).map((_) => _.number),
+  );
+
+  // 5. Every open PR's status says where it stands.
   const board = s.noticeboard?.url;
   const wanted = new Map<number, QueueStatus>();
   for (const pr of s.prs) {
@@ -415,6 +475,8 @@ export function decide(s: Snapshot): Decision {
     } else if (order.includes(pr.number)) {
       const place = order.indexOf(pr.number) + 1;
       want = status("pending", placeDescription(place, order[place - 2]), board);
+    } else if (rebuilding.has(pr.number)) {
+      want = status("pending", `conflicts with ${s.defaultBranch}, doup is rebuilding it`, board);
     } else {
       want = { ...waiting.get(pr.number)!, ...(board ? { targetUrl: board } : {}) };
       // A failure stays until a maintainer queues the PR again, or a push gives it a new head.
@@ -424,7 +486,7 @@ export function decide(s: Snapshot): Decision {
     if (!sameStatus(pr.queueStatus, want)) actions.push({ type: "status", pr: pr.number, sha: pr.head, status: want });
   }
 
-  // 5. A PR whose checks are still going but that now conflicts with master can't merge as it is, so its checks &
+  // 6. A PR whose checks are still going but that now conflicts with master can't merge as it is, so its checks &
   // reviews stop. Its status, posted above, says why: a run cancelled from outside carries no message. Only PR runs are
   // cancelled here, never the queue's own test, which fails on its own when its rebase conflicts.
   for (const pr of s.prs) {
@@ -433,9 +495,14 @@ export function decide(s: Snapshot): Decision {
       actions.push({ type: "cancel-run", runId, reason: `#${pr.number} conflicts with ${s.defaultBranch}` });
     }
   }
+  if (asks.length > 0) {
+    const list = asks.map((_) => `#${_.pr}`).join(", ");
+    actions.push({ type: "rebase", prs: asks.map((_) => _.pr), reason: `${list} conflicts with ${s.defaultBranch}` });
+    notes.push(`asking doup to rebuild ${list}`);
+  }
 
-  // 6. The noticeboard shows the lane, the queue in order & the recent outcomes, & saves the state.
-  const state: State = { version: 1, lane, history: history.slice(0, historyLength) };
+  // 7. The noticeboard shows the lane, the queue in order & the recent outcomes, & saves the state.
+  const state: State = { version: 1, lane, history: history.slice(0, historyLength), rebases: [...kept, ...asks] };
   const queued = candidates.filter((_) => !inLane.has(_.number) && isQueued(_, s.config));
   const queue: QueueEntry[] = [
     ...behind.map((_) => ({
@@ -459,15 +526,14 @@ export function decide(s: Snapshot): Decision {
     actions.unshift({ type: "noticeboard", body });
   }
 
-  // 7. `report` ends a tick that tested something, so it wakes the next one when there is more to test.
+  // 8. `report` ends a tick that tested something, so it wakes the next one when there is more to test.
   if (s.mode === "report" && !lane && ready.length > 0) {
     actions.push({ type: "dispatch", reason: `#${ready[0]!.number} is ready to be tested` });
   }
 
-  // 8. The will-merge label, last, as it is only cosmetic. A PR whose auto-merge this decision turns off is no longer
+  // 9. The will-merge label, last, as it is only cosmetic. A PR whose auto-merge this decision turns off is no longer
   // queued. Unknown labels change nothing, rather than re-adding or removing them blind.
   if (s.labelled) {
-    const unqueuing = new Set(actions.flatMap((_) => _.type === "disable-auto-merge" ? [_.pr] : []));
     const wanted = new Set(
       s.prs.filter((_) => !unqueuing.has(_.number) && wantsLabel(_, s.repo, s.config)).map((_) => _.number),
     );
@@ -479,10 +545,17 @@ export function decide(s: Snapshot): Decision {
   return { state, actions, notes };
 }
 
-// On a push to a PR: turn its auto-merge off & stop its test, then wake the queue to update its status.
-export function decideUnqueue(pr: Pick<PullRequest, "number" | "id" | "autoMerge">, state: State): Action[] {
+// On a push to a PR: turn its auto-merge off & stop its test, then wake the queue to update its status. doup's own push
+// to its own PR (a rebuild) leaves auto-merge on, see ADR-0062: its new head still needs its checks, the `approve`
+// job's approval & a queue test, but no maintainer to queue it again.
+export function decideUnqueue(
+  pr: Pick<PullRequest, "number" | "id" | "autoMerge" | "headRef" | "headRepository" | "author">,
+  state: State,
+  push: { pusher: string; repo: string; appLogin: string },
+): Action[] {
   const actions: Action[] = [];
-  if (pr.autoMerge) {
+  const doups = push.pusher === push.appLogin && isDoupPr(pr, push.repo, push.appLogin);
+  if (pr.autoMerge && !doups) {
     actions.push({ type: "disable-auto-merge", pr: pr.number, id: pr.id, reason: "pushed to while queued" });
   }
   const lane = state.lane;
@@ -617,6 +690,7 @@ const prsQuery = `
         nodes {
           id number isDraft headRefName headRefOid mergeable mergeStateStatus reviewDecision
           headRepository { nameWithOwner }
+          author { __typename login }
           autoMergeRequest { enabledBy { __typename login } }
           reviewThreads(first: 100) { nodes { isResolved } }
         }
@@ -634,6 +708,7 @@ type PrNode = {
   mergeStateStatus: string;
   reviewDecision: string | null;
   headRepository: { nameWithOwner: string } | null;
+  author: { __typename: string; login: string } | null;
   autoMergeRequest: { enabledBy: { __typename: string; login: string } | null } | null;
   reviewThreads: { nodes: { isResolved: boolean }[] };
 };
@@ -708,6 +783,7 @@ async function readPullRequests(ctx: Ctx, branch: string, master: string, config
       head: n.headRefOid,
       headRef: n.headRefName,
       headRepository: n.headRepository?.nameWithOwner ?? "",
+      author: restLogin(n.author),
       isDraft: n.isDraft,
       autoMerge: n.autoMergeRequest ? { enabledBy: restLogin(n.autoMergeRequest.enabledBy) } : null,
       reviewDecision: n.reviewDecision,
@@ -797,13 +873,34 @@ async function readLanePr(ctx: Ctx, number: number) {
   return pr ? { state: pr.state, ...(pr.mergeCommit ? { mergeTree: pr.mergeCommit.tree.oid } : {}) } : undefined;
 }
 
+// A run in one of these is going, or waiting to.
+const activeRunStatuses = ["queued", "in_progress", "waiting", "requested", "pending"];
+
 async function isRunActive(ctx: Ctx, runId: number): Promise<boolean> {
   const actions = new Octokit({ auth: ctx.actionsToken });
   try {
     const { data } = await actions.rest.actions.getWorkflowRun({ owner: ctx.owner, repo: ctx.name, run_id: runId });
-    return ["queued", "in_progress", "waiting", "requested", "pending"].includes(data.status ?? "");
+    return activeRunStatuses.includes(data.status ?? "");
   } catch {
     return false;
+  }
+}
+
+// Whether a run of update.yaml is going or waiting. The newest page is enough, as a waiting or running run is among the
+// newest. A failed read counts as busy, so the queue doesn't ask for a rebuild it can't be sure won't cancel another.
+async function readUpdateBusy(ctx: Ctx): Promise<boolean> {
+  const actions = new Octokit({ auth: ctx.actionsToken });
+  try {
+    const { data } = await actions.rest.actions.listWorkflowRuns({
+      owner: ctx.owner,
+      repo: ctx.name,
+      workflow_id: updateWorkflow,
+      per_page: 20,
+    });
+    return data.workflow_runs.some((_) => activeRunStatuses.includes(_.status ?? ""));
+  } catch (e) {
+    log(`Couldn't read ${updateWorkflow}'s runs, so no rebuild is asked for: ${message(e)}`);
+    return true;
   }
 }
 
@@ -863,6 +960,8 @@ export async function gather(
     ...(laneRunActive !== undefined ? { laneRunActive } : {}),
     ...(report ? { report } : {}),
     labelled: await readLabelled(ctx),
+    appLogin: ctx.appLogin,
+    updateBusy: await readUpdateBusy(ctx),
   };
 }
 
@@ -880,6 +979,8 @@ export function describeAction(a: Action): string {
       return `test #${a.pr} (${short(a.head)}) on ${short(a.base)}`;
     case "dispatch":
       return `dispatch the next tick (${a.reason})`;
+    case "rebase":
+      return `ask doup to rebuild ${a.prs.map((_) => `#${_}`).join(", ")} (${a.reason})`;
     case "label":
       return `#${a.pr}: add the ${willMergeLabel.name} label`;
     case "unlabel":
@@ -984,6 +1085,16 @@ export async function apply(ctx: Ctx, snapshot: Pick<Snapshot, "noticeboard" | "
         await $`gh workflow run merge-queue.yaml --repo ${ctx.repo} --ref ${snapshot.defaultBranch}`.env(gh(ctx))
           .quiet();
         break;
+      case "rebase": {
+        // A failure (eg: the workflow is disabled) is only logged, so the rest of the tick still happens. The ask is
+        // recorded anyway, so the PR asks for a rebase until it or master moves.
+        const prs = `pull-requests=${JSON.stringify(a.prs)}`;
+        const run =
+          await $`gh workflow run ${updateWorkflow} --repo ${ctx.repo} --ref ${snapshot.defaultBranch} -f ${prs}`
+            .env(gh(ctx)).nothrow().quiet();
+        if (run.exitCode !== 0) log(`Couldn't dispatch ${updateWorkflow}: ${run.stderr.toString().trim()}`);
+        break;
+      }
       case "test":
         // Not an API call: `plan` hands it to the `test` job through $GITHUB_OUTPUT.
         break;
@@ -1059,18 +1170,26 @@ export async function labels(opts: CommonOptions) {
 }
 
 // On a push to a PR: turns its auto-merge off, stops its test & wakes the queue.
-export async function unqueue(opts: CommonOptions & { pr: number }) {
+export async function unqueue(opts: CommonOptions & { pr: number; pusher: string }) {
   const ctx = await connect(opts);
+  type Actor = { __typename: string; login: string } | null;
   const data = await ctx.app.graphql<{
     repository: {
-      pullRequest:
-        | { id: string; autoMergeRequest: { enabledBy: { __typename: string; login: string } | null } | null }
-        | null;
+      pullRequest: {
+        id: string;
+        headRefName: string;
+        headRepository: { nameWithOwner: string } | null;
+        author: Actor;
+        autoMergeRequest: { enabledBy: Actor } | null;
+      } | null;
     };
   }>(
     `query($owner: String!, $name: String!, $number: Int!) {
       repository(owner: $owner, name: $name) {
-        pullRequest(number: $number) { id autoMergeRequest { enabledBy { __typename login } } }
+        pullRequest(number: $number) {
+          id headRefName headRepository { nameWithOwner } author { __typename login }
+          autoMergeRequest { enabledBy { __typename login } }
+        }
       }
     }`,
     { owner: ctx.owner, name: ctx.name, number: opts.pr },
@@ -1082,9 +1201,13 @@ export async function unqueue(opts: CommonOptions & { pr: number }) {
     {
       number: opts.pr,
       id: pr.id,
+      headRef: pr.headRefName,
+      headRepository: pr.headRepository?.nameWithOwner ?? "",
+      author: restLogin(pr.author),
       autoMerge: pr.autoMergeRequest ? { enabledBy: restLogin(pr.autoMergeRequest.enabledBy) } : null,
     },
     parseState(noticeboard?.body),
+    { pusher: opts.pusher, repo: ctx.repo, appLogin: ctx.appLogin },
   );
   const { branch } = await readMaster(ctx);
   await apply(ctx, { noticeboard, defaultBranch: branch }, actions);
@@ -1177,12 +1300,20 @@ if (import.meta.main) {
       "unqueue",
       {
         description:
-          "On a push to a PR: turns its auto-merge off, cancels its test if it is being tested, & dispatches a tick.",
+          "On a push to a PR: turns its auto-merge off (unless it is doup's own push to its own PR), cancels its test if it is being tested, & dispatches a tick.",
       },
       (cmd) =>
-        cmd.flags({ ...common, pr: { type: "number", required: true, description: "The pull request pushed to." } })
+        cmd.flags({
+          ...common,
+          pr: { type: "number", required: true, description: "The pull request pushed to." },
+          pusher: {
+            type: "string",
+            required: true,
+            description: "Who pushed, as a REST login, ie: the event's `sender.login`.",
+          },
+        })
           .action(async ({ flags }) => {
-            await unqueue({ ...options(flags), pr: flags.pr });
+            await unqueue({ ...options(flags), pr: flags.pr, pusher: flags.pusher });
           }),
     )
     .execute();

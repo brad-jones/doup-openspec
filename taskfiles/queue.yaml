@@ -41,18 +41,19 @@ tasks:
         {{if eq .DRY_RUN "true"}}--dry-run{{end}}
 
   unqueue:
-    desc: Takes pull request PR_NUMBER out of the merge queue after a push, & wakes the queue.
+    desc: Takes pull request PR_NUMBER out of the merge queue after a push by PUSHER, & wakes the queue.
     summary: |
       Turns the PR's auto-merge off (so it needs a maintainer to queue it again), cancels its test if the queue is testing it, & dispatches a
-      tick, which updates its `queue` status. Needs the same tokens as `queue:plan`. Set DRY_RUN=true to only print what it would do. See
-      scripts/merge-queue.ts.
+      tick, which updates its `queue` status. PUSHER is who pushed, as a REST login (the event's `sender.login`): when it is the App & the PR
+      is the App's, from a doup/ branch of this repo, its auto-merge is left on (doup rebuilt its own PR, see ADR-0062). Needs the same tokens
+      as `queue:plan`. Set DRY_RUN=true to only print what it would do. See scripts/merge-queue.ts.
     deps: [":init:bun"]
     requires:
-      vars: [PR_NUMBER]
+      vars: [PR_NUMBER, PUSHER]
     vars:
       DRY_RUN: '{{.DRY_RUN | default "false"}}'
     cmds:
-      - bun scripts/merge-queue.ts unqueue --pr {{.PR_NUMBER}} {{if eq .DRY_RUN "true"}}--dry-run{{end}}
+      - bun scripts/merge-queue.ts unqueue --pr {{.PR_NUMBER}} --pusher "{{.PUSHER}}" {{if eq .DRY_RUN "true"}}--dry-run{{end}}
 
   labels:
     desc: Brings every PR's will-merge label up to date, as a merge queue tick would, without waiting for one.

@@ -10,6 +10,7 @@ import {
   decideUnqueue,
   describeAction,
   emptyState,
+  isDoupPr,
   labelActions,
   type Lane,
   maxDescription,
@@ -20,6 +21,8 @@ import {
   placeDescription,
   type PullRequest,
   type QueueStatus,
+  type Rebase,
+  rebaseStartMinutes,
   renderNoticeboard,
   sameStatus,
   type Snapshot,
@@ -45,6 +48,7 @@ function pr(number: number, over: Partial<PullRequest> = {}): PullRequest {
     head: `head${number}`,
     headRef: `feature-${number}`,
     headRepository: repo,
+    author: "brad-jones",
     isDraft: false,
     autoMerge: { enabledBy: "brad-jones" },
     reviewDecision: "APPROVED",
@@ -71,6 +75,8 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
     now: t0,
     runId: 100,
     labelled: [],
+    appLogin: "brad-jones[bot]",
+    updateBusy: false,
     ...over,
   };
 }
@@ -87,6 +93,7 @@ const testing = (number: number, over: Partial<Lane> = {}): State => ({
     ...over,
   },
   history: [],
+  rebases: [],
 });
 
 const passed = (number: number, over: Partial<Lane> = {}): State =>
@@ -97,6 +104,9 @@ const passed = (number: number, over: Partial<Lane> = {}): State =>
     prs: [{ number, head: `head${number}`, expectedTree: "tested-tree" }],
     ...over,
   });
+
+// Who pushed, for `decideUnqueue`: by default the PR's author, not the App.
+const push = (pusher = "brad-jones") => ({ pusher, repo, appLogin: "brad-jones[bot]" });
 
 const statuses = (actions: Action[]) =>
   Object.fromEntries(
@@ -356,17 +366,17 @@ describe("a pass stops counting when master moves", () => {
 
 describe("pushing to a queued pull request unqueues it", () => {
   test("turns its auto-merge off, stops its test & wakes the queue", () => {
-    const actions = decideUnqueue(pr(41), testing(41, { runId: 77 }));
+    const actions = decideUnqueue(pr(41), testing(41, { runId: 77 }), push());
     expect(actions.map((_) => _.type)).toEqual(["disable-auto-merge", "cancel-run", "dispatch"]);
     expect(of(actions, "cancel-run")[0]?.runId).toBe(77);
   });
 
   test("only wakes the queue for a PR that isn't queued or tested", () => {
-    expect(decideUnqueue(pr(41, { autoMerge: null }), testing(42)).map((_) => _.type)).toEqual(["dispatch"]);
+    expect(decideUnqueue(pr(41, { autoMerge: null }), testing(42), push()).map((_) => _.type)).toEqual(["dispatch"]);
   });
 
   test("a passed PR's run isn't cancelled", () => {
-    expect(decideUnqueue(pr(41), passed(41)).map((_) => _.type)).toEqual(["disable-auto-merge", "dispatch"]);
+    expect(decideUnqueue(pr(41), passed(41), push()).map((_) => _.type)).toEqual(["disable-auto-merge", "dispatch"]);
   });
 
   test("the next tick says auto-merge must be enabled again", () => {
@@ -569,7 +579,11 @@ describe("the noticeboard", () => {
   test("keeps the last 20 outcomes", () => {
     const history = Array.from({ length: 20 }, (_, i) => ({ at: "x", pr: i, result: "merged" as const, base: M1 }));
     const d = decide(
-      snap({ prs: [], state: { version: 1, lane: passed(41).lane, history }, lanePr: { state: "MERGED" } }),
+      snap({
+        prs: [],
+        state: { version: 1, lane: passed(41).lane, history, rebases: [] },
+        lanePr: { state: "MERGED" },
+      }),
     );
     expect(d.state.history).toHaveLength(20);
     expect(d.state.history[0]?.pr).toBe(41);
@@ -1010,5 +1024,278 @@ describe("labelling GitHub", () => {
       { type: "unlabel", pr: 41 },
       { type: "unlabel", pr: 43 },
     ]);
+  });
+});
+
+// --- doup's pull requests -------------------------------------------------------------------------------------------
+
+// A queued doup PR, from a doup/ branch of this repo, opened by the App, that conflicts with master.
+const doup = (number: number, over: Partial<PullRequest> = {}) =>
+  pr(number, {
+    headRef: `doup/go/latest/dep-${number}`,
+    author: "brad-jones[bot]",
+    mergeable: "CONFLICTING",
+    ...over,
+  });
+const asked = (pr: number, over: Partial<Rebase> = {}): Rebase => ({
+  pr,
+  head: `head${pr}`,
+  base: M1,
+  at: new Date(t0 - 10 * minute).toISOString(),
+  ...over,
+});
+const withAsks = (...rebases: Rebase[]): State => ({ ...emptyState(), rebases });
+const rebuilding = "pending: conflicts with master, doup is rebuilding it";
+const rebase = "pending: conflicts with master, rebase";
+
+describe("doup's pull requests", () => {
+  test("isDoupPr needs a doup/ branch of this repo, opened by the App, & a known App", () => {
+    const app = "brad-jones[bot]";
+    expect(isDoupPr(doup(42), repo, app)).toBe(true);
+    expect(isDoupPr(doup(42, { headRef: "fix-login" }), repo, app)).toBe(false);
+    expect(isDoupPr(doup(42, { author: "brad-jones" }), repo, app)).toBe(false);
+    expect(isDoupPr(doup(42, { headRepository: "someone/fork" }), repo, app)).toBe(false);
+    expect(isDoupPr(doup(42, { author: "" }), repo, "")).toBe(false);
+  });
+});
+
+describe("a queued doup pull request that conflicts is rebuilt", () => {
+  test("after the PR ahead of it merged, it is rebuilt, says so, & stays queued", () => {
+    const d = decide(snap({ master: { sha: M2, tree: "tree2" }, prs: [doup(42)] }));
+    expect(of(d.actions, "rebase")).toEqual([{ type: "rebase", prs: [42], reason: "#42 conflicts with master" }]);
+    expect(statuses(d.actions)[42]).toBe(rebuilding);
+    expect(of(d.actions, "disable-auto-merge")).toEqual([]);
+    expect(d.state.rebases).toEqual([{ pr: 42, head: "head42", base: M2, at: new Date(t0).toISOString() }]);
+  });
+
+  test("several at once are rebuilt by one run, lowest number first", () => {
+    const d = decide(snap({ prs: [doup(43), doup(42), pr(41)] }));
+    expect(of(d.actions, "rebase").map((_) => _.prs)).toEqual([[42, 43]]);
+  });
+
+  test("its status links to the noticeboard", () => {
+    const d = decide(snap({ prs: [doup(42)] }));
+    expect(of(d.actions, "status")[0]?.status.targetUrl).toBe(board.url);
+  });
+
+  for (
+    const [name, over] of [
+      ["not a doup branch", { headRef: "fix-login" }],
+      ["a doup branch someone else opened", { author: "brad-jones" }],
+      ["a fork's doup branch", { headRepository: "someone/fork" }],
+      ["not queued", { autoMerge: null }],
+      ["queued by someone not allowed", { autoMerge: { enabledBy: "copilot" } }],
+      ["not conflicting", { mergeable: "MERGEABLE" }],
+      ["not settled yet", { mergeable: "UNKNOWN" }],
+    ] as [string, Partial<PullRequest>][]
+  ) {
+    test(`${name}: isn't rebuilt`, () => {
+      const d = decide(snap({ prs: [doup(42, over)] }));
+      expect(of(d.actions, "rebase")).toEqual([]);
+      expect(d.state.rebases).toEqual([]);
+      expect(statuses(d.actions)[42]).not.toBe(rebuilding);
+    });
+  }
+
+  test("an unknown App makes no PR a doup PR", () => {
+    const d = decide(snap({ appLogin: "", prs: [doup(42, { author: "" })] }));
+    expect(of(d.actions, "rebase")).toEqual([]);
+    expect(statuses(d.actions)[42]).toBe(rebase);
+  });
+
+  test("a fork's doup branch says forks aren't accepted", () => {
+    const d = decide(snap({ prs: [doup(42, { headRepository: "someone/fork" })] }));
+    expect(statuses(d.actions)[42]).toBe("failure: pull requests from forks aren't accepted");
+  });
+
+  test("the release PR isn't rebuilt", () => {
+    const release = doup(50, { headRef: "release/next", behindBy: 1 });
+    expect(of(decide(snap({ prs: [release] })).actions, "rebase")).toEqual([]);
+  });
+
+  test("a doup PR whose queue test conflicted is failed & unqueued, not rebuilt", () => {
+    const d = decide(snap({
+      mode: "report",
+      prs: [doup(42)],
+      state: testing(42),
+      report: { result: "failure", tree: "", conflict: true },
+    }));
+    expect(statuses(d.actions)[42]).toBe("failure: conflicts with master, rebase");
+    expect(of(d.actions, "disable-auto-merge").map((_) => _.pr)).toEqual([42]);
+    expect(of(d.actions, "rebase")).toEqual([]);
+  });
+
+  test("report asks for a rebuild too", () => {
+    const d = decide(snap({
+      mode: "report",
+      prs: [pr(41), doup(42)],
+      state: testing(41),
+      report: { result: "success", tree: "t" },
+    }));
+    expect(of(d.actions, "rebase").map((_) => _.prs)).toEqual([[42]]);
+  });
+
+  test("the rebuild comes after the statuses & cancels, & the noticeboard first", () => {
+    const d = decide(snap({ noticeboard: null, prs: [doup(42, { checks: { state: "PENDING", runIds: [7] } })] }));
+    expect(d.actions.map((_) => _.type)).toEqual(["noticeboard", "status", "cancel-run", "rebase"]);
+  });
+});
+
+describe("a rebuild never runs alongside a dependency update", () => {
+  test("while update.yaml is busy, nothing is asked or recorded, & it says it is rebuilding", () => {
+    const d = decide(snap({ updateBusy: true, prs: [doup(42)] }));
+    expect(of(d.actions, "rebase")).toEqual([]);
+    expect(d.state.rebases).toEqual([]);
+    expect(statuses(d.actions)[42]).toBe(rebuilding);
+  });
+
+  test("once it is idle again, the next tick asks", () => {
+    const d = decide(snap({ updateBusy: false, prs: [doup(42)] }));
+    expect(of(d.actions, "rebase").map((_) => _.prs)).toEqual([[42]]);
+  });
+
+  test("a fresh ask for one PR holds back another's, as its run may not be listed yet", () => {
+    const recent = asked(42, { at: new Date(t0 - (rebaseStartMinutes * minute) / 2).toISOString() });
+    const d = decide(snap({ prs: [doup(42), doup(43)], state: withAsks(recent) }));
+    expect(of(d.actions, "rebase")).toEqual([]);
+    expect(statuses(d.actions)[42]).toBe(rebuilding);
+    expect(statuses(d.actions)[43]).toBe(rebuilding);
+  });
+
+  test("a fresh ask survives master moving, so the tick after still holds back", () => {
+    const recent = asked(42, { at: new Date(t0 - minute / 2).toISOString() });
+    const moved = { master: { sha: M2, tree: "tree2" } };
+    const first = decide(snap({ ...moved, prs: [doup(42), doup(43)], state: withAsks(recent) }));
+    expect(of(first.actions, "rebase")).toEqual([]);
+    expect(first.state.rebases).toEqual([recent]);
+    const second = decide(snap({ ...moved, now: t0 + 1000, prs: [doup(42), doup(43)], state: first.state }));
+    expect(of(second.actions, "rebase")).toEqual([]);
+    expect(statuses(second.actions)[42]).toBe(rebuilding);
+  });
+
+  test("once that ask is stale, its PR is asked for again on the new master", () => {
+    const moved = { master: { sha: M2, tree: "tree2" } };
+    const d = decide(snap({ ...moved, prs: [doup(42)], state: withAsks(asked(42)) }));
+    expect(of(d.actions, "rebase").map((_) => _.prs)).toEqual([[42]]);
+    expect(d.state.rebases.map((_) => _.base)).toEqual([M2]);
+  });
+
+  test("an older ask doesn't hold another back", () => {
+    const d = decide(snap({ prs: [doup(42), doup(43)], state: withAsks(asked(42)) }));
+    expect(of(d.actions, "rebase").map((_) => _.prs)).toEqual([[43]]);
+  });
+});
+
+describe("a rebuild is asked for once per head & master", () => {
+  test("a rebuild that ended & left the PR as it was isn't asked for again, & it asks for a rebase", () => {
+    const d = decide(snap({ prs: [doup(42)], state: withAsks(asked(42)) }));
+    expect(of(d.actions, "rebase")).toEqual([]);
+    expect(statuses(d.actions)[42]).toBe(rebase);
+    expect(d.state.rebases).toEqual([asked(42)]);
+  });
+
+  test("while update.yaml is busy after an ask, it still says it is rebuilding", () => {
+    const d = decide(snap({ updateBusy: true, prs: [doup(42)], state: withAsks(asked(42)) }));
+    expect(statuses(d.actions)[42]).toBe(rebuilding);
+  });
+
+  test("master moving after a failed rebuild asks again, on the new master", () => {
+    const d = decide(snap({ master: { sha: M2, tree: "tree2" }, prs: [doup(42)], state: withAsks(asked(42)) }));
+    expect(of(d.actions, "rebase").map((_) => _.prs)).toEqual([[42]]);
+    expect(d.state.rebases.map((_) => _.base)).toEqual([M2]);
+  });
+
+  test("a new head asks again", () => {
+    const d = decide(snap({ prs: [doup(42, { head: "rebuilt" })], state: withAsks(asked(42)) }));
+    expect(of(d.actions, "rebase").map((_) => _.prs)).toEqual([[42]]);
+  });
+
+  test("stale asks are dropped: closed PRs, new heads & old masters", () => {
+    const state = withAsks(asked(40), asked(41, { head: "old" }), asked(42, { base: M2 }), asked(43));
+    const d = decide(snap({ prs: [pr(41), doup(42, { mergeable: "MERGEABLE" }), doup(43)], state }));
+    expect(d.state.rebases).toEqual([asked(43)]);
+  });
+
+  test("the asks survive the noticeboard", () => {
+    const d = decide(snap({ prs: [doup(42)] }));
+    const body = of(d.actions, "noticeboard")[0]!.body;
+    expect(parseState(body).rebases).toEqual(d.state.rebases);
+  });
+});
+
+describe("the labels of doup's pull requests", () => {
+  test("a doup PR being rebuilt loses its label", () => {
+    const d = decide(snap({ prs: [doup(42)], labelled: [42] }));
+    expect(of(d.actions, "unlabel").map((_) => _.pr)).toEqual([42]);
+  });
+
+  test("a rebuilt, approved doup PR whose checks pass is labelled again, still queued", () => {
+    const d = decide(snap({ prs: [doup(42, { mergeable: "MERGEABLE" })], labelled: [] }));
+    expect(of(d.actions, "label").map((_) => _.pr)).toEqual([42]);
+  });
+});
+
+describe("rebuilding GitHub", () => {
+  test("describes the rebuild", () => {
+    expect(describeAction({ type: "rebase", prs: [42, 43], reason: "#42, #43 conflicts with master" })).toBe(
+      "ask doup to rebuild #42, #43 (#42, #43 conflicts with master)",
+    );
+  });
+
+  test("a dry run only logs it", async () => {
+    const ctx = { repo, dryRun: true } as unknown as Parameters<typeof apply>[0];
+    const logged = spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await apply(ctx, { noticeboard: null, defaultBranch: "master" }, [{ type: "rebase", prs: [42], reason: "x" }]);
+      expect(logged.mock.calls.map((_) => String(_[0])).some((_) => _.includes("Would ask doup to rebuild #42")))
+        .toBe(true);
+    } finally {
+      logged.mockRestore();
+    }
+  });
+});
+
+describe("doup's own pushes keep its pull requests queued", () => {
+  const app = "brad-jones[bot]";
+
+  test("doup rebuilding its PR while it is tested stops the test & wakes the queue, but leaves auto-merge on", () => {
+    const actions = decideUnqueue(doup(42), testing(42, { runId: 77 }), push(app));
+    expect(actions.map((_) => _.type)).toEqual(["cancel-run", "dispatch"]);
+    expect(of(actions, "cancel-run")[0]?.runId).toBe(77);
+  });
+
+  test("someone else pushing to a doup PR unqueues it", () => {
+    expect(decideUnqueue(doup(42), testing(42), push("brad-jones")).map((_) => _.type)).toEqual([
+      "disable-auto-merge",
+      "cancel-run",
+      "dispatch",
+    ]);
+  });
+
+  test("the App pushing to a doup branch someone else opened unqueues it", () => {
+    const actions = decideUnqueue(doup(42, { author: "brad-jones" }), emptyState(), push(app));
+    expect(actions.map((_) => _.type)).toEqual(["disable-auto-merge", "dispatch"]);
+  });
+
+  test("the App pushing to another PR it opened unqueues it", () => {
+    const actions = decideUnqueue(doup(42, { headRef: "release/next" }), emptyState(), push(app));
+    expect(actions.map((_) => _.type)).toEqual(["disable-auto-merge", "dispatch"]);
+  });
+
+  test("the App pushing to a fork's doup branch unqueues it", () => {
+    const actions = decideUnqueue(doup(42, { headRepository: "someone/fork" }), emptyState(), push(app));
+    expect(actions.map((_) => _.type)).toEqual(["disable-auto-merge", "dispatch"]);
+  });
+
+  test("an unknown App trusts no push", () => {
+    const actions = decideUnqueue(doup(42, { author: "" }), emptyState(), { pusher: "", repo, appLogin: "" });
+    expect(actions.map((_) => _.type)).toEqual(["disable-auto-merge", "dispatch"]);
+  });
+
+  test("the next tick keeps the rebuilt PR queued, waiting for approval", () => {
+    const rebuilt = doup(42, { head: "rebuilt", mergeable: "MERGEABLE", reviewDecision: null });
+    const d = decide(snap({ prs: [rebuilt], state: withAsks(asked(42)) }));
+    expect(statuses(d.actions)[42]).toBe("pending: waiting for approval");
+    expect(d.state.rebases).toEqual([]);
   });
 });
