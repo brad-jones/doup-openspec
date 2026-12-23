@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	sdk "github.com/brad-jones/doup-openspec/projects/doup_plugin"
@@ -184,4 +185,105 @@ tool x.org/lib/v2/cmd/gen
 `, string(u.edits["a/go.mod"]))
 	require.Equal(t, "package a\n\nimport _ \"x.org/lib/v2/sub\"\n", string(u.edits["a/a.go"]))
 	require.Equal(t, "module b\nrequire x.org/lib/v2 v2.1.0\n", string(u.edits["b/go.mod"]))
+}
+
+// recordingHost records every tool run, answering `go env GOVERSION` with a new enough Go, the check of the target's
+// selected version with selected, & everything else with no output.
+type recordingHost struct {
+	sdk.EcosystemImports
+	selected string
+	reqs     []sdk.RunRequest
+}
+
+func (h *recordingHost) HostRun(_ context.Context, params sdk.HostRunParams) (sdk.RunOutput, error) {
+	h.reqs = append(h.reqs, params.Request)
+	switch command := strings.Join(params.Request.Command, " "); {
+	case command == "go env GOVERSION":
+		return sdk.RunOutput{Stdout: "go1.99.0\n"}, nil
+	case strings.HasPrefix(command, "go list -mod=readonly -m -f {{.Version}} "):
+		return sdk.RunOutput{Stdout: h.selected + "\n"}, nil
+	}
+	return sdk.RunOutput{}, nil
+}
+
+// runs are the recorded runs whose command starts with prefix, as their GOWORK & working dir.
+func (h *recordingHost) runs(prefix string) []string {
+	var runs []string
+	for _, r := range h.reqs {
+		if strings.HasPrefix(strings.Join(r.Command, " "), prefix) {
+			runs = append(runs, r.Env["GOWORK"]+" "+*r.WorkingDir)
+		}
+	}
+	return runs
+}
+
+// Scenarios: "Workspace of three members" & "Workspace selects another version".
+func TestWorkspaceSelectionCheckedOnce(t *testing.T) {
+	const versionCheck = "go list -mod=readonly -m -f {{.Version}} x.org/lib"
+	files := func(first string) map[string]string {
+		return map[string]string{
+			"go.work":  "go 1.26.0\nuse (\n\t./a\n\t./b\n\t./c\n)\n",
+			"a/go.mod": "module a\ngo 1.26.0\n" + first,
+			"b/go.mod": "module b\ngo 1.26.0\nrequire x.org/lib v1.0.0\n",
+			"c/go.mod": "module c\ngo 1.26.0\nrequire x.org/lib v1.0.0\n",
+		}
+	}
+	maintain := func(t *testing.T, first, selected string) (*recordingHost, error) {
+		t.Helper()
+		h := &recordingHost{selected: selected}
+		p := plugin{host: h, config: config{proxy: publicProxy}}
+		u, err := plan(fixture(t, files(first)).groups["x.org/lib"], module.Version{Path: "x.org/lib", Version: "v1.1.0"})
+		require.NoError(t, err)
+		return h, p.maintain(t.Context(), u)
+	}
+
+	t.Run("three members", func(t *testing.T) {
+		h, err := maintain(t, "require x.org/lib v1.0.0\n", "v1.1.0")
+		require.NoError(t, err)
+		require.ElementsMatch(t, []string{
+			"off /workspace/a", "off /workspace/b", "off /workspace/c", "/workspace/go.work /workspace/a",
+		}, h.runs(versionCheck), "each module on its own, & the workspace once")
+		require.ElementsMatch(t, []string{
+			"off /workspace/a", "off /workspace/b", "off /workspace/c",
+			"/workspace/go.work /workspace/a", "/workspace/go.work /workspace/b", "/workspace/go.work /workspace/c",
+		}, h.runs("go list -mod=readonly -deps -test ./..."), "each member's packages, on its own & in the workspace")
+	})
+
+	t.Run("first member doesn't require it", func(t *testing.T) {
+		h, err := maintain(t, "", "v1.1.0")
+		require.NoError(t, err)
+		var workspace []string
+		for _, run := range h.runs(versionCheck) {
+			if strings.HasPrefix(run, "/workspace/go.work ") {
+				workspace = append(workspace, run)
+			}
+		}
+		require.Equal(t, []string{"/workspace/go.work /workspace/b"}, workspace, "in the first member that declares it")
+	})
+
+	t.Run("workspace selects another version", func(t *testing.T) {
+		h := &recordingHost{selected: "v1.1.0"}
+		p := plugin{host: &workspaceSelects{h, "v1.4.0"}, config: config{proxy: publicProxy}}
+		u, err := plan(fixture(t, files("require x.org/lib v1.0.0\n")).groups["x.org/lib"],
+			module.Version{Path: "x.org/lib", Version: "v1.1.0"})
+		require.NoError(t, err)
+		err = p.maintain(t.Context(), u)
+		require.ErrorIs(t, err, sdk.ErrInvalidWorkspace)
+		require.ErrorContains(t, err, "target not selected in go.work")
+	})
+}
+
+// workspaceSelects answers the target's selected version with selected in workspace mode, & as h does otherwise.
+type workspaceSelects struct {
+	*recordingHost
+	selected string
+}
+
+func (w *workspaceSelects) HostRun(ctx context.Context, params sdk.HostRunParams) (sdk.RunOutput, error) {
+	out, err := w.recordingHost.HostRun(ctx, params)
+	command := strings.Join(params.Request.Command, " ")
+	if params.Request.Env["GOWORK"] != "off" && strings.HasPrefix(command, "go list -mod=readonly -m -f {{.Version}} ") {
+		return sdk.RunOutput{Stdout: w.selected + "\n"}, nil
+	}
+	return out, err
 }

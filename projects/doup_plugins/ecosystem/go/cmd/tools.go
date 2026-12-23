@@ -151,14 +151,18 @@ func (p *plugin) maintain(ctx context.Context, u *update) error {
 				members = append(members, f.members[name])
 			}
 		}
+		// Every member of a workspace shares its one build list, so the target it selects is checked once, in the
+		// first member that declares it.
+		selectionChecked := false
 		for _, m := range members {
 			dir := path.Dir(m.name)
 			if _, err := p.run(ctx, image, dir, work, "list", mode, "-deps", "-test", "./..."); err != nil {
 				return err
 			}
-			if !language(u.group.Name) && slices.ContainsFunc(u.group.decls, func(d declaration) bool {
+			if !selectionChecked && !language(u.group.Name) && slices.ContainsFunc(u.group.decls, func(d declaration) bool {
 				return d.file == m && d.require != nil && (d.direct || u.target.Path == u.group.Name)
 			}) {
+				selectionChecked = f.work != nil
 				selected, err := p.run(
 					ctx,
 					image,
@@ -175,7 +179,11 @@ func (p *plugin) maintain(ctx context.Context, u *update) error {
 					return err
 				}
 				if strings.TrimSpace(selected) != u.target.Version {
-					return sdk.NewError(sdk.ErrInvalidWorkspace, "target not selected in "+m.name, nil)
+					where := m.name
+					if f.work != nil {
+						where = f.name
+					}
+					return sdk.NewError(sdk.ErrInvalidWorkspace, "target not selected in "+where, nil)
 				}
 			}
 			for _, pkg := range u.imports[m] {

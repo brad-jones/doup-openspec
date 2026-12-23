@@ -59,7 +59,7 @@
 
 ## 4. The Go plugin checks a workspace's selected target once
 
-- [ ] 4.1 In `projects/doup_plugins/ecosystem/go/cmd/tools.go`'s `maintain`, when checking a `go.work` (`f.work !=
+- [x] 4.1 In `projects/doup_plugins/ecosystem/go/cmd/tools.go`'s `maintain`, when checking a `go.work` (`f.work !=
       nil`), run the `go list -mod=readonly -m -f {{.Version}} <target>` check only for the first member (in the sorted
       order already used) that passes today's per-member gate, & fail with `InvalidWorkspace` "target not selected in
       <go.work name>" on a mismatch. Leave the standalone checks & every `go list -deps -test ./...` as they are. Verify
@@ -72,7 +72,7 @@
       workspace mode fails with `InvalidWorkspace` naming the `go.work` ("Workspace selects another version"); & for a
       workspace whose first member in sorted order doesn't require the target, the `GOWORK`-set version check runs once,
       with the `WorkingDir` of the first member that does.
-- [ ] 4.2 Note in `projects/doup_plugins/ecosystem/go/README.md`'s "Applying an update" that each affected module is
+- [x] 4.2 Note in `projects/doup_plugins/ecosystem/go/README.md`'s "Applying an update" that each affected module is
       checked on its own (where it resolves without its workspace) & inside its workspace, & that a workspace's
       selection of the target is checked once, while each module requiring it that resolves on its own has its own
       selection checked too. Verify with `pixi run -- task lint:docs`.

@@ -68,9 +68,12 @@ update to Go or the compiler uses the target release. An override must provide a
 PATH. Automatic toolchain downloads are disabled.
 
 Affected modules and their local dependants are tidied independently where possible. Workspace-only links must resolve
-as checked in. Workspaces are checked without `go work sync`; Go maintains sums and existing vendor trees. Tool caches
-are disposable. Allow the module proxy and checksum service and `go.dev` for Go updates (the notes plugin needs the
-GitHub API, with the same network rules). The runtime also needs access to the tool image.
+as checked in. Workspaces are checked without `go work sync`; Go maintains sums and existing vendor trees. Each affected
+module is checked on its own (where it resolves without its workspace) and again inside its workspace, loading its
+packages both ways. A module requiring the target has the version it selects checked on its own, and a workspace's
+selection, which every member shares, is checked once for the workspace. Tool caches are disposable. Allow the module
+proxy and checksum service and `go.dev` for Go updates (the notes plugin needs the GitHub API, with the same network
+rules). The runtime also needs access to the tool image.
 
 Major migrations move owned imports (including tests and build-tagged files) and `tool` references, not API calls.
 Coexisting majors may remain as transitive dependencies. Generated references or ambiguous ownership require manual
