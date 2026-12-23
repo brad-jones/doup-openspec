@@ -5,6 +5,7 @@ import { $ } from "bun";
 import { appendFile } from "node:fs/promises";
 import { Octokit } from "octokit";
 import { codexLogin, fetchThreads, log, parseRepo, type Thread } from "./codex-resolve";
+import { readMergeable, settle, type SettleResult } from "./pr-mergeable";
 
 export const claudeLogin = "claude[bot]";
 export const copilotLogin = "copilot-pull-request-reviewer[bot]";
@@ -177,6 +178,27 @@ export function decide(verdicts: Verdict[], openThreads: Pick<Thread, "path" | "
   return { approve: true, result: "approved", reason: "Every review that landed is happy & no review thread is open." };
 }
 
+// The last word before approving: a PR that conflicts with its base, or that GitHub can't say can merge, isn't approved.
+export function refuseConflicts(decision: Decision, mergeable: SettleResult): Decision {
+  if (!decision.approve || mergeable.result === "mergeable") return decision;
+  const base = mergeable.base || "the base branch";
+  return mergeable.result === "conflicting"
+    ? {
+      approve: false,
+      result: "conflicting",
+      reason: `The PR conflicts with \`${base}\`. Rebase it onto \`origin/${base}\` & push.`,
+    }
+    : {
+      approve: false,
+      result: "undetermined",
+      reason: `GitHub couldn't settle whether the PR can merge into \`${base}\`.`,
+    };
+}
+
+// How long to wait for GitHub to settle `mergeable` before approving. The gate before the reviews already waited for
+// it, so it is only unsettled now if the base moved during the reviews.
+const mergeableLimitMs = 2 * minute;
+
 export function approvalBody(verdicts: Verdict[]): string {
   const lines = verdicts.map((_) => `- ${_.reviewer}: ${_.status === "absent" ? "no review, " : ""}${_.note}`);
   return `${approvalMarker}\nEvery review that landed is happy & no review thread is open.\n\n${lines.join("\n")}`;
@@ -288,7 +310,7 @@ export async function autoApprove(opts: Options): Promise<Decision> {
   }
 
   const threads = (await fetchThreads(ctx.octokit, owner, name, opts.pr)).filter((_) => !_.isResolved);
-  const decision = decide(verdicts, threads);
+  let decision = decide(verdicts, threads);
   if (!decision.approve) return finish(decision, verdicts, threads);
 
   // A push while waiting makes these reviews stale, & the push runs this job again.
@@ -296,6 +318,13 @@ export async function autoApprove(opts: Options): Promise<Decision> {
   if (now.head.sha !== head) {
     return finish({ approve: false, result: "superseded", reason: "The PR has a newer commit." }, verdicts);
   }
+  // The base may have moved while waiting, & a PR that conflicts with it can't merge as it was reviewed.
+  const mergeable = await settle(
+    { now: Date.now, sleep: Bun.sleep, readMergeable: () => readMergeable(ctx), log },
+    { intervalMs: 10_000, limitMs: mergeableLimitMs },
+  );
+  decision = refuseConflicts(decision, mergeable);
+  if (!decision.approve) return finish(decision, verdicts);
   const reviews = await ctx.octokit.paginate(ctx.octokit.rest.pulls.listReviews, {
     owner,
     repo: name,

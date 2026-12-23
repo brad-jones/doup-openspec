@@ -24,6 +24,11 @@ money, so they only run on green code), `.github/workflows/pr-checks.yaml` runs 
 
 So the `approve` check only finishes once the reviews are in, & **waiting for CI is waiting for the reviews**.
 
+A PR that conflicts with its base can't merge as it is, so its reviews would be wasted. So every run also has a
+`conflict-watch` job, which watches for a conflict for the whole run, `review` first checks that the PR can merge before
+it asks anyone, & `approve` checks once more before approving. On a conflict the run fails saying to rebase & the rest
+of it is cancelled. See [If the PR conflicts with its base](#if-the-pr-conflicts-with-its-base).
+
 | Reviewer | Posts as                             | Resolves its own threads                                                           |
 | -------- | ------------------------------------ | ---------------------------------------------------------------------------------- |
 | Claude   | `claude[bot]`                        | yes, in the `review` job                                                           |
@@ -43,10 +48,14 @@ Stop the loop and report to the user, as soon as any of these is true:
 - A reviewer says something to the effect of "Needs a closer look...", "Human review is needed...".
 - The reviewers contradict each other on a point that matters, & you can't settle it on the merits (see step 5).
 - You are going in circles, ie: a reviewer asks for something you already fixed (or already answered), or CI fails again
-  on the same thing you already tried to fix.
+  on the same thing you already tried to fix. A conflict again after a rebase, because the base moved again, is not
+  going in circles: rebase again.
+- GitHub couldn't settle whether the PR can merge (the `review` job's gate or the `approve` job ended undetermined).
+- A rebase has conflicts you can't resolve with confidence (see
+  [If the PR conflicts with its base](#if-the-pr-conflicts-with-its-base)).
 - CI is green, but the PR is not approved & nothing is left for you to fix (see step 4), eg: no reviewer returned.
-- You have used the max of **10 turns**. A turn is one pass through steps 3 to 6 (a CI fix attempt counts as a turn
-  too). Keep count & tell the user how many are left when you stop.
+- You have used the max of **10 turns**. A turn is one pass through steps 3 to 6 (a CI fix attempt & a rebase each count
+  as a turn too). Keep count & tell the user how many are left when you stop.
 - CI is green & the PR is approved by `github-actions[bot]` on the head commit. This is success, not a failure.
 
 Never merge the PR, that is the user's decision.
@@ -85,8 +94,12 @@ gh pr checks --watch --fail-fast -i 2
 before anything has been scheduled) because the runners have not picked the run up yet. So:
 
 1. After every push, poll `gh pr checks` until at least one check exists. Retry every few seconds for up to ~2 minutes.
-2. If still none after that, look at `gh run list --branch <branch>` & the workflow triggers. If the repo genuinely has
-   no checks for this PR, tell the user & stop instead of treating it as green.
+2. If still none after that, ask GitHub whether the PR conflicts with its base: `gh pr view --json mergeable -q
+   .mergeable` (it can say `UNKNOWN` at first, so ask again after a few seconds until it says `MERGEABLE` or
+   `CONFLICTING`). GitHub never starts a run for a PR that already conflicts, so on `CONFLICTING` rebase it (see
+   [If the PR conflicts with its base](#if-the-pr-conflicts-with-its-base)). Otherwise look at `gh run list --branch
+   <branch>` & the workflow triggers. If the repo genuinely has no checks for this PR, tell the user & stop instead of
+   treating it as green.
 3. Only then run `gh pr checks --watch --fail-fast -i 2` and wait for it to finish.
 4. When it returns, re-run `gh pr checks` and confirm every check is `pass` (or `skipping`), with none `pending`. A
    `--fail-fast` return means at least one check failed, an early return with pending checks means go back to step 1.
@@ -100,13 +113,33 @@ happy.
 ### If a check fails
 
 1. Find the failed run: `gh pr checks --json name,state,link` then `gh run view <run-id> --log-failed`.
-2. If only the `review` or `approve` job failed, it is not a problem with the code (eg: a reviewer ran out of credits,
+2. If the `conflict-watch` job failed, or the `review` job failed at its "Check the PR can merge" step saying the PR
+   conflicts with its base, the code isn't broken: the base moved. The rest of the run is cancelled, so the cancelled
+   checks aren't failures either. Rebase (see [If the PR conflicts with its base](#if-the-pr-conflicts-with-its-base)).
+   If that step instead failed as undetermined (GitHub couldn't say whether it can merge), the rest of the run is
+   cancelled too & nothing is wrong with the code either: stop & tell the user, as a re-run of the job or the next push
+   tries again.
+3. If only the `review` or `approve` job failed, it is not a problem with the code (eg: a reviewer ran out of credits,
    or the script hit an API error). Don't try to fix it, it is not yours to fix. Carry on to step 4 once the other
    checks are done, & tell the user about it when you report.
-3. Otherwise reproduce & fix it locally with the repo's own tooling (see the Taskfile), not by guessing.
-4. Commit the fix with the `git-commit` skill, push, and go back to the start of step 3.
+4. Otherwise reproduce & fix it locally with the repo's own tooling (see the Taskfile), not by guessing.
+5. Commit the fix with the `git-commit` skill, push, and go back to the start of step 3.
 
 Fix the cause. Never disable, skip or loosen a check to get green.
+
+### If the PR conflicts with its base
+
+A conflict is never a code failure to fix: rebase the branch onto the latest base branch. The repo requires a linear
+history, so **never merge the base into the branch**.
+
+1. `git fetch origin` & `git rebase origin/<default branch>` (the default branch from step 1).
+2. Resolve each conflict, keeping what both sides meant. If you can't resolve one with confidence (eg: both sides
+   changed the same logic in different ways), `git rebase --abort`, push nothing, & stop: tell the user which files
+   conflict.
+3. Verify the rebased branch with the repo's own checks (see the Taskfile), as the code it now sits on is new.
+4. `git push --force-with-lease`, so a push you haven't seen is never overwritten, & go back to the start of step 3.
+
+The rebase counts as a turn. If the new run conflicts again because the base moved again, rebase again.
 
 ## 4. Read the outcome
 
@@ -145,6 +178,10 @@ Once CI is done, work out where the PR stands. Only the current head commit coun
      starting `<!-- claude-caveman-review -->`, Copilot's the body of its latest review, Codex's its latest comment) &
      treat what it says as the concerns. If you can't tell what to change, stop & tell the user.
    - `superseded`: a newer push replaced this commit. Go back to step 3.
+   - `conflicting`: the PR conflicts with its base, so it wasn't approved. Rebase (see
+     [If the PR conflicts with its base](#if-the-pr-conflicts-with-its-base)).
+   - `undetermined`: GitHub couldn't say whether the PR can merge, so it wasn't approved. Stop & tell the user, as a
+     re-run of the `approve` job tries again.
 
 ## 5. Weigh the feedback together
 

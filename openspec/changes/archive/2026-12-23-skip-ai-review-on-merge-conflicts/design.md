@@ -74,7 +74,8 @@ The first step of `review`, before it requests any reviewer, polls `mergeable` u
 - `MERGEABLE` lets the reviews start.
 - `CONFLICTING` fails the step with the rebase message, & an `if: failure()` step cancels the run.
 - `UNKNOWN` keeps polling, up to a 5 minute limit, then fails as **undetermined** with its own message. The watch has
-  been asking GitHub since the run started, so GitHub's answer is almost always settled by then.
+  been asking GitHub since the run started, so GitHub's answer is almost always settled by then. The run is cancelled
+  then too, as with a conflict, so `approve` (which still runs after a failed `review`) never acts on it.
 
 The gate closes the gap between two of the watch's polls, so a review never starts on a stale answer.
 
@@ -82,8 +83,10 @@ The gate closes the gap between two of the watch's polls, so a review never star
 
 `scripts/auto-approve.ts` already re-reads the PR just before approving, to end `superseded` if the head moved. It also
 reads `mergeable` there (with the same settle logic & a short limit), & ends with a new result, `conflicting`, without
-approving, if the PR conflicts. This holds even if a cancel failed or the watch's last poll was just before the
-conflict.
+approving, if the PR conflicts (or `undetermined` if GitHub can't settle it within the limit). This holds even if a
+cancel failed or the watch's last poll was just before the conflict. Like its other results, these leave the `approve`
+job green: the run still fails visibly, as `conflict-watch` is still running until `approve` finishes & fails on its
+next poll.
 
 ### Fail, then cancel the run
 
