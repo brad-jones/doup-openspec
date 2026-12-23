@@ -15,6 +15,11 @@ inputs:
     description: The commit to rebase the head onto, eg the base branch's tip.
     required: true
 
+outputs:
+  conflict:
+    description: "`true` when the head conflicts with the base, so nothing was checked out to test."
+    value: ${{ steps.rebase.outputs.conflict }}
+
 runs:
   using: composite
   steps:
@@ -29,6 +34,7 @@ runs:
     # The rebased commits need a committer, & the fixed identity marks them as made in CI. On a conflict the rebase is
     # aborted, so no half-applied tree is left for a later step to test.
     - name: 🔀 Rebase onto the base
+      id: rebase
       shell: bash
       env:
         BASE: ${{ inputs.base }}
@@ -43,6 +49,7 @@ runs:
         fi
         if ! git -c core.editor=true -c commit.gpgsign=false rebase "$BASE"; then
           git rebase --abort || true
+          echo "conflict=true" >> "$GITHUB_OUTPUT"
           echo "::error::The pull request conflicts with the base $BASE. Rebase it onto its base branch & push again."
           exit 1
         fi

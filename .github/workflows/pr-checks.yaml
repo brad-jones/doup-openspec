@@ -1,7 +1,9 @@
-# Lints & tests every pull request, as .github/workflows/ci-cd.yaml does for every push to master. Its `ci` job calls
-# .github/workflows/checks.yaml, the one definition of a PR's checks & tests, in its full tier, on the PR rebased onto
-# master as it is when the run starts (a docs-only PR is only linted, see scripts/pr-scope.ts). pr-gate.yaml waits for
-# every check run that makes (eg: `ci / checks` & each `ci / Test <target>`), & is the one check to require. Its
+# Lints & tests every pull request push. Its `ci` job calls .github/workflows/checks.yaml, the one definition of a PR's
+# checks & tests, in its fast tier (lint, unit & integration tests), on the PR rebased onto master as it is when the run
+# starts (a docs-only PR is only linted, see scripts/pr-scope.ts). The end to end matrix runs in the merge queue
+# (merge-queue.yaml), before the PR merges, see docs/merge-queue.md &
+# docs/decisions/0058-run-fast-checks-on-every-pull-request-push-and-the-end-to-end-matrix-only-in-the-merge-queue.md.
+# pr-gate.yaml waits for every check run this makes (eg: `ci / checks`), & is the one PR check to require. Its
 # `review` job asks the AI reviewers to look at the PR, & its `approve` job approves the PR once they are happy. Draft
 # PRs aren't checked until they're marked ready for review.
 # A PR that conflicts with its base can't merge as it is, so its reviews would be wasted. Its `conflict-watch` job
@@ -52,9 +54,9 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
-  # Lint, unit, integration & end to end tests, on the PR rebased onto master as it is now. Its check runs are named
-  # after this job (eg: `ci / checks`). A reusable workflow gets no more than this job grants, & only the one secret
-  # its tests need is passed, so no other secret reaches PR code.
+  # Lint, unit & integration tests, on the PR rebased onto master as it is now. Its check runs are named
+  # after this job (eg: `ci / checks`). A reusable workflow gets no more than this job grants, & no secret is passed,
+  # as only the end to end tests need one, so no secret reaches PR code.
   ci:
     needs: [needs-to-run]
     if: needs.needs-to-run.outputs.run == 'true'
@@ -64,9 +66,7 @@ jobs:
     uses: ./.github/workflows/checks.yaml
     with:
       head-sha: ${{ github.event.pull_request.head.sha }}
-      tier: full
-    secrets:
-      DOUP_TEST_SSH_KEY: ${{ secrets.DOUP_TEST_SSH_KEY }}
+      tier: fast
 
   # GitHub never starts a run for a PR that already conflicts, but master can move at any moment of a run & make it
   # conflict. So this polls GitHub's `mergeable` for the whole run: a mergeable answer only holds until master next
@@ -77,8 +77,8 @@ jobs:
     needs: [needs-to-run]
     if: needs.needs-to-run.outputs.run == 'true'
     runs-on: ubuntu-latest
-    # Longer than the run's longest chain of jobs, ci's resolve (10) & test (45), review (30) & approve (30), with room
-    # for the macOS, Windows & ARM runners to queue.
+    # Longer than the run's longest chain of jobs, ci's resolve (10) & checks (30), review (30) & approve (30), with room
+    # for the runners to queue.
     timeout-minutes: 150
     permissions:
       contents: read

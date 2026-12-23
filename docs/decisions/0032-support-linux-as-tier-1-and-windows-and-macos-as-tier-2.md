@@ -69,8 +69,10 @@ code paths would go untested.
 ### Confirmation
 
 The matrix in `.github/workflows/ci-cd.yaml` is the fitness function: Linux rows run the full suite, & the other rows
-set `DOUP_TEST_DOCKER=false`. `.github/workflows/checks.yaml`, which `.github/workflows/pr-checks.yaml` calls on every
-pull request, runs the same rows, less the smoke test only `windows-arm64` & `darwin-amd64`.
+set `DOUP_TEST_DOCKER=false`. `.github/workflows/checks.yaml`'s full tier, which the merge queue
+(`.github/workflows/merge-queue.yaml`) runs for every pull request before it merges, runs the same rows, less the smoke
+test only `windows-arm64` & `darwin-amd64`. A pull request push runs only its fast tier, see
+[ADR-0058](0058-run-fast-checks-on-every-pull-request-push-and-the-end-to-end-matrix-only-in-the-merge-queue.md).
 
 ## More Information
 

@@ -58,4 +58,5 @@ See [projects/doup_action](projects/doup_action/README.md).
 
 ## Releasing
 
-Merging the release pull request publishes a release, see [docs/releasing.md](docs/releasing.md).
+Merging the release pull request publishes a release, see [docs/releasing.md](docs/releasing.md). Every other pull
+request merges through the merge queue, see [docs/merge-queue.md](docs/merge-queue.md).

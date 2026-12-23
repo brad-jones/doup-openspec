@@ -1,0 +1,653 @@
+import { describe, expect, test } from "bun:test";
+import {
+  type Action,
+  clampDescription,
+  type Config,
+  decide,
+  decideUnqueue,
+  emptyState,
+  type Lane,
+  maxDescription,
+  ordinal,
+  parseConfig,
+  parseState,
+  placeDescription,
+  prGateConclusion,
+  type PullRequest,
+  type QueueStatus,
+  renderNoticeboard,
+  sameStatus,
+  type Snapshot,
+  type State,
+} from "./merge-queue";
+
+const repo = "brad-jones/doup-openspec";
+const config: Config = { allowedEnablers: ["brad-jones"], depth: 1, releaseTimeoutMinutes: 10 };
+const M1 = "1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const M2 = "2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+const minute = 60_000;
+const t0 = Date.parse("2026-12-23T00:00:00.000Z");
+const board = { number: 1, url: `https://github.com/${repo}/issues/1`, body: "" };
+
+// A PR that is queued & ready, unless the test says otherwise.
+function pr(number: number, over: Partial<PullRequest> = {}): PullRequest {
+  return {
+    id: `PR_${number}`,
+    number,
+    head: `head${number}`,
+    headRef: `feature-${number}`,
+    headRepository: repo,
+    isDraft: false,
+    autoMerge: { enabledBy: "brad-jones" },
+    reviewDecision: "APPROVED",
+    unresolvedThreads: 0,
+    prGate: "SUCCESS",
+    mergeable: "MERGEABLE",
+    mergeStateStatus: "CLEAN",
+    queueStatus: null,
+    ...over,
+  };
+}
+
+function snap(over: Partial<Snapshot> = {}): Snapshot {
+  return {
+    mode: "plan",
+    repo,
+    serverUrl: "https://github.com",
+    defaultBranch: "master",
+    master: { sha: M1, tree: "tree1" },
+    prs: [],
+    state: emptyState(),
+    noticeboard: board,
+    config,
+    now: t0,
+    runId: 100,
+    ...over,
+  };
+}
+
+const testing = (number: number, over: Partial<Lane> = {}): State => ({
+  version: 1,
+  lane: {
+    base: M1,
+    baseTree: "tree1",
+    prs: [{ number, head: `head${number}` }],
+    phase: "testing",
+    runId: 100,
+    startedAt: new Date(t0).toISOString(),
+    ...over,
+  },
+  history: [],
+});
+
+const passed = (number: number, over: Partial<Lane> = {}): State =>
+  testing(number, {
+    phase: "passed",
+    runId: 90,
+    passedAt: new Date(t0).toISOString(),
+    prs: [{ number, head: `head${number}`, expectedTree: "tested-tree" }],
+    ...over,
+  });
+
+const statuses = (actions: Action[]) =>
+  Object.fromEntries(
+    actions.flatMap((_) => _.type === "status" ? [[_.pr, `${_.status.state}: ${_.status.description}`]] : []),
+  );
+const of = <T extends Action["type"]>(actions: Action[], type: T) =>
+  actions.filter((_): _ is Extract<Action, { type: T }> => _.type === type);
+
+describe("parseConfig", () => {
+  test("reads a valid file", () => {
+    expect(parseConfig("allowed-enablers: [brad-jones]\ndepth: 1\nrelease-timeout-minutes: 10\n")).toEqual(config);
+  });
+
+  test("reads the repo's own file", async () => {
+    const text = await Bun.file(`${import.meta.dir}/../.github/merge-queue.yaml`).text();
+    expect(parseConfig(text)).toEqual(config);
+  });
+
+  test("rejects a missing key", () => {
+    expect(() => parseConfig("depth: 1\nrelease-timeout-minutes: 10\n")).toThrow(/allowed-enablers/);
+  });
+
+  test("rejects a depth other than 1", () => {
+    expect(() => parseConfig("allowed-enablers: [brad-jones]\ndepth: 2\nrelease-timeout-minutes: 10\n")).toThrow(
+      /not supported yet, see docs\/merge-queue\.md/,
+    );
+  });
+});
+
+describe("enabling auto-merge queues a pull request", () => {
+  test("auto-merge by an allowed login queues it, & it is tested", () => {
+    const d = decide(snap({ prs: [pr(41)] }));
+    expect(of(d.actions, "test")).toEqual([{ type: "test", pr: 41, head: "head41", base: M1 }]);
+    expect(statuses(d.actions)[41]).toBe("pending: testing against master@1111111");
+  });
+
+  test("auto-merge by someone else doesn't", () => {
+    const d = decide(snap({ prs: [pr(41, { autoMerge: { enabledBy: "some-agent" } })] }));
+    expect(of(d.actions, "test")).toEqual([]);
+    expect(statuses(d.actions)[41]).toBe("pending: waiting: auto-merge enabled by @some-agent, not allowed");
+  });
+
+  test("allowing the App later queues its PRs with no other change", () => {
+    const app = pr(41, { autoMerge: { enabledBy: "brad-jones[bot]" } });
+    expect(of(decide(snap({ prs: [app] })).actions, "test")).toEqual([]);
+    const allowed = { ...config, allowedEnablers: ["brad-jones", "brad-jones[bot]"] };
+    expect(of(decide(snap({ prs: [app], config: allowed })).actions, "test")).toHaveLength(1);
+  });
+
+  test("an open PR without auto-merge waits for it", () => {
+    const d = decide(snap({ prs: [pr(41, { autoMerge: null })] }));
+    expect(statuses(d.actions)[41]).toBe("pending: waiting: auto-merge not enabled");
+    expect(d.state.lane).toBeNull();
+  });
+});
+
+describe("only mergeable pull requests are tested", () => {
+  const cases: [string, Partial<PullRequest>, string][] = [
+    ["a draft", { isDraft: true }, "pending: waiting: draft"],
+    ["no approval", { reviewDecision: "REVIEW_REQUIRED" }, "pending: waiting for approval"],
+    ["changes requested", { reviewDecision: "CHANGES_REQUESTED" }, "pending: waiting for approval"],
+    ["unresolved threads", { unresolvedThreads: 2 }, "pending: waiting: 2 unresolved threads"],
+    ["pr-gate running", { prGate: "PENDING" }, "pending: waiting: pr-gate"],
+    ["pr-gate missing", { prGate: "MISSING" }, "pending: waiting: pr-gate"],
+    ["pr-gate failed", { prGate: "FAILURE" }, "pending: waiting: pr-gate failure"],
+    ["a conflict", { mergeable: "CONFLICTING" }, "pending: conflicts with master, rebase"],
+    ["mergeable unknown", { mergeable: "UNKNOWN" }, "pending: waiting: GitHub is checking for conflicts"],
+    ["a fork", { headRepository: "someone/fork" }, "failure: pull requests from forks aren't accepted"],
+    ["a deleted fork", { headRepository: "" }, "failure: pull requests from forks aren't accepted"],
+  ];
+  for (const [name, over, want] of cases) {
+    test(`${name}: waits & says why`, () => {
+      const d = decide(snap({ prs: [pr(41, over)] }));
+      expect(of(d.actions, "test")).toEqual([]);
+      expect(statuses(d.actions)[41]).toBe(want);
+    });
+  }
+
+  test("a waiting PR's status links to the noticeboard", () => {
+    const d = decide(snap({ prs: [pr(41, { autoMerge: null })] }));
+    expect(of(d.actions, "status")[0]?.status.targetUrl).toBe(board.url);
+  });
+});
+
+describe("one pull request is tested at a time, in order", () => {
+  test("the lowest number goes first & the other waits 2nd", () => {
+    const d = decide(snap({ prs: [pr(42), pr(41)] }));
+    expect(of(d.actions, "test").map((_) => _.pr)).toEqual([41]);
+    expect(statuses(d.actions)).toEqual({
+      41: "pending: testing against master@1111111",
+      42: "pending: 2nd in the queue, behind #41",
+    });
+  });
+
+  test("each one is behind the one ahead of it", () => {
+    const d = decide(snap({ prs: [pr(41), pr(42), pr(43)] }));
+    expect(statuses(d.actions)[43]).toBe("pending: 3rd in the queue, behind #42");
+  });
+
+  test("a lower number arriving mid-test is tested next, & the lane carries on", () => {
+    const d = decide(snap({ prs: [pr(40), pr(42)], state: testing(42, { runId: 90 }), laneRunActive: true }));
+    expect(of(d.actions, "test")).toEqual([]);
+    expect(d.state.lane?.prs[0]?.number).toBe(42);
+    expect(statuses(d.actions)).toEqual({
+      42: "pending: testing against master@1111111",
+      40: "pending: 2nd in the queue, behind #42",
+    });
+  });
+
+  test("a passed PR keeps its place", () => {
+    const d = decide(snap({ prs: [pr(40), pr(42)], state: passed(42) }));
+    expect(of(d.actions, "test")).toEqual([]);
+    expect(statuses(d.actions)).toEqual({
+      42: "success: passed on master@1111111",
+      40: "pending: 2nd in the queue, behind #42",
+    });
+  });
+
+  test("a status that is already right isn't posted again", () => {
+    const current: QueueStatus = {
+      state: "pending",
+      description: "testing against master@1111111",
+      targetUrl: `https://github.com/${repo}/actions/runs/90`,
+    };
+    const d = decide(
+      snap({ prs: [pr(41, { queueStatus: current })], state: testing(41, { runId: 90 }), laneRunActive: true }),
+    );
+    expect(of(d.actions, "status")).toEqual([]);
+  });
+});
+
+describe("passing the queue", () => {
+  const reporting = (over: Partial<Snapshot> = {}) =>
+    snap({
+      mode: "report",
+      prs: [pr(41)],
+      state: testing(41),
+      report: { result: "success", tree: "tested-tree" },
+      ...over,
+    });
+
+  test("a pass on an unchanged head, master & auto-merge posts success", () => {
+    const d = decide(reporting());
+    expect(statuses(d.actions)[41]).toBe("success: passed on master@1111111");
+    expect(d.state.lane).toMatchObject({ phase: "passed", prs: [{ number: 41, expectedTree: "tested-tree" }] });
+    expect(of(d.actions, "status")[0]?.status.targetUrl).toBe(`https://github.com/${repo}/actions/runs/100`);
+  });
+
+  test("the next PR waits behind the passed one, & no tick is dispatched until it merges", () => {
+    const d = decide(reporting({ prs: [pr(41), pr(42)] }));
+    expect(statuses(d.actions)[42]).toBe("pending: 2nd in the queue, behind #41");
+    expect(of(d.actions, "dispatch")).toEqual([]);
+  });
+
+  test("two PRs merge one after the other, each tested on the master of its time", () => {
+    // #41 is tested on M1, passes & merges, making master M2.
+    const plan1 = decide(snap({ prs: [pr(41), pr(42)] }));
+    expect(of(plan1.actions, "test")[0]).toMatchObject({ pr: 41, base: M1 });
+    const report1 = decide(reporting({ prs: [pr(41), pr(42)], state: plan1.state }));
+    expect(report1.state.lane?.phase).toBe("passed");
+    // The push tick after the merge records it & tests #42 on M2.
+    const plan2 = decide(snap({
+      prs: [pr(42)],
+      master: { sha: M2, tree: "tested-tree" },
+      state: report1.state,
+      lanePr: { state: "MERGED", mergeTree: "tested-tree" },
+      runId: 101,
+    }));
+    expect(plan2.state.history[0]).toMatchObject({ pr: 41, result: "merged" });
+    expect(plan2.state.history[0]?.note).toBeUndefined();
+    expect(of(plan2.actions, "test")[0]).toMatchObject({ pr: 42, base: M2 });
+  });
+
+  test("a merge of a different tree than was tested is noted", () => {
+    const d = decide(snap({
+      master: { sha: M2, tree: "other" },
+      state: passed(41),
+      lanePr: { state: "MERGED", mergeTree: "other" },
+    }));
+    expect(d.state.history[0]).toMatchObject({ result: "merged", note: "merged a different tree than was tested" });
+  });
+});
+
+describe("a changed input invalidates a result", () => {
+  const reporting = (over: Partial<Snapshot>) =>
+    snap({ mode: "report", prs: [pr(41)], state: testing(41), report: { result: "success", tree: "t" }, ...over });
+
+  test("master moving mid-test reports no pass, & the PR is tested again", () => {
+    const d = decide(reporting({ master: { sha: M2, tree: "tree2" } }));
+    expect(statuses(d.actions)[41]).toBe("pending: next in the queue");
+    expect(d.state.lane).toBeNull();
+    expect(d.state.history[0]).toMatchObject({ result: "invalidated", note: "master moved while being tested" });
+    expect(of(d.actions, "dispatch")).toHaveLength(1);
+  });
+
+  test("a push mid-test reports no pass", () => {
+    const d = decide(reporting({ prs: [pr(41, { head: "new", autoMerge: null })] }));
+    expect(Object.values(statuses(d.actions))).not.toContain("success: passed on master@1111111");
+    expect(d.state.history[0]?.result).toBe("invalidated");
+  });
+
+  test("auto-merge turned off mid-test reports no pass", () => {
+    const d = decide(reporting({ prs: [pr(41, { autoMerge: null })] }));
+    expect(statuses(d.actions)[41]).toBe("pending: waiting: auto-merge not enabled");
+    expect(d.state.history[0]).toMatchObject({
+      result: "invalidated",
+      note: "its auto-merge was turned off while being tested",
+    });
+  });
+
+  test("a failure on a master that has since moved isn't held against the PR", () => {
+    const d = decide(reporting({ master: { sha: M2, tree: "tree2" }, report: { result: "failure", tree: "" } }));
+    expect(of(d.actions, "disable-auto-merge")).toEqual([]);
+    expect(d.state.history[0]?.result).toBe("invalidated");
+  });
+});
+
+describe("a pass stops counting when master moves", () => {
+  test("a passed PR that hasn't merged goes back to waiting & is tested again on the new master", () => {
+    const d = decide(snap({
+      prs: [pr(41, { queueStatus: { state: "success", description: "passed on master@1111111" } })],
+      master: { sha: M2, tree: "tree2" },
+      state: passed(41),
+    }));
+    expect(d.state.history[0]).toMatchObject({ pr: 41, result: "invalidated", note: "master moved after it passed" });
+    expect(of(d.actions, "test")[0]).toMatchObject({ pr: 41, base: M2 });
+    expect(statuses(d.actions)[41]).toBe("pending: testing against master@2222222");
+  });
+
+  test("a stray success on a PR the queue isn't vouching for is cleared", () => {
+    const d = decide(snap({
+      prs: [
+        pr(41, { reviewDecision: null, queueStatus: { state: "success", description: "passed on master@0000000" } }),
+      ],
+    }));
+    expect(statuses(d.actions)[41]).toBe("pending: waiting for approval");
+  });
+});
+
+describe("pushing to a queued pull request unqueues it", () => {
+  test("turns its auto-merge off, stops its test & wakes the queue", () => {
+    const actions = decideUnqueue(pr(41), testing(41, { runId: 77 }));
+    expect(actions.map((_) => _.type)).toEqual(["disable-auto-merge", "cancel-run", "dispatch"]);
+    expect(of(actions, "cancel-run")[0]?.runId).toBe(77);
+  });
+
+  test("only wakes the queue for a PR that isn't queued or tested", () => {
+    expect(decideUnqueue(pr(41, { autoMerge: null }), testing(42)).map((_) => _.type)).toEqual(["dispatch"]);
+  });
+
+  test("a passed PR's run isn't cancelled", () => {
+    expect(decideUnqueue(pr(41), passed(41)).map((_) => _.type)).toEqual(["disable-auto-merge", "dispatch"]);
+  });
+
+  test("the next tick says auto-merge must be enabled again", () => {
+    const d = decide(snap({ prs: [pr(41, { head: "new", autoMerge: null })], state: testing(41, { runId: 77 }) }));
+    expect(statuses(d.actions)[41]).toBe("pending: waiting: auto-merge not enabled");
+  });
+});
+
+describe("a failing pull request leaves the queue", () => {
+  const failing = (over: Partial<PullRequest> = {}) =>
+    decide(snap({
+      mode: "report",
+      prs: [pr(41, over), pr(42)],
+      state: testing(41),
+      report: { result: "failure", tree: "" },
+    }));
+
+  test("fails with a link, turns auto-merge off & wakes the queue for the next", () => {
+    const d = failing();
+    expect(statuses(d.actions)[41]).toBe("failure: failed on master@1111111");
+    expect(of(d.actions, "status").find((_) => _.pr === 41)?.status.targetUrl).toBe(
+      `https://github.com/${repo}/actions/runs/100`,
+    );
+    expect(of(d.actions, "disable-auto-merge")).toEqual([
+      { type: "disable-auto-merge", pr: 41, id: "PR_41", reason: "failed on master@1111111" },
+    ]);
+    expect(statuses(d.actions)[42]).toBe("pending: next in the queue");
+    expect(of(d.actions, "dispatch")).toHaveLength(1);
+    expect(d.state.history[0]).toMatchObject({ pr: 41, result: "failed" });
+  });
+
+  test("the next tick tests the next PR without anyone acting", () => {
+    const after = failing();
+    const failure: QueueStatus = { state: "failure", description: "failed on master@1111111" };
+    const d = decide(
+      snap({ prs: [pr(41, { autoMerge: null, queueStatus: failure }), pr(42)], state: after.state, runId: 101 }),
+    );
+    expect(of(d.actions, "test")[0]?.pr).toBe(42);
+    // The failure stays on #41 until it is queued again or pushed to.
+    expect(statuses(d.actions)[41]).toBeUndefined();
+  });
+
+  test("re-enabling auto-merge after a flake queues it again", () => {
+    const failure: QueueStatus = { state: "failure", description: "failed on master@1111111" };
+    const d = decide(snap({ prs: [pr(41, { queueStatus: failure })] }));
+    expect(of(d.actions, "test")[0]?.pr).toBe(41);
+  });
+
+  test("a conflict with master says to rebase", () => {
+    expect(statuses(failing({ mergeable: "CONFLICTING" }).actions)[41]).toBe("failure: conflicts with master, rebase");
+  });
+
+  test("a rebase that conflicted in the test says to rebase, even when GitHub's merge check missed it", () => {
+    const d = decide(snap({
+      mode: "report",
+      prs: [pr(41)],
+      state: testing(41),
+      report: { result: "failure", tree: "", conflict: true },
+    }));
+    expect(statuses(d.actions)[41]).toBe("failure: conflicts with master, rebase");
+    expect(of(d.actions, "disable-auto-merge").map((_) => _.pr)).toEqual([41]);
+  });
+});
+
+describe("the queue never stalls", () => {
+  test("a cancelled test drops its lane & wakes the queue", () => {
+    const d = decide(
+      snap({ mode: "report", prs: [pr(41)], state: testing(41), report: { result: "cancelled", tree: "" } }),
+    );
+    expect(d.state.lane).toBeNull();
+    expect(d.state.history[0]?.result).toBe("cancelled");
+    expect(of(d.actions, "dispatch")).toHaveLength(1);
+  });
+
+  test("a lane whose run ended without reporting is dropped & tested again", () => {
+    const d = decide(snap({ prs: [pr(41)], state: testing(41, { runId: 90 }), laneRunActive: false, runId: 101 }));
+    expect(d.state.history[0]).toMatchObject({ result: "cancelled", note: "its run ended without reporting" });
+    expect(of(d.actions, "test")[0]).toMatchObject({ pr: 41 });
+    expect(d.state.lane?.runId).toBe(101);
+  });
+
+  test("a lane whose PR was closed is dropped", () => {
+    const d = decide(snap({ prs: [], state: passed(41), lanePr: { state: "CLOSED" } }));
+    expect(d.state.history[0]).toMatchObject({ result: "closed" });
+    expect(d.state.lane).toBeNull();
+  });
+
+  test("a PR that becomes ready is picked up by the next tick", () => {
+    expect(of(decide(snap({ prs: [pr(41, { prGate: "PENDING" })] })).actions, "test")).toEqual([]);
+    expect(of(decide(snap({ prs: [pr(41)] })).actions, "test")).toHaveLength(1);
+  });
+
+  test("a report with nothing left to test dispatches nothing", () => {
+    const d = decide(
+      snap({
+        mode: "report",
+        prs: [pr(41, { autoMerge: null })],
+        state: testing(41),
+        report: { result: "failure", tree: "" },
+      }),
+    );
+    expect(of(d.actions, "dispatch")).toEqual([]);
+  });
+
+  test("a report never starts a test itself", () => {
+    const d = decide(snap({ mode: "report", prs: [pr(41)] }));
+    expect(of(d.actions, "test")).toEqual([]);
+    expect(of(d.actions, "dispatch")).toHaveLength(1);
+  });
+});
+
+describe("a passed pull request that doesn't merge is released", () => {
+  test("fails after the timeout, saying why GitHub blocks it, & tests the next", () => {
+    const d = decide(snap({
+      prs: [pr(41, { mergeStateStatus: "BLOCKED", unresolvedThreads: 1 }), pr(42)],
+      state: passed(41),
+      now: t0 + 11 * minute,
+    }));
+    expect(statuses(d.actions)[41]).toBe("failure: passed but didn't merge: blocked");
+    expect(of(d.actions, "disable-auto-merge").map((_) => _.pr)).toEqual([41]);
+    expect(d.state.history[0]?.result).toBe("timed-out");
+    expect(of(d.actions, "test")[0]?.pr).toBe(42);
+  });
+
+  test("waits until the timeout", () => {
+    const d = decide(snap({ prs: [pr(41)], state: passed(41), now: t0 + 9 * minute }));
+    expect(d.state.lane?.phase).toBe("passed");
+    expect(of(d.actions, "disable-auto-merge")).toEqual([]);
+  });
+});
+
+describe("the release pull request", () => {
+  const release = (behindBy: number) =>
+    pr(50, { headRef: "release/next", autoMerge: null, reviewDecision: null, prGate: "MISSING", behindBy });
+
+  test("passes when built from the current master, without being tested", () => {
+    const d = decide(snap({ prs: [release(0)] }));
+    expect(statuses(d.actions)[50]).toBe("success: built from master@1111111");
+    expect(of(d.actions, "test")).toEqual([]);
+  });
+
+  test("waits when master has moved since it was built", () => {
+    expect(statuses(decide(snap({ prs: [release(3)] })).actions)[50]).toBe(
+      "pending: waiting for release-prepare to rebuild",
+    );
+  });
+
+  test("a fork's release/next branch is just a fork", () => {
+    const fork = pr(51, { headRef: "release/next", headRepository: "someone/fork", behindBy: 0 });
+    expect(statuses(decide(snap({ prs: [fork] })).actions)[51]).toBe(
+      "failure: pull requests from forks aren't accepted",
+    );
+  });
+});
+
+describe("the noticeboard", () => {
+  test("shows the PR being tested & against which master, then the queue in order", () => {
+    const d = decide(
+      snap({ prs: [pr(41), pr(42), pr(43), pr(44, { reviewDecision: null }), pr(45, { autoMerge: null })] }),
+    );
+    const body = of(d.actions, "noticeboard")[0]!.body;
+    expect(body).toContain("| #41 | `1111111` | testing |");
+    expect(body).toContain("| 2nd | #42 | 2nd in the queue, behind #41 |");
+    expect(body).toContain("| 3rd | #43 | 3rd in the queue, behind #42 |");
+    expect(body).toContain("| - | #44 | waiting for approval |");
+    expect(body).not.toContain("#45");
+    expect(body.indexOf("#42")).toBeLessThan(body.indexOf("#43"));
+  });
+
+  test("is rewritten first, before the statuses & the test", () => {
+    expect(decide(snap({ prs: [pr(41)] })).actions[0]?.type).toBe("noticeboard");
+  });
+
+  test("isn't rewritten when nothing changed", () => {
+    const first = decide(snap({ prs: [pr(41)] }));
+    const body = of(first.actions, "noticeboard")[0]!.body;
+    const again = decide(snap({
+      prs: [pr(41, {
+        queueStatus: {
+          state: "pending",
+          description: "testing against master@1111111",
+          targetUrl: `https://github.com/${repo}/actions/runs/100`,
+        },
+      })],
+      state: first.state,
+      noticeboard: { ...board, body: body.replaceAll("\n", "\r\n") },
+      laneRunActive: true,
+    }));
+    expect(again.actions).toEqual([]);
+  });
+
+  test("keeps the last 20 outcomes", () => {
+    const history = Array.from({ length: 20 }, (_, i) => ({ at: "x", pr: i, result: "merged" as const, base: M1 }));
+    const d = decide(
+      snap({ prs: [], state: { version: 1, lane: passed(41).lane, history }, lanePr: { state: "MERGED" } }),
+    );
+    expect(d.state.history).toHaveLength(20);
+    expect(d.state.history[0]?.pr).toBe(41);
+  });
+
+  test("round-trips its state", () => {
+    const state: State = {
+      ...passed(41),
+      history: [{ at: "x", pr: 40, result: "failed", base: M1, runId: 9, note: "a <!-- --> b" }],
+    };
+    const body = renderNoticeboard({
+      repo,
+      serverUrl: "https://github.com",
+      defaultBranch: "master",
+      state,
+      queue: [],
+    });
+    expect(body).not.toContain("a <!-- --> b -->");
+    expect(parseState(body)).toEqual(state);
+  });
+
+  test("a hand-edited body starts from an empty state", () => {
+    const body = renderNoticeboard({
+      repo,
+      serverUrl: "https://github.com",
+      defaultBranch: "master",
+      state: passed(41),
+      queue: [],
+    });
+    expect(parseState(body.replace('"phase":"passed"', '"phase":"done"'))).toEqual(emptyState());
+    expect(parseState(body.replace("{", "{oops"))).toEqual(emptyState());
+  });
+
+  test("a body without the comment starts from an empty state", () => {
+    expect(parseState("Someone replaced everything.")).toEqual(emptyState());
+    expect(parseState(null)).toEqual(emptyState());
+  });
+
+  test("an edited noticeboard is rebuilt & a pass it can't vouch for is tested again", () => {
+    const success: QueueStatus = { state: "success", description: "passed on master@1111111" };
+    const d = decide(
+      snap({
+        prs: [pr(41, { queueStatus: success })],
+        state: parseState("garbage"),
+        noticeboard: { ...board, body: "garbage" },
+      }),
+    );
+    expect(of(d.actions, "noticeboard")).toHaveLength(1);
+    expect(statuses(d.actions)[41]).toBe("pending: testing against master@1111111");
+  });
+
+  test("a missing noticeboard is created", () => {
+    expect(of(decide(snap({ noticeboard: null })).actions, "noticeboard")).toHaveLength(1);
+  });
+});
+
+describe("status helpers", () => {
+  test("ordinals", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map(ordinal)).toEqual([
+      "1st",
+      "2nd",
+      "3rd",
+      "4th",
+      "11th",
+      "12th",
+      "13th",
+      "21st",
+      "22nd",
+      "23rd",
+      "101st",
+      "111th",
+    ]);
+  });
+
+  test("places", () => {
+    expect(placeDescription(2, 41)).toBe("2nd in the queue, behind #41");
+    expect(placeDescription(1, undefined)).toBe("next in the queue");
+  });
+
+  test("descriptions are capped at 140 characters", () => {
+    expect(clampDescription("x".repeat(140))).toHaveLength(140);
+    const long = clampDescription("x".repeat(500));
+    expect(long).toHaveLength(maxDescription);
+    expect(long.endsWith("…")).toBe(true);
+    const d = decide(snap({ prs: [pr(41, { autoMerge: { enabledBy: "a".repeat(200) } })] }));
+    expect(of(d.actions, "status")[0]!.status.description.length).toBeLessThanOrEqual(140);
+  });
+
+  test("a status is the same when its state & description are", () => {
+    const a: QueueStatus = { state: "pending", description: "x", targetUrl: "u1" };
+    expect(sameStatus(a, { state: "pending", description: "x", targetUrl: "u2" })).toBe(true);
+    expect(sameStatus(a, { state: "success", description: "x" })).toBe(false);
+    expect(sameStatus(null, a)).toBe(false);
+    const run = (id: number): QueueStatus => ({
+      state: "pending",
+      description: "testing against master@1111111",
+      targetUrl: `https://github.com/${repo}/actions/runs/${id}`,
+    });
+    expect(sameStatus(run(1), run(1))).toBe(true);
+    expect(sameStatus(run(1), run(2))).toBe(false);
+  });
+
+  test("pr-gate's conclusion", () => {
+    expect(prGateConclusion([])).toBe("MISSING");
+    expect(prGateConclusion([{ status: "IN_PROGRESS", conclusion: null }])).toBe("PENDING");
+    expect(prGateConclusion([{ status: "COMPLETED", conclusion: "SUCCESS" }])).toBe("SUCCESS");
+    expect(
+      prGateConclusion([
+        { status: "COMPLETED", conclusion: "SUCCESS" },
+        { status: "COMPLETED", conclusion: "FAILURE" },
+      ]),
+    ).toBe(
+      "FAILURE",
+    );
+  });
+});

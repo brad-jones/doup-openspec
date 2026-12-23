@@ -1,0 +1,220 @@
+# The merge queue
+
+Pull requests merge into `master` through a merge queue that tests each one on the latest `master` before it merges,
+without anyone pushing to its branch
+([ADR-0057](decisions/0057-merge-through-an-actions-native-queue-that-gates-github-auto-merge-with-a-status-from-our-github-app.md)).
+GitHub's own merge queue isn't available to repositories owned by a personal account, so ours is a few workflows & a
+script: [`.github/workflows/merge-queue.yaml`](../.github/workflows/merge-queue.yaml) (the queue),
+[`.github/workflows/merge-queue-events.yaml`](../.github/workflows/merge-queue-events.yaml) (wakes it on PR events) &
+[`scripts/merge-queue.ts`](../scripts/merge-queue.ts), run through the `queue:*` tasks. This is for maintainers.
+
+A push to a PR runs only the fast checks (lint, unit & integration tests). The end to end tests, on every platform, run
+in the queue
+([ADR-0058](decisions/0058-run-fast-checks-on-every-pull-request-push-and-the-end-to-end-matrix-only-in-the-merge-queue.md)).
+
+## How it works
+
+```
+enable auto-merge --> queued --> ready (approved, pr-gate green, no conflict) --> tested on master --> queue: success
+queue: success --> GitHub's auto-merge merges it --> push to master --> the next PR is tested
+```
+
+1. **Enabling auto-merge queues a PR.** Only auto-merge enabled by a login in `allowed-enablers` counts. There is no
+   label.
+2. **The queue tests one ready PR at a time, lowest number first.** A queued PR is ready once it isn't a draft, comes
+   from this repository (PRs from forks are refused), is approved, has no unresolved review threads, has a green
+   `pr-gate` & doesn't conflict with `master`. A PR already being tested, or passed, keeps its place whatever arrives.
+3. **The test** is [`.github/workflows/checks.yaml`](../.github/workflows/checks.yaml)'s full tier, on the PR's commits
+   rebased onto the `master` of the moment, in the runner. Nothing is pushed. It is `master`'s copy of `checks.yaml`, so
+   a PR can't change what the queue checks. A docs-only PR is only linted, so it passes in about a minute, but still in
+   turn.
+4. **A pass posts `queue: success`** on the PR's head, from the `brad-jones[bot]` App. The ruleset requires `queue` from
+   that App, so GitHub's auto-merge then merges the PR. The queue never merges anything itself.
+5. **The merge moves `master`**, which wakes the queue for the next PR.
+
+Each run of `merge-queue.yaml` is a **tick**: `plan` looks at GitHub as it is now & works out what to do, `test` runs
+the checks on the PR it picked, & `report` passes or fails it. Ticks never overlap, at most one waits, & a tick decides
+from what it finds, not from the event that started it. Ticks run on a push to `master`, every 15 minutes, & whenever
+`merge-queue-events.yaml` dispatches one: on a PR being opened, closed, reopened, edited, marked ready or draft, on
+auto-merge being enabled or disabled, & when "Pull Request Gate" finishes (which is when a PR may have become ready).
+Nothing wakes the queue when a person approves a PR or resolves a review thread, so those are picked up by the next
+scheduled tick, within about 15 minutes (GitHub may run scheduled workflows late).
+
+The queue's runs are runs on `master`, so their checks, including a PR failing its `Test` legs in the queue, show on
+`master`'s latest commit. A red ✗ there from the Merge Queue workflow means a queued PR failed, not that `master` is
+broken.
+
+### When a result stops counting
+
+- **A push to a queued PR turns its auto-merge off**, so it leaves the queue until a maintainer enables auto-merge
+  again, & a test of it still running is cancelled. That keeps a human in the loop: otherwise the next approval, which
+  an AI reviewer may give, would let auto-merge merge code nobody queued.
+- **A test whose inputs changed reports nothing.** If the PR's head, `master` or the PR's auto-merge changed while it
+  was tested, the result is dropped, & the PR is tested again if it is still queued.
+- **A pass only counts on the `master` it was tested on.** If `master` moves before the passed PR merges, its status
+  goes back to pending & it is tested again.
+- **A failure turns auto-merge off**, posts `failure` with a link to the run, & the queue moves on. "Try again" is then
+  an explicit act: enable auto-merge again (eg: after a flake), or push a fix & enable it again.
+- **A passed PR that doesn't merge within `release-timeout-minutes`** (eg: a new review thread blocks it) is failed,
+  saying why GitHub is blocking it, & has its auto-merge turned off. The timeout is checked by each tick, so it fires at
+  the first tick after it runs out, usually the next scheduled one.
+
+## Queueing a PR & leaving the queue
+
+- **Queue it:** "Enable auto-merge" on the PR (or `gh pr merge <n> --auto --squash`, or `--rebase`), as a login in
+  `allowed-enablers`. You can enable it before the PR is approved or green: it waits in the queue until it is ready.
+- **Leave the queue:** "Disable auto-merge" (or `gh pr merge <n> --disable-auto`). A push, a failure in the queue & a
+  release timeout also turn it off.
+- Agents (eg: the `watch-pr` skill) never enable auto-merge. When they report a PR green & approved, it is ready for you
+  to queue.
+
+## What each `queue` status means
+
+Every open PR into `master` has a `queue` status (a commit status on its head) that says where it stands. Its link goes
+to the run that decided it, or to the noticeboard.
+
+| State     | Description                                          | Meaning                                                                   |
+| --------- | ---------------------------------------------------- | ------------------------------------------------------------------------- |
+| `pending` | `waiting: auto-merge not enabled`                    | Not queued. Enable auto-merge to queue it.                                |
+| `pending` | `waiting: auto-merge enabled by @x, not allowed`     | Auto-merge was enabled by a login that isn't in `allowed-enablers`.       |
+| `pending` | `waiting: draft`                                     | Queued, but a draft. Mark it ready for review.                            |
+| `pending` | `waiting for approval`                               | Queued, but not approved yet.                                             |
+| `pending` | `waiting: N unresolved threads`                      | Queued, but review threads are open.                                      |
+| `pending` | `waiting: pr-gate` (or `waiting: pr-gate failure`)   | Queued, but its PR checks are running (or failed).                        |
+| `pending` | `waiting: GitHub is checking for conflicts`          | GitHub hasn't settled whether it can merge yet. The next tick asks again. |
+| `pending` | `conflicts with master, rebase`                      | Queued, but it conflicts with `master`. Rebase it onto `master` & push.   |
+| `pending` | `next in the queue` / `2nd in the queue, behind #41` | Ready, & waiting its turn.                                                |
+| `pending` | `testing against master@abc1234`                     | Being tested, on that commit of `master`. The link is the run.            |
+| `success` | `passed on master@abc1234`                           | Passed. Auto-merge merges it while `master` is still at that commit.      |
+| `failure` | `failed on master@abc1234`                           | Its checks failed in the queue. Auto-merge is off. The link is the run.   |
+| `failure` | `conflicts with master, rebase`                      | It failed in the queue because it conflicts with `master`.                |
+| `failure` | `passed but didn't merge: blocked`                   | It passed, but GitHub didn't merge it in time (eg: a review thread).      |
+| `failure` | `pull requests from forks aren't accepted`           | The queue never tests PRs from forks.                                     |
+| `success` | `built from master@abc1234`                          | The release PR, built from the current `master`.                          |
+| `pending` | `waiting for release-prepare to rebuild`             | The release PR, after `master` moved. `release-prepare` rebuilds it.      |
+
+A `failure` stays until the PR is queued again or pushed to. Only the App's `queue` status counts: the ruleset requires
+it from the App's integration, so a `queue` status posted with any other token can't let a PR merge.
+
+The App's credentials (`GH_APP_CLIENT_ID` & `GH_APP_PRIVATE_KEY`) are repository secrets, though, so a workflow run from
+any branch of this repository can mint the App's token, & with it post a `queue` status that counts. Anyone who can push
+a branch here is trusted not to. To close that, move the two secrets into an environment whose deployment branches are
+only `master`, & add `environment:` to every job that mints the token.
+
+### The release PR
+
+The release PR (`release/next`, opened by `ci-cd.yaml`'s `release-prepare` job) is never tested by the queue, as it was
+built & tested on `master` already. Its `queue` status is `success` whenever it was built from the current `master` (its
+merge base with `master` is `master`'s tip). It is merged by hand, or by auto-merge. Like any PR's, its auto-merge is
+turned off whenever it is pushed to, which `release-prepare` does on every push to `master`, so enable auto-merge on it
+once it is built from the `master` you want to release.
+
+## The noticeboard
+
+A pinned issue titled "🚦 Merge queue", labelled `merge-queue` & opened by the App, shows the queue: the PR being tested
+(& on which `master`), the queued PRs in order with what each waits for, & the last 20 outcomes (merged, failed,
+invalidated, timed out, cancelled, closed), with links to their runs. Each tick rewrites it when anything changes.
+
+It also holds the queue's state, as JSON in a hidden `<!-- merge-queue-state … -->` comment at the end. That is all the
+queue remembers between ticks: everything else comes from the PRs. Only an open issue with the label that the App opened
+counts, so nobody else's issue can pass for it. It is locked, so only collaborators can comment.
+
+If the state is lost or edited into something the queue can't read, the next tick starts from an empty queue. That is
+always safe: a PR whose pass the queue can no longer vouch for goes back to pending & is tested again. If the issue is
+missing (eg: closed), the next tick opens a new one.
+
+## Configuration
+
+[`.github/merge-queue.yaml`](../.github/merge-queue.yaml), read from `master` by every tick:
+
+```yaml
+# Logins whose "Enable auto-merge" queues a PR. Add brad-jones[bot] to queue dependency PRs.
+allowed-enablers: [brad-jones]
+# PRs tested together. Only 1 is supported for now, see "Later: depth > 1" below.
+depth: 1
+# How long a passed PR has to merge before it is failed & unqueued.
+release-timeout-minutes: 10
+```
+
+A `depth` other than 1 fails every tick with "not supported yet".
+
+**To queue dependency update PRs automatically**, add `brad-jones[bot]` to `allowed-enablers` & have
+[`update.yaml`](../.github/workflows/update.yaml) enable auto-merge on the PRs it opens, with the App's token. Logins
+are REST logins, so the App is `brad-jones[bot]`, not `brad-jones`.
+
+## Ruleset & App settings
+
+These are set by hand, in the repository's settings.
+
+### The `Default` ruleset on `master`
+
+- **Require status checks to pass**: `pr-gate` from GitHub Actions (integration `15368`) & `queue` from the
+  `brad-jones[bot]` App (its integration id, see below).
+- **Require branches to be up to date before merging**: off. The queue's pass on the latest `master` replaces it.
+- Everything else is unchanged: 1 approval, stale approvals dismissed on push, the last push approved, every review
+  thread resolved, squash & rebase merges only, & `brad-jones` may bypass it.
+
+As the ruleset's JSON (`gh api repos/brad-jones/doup-openspec/rulesets/30180801`), the status check rule is:
+
+```json
+{
+  "type": "required_status_checks",
+  "parameters": {
+    "do_not_enforce_on_create": false,
+    "strict_required_status_checks_policy": false,
+    "required_status_checks": [
+      { "context": "pr-gate", "integration_id": 15368 },
+      { "context": "queue", "integration_id": "<the App's integration id>" }
+    ]
+  }
+}
+```
+
+The App's integration id is its **App ID**, on the App's settings page (Settings → Developer settings → GitHub Apps →
+brad-jones). Or, once a tick has posted a `queue` status, pick `queue` & then the App as its source in the ruleset's UI.
+Don't use a status's `creator`: that is the App's bot user, whose id isn't the App's, & a wrong `integration_id` blocks
+every merge.
+
+### The `brad-jones[bot]` App
+
+On top of what `update.yaml` & `release-prepare` already use, the App's installation needs these repository permissions:
+
+- **Commit statuses**: read & write, to post `queue`.
+- **Issues**: read & write, for the noticeboard.
+- **Pull requests**: read & write, to read PRs & turn their auto-merge off.
+- **Contents**: read & write (already granted), as turning auto-merge off is a merge permission.
+
+Its token is only minted in `merge-queue.yaml`'s `plan` & `report` jobs & `merge-queue-events.yaml`'s `unqueue` job,
+none of which check out or run PR code. The `test` job never sees it.
+
+## Break glass
+
+- **Merge by hand.** `brad-jones` can bypass the ruleset & merge any PR, eg: when the queue is broken. The next tick
+  sees the new `master`, so a pass on the old one no longer counts, & tests the next PR on the new one.
+- **Wake the queue.** Dispatch a tick: `gh workflow run merge-queue.yaml --ref master` (or "Run workflow" on the Merge
+  Queue workflow in the Actions tab). Run it locally without changing anything with `task queue:plan DRY_RUN=true`.
+- **Unstick a lane.** A lane whose run has ended without reporting is dropped by the next tick. If the state itself is
+  wrong, edit the noticeboard & delete the hidden `merge-queue-state` comment: the next tick starts empty & tests again
+  whatever is ready.
+- **Retest a PR** that failed on a flake: enable auto-merge on it again.
+- **Turn the queue off.** Remove `queue` from the ruleset's required checks & turn "Require branches to be up to date"
+  back on, then disable the Merge Queue & Merge Queue Events workflows. Switch `pr-checks.yaml`'s `ci` job back to
+  `tier: full` so PRs run the end to end tests again.
+
+## Later: depth > 1
+
+Testing one PR at a time limits the queue to about one merge per full test run (about 12 minutes). The queue is built on
+lanes so that it can test several PRs at once later. `depth` & a lane's list of PRs are the only shapes that change:
+statuses, the noticeboard & invalidation already work on a lane, not on a PR. Not built yet:
+
+1. **Batch.** A lane takes up to `depth` ready PRs in order, & `checks.yaml` (given a list of heads) rebases each onto
+   the previous. It tests the tip once, & records the tree each PR is expected to leave on `master`.
+2. **Release in order.** On green, the queue passes the first PR only. On each `push` tick, if `master`'s tree is the
+   next PR's expected tree, it passes the next one. Otherwise it drops the rest of the lane to be tested again.
+   Auto-merge would merge every passed PR at once, in any order, so passing them one at a time is what keeps the order.
+3. **Bisect on red.** Re-run the tip once to rule out a flake, then binary search the lane's prefixes for the first one
+   that fails (log₂N runs). Everything before it is proven green & is released. The culprit fails. The rest go back to
+   the queue.
+4. **Speculative lanes.** Test the prefixes as parallel lanes (as GitHub's queue does), trading runners for time. One
+   lane is about 5 jobs (`checks` & 4 end to end legs), so the free runner limits (about 20 jobs at once, few of them
+   macOS) allow 2 or 3 lanes.

@@ -24,6 +24,11 @@ money, so they only run on green code), `.github/workflows/pr-checks.yaml` runs 
 
 So the `approve` check only finishes once the reviews are in, & **waiting for CI is waiting for the reviews**.
 
+A push runs the fast checks only (lint, unit & integration tests). The end to end tests run in the **merge queue** (see
+`docs/merge-queue.md`), once a maintainer queues the PR by enabling auto-merge. Every PR has a `queue` check (a commit
+status) that says where it stands in the queue. It stays pending (eg: `waiting: auto-merge not enabled`) until the PR is
+queued & has passed, so **never wait on the `queue` check**: CI is finished when every other check is.
+
 A PR that conflicts with its base can't merge as it is, so its reviews would be wasted. So every run also has a
 `conflict-watch` job, which watches for a conflict for the whole run, `review` first checks that the PR can merge before
 it asks anyone, & `approve` checks once more before approving. On a conflict the run fails saying to rebase & the rest
@@ -56,9 +61,12 @@ Stop the loop and report to the user, as soon as any of these is true:
 - CI is green, but the PR is not approved & nothing is left for you to fix (see step 4), eg: no reviewer returned.
 - You have used the max of **10 turns**. A turn is one pass through steps 3 to 6 (a CI fix attempt & a rebase each count
   as a turn too). Keep count & tell the user how many are left when you stop.
-- CI is green & the PR is approved by `github-actions[bot]` on the head commit. This is success, not a failure.
+- CI is green & the PR is approved by `github-actions[bot]` on the head commit. This is success, not a failure, whether
+  or not the PR is queued. Only if the user asked you to see the PR through the queue, carry on with
+  [7. See it through the queue](#7-see-it-through-the-queue) instead.
 
-Never merge the PR, that is the user's decision.
+Never merge the PR & never enable auto-merge on it (`gh pr merge --auto` or otherwise), those are the user's decisions.
+Enabling auto-merge is what queues a PR, & only a maintainer may do it.
 
 ## 1. Push to a branch
 
@@ -86,8 +94,12 @@ CI starts when it's marked ready (`gh pr ready`). Never mark it ready yourself u
 
 ## 3. Wait for CI
 
+Don't use `gh pr checks --watch`: it would wait for the `queue` check too, which stays pending until a maintainer queues
+the PR. Instead poll the checks every 30 seconds, leaving out `queue`, until none is pending or one has failed:
+
 ```bash
-gh pr checks --watch --fail-fast -i 2
+gh pr checks --json name,state,bucket \
+  --jq '[.[] | select(.name != "queue")] | {total: length, pending: [.[] | select(.bucket == "pending")] | length, failed: [.[] | select(.bucket == "fail" or .bucket == "cancel") | .name]}'
 ```
 
 **A PR with no checks is not a green PR.** Right after a push, `gh pr checks` can report `no checks reported` (or exit
@@ -100,11 +112,13 @@ before anything has been scheduled) because the runners have not picked the run 
    [If the PR conflicts with its base](#if-the-pr-conflicts-with-its-base)). Otherwise look at `gh run list --branch
    <branch>` & the workflow triggers. If the repo genuinely has no checks for this PR, tell the user & stop instead of
    treating it as green.
-3. Only then run `gh pr checks --watch --fail-fast -i 2` and wait for it to finish.
-4. When it returns, re-run `gh pr checks` and confirm every check is `pass` (or `skipping`), with none `pending`. A
-   `--fail-fast` return means at least one check failed, an early return with pending checks means go back to step 1.
+3. Only then poll with the command above until `pending` is `0` or `failed` isn't empty. `bucket` is `pass`, `fail`,
+   `pending`, `skipping` or `cancel`.
+4. CI is finished & green when every check but `queue` is `pass` (or `skipping`). Something in `failed` means a check
+   failed (see below). If `total` drops to `0` the run hasn't been scheduled again yet (eg: after a push), so go back
+   to 1.
 
-Exit codes of `gh pr checks`: `0` all passed, `1` something failed, `8` checks still pending.
+`gh pr checks` exits `8` while any check, `queue` included, is pending, so don't read its exit code as the outcome.
 
 The `review` & `approve` jobs are checks too, so this wait also covers the reviews: when CI is green Claude has
 reviewed, Copilot & Codex have either returned or been given up on, & the PR is approved if everyone who returned was
@@ -147,7 +161,7 @@ Once CI is done, work out where the PR stands. Only the current head commit coun
 .headRefOid`).
 
 1. **Approved?** The PR has an `APPROVED` review by `github-actions[bot]` whose `commit_id` is the head commit. This is
-   success, stop.
+   success, stop (or, only if the user asked for it, go on to [step 7](#7-see-it-through-the-queue)).
 
    ```bash
    gh api --paginate "repos/<owner>/<repo>/pulls/<n>/reviews" \
@@ -235,8 +249,38 @@ Concerns raised only in a reviewer's summary, with no thread, are answered with 
 Once every concern has a commit or a reasoned reply, go back to step 3. The push re-runs CI, & then the `review` &
 `approve` jobs run again, so repeat from step 4 when CI is green.
 
+## 7. See it through the queue
+
+Only when the user asked you to see the PR through the merge queue. Otherwise stop at success as above.
+
+1. If auto-merge isn't enabled (`gh pr view --json autoMergeRequest -q .autoMergeRequest` is empty), the PR isn't
+   queued. Never enable it yourself: stop & tell the user it is ready for them to enable auto-merge.
+2. Otherwise poll every minute until the PR merges or the queue fails it:
+
+   ```bash
+   gh pr view --json state -q .state
+   gh pr checks --json name,state,link --jq '.[] | select(.name == "queue")'
+   ```
+
+   - `state` is `MERGED`: the queue passed it & it merged. Stop & report it as merged.
+   - `queue` is pending: it waits its turn or is being tested (its description says which), keep polling.
+   - `queue` failed: read the run it links to (`link`, the status's `target_url`) with `gh run view <run-id>
+     --log-failed`. If it says the PR conflicts with master, rebase (see
+     [If the PR conflicts with its base](#if-the-pr-conflicts-with-its-base)). If it says it passed but didn't merge,
+     the queue's run is fine & GitHub blocked the merge, eg: a new review thread: handle that as in step 4. Otherwise
+     fix the cause like any failed check, with its own commit. Push, wait for CI as in step 3, & then stop: the push
+     (and the failure) turned auto-merge off, so the PR is out of the queue until a maintainer enables auto-merge again.
+     Say so when you report.
+   - the PR is closed, or auto-merge was turned off without a failure: stop & report it.
+
+This counts as a turn like any other fix, & the turn limit still applies.
+
 ## Reporting
 
 When you stop, for any reason, tell the user briefly: why you stopped, the PR URL, the CI state & whether the PR is
 approved, how many turns were used, the `approve` job's result (& which reviewers didn't return) in the last round, the
 concerns you fixed & declined (& which reviewers raised them), and anything left that needs a human.
+
+On success, say the PR is ready to be queued: a maintainer enables auto-merge to queue it, & its end to end tests run in
+the queue, on the latest master, before it merges. If you saw it through the queue, say whether it merged, or failed &
+is waiting for auto-merge to be enabled again.

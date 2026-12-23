@@ -1,0 +1,110 @@
+# Wakes the merge queue (merge-queue.yaml) up on the PR events that can change it, within seconds, see
+# docs/merge-queue.md. A push to a PR takes it out of the queue: its auto-merge is turned off, so it needs a maintainer
+# to queue it again, & a test of it still running is cancelled. Every other event just dispatches a tick, which works
+# out what changed from GitHub's current state.
+#
+# `pull_request_target` & `workflow_run` always run the default branch's copy of this workflow, so a PR can't change
+# what it does, & it never checks out PR code: the unqueue job checks out the default branch, & the wake job checks out
+# nothing. That is what makes the App's secrets safe here, as they are given to runs for PRs from forks too.
+#
+# Approvals by pr-checks.yaml's `approve` job are made with the default token, which starts no workflow, but pr-gate
+# only finishes after `approve`, so "Pull Request Gate" completing is the "this PR may now be ready" signal.
+name: Merge Queue Events
+
+# One run per PR & event at a time. A newer push's unqueue does all an older one would, & so does a newer wake.
+concurrency:
+  group: >-
+    merge-queue-events-${{ github.event.pull_request.number || github.event.workflow_run.id }}-${{ github.event.action }}
+  cancel-in-progress: true
+
+# Both triggers are needed to react to PR events with the App's token, & neither job runs or reads anything from the PR
+# or the triggering run but the PR's number, see above.
+on:
+  # arbitre ignore=dangerous-triggers
+  pull_request_target:
+    types:
+      - synchronize
+      - auto_merge_enabled
+      - auto_merge_disabled
+      - opened
+      - reopened
+      - closed
+      - ready_for_review
+      - converted_to_draft
+      - edited
+    branches:
+      - master
+  # arbitre ignore=dangerous-triggers
+  workflow_run:
+    workflows: ["Pull Request Gate"]
+    types: [completed]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CI: true
+
+jobs:
+  unqueue:
+    name: merge-queue-unqueue
+    if: github.event_name == 'pull_request_target' && github.event.action == 'synchronize'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # To cancel the PR's test & dispatch a tick.
+      actions: write
+      contents: read
+    steps:
+      # The default branch, never the PR's code.
+      - name: ⬇️ Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
+        with:
+          pixi-version: v0.87.0
+          activate-environment: true
+
+      # Turning auto-merge off is what keeps a human in the loop: otherwise `approve` would approve the new commit once
+      # the AI reviewers were happy, & auto-merge would merge it. Contents write is for that: nothing here pushes.
+      - name: 🔑 Authenticate as GitHub App
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app-token
+        with:
+          client-id: ${{ secrets.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: read
+          permission-pull-requests: write
+
+      - name: 🚏 Take the PR out of the queue
+        run: task queue:unqueue PR_NUMBER="$PR_NUMBER"
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          QUEUE_APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+
+  wake:
+    name: merge-queue-wake
+    if: github.event_name != 'pull_request_target' || github.event.action != 'synchronize'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # To dispatch a tick, which the default token may start.
+      actions: write
+    steps:
+      - name: ⏰ Dispatch a tick
+        run: gh workflow run merge-queue.yaml --repo "$REPO" --ref "$DEFAULT_BRANCH"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
