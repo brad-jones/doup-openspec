@@ -71,6 +71,15 @@ var neutralizeCases = []neutralizeCase{
 		in:    "[w](https://github.com/o/r/wiki/issues/1) [i](HTTPS://GitHub.com/o/r/issues/3?x=1)",
 		hrefs: []string{"https://github.com/o/r/wiki/issues/1", "https://redirect.github.com/o/r/issues/3?x=1"},
 	},
+	{
+		// Addresses url.Parse can't read are still redirected, but only on GitHub's host.
+		in: `<a href="https://github.com/o/r/issues/1#%zz">a</a> <a href="//x@www.github.com:443/o/r/pull/2/%zz">b</a>` +
+			` <a href="https://example.com/github.com/o/r/issues/3/%zz">c</a>`,
+		hrefs: []string{
+			"https://redirect.github.com/o/r/issues/1#%zz", "//redirect.github.com/o/r/pull/2/%zz",
+			"https://example.com/github.com/o/r/issues/3/%zz",
+		},
+	},
 	{in: "```sh\necho '~~~'\n```\n@a", code: []string{"echo '~~~'"}},
 	{in: "```sh\nnpm i @a\n\n\nnpm i @b", code: []string{"npm i @a\n\n\nnpm i @b"}},
 	{in: "<pre>\nx @a\n\ny @b", code: []string{"x @a\n\ny @b"}},

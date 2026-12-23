@@ -37,6 +37,11 @@ var (
 	)
 	// issuePathPattern is the path of a GitHub issue, pull request or discussion.
 	issuePathPattern = regexp.MustCompile(`(?i)^/[^/]+/[^/]+/(?:issues|pulls?|discussions)/[0-9]+(?:[/#?]|$)`)
+	// issueAddressPattern is an attribute that is the address of a GitHub issue, pull request or discussion on
+	// GitHub's own host, for one url.Parse can't read. Its groups are its scheme & its path.
+	issueAddressPattern = regexp.MustCompile(
+		`(?i)^(\s*(?:https?:)?//)(?:[^/?#@\s]*@)?(?:www\.)?github\.com(?::[0-9]*)?(/[^/]+/[^/]+/(?:issues|pulls?|discussions)/[0-9])`,
+	)
 )
 
 // Neutralize makes release notes copied from upstream safe to post: no @mention notifies a user, & no issue or pull
@@ -159,9 +164,13 @@ func breakMarks(text string) string {
 
 // redirectIssueURL is value, an attribute's, sent via redirect.github.com when it is the address of a GitHub issue,
 // pull request or discussion. Any other value, including an address on another host that holds `github.com/`, is kept.
+// An address url.Parse can't read (eg: one with a bad escape), which a browser may still follow, is matched as text.
 func redirectIssueURL(value string) string {
 	u, err := url.Parse(strings.TrimSpace(value))
-	if err != nil || (u.Scheme != "" && !strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https")) {
+	if err != nil {
+		return issueAddressPattern.ReplaceAllString(value, "${1}redirect.github.com${2}")
+	}
+	if u.Scheme != "" && !strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https") {
 		return value
 	}
 	host := strings.ToLower(u.Hostname())
