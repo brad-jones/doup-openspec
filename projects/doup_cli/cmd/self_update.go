@@ -299,8 +299,10 @@ func (a *app) upgradePlugins(ctx context.Context, flags selfUpdateFlags) error {
 	return nil
 }
 
-// writeUpgradeEntries writes a line per upgraded plugin, as `doup lock` does, plus a line for a raised range or a
-// newer release outside its range, & a line per removed entry.
+// writeUpgradeEntries writes a line per locked plugin, kept ones included, in the line format `doup lock` uses, plus a
+// line for a raised range or a newer release outside its range, & a line per removed entry. Unlike `doup lock`, it
+// lists
+// kept plugins, as their rows carry the note of a newer release outside the range.
 func writeUpgradeEntries(b *strings.Builder, report *doupcore.UpgradeReport) {
 	nameWidth := 0
 	for _, plugin := range report.Plugins {

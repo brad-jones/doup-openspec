@@ -63,8 +63,8 @@ func (a *app) remove(cmd *cobra.Command, flags removeFlags, plugins []string) er
 // removeStatusWidth fits the longest status, `would remove`, & the gap after it.
 const removeStatusWidth = len("would remove") + 2
 
-// writeRemoveReport writes what removing did to w: each plugin asked for, what became of the config, & then the lock's
-// entries & what became of the lock file.
+// writeRemoveReport writes what removing did to w: each plugin asked for, the lock's added, upgraded & removed
+// entries, & last one line saying what became of both files.
 func writeRemoveReport(w io.Writer, profile colorprofile.Profile, s *secrets, report *doupcore.RemoveReport) {
 	nameWidth := 0
 	for _, plugin := range report.Plugins {
@@ -91,11 +91,9 @@ func writeRemoveReport(w io.Writer, profile colorprofile.Profile, s *secrets, re
 		writeLockEntries(&b, report.Lock, removeStatusWidth)
 		b.WriteString("dry run: nothing written\n")
 	default:
-		if report.Written {
-			fmt.Fprintf(&b, "wrote %s\n", report.ConfigPath)
-		}
+		// Outside a dry run, Lock is only set once the config was written.
 		writeLockEntries(&b, report.Lock, removeStatusWidth)
-		b.WriteString(lockFileLine(report.Lock))
+		b.WriteString(editFileLine(report.ConfigPath, report.Lock))
 	}
 	writeMasked(w, profile, s, b.String())
 }

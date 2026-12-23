@@ -48,12 +48,11 @@ func TestAddTheOfficialGoPlugin(t *testing.T) {
 	assert.Contains(t, config, "# A placeholder, pinned so it is never locked.")
 	assert.True(t, strings.HasSuffix(config, "- use: go@^"+version+"\n"), config)
 
-	// The report is the add line, the config written, then the lock's report.
+	// The report is the add line, the lock's added entries, then one line for both files.
 	lines := strings.Split(strings.TrimRight(r.stdout, "\n"), "\n")
-	require.Len(t, lines, 5, r.stdout)
-	assert.Equal(t, "wrote "+filepath.Join(repo, "doup.yaml"), lines[1])
-	plugins, last := reported(t, strings.Join(lines[2:], "\n"))
-	assert.Equal(t, "wrote "+filepath.Join(repo, "doup.lock"), last)
+	require.Len(t, lines, 4, r.stdout)
+	plugins, last := reported(t, strings.Join(lines[1:], "\n"))
+	assert.Equal(t, "wrote "+filepath.Join(repo, "doup.yaml")+" & "+filepath.Join(repo, "doup.lock"), last)
 	require.Len(t, plugins, 2)
 	assert.Equal(t, lockedPlugin{"added", "github", githubImage, plugins[0].tag, plugins[0].digest}, plugins[0])
 	assert.Equal(t, lockedPlugin{"added", "go", goImage, version, plugins[1].digest}, plugins[1])

@@ -20,7 +20,7 @@ func renderAdd(profile colorprofile.Profile, report *doupcore.AddReport) string 
 	return buf.String()
 }
 
-// addedGo is a report of adding go, & locking it beside a kept github.
+// addedGo is a report of adding go, & locking it beside a kept github, which the report leaves out.
 func addedGo(dryRun bool) *doupcore.AddReport {
 	return &doupcore.AddReport{
 		ConfigPath: "/repo/doup.yaml",
@@ -70,8 +70,7 @@ func TestAddDryRun(t *testing.T) {
 	assert.Equal(t, ""+
 		"  would add  go   go@^0.1.7\n"+
 		"  present    npm  npm@^2.0\n"+
-		"  kept       github  "+githubImage+":0.1.1@"+digestA+"\n"+
-		"  added      go      "+goImage+":0.1.7@"+digestB+"\n"+
+		"  added      go  "+goImage+":0.1.7@"+digestB+"\n"+
 		"dry run: nothing written\n",
 		r.stdout)
 }
@@ -89,16 +88,48 @@ func TestAddNeedsAPlugin(t *testing.T) {
 	assert.Nil(t, r.add)
 }
 
-// Scenario: "Added & present".
-func TestAddReportShowsEachPluginTheConfigAndTheLock(t *testing.T) {
+// Scenarios: "Added & present" & "Both written".
+func TestAddReportShowsEachPluginTheLockChangesAndBothFiles(t *testing.T) {
 	assert.Equal(t, ""+
 		"  added      go   go@^0.1.7\n"+
 		"  present    npm  npm@^2.0\n"+
-		"wrote /repo/doup.yaml\n"+
-		"  kept       github  "+githubImage+":0.1.1@"+digestA+"\n"+
-		"  added      go      "+goImage+":0.1.7@"+digestB+"\n"+
-		"wrote /repo/doup.lock\n",
+		"  added      go  "+goImage+":0.1.7@"+digestB+"\n"+
+		"wrote /repo/doup.yaml & /repo/doup.lock\n",
 		renderAdd(colorprofile.NoTTY, addedGo(false)))
+}
+
+// addedPinned is a report of adding a plugin pinned to a digest, which isn't locked, with the given lock.
+func addedPinned(lock *doupcore.LockReport) *doupcore.AddReport {
+	return &doupcore.AddReport{
+		ConfigPath: "/repo/doup.yaml",
+		Plugins: []doupcore.AddedPlugin{{
+			Requested: "ghcr.io/acme/doup-foo@" + digestA, Name: "acme-doup-foo",
+			Use: "ghcr.io/acme/doup-foo@" + digestA, Status: doupcore.AddAdded,
+		}},
+		Written: true,
+		Lock:    lock,
+	}
+}
+
+// Scenario: "Lock up to date".
+func TestAddReportSaysWhenOnlyTheConfigWasWritten(t *testing.T) {
+	report := addedPinned(&doupcore.LockReport{
+		Path:    "/repo/doup.lock",
+		Plugins: []doupcore.LockedPlugin{{Name: "go", Image: goImage, Tag: "0.1.7", Digest: digestB}},
+	})
+	assert.Equal(t, ""+
+		"  added      acme-doup-foo  ghcr.io/acme/doup-foo@"+digestA+"\n"+
+		"wrote /repo/doup.yaml, /repo/doup.lock is up to date\n",
+		renderAdd(colorprofile.NoTTY, report))
+}
+
+// Scenario: "Nothing to lock".
+func TestAddReportSaysWhenThereIsNothingToLock(t *testing.T) {
+	report := addedPinned(&doupcore.LockReport{Path: "/repo/doup.lock"})
+	assert.Equal(t, ""+
+		"  added      acme-doup-foo  ghcr.io/acme/doup-foo@"+digestA+"\n"+
+		"wrote /repo/doup.yaml, no plugins to lock\n",
+		renderAdd(colorprofile.NoTTY, report))
 }
 
 // Scenario: "Everything present".
@@ -133,9 +164,8 @@ func TestAddReportNotesAnImageWithoutVersionTags(t *testing.T) {
 	}
 	assert.Equal(t, ""+
 		"  added      acme-doup-foo  ghcr.io/acme/doup-foo  (no version tags, using latest)\n"+
-		"wrote /repo/doup.yaml\n"+
 		"  added      acme-doup-foo  ghcr.io/acme/doup-foo:latest@"+digestA+"\n"+
-		"wrote /repo/doup.lock\n",
+		"wrote /repo/doup.yaml & /repo/doup.lock\n",
 		renderAdd(colorprofile.NoTTY, report))
 }
 

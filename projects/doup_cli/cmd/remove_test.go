@@ -22,7 +22,8 @@ func renderRemove(profile colorprofile.Profile, report *doupcore.RemoveReport) s
 	return buf.String()
 }
 
-// removedBun is a report of removing bun, with npm not present, & locking go beside a kept github.
+// removedBun is a report of removing bun, with npm not present, & locking github & go, both kept, which the report
+// leaves out.
 func removedBun(dryRun bool) *doupcore.RemoveReport {
 	return &doupcore.RemoveReport{
 		ConfigPath: "/repo/doup.yaml",
@@ -75,9 +76,7 @@ func TestRemoveDryRun(t *testing.T) {
 	assert.Equal(t, ""+
 		"  would remove  bun  bun@^0.1\n"+
 		"  not present   npm\n"+
-		"  kept          github  "+githubImage+":0.1.1@"+digestA+"\n"+
-		"  kept          go      "+goImage+":0.1.7@"+digestB+"\n"+
-		"  removed               "+bunImage+"@^0.1\n"+
+		"  removed       "+bunImage+"@^0.1\n"+
 		"dry run: nothing written\n",
 		r.stdout)
 }
@@ -95,17 +94,49 @@ func TestRemoveNeedsAPlugin(t *testing.T) {
 	assert.Nil(t, r.remove)
 }
 
-// Scenario: "Removed & not present".
-func TestRemoveReportShowsEachPluginTheConfigAndTheLock(t *testing.T) {
+// Scenarios: "Removed & not present" & "Both written".
+func TestRemoveReportShowsEachPluginTheLockChangesAndBothFiles(t *testing.T) {
+	// With no plugin row printed, the removed entry has no name column.
 	assert.Equal(t, ""+
 		"  removed       bun  bun@^0.1\n"+
 		"  not present   npm\n"+
-		"wrote /repo/doup.yaml\n"+
-		"  kept          github  "+githubImage+":0.1.1@"+digestA+"\n"+
-		"  kept          go      "+goImage+":0.1.7@"+digestB+"\n"+
-		"  removed               "+bunImage+"@^0.1\n"+
-		"wrote /repo/doup.lock\n",
+		"  removed       "+bunImage+"@^0.1\n"+
+		"wrote /repo/doup.yaml & /repo/doup.lock\n",
 		renderRemove(colorprofile.NoTTY, removedBun(false)))
+}
+
+// removedPinned is a report of removing a plugin pinned to a digest, which wasn't locked, with the given lock.
+func removedPinned(lock *doupcore.LockReport) *doupcore.RemoveReport {
+	return &doupcore.RemoveReport{
+		ConfigPath: "/repo/doup.yaml",
+		Plugins: []doupcore.RemovedPlugin{{
+			Requested: "acme-doup-foo", Name: "acme-doup-foo", Use: "ghcr.io/acme/doup-foo@" + digestA,
+			Status: doupcore.RemoveRemoved,
+		}},
+		Written: true,
+		Lock:    lock,
+	}
+}
+
+// Scenario: "Lock up to date".
+func TestRemoveReportSaysWhenOnlyTheConfigWasWritten(t *testing.T) {
+	report := removedPinned(&doupcore.LockReport{
+		Path:    "/repo/doup.lock",
+		Plugins: []doupcore.LockedPlugin{{Name: "go", Image: goImage, Tag: "0.1.7", Digest: digestB}},
+	})
+	assert.Equal(t, ""+
+		"  removed       acme-doup-foo  ghcr.io/acme/doup-foo@"+digestA+"\n"+
+		"wrote /repo/doup.yaml, /repo/doup.lock is up to date\n",
+		renderRemove(colorprofile.NoTTY, report))
+}
+
+// Scenario: "Nothing to lock".
+func TestRemoveReportSaysWhenThereIsNothingToLock(t *testing.T) {
+	report := removedPinned(&doupcore.LockReport{Path: "/repo/doup.lock"})
+	assert.Equal(t, ""+
+		"  removed       acme-doup-foo  ghcr.io/acme/doup-foo@"+digestA+"\n"+
+		"wrote /repo/doup.yaml, no plugins to lock\n",
+		renderRemove(colorprofile.NoTTY, report))
 }
 
 // Scenario: "Nothing present".

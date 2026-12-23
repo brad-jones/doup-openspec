@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -46,21 +47,23 @@ func TestRemoveTheOfficialGoPlugin(t *testing.T) {
 	assert.NotContains(t, config, "# Go")
 	assert.NotContains(t, config, "go@^0.1")
 
-	// The report is the remove line, the config written, then the lock's report: github kept & go's entry removed.
-	lines := strings.Split(strings.TrimRight(r.stdout, "\n"), "\n")
-	require.Len(t, lines, 5, r.stdout)
-	assert.Equal(t, "  removed       go  go@^0.1", lines[0])
-	assert.Equal(t, "wrote "+filepath.Join(repo, "doup.yaml"), lines[1])
-	m := lockedLine.FindStringSubmatch(lines[2])
-	require.NotNil(t, m, lines[2])
-	assert.Equal(t, []string{"kept", "github", githubImage}, m[1:4])
-	assert.Equal(t, "  removed               "+goImage+"@^0.1", lines[3])
-	assert.Equal(t, "wrote "+filepath.Join(repo, "doup.lock"), lines[4])
+	// The report is the remove line, go's lock entry removed, then one line for both files. github is kept, so it isn't
+	// reported, & the removed entry has no name column.
+	assert.Equal(t, ""+
+		"  removed       go  go@^0.1\n"+
+		"  removed       "+goImage+"@^0.1\n"+
+		"wrote "+filepath.Join(repo, "doup.yaml")+" & "+filepath.Join(repo, "doup.lock")+"\n",
+		r.stdout)
 
+	// github's entry is kept as it was: the lock is the one before, without go's entry.
 	lock := string(readLock(t, repo))
 	assert.NotContains(t, lock, goImage)
-	assert.Contains(t, lock, "tag = '"+m[4]+"'\ndigest = '"+m[5]+"'\n", "github's entry is kept as it was")
-	assert.Contains(t, lockBefore, "tag = '"+m[4]+"'\ndigest = '"+m[5]+"'\n")
+	githubEntry := regexp.MustCompile(
+		`(?s)\[\[images\]\]\nname = '` + regexp.QuoteMeta(githubImage) + `'\n.*?digest = '[^']+'\n`,
+	)
+	entry := githubEntry.FindString(lockBefore)
+	require.NotEmpty(t, entry, lockBefore)
+	assert.Contains(t, lock, entry, "github's entry is kept byte for byte")
 }
 
 // Scenario: "Dry run".
@@ -70,7 +73,7 @@ func TestRemoveDryRunWritesNothing(t *testing.T) {
 	r := runDoup(t, repo, "remove", "go", "--dry-run")
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.True(t, strings.HasPrefix(r.stdout, "  would remove  go  go@^0.1\n"), r.stdout)
-	assert.Contains(t, r.stdout, "  removed               "+goImage+"@^0.1\n")
+	assert.Contains(t, r.stdout, "\n  removed       "+goImage+"@^0.1\n")
 	assert.True(t, strings.HasSuffix(r.stdout, "\ndry run: nothing written\n"), r.stdout)
 	assert.Equal(t, removeConfig, readConfig(t, repo))
 	assert.Equal(t, lock, string(readLock(t, repo)))

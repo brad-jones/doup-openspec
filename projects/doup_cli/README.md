@@ -345,13 +345,13 @@ enough for the official plugins on ghcr.io.
 
 ### Lock report
 
-Once every plugin is locked, the report goes to **stdout**: each plugin in config order with its image, tag & digest,
-each removed entry, & what became of the file:
+Once every plugin is locked, the report goes to **stdout**: each plugin that was added or upgraded, in config order with
+its image, tag & digest, each removed entry, & what became of the file. Plugins whose entry was kept as it was aren't
+listed, at any log level: `doup.lock` records every pin.
 
 ```text
-  kept      github  ghcr.io/brad-jones/doup-openspec/platform-github:0.1.1@sha256:5b10f7f79f135696436e526dbe094bd66e7f240ec6e9c990bdd016c6beafacb7
-  added     go      ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.1.1@sha256:9122a7bd9c3588e4db34ada72c8eea8f8d561b3642b48565cd666b6c5c2bb1ec
-  removed           ghcr.io/brad-jones/doup-openspec/ecosystem-bun@^0.1
+  added     go  ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.1.1@sha256:9122a7bd9c3588e4db34ada72c8eea8f8d561b3642b48565cd666b6c5c2bb1ec
+  removed       ghcr.io/brad-jones/doup-openspec/ecosystem-bun@^0.1
 wrote /repo/doup.lock
 ```
 
@@ -404,22 +404,23 @@ from the docker config, as for `doup lock`.
 
 ### Add report
 
-Once adding succeeds, the report goes to **stdout**: each plugin in the order given with its name & `use`, what became
-of the config, then the [lock report](#lock-report) of the edited config:
+Once adding succeeds, the report goes to **stdout**: each plugin in the order given with its name & `use`, then the
+lock's added, upgraded & removed entries, as the [lock report](#lock-report) lists them (kept entries aren't listed), &
+last one line saying what became of both files:
 
 ```text
   added      go        go@^0.1.7
   added      acme-foo  ghcr.io/acme/foo  (no version tags, using latest)
   present    npm       npm@^2.0
-wrote /repo/doup.yaml
-  kept       github    ghcr.io/brad-jones/doup-openspec/platform-github:0.1.1@sha256:5b10f7f79f135696436e526dbe094bd66e7f240ec6e9c990bdd016c6beafacb7
   added      go        ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.1.7@sha256:9122a7bd9c3588e4db34ada72c8eea8f8d561b3642b48565cd666b6c5c2bb1ec
   added      acme-foo  ghcr.io/acme/foo:latest@sha256:77ab…
-wrote /repo/doup.lock
+wrote /repo/doup.yaml & /repo/doup.lock
 ```
 
-A present plugin shows the existing `use`. With `--dry-run` new plugins say `would add` & the report ends with `dry run:
-nothing written`. When every plugin is present, it ends with `<path> is unchanged` & has no lock section.
+A present plugin shows the existing `use`. The last line is `wrote <config> & <lock>` when both files were written,
+`wrote <config>, <lock> is up to date` when the lock didn't change (eg: the plugin added is pinned to a digest), or
+`wrote <config>, no plugins to lock`. With `--dry-run` new plugins say `would add` & the report ends with `dry run:
+nothing written`. When every plugin is present, it ends with `<path> is unchanged` & has no lock lines.
 
 ### Add exit statuses
 
@@ -473,20 +474,18 @@ isn't locked yet.
 ### Remove report
 
 Once removing succeeds, the report goes to **stdout**: each plugin in the order given, removed with its name & `use` or
-not present with its name, what became of the config, then the [lock report](#lock-report) of the edited config:
+not present with its name, then the lock's added, upgraded & removed entries, as the [lock report](#lock-report) lists
+them (kept entries aren't listed), & last one line saying what became of both files:
 
 ```text
   removed       bun  bun@^0.1
   not present   npm
-wrote /repo/doup.yaml
-  kept          github  ghcr.io/brad-jones/doup-openspec/platform-github:0.1.1@sha256:5b10f7f79f135696436e526dbe094bd66e7f240ec6e9c990bdd016c6beafacb7
-  kept          go      ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.1.7@sha256:9122a7bd9c3588e4db34ada72c8eea8f8d561b3642b48565cd666b6c5c2bb1ec
-  removed               ghcr.io/brad-jones/doup-openspec/ecosystem-bun@^0.1
-wrote /repo/doup.lock
+  removed       ghcr.io/brad-jones/doup-openspec/ecosystem-bun@^0.1
+wrote /repo/doup.yaml & /repo/doup.lock
 ```
 
-With `--dry-run` removed plugins say `would remove` & the report ends with `dry run: nothing written`. When no plugin is
-present, it ends with `<path> is unchanged` & has no lock section.
+The last line takes the same forms as `doup add`'s. With `--dry-run` removed plugins say `would remove` & the report
+ends with `dry run: nothing written`. When no plugin is present, it ends with `<path> is unchanged` & has no lock lines.
 
 ### Remove exit statuses
 
@@ -605,11 +604,11 @@ verifies it & checks the plugins, hidden with `-q` like every progress line.
 ### Self-update report
 
 stdout has a line about doup, unless under `--continue`: `updated` (from its old to its new version at its path), `up to
-date`, `kept` (when the answer was no), `dev build` or `no archive`. Then each upgraded plugin as `doup lock` reports
-it, with the tag it was upgraded from, a `use … → …` line under a raised range, & a `… is outside …, --latest upgrades
-to it` line under a newer release outside its range, then the removed entries, & last `wrote <path>` or `<path> is up to
-date` for `doup.yaml` & `doup.lock`. Declining to write them says `left the plugins as they were`, & no repo config says
-`no repo config at or above <dir>, so no plugins to upgrade`.
+date`, `kept` (when the answer was no), `dev build` or `no archive`. Then each locked plugin, kept ones included, in the
+line format `doup lock` uses, with the tag it was upgraded from, a `use … → …` line under a raised range, & a `… is
+outside …, --latest upgrades to it` line under a newer release outside its range, then the removed entries, & last
+`wrote <path>` or `<path> is up to date` for `doup.yaml` & `doup.lock`. Declining to write them says `left the plugins
+as they were`, & no repo config says `no repo config at or above <dir>, so no plugins to upgrade`.
 
 ```text
   updated     doup 0.1.2 → 0.2.0 at /home/me/.local/bin/doup

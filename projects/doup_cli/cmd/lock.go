@@ -65,7 +65,8 @@ func (a *app) lock(cmd *cobra.Command, flags lockFlags, names []string) error {
 // lockStatusWidth fits the longest status, `upgraded`, & the gap after it.
 const lockStatusWidth = len("upgraded") + 2
 
-// writeLockReport writes what locking did to w: each locked plugin, each removed entry & what became of the file.
+// writeLockReport writes what locking did to w: each plugin it added or upgraded, each removed entry & what became of
+// the file. Plugins whose entry was kept aren't listed, as nothing changed for them: doup.lock records every pin.
 func writeLockReport(w io.Writer, profile colorprofile.Profile, s *secrets, report *doupcore.LockReport) {
 	var b strings.Builder
 	writeLockEntries(&b, report, lockStatusWidth)
@@ -73,18 +74,20 @@ func writeLockReport(w io.Writer, profile colorprofile.Profile, s *secrets, repo
 	writeMasked(w, profile, s, b.String())
 }
 
-// writeLockEntries writes a line per locked plugin & removed entry, its status padded to statusWidth.
+// writeLockEntries writes a line per plugin added or upgraded & per removed entry, its status padded to statusWidth.
+// Kept plugins are left out, & the name column is only as wide as the names it writes.
 func writeLockEntries(b *strings.Builder, report *doupcore.LockReport, statusWidth int) {
+	var changed []doupcore.LockedPlugin
 	nameWidth := 0
 	for _, plugin := range report.Plugins {
+		if plugin.Status == doupcore.LockKept {
+			continue
+		}
+		changed = append(changed, plugin)
 		nameWidth = max(nameWidth, len(plugin.Name))
 	}
-	for _, plugin := range report.Plugins {
-		status := plugin.Status.String()
-		if plugin.Status != doupcore.LockKept {
-			status = styleDone.Render(status)
-		}
-		writeReportLine(b, statusWidth, status, nameWidth, plugin.Name,
+	for _, plugin := range changed {
+		writeReportLine(b, statusWidth, styleDone.Render(plugin.Status.String()), nameWidth, plugin.Name,
 			fmt.Sprintf("%s:%s@%s", plugin.Image, plugin.Tag, plugin.Digest))
 	}
 	for _, removed := range report.Removed {
@@ -102,6 +105,15 @@ func lockFileLine(report *doupcore.LockReport) string {
 	default:
 		return fmt.Sprintf("%s is up to date\n", report.Path)
 	}
+}
+
+// editFileLine is the last line of `doup add`'s & `doup remove`'s report once they wrote the config at configPath,
+// saying so together with what became of the lock file, eg: `wrote /repo/doup.yaml & /repo/doup.lock`.
+func editFileLine(configPath string, lock *doupcore.LockReport) string {
+	if lock.Written {
+		return fmt.Sprintf("wrote %s & %s\n", configPath, lock.Path)
+	}
+	return fmt.Sprintf("wrote %s, %s", configPath, lockFileLine(lock))
 }
 
 // writeReportLine writes an indented line of a status, padded to statusWidth, a name, padded to nameWidth, & text.

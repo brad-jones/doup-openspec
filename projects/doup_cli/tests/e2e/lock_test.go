@@ -26,8 +26,8 @@ ecosystems:
   - use: go@^0.1
 `
 
-// lockedLine is one plugin of the lock report: its status, name, image, tag & digest.
-var lockedLine = regexp.MustCompile(`^  (kept|added|upgraded)\s+(\S+)\s+([^\s:]+(?::\d+)?/[^\s:]+):([^\s@]+)@(\S+)$`)
+// lockedLine is one plugin of the lock report: its status, name, image, tag & digest. Kept plugins aren't reported.
+var lockedLine = regexp.MustCompile(`^  (added|upgraded)\s+(\S+)\s+([^\s:]+(?::\d+)?/[^\s:]+):([^\s@]+)@(\S+)$`)
 
 var (
 	versionTag = regexp.MustCompile(`^0\.1\.\d+$`)
@@ -100,7 +100,7 @@ func TestLockTheOfficialPlugins(t *testing.T) {
 	}
 	assert.Equal(t, 2, strings.Count(lock, "requirement = '^0.1'"))
 
-	// A second run keeps everything, & doesn't touch the file.
+	// A second run keeps everything, reports no plugin, & doesn't touch the file.
 	path := filepath.Join(repo, "doup.lock")
 	before, err := os.Stat(path)
 	require.NoError(t, err)
@@ -108,10 +108,7 @@ func TestLockTheOfficialPlugins(t *testing.T) {
 	require.Equal(t, 0, again.code, again.stderr)
 	keptPlugins, last := reported(t, again.stdout)
 	assert.Regexp(t, `^.*doup\.lock is up to date$`, last)
-	for i, plugin := range keptPlugins {
-		assert.Equal(t, "kept", plugin.status)
-		assert.Equal(t, plugins[i].digest, plugin.digest)
-	}
+	assert.Empty(t, keptPlugins, again.stdout)
 	after, err := os.Stat(path)
 	require.NoError(t, err)
 	assert.Equal(t, before.ModTime(), after.ModTime())
@@ -138,19 +135,20 @@ func TestLockUpgradeOnePlugin(t *testing.T) {
 	require.Equal(t, 0, r.code, r.stderr)
 	plugins, last := reported(t, r.stdout)
 	assert.Regexp(t, `^wrote .*doup\.lock$`, last)
-	require.Len(t, plugins, 2, r.stdout)
+	require.Len(t, plugins, 1, r.stdout)
 
-	assert.Equal(t, lockedPlugin{"kept", "github", githubImage, "0.1.0", otherFake}, plugins[0],
-		"github isn't upgraded, so its made-up digest is kept without asking the registry")
-	assert.Equal(t, "upgraded", plugins[1].status)
-	assert.Regexp(t, versionTag, plugins[1].tag)
-	assert.Regexp(t, digest, plugins[1].digest)
-	assert.NotEqual(t, fakeDigest, plugins[1].digest)
+	// github is kept, so it isn't reported: the lock file below shows its made-up digest was kept.
+	assert.Equal(t, "upgraded", plugins[0].status)
+	assert.Equal(t, "go", plugins[0].name)
+	assert.Regexp(t, versionTag, plugins[0].tag)
+	assert.Regexp(t, digest, plugins[0].digest)
+	assert.NotEqual(t, fakeDigest, plugins[0].digest)
 
 	lock := string(readLock(t, repo))
 	assert.NotContains(t, lock, fakeDigest)
 	assert.Contains(t, lock, "name = '"+githubImage+"'\n\n[[images.versions]]\nrequirement = '^0.1'\ntag = '0.1.0'\n"+
-		"digest = '"+otherFake+"'\n", "github's entry is kept byte for byte")
+		"digest = '"+otherFake+"'\n", "github isn't upgraded, so its made-up digest is kept byte for byte, without "+
+		"asking the registry")
 }
 
 // Scenario: "No config".

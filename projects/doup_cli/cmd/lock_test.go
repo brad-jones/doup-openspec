@@ -77,22 +77,38 @@ func TestLockNamesNeedUpgrade(t *testing.T) {
 }
 
 // Scenario: "Added, kept & removed".
-func TestLockReportShowsEveryPluginAndRemovedEntry(t *testing.T) {
+func TestLockReportShowsChangedPluginsAndRemovedEntries(t *testing.T) {
 	report := &doupcore.LockReport{
 		Path: "/repo/doup.lock",
 		Plugins: []doupcore.LockedPlugin{
-			{Name: "github", Image: githubImage, Tag: "0.1.1", Digest: digestA, Status: doupcore.LockKept},
+			{Name: "github-enterprise", Image: githubImage, Tag: "0.1.1", Digest: digestA, Status: doupcore.LockKept},
 			{Name: "go", Image: goImage, Tag: "0.1.1", Digest: digestB, Status: doupcore.LockAdded},
 			{Name: "go-tools", Image: goImage, Tag: "latest", Digest: digestB, Status: doupcore.LockUpgraded},
 		},
 		Removed: []string{"ghcr.io/brad-jones/doup-openspec/ecosystem-bun@^0.1"},
 		Written: true,
 	}
+	// The kept plugin has no line, & its longer name doesn't widen the name column.
 	assert.Equal(t, ""+
-		"  kept      github    "+githubImage+":0.1.1@"+digestA+"\n"+
 		"  added     go        "+goImage+":0.1.1@"+digestB+"\n"+
 		"  upgraded  go-tools  "+goImage+":latest@"+digestB+"\n"+
 		"  removed             ghcr.io/brad-jones/doup-openspec/ecosystem-bun@^0.1\n"+
+		"wrote /repo/doup.lock\n",
+		renderLock(colorprofile.NoTTY, report))
+}
+
+// Scenario: "Upgraded".
+func TestLockReportShowsAnUpgradeWithoutKeptPlugins(t *testing.T) {
+	report := &doupcore.LockReport{
+		Path: "/repo/doup.lock",
+		Plugins: []doupcore.LockedPlugin{
+			{Name: "github", Image: githubImage, Tag: "0.1.1", Digest: digestA, Status: doupcore.LockKept},
+			{Name: "go", Image: goImage, Tag: "0.1.2", Digest: digestB, Status: doupcore.LockUpgraded},
+		},
+		Written: true,
+	}
+	assert.Equal(t, ""+
+		"  upgraded  go  "+goImage+":0.1.2@"+digestB+"\n"+
 		"wrote /repo/doup.lock\n",
 		renderLock(colorprofile.NoTTY, report))
 }
@@ -103,10 +119,39 @@ func TestLockReportSaysWhenTheLockIsUpToDate(t *testing.T) {
 		Path:    "/repo/doup.lock",
 		Plugins: []doupcore.LockedPlugin{{Name: "go", Image: goImage, Tag: "0.1.1", Digest: digestB}},
 	}
-	assert.Equal(t, ""+
-		"  kept      go  "+goImage+":0.1.1@"+digestB+"\n"+
-		"/repo/doup.lock is up to date\n",
-		renderLock(colorprofile.NoTTY, report))
+	assert.Equal(t, "/repo/doup.lock is up to date\n", renderLock(colorprofile.NoTTY, report))
+}
+
+// Scenario: "Rewritten with every entry kept".
+func TestLockReportOfARewriteWithEveryEntryKept(t *testing.T) {
+	report := &doupcore.LockReport{
+		Path:    "/repo/doup.lock",
+		Plugins: []doupcore.LockedPlugin{{Name: "go", Image: goImage, Tag: "0.1.1", Digest: digestB}},
+		Written: true,
+	}
+	assert.Equal(t, "wrote /repo/doup.lock\n", renderLock(colorprofile.NoTTY, report))
+}
+
+// keptGo is a report of locking go, whose entry was kept as it was.
+func keptGo(context.Context, doupcore.LockOptions) (*doupcore.LockReport, error) {
+	return &doupcore.LockReport{
+		Path:    "/repo/doup.lock",
+		Plugins: []doupcore.LockedPlugin{{Name: "go", Image: goImage, Tag: "0.1.1", Digest: digestB}},
+	}, nil
+}
+
+// Scenario: "Kept plugins at a verbose log level".
+func TestLockReportLeavesKeptPluginsOutWhenVerbose(t *testing.T) {
+	r := runDoup(t, nil, fakes{lock: keptGo}, "lock", "-vv")
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Equal(t, "/repo/doup.lock is up to date\n", r.stdout)
+}
+
+// Scenario: "Upgrade with nothing newer".
+func TestLockReportOfAnUpgradeWithNothingNewer(t *testing.T) {
+	r := runDoup(t, nil, fakes{lock: keptGo}, "lock", "--upgrade")
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Equal(t, "/repo/doup.lock is up to date\n", r.stdout)
 }
 
 // Scenario: "Nothing to lock".
@@ -124,7 +169,7 @@ func TestLockReportColoursOnlyAddEmphasis(t *testing.T) {
 	report := &doupcore.LockReport{
 		Path: "/repo/doup.lock",
 		Plugins: []doupcore.LockedPlugin{
-			{Name: "github", Image: githubImage, Tag: "0.1.1", Digest: digestA, Status: doupcore.LockKept},
+			{Name: "github", Image: githubImage, Tag: "0.1.2", Digest: digestA, Status: doupcore.LockUpgraded},
 			{Name: "go", Image: goImage, Tag: "0.1.1", Digest: digestB, Status: doupcore.LockAdded},
 		},
 		Removed: []string{goImage + "@^0.0"},
