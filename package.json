@@ -8,7 +8,7 @@
     "@ai-sdk/typesafe-ai": "^3.0.57",
     "@crustjs/core": "^0.6.1",
     "@crustjs/extensions": "^0.6.1",
-    "@sigstore/oci": "^0.7.2",
+    "@sigstore/oci": "^0.8.1",
     "@types/bun": "^1.4.4",
     "@types/semver": "^7.8.0",
     "ai": "^7.1.16",
