@@ -147,8 +147,7 @@ func (c *container) runTool(callCtx, updateCtx context.Context, request doupplug
 
 // runSandboxed runs the tool in workingDir, giving each line it writes to output, & maps its outcome to what the plugin
 // gets: its output & exit code, a `host.run` error with its exit code when it exited non-zero, or one with the reason
-// it
-// gives when it couldn't be run or was killed.
+// it gives when it couldn't be run or was killed.
 func (c *container) runSandboxed(callCtx, updateCtx, runCtx context.Context, request doupplugin.RunRequest,
 	workingDir string, output func(doupsandbox.Stream, string),
 ) (_ doupplugin.RunOutput, exitCode *int, reason string, _ error) {
