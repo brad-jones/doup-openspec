@@ -33,7 +33,7 @@ See proposal.md for why. Today:
 - A tool's record, in plain progress or the host's logs, says which dir it ran in.
 - A CI log has a record for a tool only when it went wrong, unless debug was asked for.
 - Nothing a terminal shows changes, beyond the `dir` attribute on the debug records `-vv` shows.
-- No Go plugin check runs more often than it can change its answer.
+- A workspace's selected version of the target is checked once, not once per member.
 
 **Non-Goals:**
 
@@ -83,8 +83,8 @@ not a new rule, so it needs no ADR of its own.
 
 ### 3. Live progress ignores the dir
 
-`liveProgress` handles `ToolStarted` as it does today & reads no `Dir`. `preview-progress`'s scenarios fill in `Dir` so
-plain previews show it.
+`liveProgress` handles `ToolStarted` as it does today & reads no `Dir`. `preview-progress`'s scenarios fill in `Dir`
+(`/workspace`, which their scripted error already names) so plain previews show it.
 
 ### 4. The Go plugin checks a workspace's selected target once
 
@@ -120,13 +120,28 @@ checks. None of them is a new choice that outlives the change, so they stay here
 - [A successful tool leaves no trace in a default-level CI log] → The action's `action started` & `action finished`
   records still bound it, & `-vv` (or `DOUP_LOG=debug`) shows every tool, with its dir & time. A slow but successful
   tool is only visible at debug; that is the trade the issue asks for.
-- [Changing `ContainerObserver` changes every implementer] → There are three: core's `actionReport` & two test observers
-  in `doup_host` (`src/run_test.go`, `tests/e2e/tools_test.go`). No plugin sees it; `host.run`'s interface is unchanged.
+- [Changing `ContainerObserver` & core's `ToolStarted` breaks their callers] → There are three implementers: core's
+  `actionReport` & two test observers in `doup_host` (`src/run_test.go`, `tests/e2e/tools_test.go`). No plugin sees it;
+  `host.run`'s interface is unchanged. Core's own tests also call `ToolStarted` (`src/action_report_test.go`,
+  `tests/fakes_test.go`) & check the whole event (`tests/progress_test.go`), so they are updated with it (task 2.1).
 - [A workspace's version check now names the `go.work`, not a member] → Correct, as the selection is the workspace's.
   The standalone check of each module still names the module.
 - [The per-member package loads in workspace mode still run once per member] → They can't be dropped without losing a
   check (Decision 4). Batching them into one `go list` with every member's pattern is a possible follow-up, at the cost
   of a failure no longer saying which member's dir it ran in.
+- [Other workspace-mode checks also share the workspace's build list] → The migrated-package check of a major upgrade
+  (`go list -mod=readonly -e -find ... <pkg>`) still runs in every member that imports the package, & in workspace mode
+  answers the same in each. It only runs for major migrations, so it is left as it is; running it once per workspace &
+  package is a follow-up, like batching the package loads.
+- [Review round 1 suggested changing `host/tools`' "A tool's run is reported to its container's starter" instead of
+  adding a requirement] → Declined: that requirement's text is already near 500 characters, & adding the dir to it takes
+  it over the limit `openspec validate --strict` enforces for requirement text. A separate requirement, "A tool's
+  reported start names its working dir", states the one new behavior on its own, as the spec rules ask; the existing
+  requirement's "image & command" stays true, as it never claimed to be the whole list.
+- [Review round 1 suggested moving or dropping `cli/progress`' "Live progress unchanged" scenario] → Declined: keeping
+  the interactive output unchanged is a constraint of issue #85, & the scenario pins it next to the requirement whose
+  change could break it. Moving it under a live progress requirement would mean rewriting an unrelated requirement in
+  this change.
 
 ## Migration Plan
 
