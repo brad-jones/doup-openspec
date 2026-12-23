@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 decision-makers: Brad Jones
 tags:
@@ -82,8 +82,8 @@ they take, & a gate must wait for all of them to mean anything.
 No workflow in `.github/workflows/` has a job that polls for this repository's jobs, runs or check runs to finish (there
 is no `pr-gate.yaml`, & `pr-checks.yaml` has no `conflict-watch`). The only waits for outside reviewers are bounded
 (`approve`'s `max-wait`). The `Default` ruleset requires only `queue`. `scripts/merge-queue.test.ts` covers reading a
-pull request's checks from its runs & cancelling the runs of a pull request that conflicts. To be accepted once a burst
-of pull request runs larger than the job limit has finished without any job timing out.
+pull request's checks from its runs & cancelling the runs of a pull request that conflicts. Accepted on 2026-12-23,
+after a burst of pull request runs larger than the job limit finished without any job timing out.
 
 ## More Information
 

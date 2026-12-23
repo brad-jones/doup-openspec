@@ -77,20 +77,20 @@
 
 ## 5. Roll out
 
-- [ ] 5.1 On this change's PR: its fast checks & reviews pass, then dispatch the full tier on it (`gh workflow run
+- [x] 5.1 On this change's PR: its fast checks & reviews pass, then dispatch the full tier on it (`gh workflow run
       checks.yaml -f pr-number=<n> -f tier=full`). Verify the dispatched run passes.
 - [x] 5.2 Check the `Default` ruleset still requires only `queue` from the App: `gh api
       repos/brad-jones/doup-openspec/rulesets/30180801 --jq '.rules[] | select(.type == "required_status_checks") |
       .parameters.required_status_checks'` lists only `{"context":"queue","integration_id":6305893}`.
-- [ ] 5.3 Merge the PR with the maintainer's bypass (its own run has no `pr-gate`, so `master`'s old queue never marks
+- [x] 5.3 Merge the PR with the maintainer's bypass (its own run has no `pr-gate`, so `master`'s old queue never marks
       it ready). Then cancel every "Pull Request Gate" run still going, & every "Pull Request Checks" run still going
       from before the merge, & restart those PRs' checks by rebasing, pushing, or closing & reopening them (never by
       re-running). Leave PRs whose old run already succeeded alone. Verify the push to `master` ran a tick with the new
       code (its summary names checks, not `pr-gate`) & no run of either workflow from before the merge is still going.
-- [ ] 5.4 Confirm on real PRs: a queued, approved PR is tested once its "Pull Request Checks" run passes, & the tick is
+- [x] 5.4 Confirm on real PRs: a queued, approved PR is tested once its "Pull Request Checks" run passes, & the tick is
       woken by that run finishing; & after a PR merges, another open PR whose checks are still running & that now
       conflicts has its `queue` status say `conflicts with master, rebase` & its run cancelled.
-- [ ] 5.5 Confirm with a burst (eg: the next `update.yaml` run that rebases many PRs) that more runs than the job limit
+- [x] 5.5 Confirm with a burst (eg: the next `update.yaml` run that rebases many PRs) that more runs than the job limit
       all finish without any job timing out, then accept ADR-0060 with the `adr` skill.
 
 ## Workflow follow-up
