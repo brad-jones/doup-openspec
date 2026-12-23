@@ -49,6 +49,32 @@ SHALL wait, & its queue status SHALL say what it waits for.
 - **WHEN** the queue looks for work
 - **THEN** it never tests it, & its queue status says pull requests from forks aren't accepted
 
+#### Scenario: Checks still running
+
+- **GIVEN** a queued, approved pull request with a pull request run on its head that is still going
+- **WHEN** the queue looks for work
+- **THEN** it skips that pull request, & its queue status says it is waiting for its checks
+
+#### Scenario: Checks failed
+
+- **GIVEN** a queued, approved pull request whose pull request runs on its head have all finished, & the one that
+  finished last failed or was cancelled
+- **WHEN** the queue looks for work
+- **THEN** it skips that pull request, & its queue status says its checks didn't pass
+
+#### Scenario: Two runs on one head, one cancelled
+
+- **GIVEN** a queued, approved pull request with two pull request runs on its head, started by the same push, one of
+  which was cancelled straight away while the other ran & passed, whichever of the two started first
+- **WHEN** the queue looks for work
+- **THEN** its checks count as passed, & while the other run was still going they counted as running, not cancelled
+
+#### Scenario: A run re-run on the same head
+
+- **GIVEN** a queued, approved pull request whose run on its head failed, & a maintainer re-ran it & the re-run passed
+- **WHEN** the queue looks for work
+- **THEN** its checks count as passed
+
 ### Requirement: One pull request is tested at a time, in order
 
 The queue SHALL test one pull request at a time, taking the ready pull request with the lowest number first. A pull
@@ -170,8 +196,8 @@ report it as failed with a link to the failed run, turn its auto-merge off, & mo
 ### Requirement: The queue never stalls
 
 After every test, pass or fail, & after every change that could make a pull request ready, the queue SHALL look for its
-next pull request without waiting for someone to act. It SHALL also look periodically, so a missed event can't leave a
-ready pull request waiting.
+next pull request without waiting for someone to act. A pull request run finishing is such a change. The queue SHALL
+also look periodically, so a missed event can't leave a ready pull request waiting.
 
 #### Scenario: Next pull request after a failure
 
@@ -184,6 +210,12 @@ ready pull request waiting.
 - **GIVEN** a queued pull request waiting for its checks
 - **WHEN** its checks pass & it is approved
 - **THEN** the queue picks it up without anyone acting
+
+#### Scenario: Approved at the end of its run
+
+- **GIVEN** a queued pull request whose own run approves it once its reviewers are happy
+- **WHEN** that run finishes
+- **THEN** the queue looks for work straight away, rather than at its next periodic look
 
 ### Requirement: A passed pull request that doesn't merge is released
 
@@ -199,11 +231,12 @@ passed but didn't merge & why GitHub is blocking it if known, turn its auto-merg
 ### Requirement: Every open pull request shows where it stands
 
 Every open pull request into `master` SHALL have a queue status that says where it stands: being tested, its place in
-the queue & who is ahead of it, what it is waiting for, passed, or failed & why.
+the queue & who is ahead of it, what it is waiting for, passed, or failed & why. A pull request that conflicts with
+`master` SHALL say so, whether or not it is queued.
 
 #### Scenario: Not queued
 
-- **GIVEN** an open pull request without auto-merge
+- **GIVEN** an open pull request without auto-merge, that isn't a draft & doesn't conflict with `master`
 - **WHEN** the queue updates its statuses
 - **THEN** its queue status is waiting, saying auto-merge isn't enabled
 
@@ -212,6 +245,13 @@ the queue & who is ahead of it, what it is waiting for, passed, or failed & why.
 - **GIVEN** a queued pull request that conflicts with `master`
 - **WHEN** the queue updates its statuses
 - **THEN** its queue status says it conflicts with `master` & must be rebased
+
+#### Scenario: Conflicted & not queued
+
+- **GIVEN** an open pull request without auto-merge that conflicts with `master`, eg: one whose run was stopped when
+  `master` moved
+- **WHEN** the queue updates its statuses
+- **THEN** its queue status says it conflicts with `master` & must be rebased, not that auto-merge isn't enabled
 
 ### Requirement: A noticeboard shows the queue
 
