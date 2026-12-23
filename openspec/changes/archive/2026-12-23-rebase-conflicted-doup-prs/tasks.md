@@ -3,12 +3,12 @@
 ## 1. The queue decides which doup pull requests to rebuild
 
 - [x] 1.1 In `scripts/merge-queue.ts`, add `author` (a REST login) to `PullRequest`, read as `author { __typename login
-      }` in `prsQuery` & mapped through `restLogin`; `rebases: { pr, head, base, at }[]` (default `[]`) to
-      `stateSchema`; `updateBusy: boolean` to `Snapshot`; & a `rebase` action (`prs`, `reason`) with its
-      `describeAction` line. Add a pure `isDoupPr(pr, repo, appLogin)` (from this repo, `headRef` starting `doup/`,
-      author the App, & false when `appLogin` is empty). The snapshot needs the App's login, so add `appLogin` to
-      `Snapshot`, set by `gather` from `ctx.appLogin`. Verify with `pixi run -- bun test scripts/` (existing tests
-      updated for the new fields) & `pixi run -- task lint`.
+      }` in `prsQuery` & mapped through `restLogin`; a required `rebases: { pr, head, base, at }[]` to `stateSchema`;
+      `updateBusy: boolean` to `Snapshot`; & a `rebase` action (`prs`, `reason`) with its `describeAction` line. Add a
+      pure `isDoupPr(pr, repo, appLogin)` (from this repo, `headRef` starting `doup/`, author the App, & false when
+      `appLogin` is empty). The snapshot needs the App's login, so add `appLogin` to `Snapshot`, set by `gather` from
+      `ctx.appLogin`. Verify with `pixi run -- bun test scripts/` (existing tests updated for the new fields) & `pixi
+      run -- task lint`.
 - [x] 1.2 In `decide`, work out the PRs due a rebuild (queued, not the release PR, `isDoupPr`, `CONFLICTING`, & not
       among the PRs this decision turns auto-merge off for), which of them were already asked for (`state.rebases` has
       the PR with its head & `master`'s sha), push one `rebase` action listing those due & not asked when `updateBusy`

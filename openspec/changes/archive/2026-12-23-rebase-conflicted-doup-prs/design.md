@@ -111,8 +111,9 @@ Alternatives considered:
 
 ### At most one ask per PR, head & `master`, remembered on the noticeboard
 
-`State` gains `rebases: { pr, head, base, at }[]` (default `[]`, so a saved state without it still parses), `at` being
-when the tick asked. In `decide`:
+`State` gains a required `rebases: { pr, head, base, at }[]`, `at` being when the tick asked. It has no default: a saved
+state from before this change is invalid, so the first tick after it lands starts from an empty queue, which is always
+safe (a PR being tested is tested again). In `decide`:
 
 - A PR is a **doup PR** (`isDoupPr`) when it comes from this repository, its `headRef` starts with `doup/` & its author
   is the App (`Snapshot.appLogin`, `brad-jones[bot]`). An empty `appLogin` (the CLI's "trust any") makes no PR a doup
@@ -122,7 +123,9 @@ when the tick asked. In `decide`:
 - It was **already asked for** when `state.rebases` has its number with its current head & `master`'s sha.
 - Due & not asked & not busy -> it is in this tick's `rebase` action, & recorded.
 - The saved list keeps only entries whose PR is open with that head, on the current `master`, so it stays as short as
-  the queue.
+  the queue, & any ask younger than `rebaseStartMinutes` whatever moved. Otherwise a tick right after `master` moves
+  would drop a fresh ask, & the tick after it could dispatch again before the first run is listed, cancelling it while
+  it waits. A PR whose fresh ask was made on an older `master` counts as asked until that ask is stale.
 
 So a rebuild that pushes moves the head (a new pair), one that fails or does nothing isn't repeated every 15 minutes, &
 one cancelled before it started (a race) is retried when `master` next moves. `PullRequest` gains `author` (a REST
@@ -224,6 +227,7 @@ change relies on are on `master`, & ADR-0062 follows ADR-0061.
 
 ## Migration Plan
 
-Additive. Rolling back is reverting the change. The old code's state schema strips keys it doesn't know, so it reads a
-saved state with `rebases` as its lane & history alone. A PR left queued by an exempt push stays queued after a
-rollback, as nothing turns its auto-merge off; a maintainer can turn it off by hand.
+Rolling back is reverting the change. Landing it resets the noticeboard's state once (see above). The old code's state
+schema strips keys it doesn't know, so after a rollback it reads a saved state with `rebases` as its lane & history
+alone. A PR left queued by an exempt push stays queued after a rollback, as nothing turns its auto-merge off; a
+maintainer can turn it off by hand.
