@@ -87,9 +87,10 @@ We rejected "GitHub's own merge queue", because it isn't available to repositori
 
 ### Confirmation
 
-The `Default` ruleset requires `pr-gate` (GitHub Actions) & `queue` (the `brad-jones[bot]` App) with strict status
-checks off. `docs/merge-queue.md` documents those settings. `scripts/merge-queue.test.ts` covers the queue's decisions:
-ordering, eligibility, invalidation, clearing passes when `master` moves & release timeouts.
+The `Default` ruleset requires only `queue` (the `brad-jones[bot]` App) with strict status checks off. The queue itself
+requires each pull request's own checks to have passed. `docs/merge-queue.md` documents those settings.
+`scripts/merge-queue.test.ts` covers the queue's decisions: ordering, eligibility, invalidation, clearing passes when
+`master` moves & release timeouts.
 
 ## More Information
 
@@ -103,3 +104,7 @@ end to end tests run only in the queue, see
 Accepted on 2026-12-23, when `add-merge-queue` was implemented. At the maintainer's request it was accepted with the
 change rather than after its rollout, so the checks that need the queue running on `master` (two PRs merging one after
 the other, each tested on the `master` of its time) come after acceptance, & anything they find is fixed as a bug.
+
+On 2026-12-23 the `pr-gate` check was dropped from the ruleset & from the queue, which reads each pull request's own
+checks instead, see
+[ADR-0060](0060-never-hold-a-ci-runner-to-wait-for-our-own-jobs-and-wait-in-the-merge-queues-ticks-instead.md).

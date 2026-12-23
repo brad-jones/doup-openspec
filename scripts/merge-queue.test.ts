@@ -1,24 +1,28 @@
 import { describe, expect, test } from "bun:test";
 import {
   type Action,
+  checksDescription,
+  checksState,
   clampDescription,
   type Config,
   decide,
   decideUnqueue,
+  describeAction,
   emptyState,
   type Lane,
   maxDescription,
+  needsSettling,
   ordinal,
   parseConfig,
   parseState,
   placeDescription,
-  prGateConclusion,
   type PullRequest,
   type QueueStatus,
   renderNoticeboard,
   sameStatus,
   type Snapshot,
   type State,
+  type WorkflowRun,
 } from "./merge-queue";
 
 const repo = "brad-jones/doup-openspec";
@@ -41,7 +45,7 @@ function pr(number: number, over: Partial<PullRequest> = {}): PullRequest {
     autoMerge: { enabledBy: "brad-jones" },
     reviewDecision: "APPROVED",
     unresolvedThreads: 0,
-    prGate: "SUCCESS",
+    checks: { state: "SUCCESS", runIds: [] },
     mergeable: "MERGEABLE",
     mergeStateStatus: "CLEAN",
     queueStatus: null,
@@ -150,10 +154,28 @@ describe("only mergeable pull requests are tested", () => {
     ["no approval", { reviewDecision: "REVIEW_REQUIRED" }, "pending: waiting for approval"],
     ["changes requested", { reviewDecision: "CHANGES_REQUESTED" }, "pending: waiting for approval"],
     ["unresolved threads", { unresolvedThreads: 2 }, "pending: waiting: 2 unresolved threads"],
-    ["pr-gate running", { prGate: "PENDING" }, "pending: waiting: pr-gate"],
-    ["pr-gate missing", { prGate: "MISSING" }, "pending: waiting: pr-gate"],
-    ["pr-gate failed", { prGate: "FAILURE" }, "pending: waiting: pr-gate failure"],
+    ["checks still running", { checks: { state: "PENDING", runIds: [7] } }, "pending: waiting for checks"],
+    ["no checks yet", { checks: { state: "MISSING", runIds: [] } }, "pending: waiting for checks"],
+    ["checks failed", { checks: { state: "FAILURE", runIds: [] } }, "pending: waiting: checks failed"],
+    ["checks cancelled", { checks: { state: "CANCELLED", runIds: [] } }, "pending: waiting: checks cancelled"],
     ["a conflict", { mergeable: "CONFLICTING" }, "pending: conflicts with master, rebase"],
+    [
+      "a conflict & not queued",
+      { mergeable: "CONFLICTING", autoMerge: null },
+      "pending: conflicts with master, rebase",
+    ],
+    ["a conflict & a draft", { mergeable: "CONFLICTING", isDraft: true }, "pending: conflicts with master, rebase"],
+    ["a draft & not queued", { isDraft: true, autoMerge: null }, "pending: waiting: auto-merge not enabled"],
+    [
+      "a conflict & enabled by someone else",
+      { mergeable: "CONFLICTING", autoMerge: { enabledBy: "someone" } },
+      "pending: conflicts with master, rebase",
+    ],
+    [
+      "a conflicting fork",
+      { mergeable: "CONFLICTING", headRepository: "someone/fork" },
+      "failure: pull requests from forks aren't accepted",
+    ],
     ["mergeable unknown", { mergeable: "UNKNOWN" }, "pending: waiting: GitHub is checking for conflicts"],
     ["a fork", { headRepository: "someone/fork" }, "failure: pull requests from forks aren't accepted"],
     ["a deleted fork", { headRepository: "" }, "failure: pull requests from forks aren't accepted"],
@@ -428,7 +450,8 @@ describe("the queue never stalls", () => {
   });
 
   test("a PR that becomes ready is picked up by the next tick", () => {
-    expect(of(decide(snap({ prs: [pr(41, { prGate: "PENDING" })] })).actions, "test")).toEqual([]);
+    expect(of(decide(snap({ prs: [pr(41, { checks: { state: "PENDING", runIds: [7] } })] })).actions, "test"))
+      .toEqual([]);
     expect(of(decide(snap({ prs: [pr(41)] })).actions, "test")).toHaveLength(1);
   });
 
@@ -473,7 +496,13 @@ describe("a passed pull request that doesn't merge is released", () => {
 
 describe("the release pull request", () => {
   const release = (behindBy: number) =>
-    pr(50, { headRef: "release/next", autoMerge: null, reviewDecision: null, prGate: "MISSING", behindBy });
+    pr(50, {
+      headRef: "release/next",
+      autoMerge: null,
+      reviewDecision: null,
+      checks: { state: "MISSING", runIds: [] },
+      behindBy,
+    });
 
   test("passes when built from the current master, without being tested", () => {
     const d = decide(snap({ prs: [release(0)] }));
@@ -636,18 +665,127 @@ describe("status helpers", () => {
     expect(sameStatus(run(1), run(1))).toBe(true);
     expect(sameStatus(run(1), run(2))).toBe(false);
   });
+});
 
-  test("pr-gate's conclusion", () => {
-    expect(prGateConclusion([])).toBe("MISSING");
-    expect(prGateConclusion([{ status: "IN_PROGRESS", conclusion: null }])).toBe("PENDING");
-    expect(prGateConclusion([{ status: "COMPLETED", conclusion: "SUCCESS" }])).toBe("SUCCESS");
-    expect(
-      prGateConclusion([
-        { status: "COMPLETED", conclusion: "SUCCESS" },
-        { status: "COMPLETED", conclusion: "FAILURE" },
-      ]),
-    ).toBe(
-      "FAILURE",
+describe("a pull request's own checks", () => {
+  const run = (id: number, status: string, conclusion: string | null, updated: string): WorkflowRun => ({
+    id,
+    status,
+    conclusion,
+    updated_at: `2026-12-23T${updated}Z`,
+  });
+
+  test("no runs yet", () => {
+    expect(checksState([])).toEqual({ state: "MISSING", runIds: [] });
+  });
+
+  test("one running", () => {
+    expect(checksState([run(1, "in_progress", null, "07:00:00")])).toEqual({ state: "PENDING", runIds: [1] });
+    expect(checksState([run(1, "queued", null, "07:00:00")])).toEqual({ state: "PENDING", runIds: [1] });
+  });
+
+  test("one passed, one failed", () => {
+    expect(checksState([run(1, "completed", "success", "07:00:00")]).state).toBe("SUCCESS");
+    expect(checksState([run(1, "completed", "failure", "07:00:00")]).state).toBe("FAILURE");
+  });
+
+  // #75 on 2026-12-23: one push started two runs on head 390bb650, & the concurrency group cancelled the newer one.
+  test("two runs from one push, the higher id cancelled", () => {
+    const cancelled = run(51273492977, "completed", "cancelled", "07:12:26");
+    expect(checksState([run(51273492563, "in_progress", null, "07:30:00"), cancelled])).toEqual({
+      state: "PENDING",
+      runIds: [51273492563],
+    });
+    expect(checksState([run(51273492563, "completed", "success", "07:52:00"), cancelled]).state).toBe("SUCCESS");
+  });
+
+  test("a failed run re-run to success", () => {
+    expect(checksState([run(1, "completed", "success", "09:00:00")]).state).toBe("SUCCESS");
+    expect(checksState([run(1, "in_progress", null, "08:30:00")]).state).toBe("PENDING");
+  });
+
+  test("two runs still going are both cancel targets", () => {
+    expect(checksState([run(1, "queued", null, "07:00:00"), run(2, "in_progress", null, "07:00:01")]).runIds)
+      .toEqual([1, 2]);
+  });
+
+  test("every outcome has a description", () => {
+    expect(checksDescription("SUCCESS")).toBeNull();
+    expect(checksDescription("MISSING")).toBe("waiting for checks");
+    expect(checksDescription("PENDING")).toBe("waiting for checks");
+    expect(checksDescription("FAILURE")).toBe("waiting: checks failed");
+    expect(checksDescription("CANCELLED")).toBe("waiting: checks cancelled");
+    expect(checksDescription("TIMED_OUT")).toBe("waiting: checks timed out");
+    expect(checksDescription("STARTUP_FAILURE")).toBe("waiting: checks failed to start");
+    expect(checksDescription("ACTION_REQUIRED")).toBe("waiting: checks need approval");
+    expect(checksDescription("NEUTRAL")).toBe("waiting: checks neutral");
+    expect(checksDescription("SKIPPED")).toBe("waiting: checks skipped");
+    expect(checksDescription("STALE")).toBe("waiting: checks stale");
+    expect(checksDescription("SOMETHING_NEW")).toBe("waiting: checks something new");
+  });
+
+  test("an unknown mergeable is settled for queued PRs & PRs whose checks are going", () => {
+    const pending = { checks: { state: "PENDING", runIds: [7] } };
+    expect(needsSettling(pr(41, { mergeable: "UNKNOWN" }), repo, config)).toBe(true);
+    expect(needsSettling(pr(41, { mergeable: "UNKNOWN", autoMerge: null, ...pending }), repo, config)).toBe(true);
+    expect(needsSettling(pr(41, { mergeable: "UNKNOWN", autoMerge: null }), repo, config)).toBe(false);
+    expect(needsSettling(pr(41, { mergeable: "MERGEABLE", ...pending }), repo, config)).toBe(false);
+    expect(needsSettling(pr(50, { mergeable: "UNKNOWN", headRef: "release/next", ...pending }), repo, config))
+      .toBe(false);
+  });
+});
+
+describe("a tick cancels the checks of a pull request that now conflicts", () => {
+  const going = (...runIds: number[]) => ({ checks: { state: "PENDING", runIds } });
+  const cancels = (d: ReturnType<typeof decide>) => of(d.actions, "cancel-run").map((_) => _.runId);
+
+  test("a conflicting PR whose checks are going has them cancelled, after its status", () => {
+    const d = decide(snap({ prs: [pr(41, { autoMerge: null, mergeable: "CONFLICTING", ...going(7) })] }));
+    expect(cancels(d)).toEqual([7]);
+    expect(of(d.actions, "cancel-run")[0]?.reason).toBe("#41 conflicts with master");
+    expect(statuses(d.actions)[41]).toBe("pending: conflicts with master, rebase");
+    const order = d.actions.map((_) => _.type);
+    expect(order.indexOf("status")).toBeLessThan(order.indexOf("cancel-run"));
+  });
+
+  test("every run still going is cancelled", () => {
+    const d = decide(snap({ prs: [pr(41, { mergeable: "CONFLICTING", ...going(7, 8) })] }));
+    expect(cancels(d)).toEqual([7, 8]);
+  });
+
+  test("in a report too", () => {
+    const d = decide(snap({ mode: "report", prs: [pr(41, { mergeable: "CONFLICTING", ...going(7) })] }));
+    expect(cancels(d)).toEqual([7]);
+  });
+
+  const left: [string, Partial<PullRequest>][] = [
+    ["checks ended", { mergeable: "CONFLICTING", checks: { state: "FAILURE", runIds: [] } }],
+    ["mergeable unknown", { mergeable: "UNKNOWN", ...going(7) }],
+    ["mergeable", { mergeable: "MERGEABLE", ...going(7) }],
+    ["the release PR", {
+      headRef: "release/next",
+      autoMerge: null,
+      mergeable: "CONFLICTING",
+      ...going(7),
+      behindBy: 0,
+    }],
+  ];
+  for (const [name, over] of left) {
+    test(`${name}: nothing is cancelled`, () => {
+      expect(cancels(decide(snap({ prs: [pr(41, over)] })))).toEqual([]);
+    });
+  }
+
+  test("the lane's own test run is never cancelled for a conflict", () => {
+    const d = decide(snap({ prs: [pr(41, { mergeable: "CONFLICTING", ...going(7) })], state: testing(41) }));
+    expect(cancels(d)).toEqual([7]);
+    // testing() puts the lane's test in run 100.
+    expect(cancels(d)).not.toContain(100);
+  });
+
+  test("the step summary names the run, the PR & why", () => {
+    expect(describeAction({ type: "cancel-run", runId: 7, reason: "#41 conflicts with master" })).toBe(
+      "cancel run 7 (#41 conflicts with master)",
     );
   });
 });
