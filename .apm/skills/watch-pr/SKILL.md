@@ -29,10 +29,11 @@ A push runs the fast checks only (lint, unit & integration tests). The end to en
 status) that says where it stands in the queue. It stays pending (eg: `waiting: auto-merge not enabled`) until the PR is
 queued & has passed, so **never wait on the `queue` check**: CI is finished when every other check is.
 
-A PR that conflicts with its base can't merge as it is, so its reviews would be wasted. So every run also has a
-`conflict-watch` job, which watches for a conflict for the whole run, `review` first checks that the PR can merge before
-it asks anyone, & `approve` checks once more before approving. On a conflict the run fails saying to rebase & the rest
-of it is cancelled. See [If the PR conflicts with its base](#if-the-pr-conflicts-with-its-base).
+A PR that conflicts with its base can't merge as it is, so its reviews would be wasted. So `review` first checks that
+the PR can merge before it asks anyone, & `approve` checks once more before approving. On a conflict there the run fails
+saying to rebase & the rest of it is cancelled. And when the base moves during a run & the PR now conflicts, the merge
+queue cancels the run from outside (a cancelled run carries no message) & sets the PR's `queue` check to `conflicts with
+master, rebase`. See [If the PR conflicts with its base](#if-the-pr-conflicts-with-its-base).
 
 | Reviewer | Posts as                             | Resolves its own threads                                                           |
 | -------- | ------------------------------------ | ---------------------------------------------------------------------------------- |
@@ -88,9 +89,9 @@ gh pr create --base "$(gh repo view --json defaultBranchRef -q .defaultBranchRef
 - The title is a Conventional Commit style summary & the body says what changed & why. Add `--draft` only if the user
   asked.
 
-**CI doesn't run on draft PRs.** `pr-checks.yaml` & `pr-gate.yaml` skip them, & run once the PR is marked ready for
-review. So if the PR is a draft (`gh pr view --json isDraft -q .isDraft`), don't wait for checks: stop & tell the user
-CI starts when it's marked ready (`gh pr ready`). Never mark it ready yourself unless the user asked.
+**CI doesn't run on draft PRs.** `pr-checks.yaml` skips them, & run once the PR is marked ready for review. So if the PR
+is a draft (`gh pr view --json isDraft -q .isDraft`), don't wait for checks: stop & tell the user CI starts when it's
+marked ready (`gh pr ready`). Never mark it ready yourself unless the user asked.
 
 ## 3. Wait for CI
 
@@ -127,17 +128,22 @@ happy.
 ### If a check fails
 
 1. Find the failed run: `gh pr checks --json name,state,link` then `gh run view <run-id> --log-failed`.
-2. If the `conflict-watch` job failed, or the `review` job failed at its "Check the PR can merge" step saying the PR
-   conflicts with its base, the code isn't broken: the base moved. The rest of the run is cancelled, so the cancelled
-   checks aren't failures either. Rebase (see [If the PR conflicts with its base](#if-the-pr-conflicts-with-its-base)).
-   If that step instead failed as undetermined (GitHub couldn't say whether it can merge), the rest of the run is
-   cancelled too & nothing is wrong with the code either: stop & tell the user, as a re-run of the job or the next push
-   tries again.
-3. If only the `review` or `approve` job failed, it is not a problem with the code (eg: a reviewer ran out of credits,
+2. If the `review` job failed at its "Check the PR can merge" step saying the PR conflicts with its base, the code isn't
+   broken: the base moved. The rest of the run is cancelled, so the cancelled checks aren't failures either. Rebase (see
+   [If the PR conflicts with its base](#if-the-pr-conflicts-with-its-base)). If that step instead failed as undetermined
+   (GitHub couldn't say whether it can merge), the rest of the run is cancelled too & nothing is wrong with the code
+   either: stop & tell the user, as a re-run of the job or the next push tries again.
+3. If the run's checks were **cancelled** with nothing failed, the merge queue may have stopped it because the base
+   moved. Ask GitHub whether the PR conflicts: `gh pr view --json mergeable -q .mergeable` (it can say `UNKNOWN` at
+   first, so ask again after a few seconds until it says `MERGEABLE` or `CONFLICTING`, for a minute or two), & read the
+   `queue` check's description (`gh pr checks --json name,description -q '.[] | select(.name == "queue")'`). If either
+   says it conflicts (`CONFLICTING`, or `conflicts with master`), rebase. Otherwise, or if GitHub never settles, don't
+   rebase: stop & tell the user the run was cancelled.
+4. If only the `review` or `approve` job failed, it is not a problem with the code (eg: a reviewer ran out of credits,
    or the script hit an API error). Don't try to fix it, it is not yours to fix. Carry on to step 4 once the other
    checks are done, & tell the user about it when you report.
-4. Otherwise reproduce & fix it locally with the repo's own tooling (see the Taskfile), not by guessing.
-5. Commit the fix with the `git-commit` skill, push, and go back to the start of step 3.
+5. Otherwise reproduce & fix it locally with the repo's own tooling (see the Taskfile), not by guessing.
+6. Commit the fix with the `git-commit` skill, push, and go back to the start of step 3.
 
 Fix the cause. Never disable, skip or loosen a check to get green.
 
