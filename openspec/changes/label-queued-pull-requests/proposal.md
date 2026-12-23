@@ -50,11 +50,12 @@ None.
 
 ## Assumptions
 
-- The maintainer defined the label as "this PR is going to merge without any further intervention, assuming all its
-  tests pass". So a queued pull request that needs someone to act is left unlabelled: the maintainer chose conflicts,
-  drafts, waiting for approval & unresolved threads. Checks that finished without passing were offered as "pr-gate
-  failed", which no longer exists, so weren't chosen. They are left unlabelled too, by the same rule, as a fix needs a
-  push: confirm this.
+- The label means "this PR is going to merge without any further intervention, assuming all its tests pass", as the
+  maintainer defined it. So a queued pull request that needs someone to act is left unlabelled. The maintainer named
+  conflicts, drafts, waiting for approval & unresolved threads.
+- Checks that finished without passing (failed, cancelled, timed out or waiting for approval to run) also leave a pull
+  request unlabelled, by the same rule: someone has to re-run them or push a fix. The maintainer didn't name this case,
+  so it is the assumption to confirm.
 - Checks still running, & GitHub not yet having settled whether a pull request conflicts, need nobody, so those pull
   requests keep the label.
 - The release pull request isn't part of the queue, even with auto-merge enabled, because the queue never tests it & the

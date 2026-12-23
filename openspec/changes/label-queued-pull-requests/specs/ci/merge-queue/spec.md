@@ -10,15 +10,21 @@ whether it conflicts. No other pull request SHALL carry it.
 
 #### Scenario: Queued & ready
 
-- **GIVEN** an approved pull request with no unresolved threads & no conflicts
+- **GIVEN** an approved pull request whose checks passed, with no unresolved threads & no conflicts
 - **WHEN** `brad-jones` enables auto-merge on it
 - **THEN** it carries the `queued` label
 
 #### Scenario: Queued while its checks run
 
-- **GIVEN** a queued, approved pull request whose checks are still running
+- **GIVEN** a queued, approved pull request whose checks haven't started or are still running
 - **WHEN** the queue updates its labels
 - **THEN** it carries the `queued` label, & its queue status says it is waiting for checks
+
+#### Scenario: Queued while GitHub checks for conflicts
+
+- **GIVEN** a queued, approved pull request whose checks passed, & GitHub hasn't settled yet whether it conflicts
+- **WHEN** the queue updates its labels
+- **THEN** it carries the `queued` label, & its queue status says GitHub is checking for conflicts
 
 #### Scenario: Auto-merge enabled by someone else
 
@@ -42,7 +48,9 @@ whether it conflicts. No other pull request SHALL carry it.
 
 A queued pull request SHALL NOT carry the `queued` label while it needs someone to act before it can merge: while it is
 a draft, isn't approved, has unresolved review threads, conflicts with `master`, or its checks finished without passing.
-It SHALL carry the label again once it no longer needs anyone, without being queued again.
+It SHALL carry the label again as soon as it qualifies while still queued, eg: once it is approved, marked ready, its
+threads are resolved or its checks are re-run & pass. A push to fix it turns its auto-merge off, so it is labelled again
+only once it is queued again.
 
 #### Scenario: Waiting for approval
 

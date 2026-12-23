@@ -26,8 +26,10 @@
 - [ ] 2.1 In `gather`, read `labelled` with one paged list of the repository's issues with the label, `state: all`,
       keeping only pull requests. In `apply`, carry out `label` (creating the label with its colour & description before
       the first one, ignoring "already exists") & `unlabel`, catching & logging any error so a label failure never fails
-      a tick. Verify with `pixi run -- task queue:plan DRY_RUN=true` against the repository, which prints the label
-      actions it would take & changes nothing
+      a tick. Unit test `apply` with a stub client (the `app` of a `Ctx`, with `dryRun: false`) whose create, add &
+      remove label calls reject, & verify the error is logged & the actions after it still run. Verify too with `pixi
+      run -- task queue:plan DRY_RUN=true` against the repository, which prints the label actions it would take &
+      changes nothing
 - [ ] 2.2 Add a `labels` subcommand: gather a `plan` snapshot, run `decide`, & apply only its `label` & `unlabel`
       actions through `apply`. Unit test the filtering as a pure function (eg: `labelActions(decision)`) on a decision
       that also holds a test, statuses, a noticeboard & a disable. Add the `queue:labels` task (`DRY_RUN`) to
@@ -38,10 +40,10 @@
 
 - [ ] 3.1 Add a `labels` job to `.github/workflows/merge-queue-events.yaml`, with the same `if:` as `wake`, in its own
       `merge-queue-labels` concurrency group with `cancel-in-progress: true`. It checks out only the default branch,
-      mints the App's token with `checks: read`, `contents: read`, `issues: write`, `pull-requests: write` & `statuses:
-      read`, gives its own token `actions: read` & `contents: read`, & runs `task queue:labels`, as `unqueue` runs its
-      task. Update the header comment. Add no trigger. Verify with `pixi run -- task lint` (which lints the workflows) &
-      by reading the `if:` against `wake`'s
+      sets `timeout-minutes: 10`, mints the App's token with `contents: read`, `issues: write`, `pull-requests: write` &
+      `statuses: read` (no `checks`), gives its own token `actions: read` & `contents: read`, & runs `task
+      queue:labels`, as `unqueue` runs its task. Update the header comment. Add no trigger. Verify with `pixi run --
+      task lint` (which lints the workflows) & by reading the `if:` against `wake`'s
 
 ## 4. Docs
 

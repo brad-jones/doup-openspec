@@ -95,19 +95,21 @@ listed yet) & an `UNKNOWN` mergeable need nobody, so they keep it.
 - Alternative: read the label from each open PR in the existing GraphQL query & search closed ones separately. Rejected,
   as one REST list of labelled issues gives both open & closed PRs in one place.
 
-### The `labels` job runs one at a time, newest first
+### The `labels` job runs one at a time, newest first, & briefly
 
 The job's concurrency group is `merge-queue-labels`, with `cancel-in-progress: true`, so a burst of events collapses
 into one run, & the run that finishes last read GitHub after every earlier event. The workflow level group stays keyed
 by PR & action, as it is today. Like `unqueue`, the job checks out only the default branch & runs nothing from the PR.
-No trigger is added, so the "Merge queue events" Actions policy is unchanged.
+No trigger is added, so the "Merge queue events" Actions policy is unchanged. Its `timeout-minutes` is 10, as
+`unqueue`'s is: `gather` may wait up to 30 seconds for `UNKNOWN` mergeables to settle, & the rest is a few API calls.
 
 ### The label is cosmetic, so it never gets in the way
 
 - `label` & `unlabel` actions are emitted after every other action, so the noticeboard, the statuses, the cancels & the
   test go first.
 - `apply` catches & logs a failed label call (eg: a 404 removing a label someone already removed), rather than failing
-  the tick. The next tick tries again.
+  the tick, & carries on with the next action. The next tick tries again. A unit test drives `apply` with a stub client
+  whose label calls reject, so that path is tested without a network.
 - `describeAction` prints them, & `--dry-run` only prints them, like every other action.
 
 ### Name, colour & creation
@@ -120,10 +122,11 @@ because it means "the noticeboard issue", & `readNoticeboard` looks for issues w
 
 ### Permissions
 
-The `labels` job mints the App's token with what `gather` reads & the labels need: `checks: read`, `contents: read`,
-`issues: write`, `pull-requests: write` & `statuses: read` (labels on a PR are the issues API). The App's installation
-has all of them already. Its own `GITHUB_TOKEN` gets `actions: read` (to list "Pull Request Checks" runs & whether the
-lane's run is going) & `contents: read` for the checkout.
+The `labels` job mints the App's token with what `gather` reads & the labels need: `contents: read`, `issues: write`,
+`pull-requests: write` & `statuses: read` (labels on a PR are the issues API). These are the tick's own, less the writes
+it doesn't need, so the App's installation has them already. No `checks` permission: a PR's checks are read through the
+Actions API with the job's own token, & the installation doesn't grant it. Its own `GITHUB_TOKEN` gets `actions: read`
+(to list "Pull Request Checks" runs & whether the lane's run is going) & `contents: read` for the checkout.
 
 ### No ADR
 
