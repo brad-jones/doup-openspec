@@ -41,9 +41,9 @@
 ## 3. The `doup rebase` command (`doup_cli`)
 
 - [x] 3.1 Extract `update`'s shared run tail (progress, report, exit status) into a helper, add a `runRebase` field to
-      `app` (default `doupcore.Rebase`) beside `runUpdate` & `runLocal`, & add `cmd/rebase.go` (`rebase PR_URL`,
-      `cobra.ExactArgs(1)`, `--dry-run`, its own no-repos message without `--local`), registered in `root.go`; verify
-      `doup update`'s unit tests still pass
+      `app` (default `doupcore.Rebase`) beside `runUpdate` & `runLocal`, & add `cmd/rebase.go` (`rebase PR_URL`, exactly
+      one argument with its own usage error, `--dry-run`, its own no-repos message without `--local`), registered in
+      `root.go`; verify `doup update`'s unit tests still pass
 - [x] 3.2 Add `cmd/rebase_test.go` unit tests for the `cli/rebase` scenarios that need no plugin: no argument, two
       arguments, no bot config, URL of no repo, & that a run's report & exit status follow its repo (with the stubbed
       `runRebase` seam), that `--dry-run` reaches `Options.DryRun`, that `-q` writes no progress but still writes the
@@ -59,8 +59,8 @@
 
 ## 5. Integration checks
 
-- [ ] 5.1 Run `pixi run -- task lint` & `pixi run -- task test` (unit & integration) & fix what they find, &
+- [x] 5.1 Run `pixi run -- task lint` & `pixi run -- task test` (unit & integration) & fix what they find, &
       `CGO_ENABLED=0 go build ./...` in `doup_core` & `doup_cli`
-- [ ] 5.2 Run a built `doup rebase --dry-run` with `DOUP_BOT_REPOS__0__ORIGIN=https://github.com/acme/app.git` & the URL
+- [x] 5.2 Run a built `doup rebase --dry-run` with `DOUP_BOT_REPOS__0__ORIGIN=https://github.com/acme/app.git` & the URL
       `https://github.com/acme/api/pull/1`, & check it fails saying no repo of the bot config has that pull request,
       with a non-zero exit status & no report

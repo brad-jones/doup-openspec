@@ -48,6 +48,8 @@ func TestRebaseTakesExactlyOneURL(t *testing.T) {
 		assert.Nil(t, r.rebase, args)
 		assert.Empty(t, r.stdout, args)
 	}
+	r := runDoup(t, nil, fakes{}, "rebase")
+	assert.Contains(t, r.stderr, "rebase takes exactly one PR_URL, got 0 arguments")
 }
 
 // Scenario: "No bot config".

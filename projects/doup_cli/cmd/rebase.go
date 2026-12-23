@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 
 	"github.com/spf13/cobra"
@@ -24,7 +25,12 @@ func (a *app) rebaseCommand() *cobra.Command {
 			"when it is no longer wanted. A rebase never opens a pull request. Without --dry-run, it really is changed.",
 		Example: "  doup rebase https://github.com/acme/app/pull/42\n" +
 			"  doup rebase --dry-run https://github.com/acme/app/pull/42",
-		Args: cobra.ExactArgs(1),
+		Args: func(_ *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return fmt.Errorf("rebase takes exactly one PR_URL, got %d arguments", len(args))
+			}
+			return nil
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.rebase(cmd.Context(), args[0], dryRun)
 		},

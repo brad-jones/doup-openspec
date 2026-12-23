@@ -138,12 +138,13 @@ as `/pull/42/files` doesn't match: being strict is safer than guessing which pul
 
 ### The CLI command reuses `update`'s plumbing
 
-`cmd/rebase.go` adds `rebase PR_URL` with `cobra.ExactArgs(1)` & a `--dry-run` flag. It loads the bot config with
-`loadBot(false)`, but maps its `errNoRepos` onto a rebase message of its own (`errNoReposRebase`: "the bot config has no
-repos: add the pull request's repo to a doupbot.* file or as DOUP_BOT_REPOS__<n>__ORIGIN env vars"), as `update`'s
-points to `--local`, which rebase doesn't have. It adds the bot config's secrets to the redactor, & reuses `update`'s
-progress, report & exit status code by extracting the shared tail of `app.update` into a helper both commands call.
-Progress uses bot mode's view. The redactor also gets the URL's password, if it has one.
+`cmd/rebase.go` adds `rebase PR_URL`, taking exactly one argument (with its own usage error), & a `--dry-run` flag. It
+loads the bot config with `loadBot(false)`, but maps its `errNoRepos` onto a rebase message of its own
+(`errNoReposRebase`: "the bot config has no repos: add the pull request's repo to a doupbot.* file or as
+DOUP_BOT_REPOS__<n>__ORIGIN env vars"), as `update`'s points to `--local`, which rebase doesn't have. It adds the bot
+config's secrets to the redactor, & reuses `update`'s progress, report & exit status code by extracting the shared tail
+of `app.update` into a helper both commands call. Progress uses bot mode's view. The redactor also gets the URL's
+password, if it has one.
 
 The pipeline is called through a new `runRebase` field of `app` (`doupcore.Rebase` by default), beside `runUpdate` &
 `runLocal`, so `cmd/rebase_test.go` can stub it as `update_test.go` stubs those.
