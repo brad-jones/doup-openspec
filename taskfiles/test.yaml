@@ -4,17 +4,20 @@ version: 3
 
 tasks:
   scope:
-    desc: Works out whether pull request PR_NUMBER is docs-only (`docs`) or changes code (`code`).
+    desc: Works out whether a pull request is docs-only (`docs`) or changes code (`code`).
     summary: |
       A docs-only pull request is linted but runs no tests, see scripts/pr-scope.ts for what counts as docs & the
-      Markdown that tests read, which counts as code. Needs GITHUB_TOKEN (or a gh login). The repository is
-      GITHUB_REPOSITORY, or the current directory's. Writes `scope` to GITHUB_OUTPUT when that is set.
+      Markdown that tests read, which counts as code. Give either BASE & HEAD, to scope the commits from BASE to HEAD in
+      this checkout (as .github/workflows/checks.yaml does), or PR_NUMBER, to scope the files GitHub lists for that pull
+      request (which needs GITHUB_TOKEN or a gh login, & reads the repository from GITHUB_REPOSITORY or the current
+      directory). Writes `scope` to GITHUB_OUTPUT when that is set.
     silent: true
     deps: [":init:bun"]
-    requires:
-      vars: [PR_NUMBER]
+    preconditions:
+      - sh: "{{if .PR_NUMBER}}true{{else if and .BASE .HEAD}}true{{else}}false{{end}}"
+        msg: Give either PR_NUMBER, or both BASE & HEAD.
     cmds:
-      - bun scripts/pr-scope.ts --pr {{.PR_NUMBER}}
+      - bun scripts/pr-scope.ts {{if .PR_NUMBER}}--pr {{.PR_NUMBER}}{{else}}--base {{.BASE}} --head {{.HEAD}}{{end}}
 
   default:
     desc: Run all tests for the project.

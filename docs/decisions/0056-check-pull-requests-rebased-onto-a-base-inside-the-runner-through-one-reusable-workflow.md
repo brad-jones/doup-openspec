@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 decision-makers: Brad Jones
 tags:
@@ -66,5 +66,8 @@ pull request code have `contents: read` & check out with `persist-credentials: f
 
 ## More Information
 
-Proposed by the OpenSpec change `add-rebased-checks-workflow`. To be accepted once that change's workflow has checked
-pull requests on every runner of its matrix. The merge queue that relies on it is `add-merge-queue`.
+Proposed by the OpenSpec change `add-rebased-checks-workflow`. The merge queue that relies on it is `add-merge-queue`.
+
+Accepted on 2026-12-23, when `add-rebased-checks-workflow` landed `.github/workflows/checks.yaml` &
+`.github/actions/checkout-rebased`, & `pr-checks.yaml` started checking every pull request through them, on every runner
+of the matrix. Anything its first real runs turn up is fixed as a bug, not by revisiting this decision.

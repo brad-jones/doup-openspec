@@ -1,0 +1,49 @@
+# Checks out a pull request's head rebased onto a base commit, for the jobs of .github/workflows/checks.yaml that run
+# pull request code, see docs/decisions/0056-check-pull-requests-rebased-onto-a-base-inside-the-runner-through-one-reusable-workflow.md.
+# The rebase only happens in the runner: nothing is pushed, & no credential is kept that could push.
+#
+# A local action is only on disk once something is checked out, so a job first checks out this directory alone (see
+# checks.yaml), then runs this action, which checks out the whole tree at the head in the same place.
+name: Checkout rebased
+description: Checks out a head commit rebased onto a base commit, without pushing anything.
+
+inputs:
+  head:
+    description: The commit to check out, eg the pull request's head SHA.
+    required: true
+  base:
+    description: The commit to rebase the head onto, eg the base branch's tip.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Full history, so the merge base is always there & convco can walk the pull request's own commits.
+    - name: ⬇️ Git Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ inputs.head }}
+        fetch-depth: 0
+        persist-credentials: false
+
+    # The rebased commits need a committer, & the fixed identity marks them as made in CI. On a conflict the rebase is
+    # aborted, so no half-applied tree is left for a later step to test.
+    - name: 🔀 Rebase onto the base
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        GIT_COMMITTER_NAME: doup CI
+        GIT_COMMITTER_EMAIL: ci@doup.invalid
+      run: |
+        # The checkout fetched every branch, but a base may be on none of them by now (eg: one force pushed since).
+        git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --no-tags --quiet origin "$BASE" || true
+        if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+          echo "::error::The base $BASE isn't in the checkout's history."
+          exit 1
+        fi
+        if ! git -c core.editor=true -c commit.gpgsign=false rebase "$BASE"; then
+          git rebase --abort || true
+          echo "::error::The pull request conflicts with the base $BASE. Rebase it onto its base branch & push again."
+          exit 1
+        fi
+        echo "Testing $(git rev-list --count "$BASE..HEAD") commit(s) rebased onto $BASE, as $(git rev-parse HEAD)."
