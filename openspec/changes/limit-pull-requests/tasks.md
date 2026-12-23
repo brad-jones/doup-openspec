@@ -8,10 +8,12 @@
       tests in `src/schema_test.go` or `src/repo_test.go`: `-1` fails at `/pull_requests/max_open`, an unknown key fails
       at `/pull_requests`, `"5"` & `0` are accepted.
 - [ ] 1.2 In `projects/doup_config/src/repo.go`, add `PullRequests PullRequestLimits` (`json:"pull_requests,omitzero"`)
-      to `DoupRepoConfigFile`, with `*int` limits, defaults filled in by `hydrate` in both views, & `MaxOpen()` /
-      `MaxNewPerHour()` accessors; re-export the type & a `DefaultPullRequestLimits()` from `lib.go`. Verify with unit
-      tests for the spec's "Pull request limits" scenarios: defaults filled in, one limit set, turned off (`0` kept), &
-      `DOUP_REPO_PULL_REQUESTS__MAX_OPEN=5` applied to every repo.
+      to `DoupRepoConfigFile`, with `*int` limits filled in with their defaults by `hydrate` in the merged view only,
+      `MaxOpen()` / `MaxNewPerHour()` accessors returning the default for a nil, & an `IsZero()`; re-export the type & a
+      `DefaultPullRequestLimits()` from `lib.go`. Verify with unit tests for the spec's "Pull request limits" scenarios:
+      defaults filled in, one limit set, turned off (`0` kept), & `DOUP_REPO_PULL_REQUESTS__MAX_OPEN=5` applied to every
+      repo; & a round trip: a config without `pull_requests`, loaded, changed & saved, still has no `pull_requests` &
+      its literal view's limits are nil, while one with `max_open: 0` keeps it.
 - [ ] 1.3 Document `pull_requests` in `projects/doup_config/README.md` beside the repo config's other settings, & verify
       `pixi run -- task lint` passes for the module.
 
@@ -47,8 +49,9 @@
       `NewThisHour` to `RepoState`, & in `observe.go` list the pull requests created since the start of the current UTC
       hour (with `doupgit.BranchPrefix`), concurrently with the other listings & within `concurrency.plugin_calls`, only
       when `max_new_per_hour` is above `0`. Verify with tests for the spec's "Existing doup work is observed" scenarios:
-      this hour's pull requests counted from a fake clock, & a failing `listNewPrs` failing the repo as an observe error
-      with no action executed.
+      a unit test in `src/` with the run's `now` set to 10:20 UTC checking the fake platform is asked for `since` 10:00Z
+      & that its count reaches `RepoState`; no `listNewPrs` call when `max_new_per_hour` is `0` or for `doup rebase`; &
+      a failing `listNewPrs` failing the repo as an observe error with no action executed.
 - [ ] 4.2 Add `SkipDeferred` to `SkipKind` in `reason.go`, with the limit it reached, its value & the count, rendered as
       the design's sentences naming `pull_requests.max_open` or `pull_requests.max_new_per_hour`. Verify with a unit
       test of each rendering.
@@ -56,8 +59,8 @@
       would-be creates `next` before `latest` then by dependency, keep the first `room` as creates & defer the rest
       (their branches kept as used), before `linkPairs`. Verify with unit tests in `reconcile_test.go` for every
       scenario of the spec's "New pull requests are kept within the limits", "Updates go in a fixed order", "A deferred
-      update waits for a later run" & "A new update gets a pull request" requirements, & that the existing tests still
-      pass with the default limits.
+      update waits for a later run" (including "Deferred after partial creates" & "Over the limit reason") & "A new
+      update gets a pull request" requirements, & that the existing tests still pass with the default limits.
 - [ ] 4.4 Verify the pipeline end to end in `projects/doup_core/tests` with the fakes: a repo with `max_open: 1` & three
       updates creates one pull request & reports two skips with the deferred reason, & the run is successful (the spec's
       "Deferred updates" scenario); & a dry run reports the same plan.

@@ -56,9 +56,10 @@ deletes SHALL never be limited.
 
 #### Scenario: Already over the limit
 
-- **GIVEN** `max_open: 5` & 7 open doup pull requests that stay open, one of them at an older version than its update
+- **GIVEN** `max_open: 5`, 7 open doup pull requests that stay open, one of them at an older version than its update, &
+  2 new updates
 - **WHEN** the repo is reconciled
-- **THEN** no update is created, & the pull request at the older version is still updated
+- **THEN** both new updates are deferred, & the pull request at the older version is still updated
 
 #### Scenario: Closing frees room
 
@@ -92,16 +93,29 @@ When the limits leave room for only some of the updates that would be created, `
 
 ### Requirement: A deferred update waits for a later run
 
-An update held back by a limit SHALL be skipped as deferred, its reason naming the limit it reached, its value & the
-setting that raises it. Its branch SHALL be kept, & it SHALL be decided afresh, & created if there is room, by a later
-run.
+An update held back by a limit SHALL be skipped as deferred, its reason naming the setting of the limit it reached, that
+limit's value, & what the limit counts once the run's new pull requests are added. Its branch SHALL be kept, & it SHALL
+be decided afresh, & created if there is room, by a later run.
 
 #### Scenario: Deferred reason
 
 - **GIVEN** `max_open: 10` & 10 open doup pull requests that stay open
 - **WHEN** a new update is reconciled
-- **THEN** it is skipped, its reason saying 10 doup pull requests are open, the most `pull_requests.max_open` allows, so
-  it waits for a later run
+- **THEN** it is skipped, its reason saying 10 doup pull requests are open & `pull_requests.max_open` allows 10, so it
+  waits for a later run
+
+#### Scenario: Deferred after partial creates
+
+- **GIVEN** `max_open: 10`, 8 open doup pull requests that stay open, & 5 new updates
+- **WHEN** the repo is reconciled
+- **THEN** 2 are created, & each of the 3 deferred says 10 doup pull requests are open & `pull_requests.max_open` allows
+  10
+
+#### Scenario: Over the limit reason
+
+- **GIVEN** `max_open: 5` & 7 open doup pull requests that stay open
+- **WHEN** a new update is reconciled
+- **THEN** its reason says 7 doup pull requests are open & `pull_requests.max_open` allows 5
 
 #### Scenario: Branch kept
 

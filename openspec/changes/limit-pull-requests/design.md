@@ -45,10 +45,15 @@ This change records
 
 `DoupRepoConfigFile` gets `PullRequests PullRequestLimits` (`json:"pull_requests,omitzero"`), with `MaxOpen` &
 `MaxNewPerHour` as `*int`, so a missing limit (nil) is told apart from `0`. `hydrate` fills a nil with its default in
-both views, so every consumer sees a number, & exposes them as plain `int`s through methods (`MaxOpen()`,
-`MaxNewPerHour()`). The schema gives `pull_requests` `additionalProperties: false`, & each limit a `nonNegativeInteger`:
-an integer `0` or more, or a string of digits, as the `DOUP_REPO_*` env vars are strings, the same way the bot schema's
-`positiveInteger` does. The defaults are in the schema's `default` too, for editors.
+the merged view only, as the spec's "Pull request limits" asks. The literal view stays exactly what is in the file
+(`openspec/specs/config/loading`): it is the only view that can be saved, & `doup add`, `remove` & `upgrade` save it, so
+a default filled in there would be written into every repo's `doup.yaml` they touch. The accessors `MaxOpen()` &
+`MaxNewPerHour()` return the limit as a plain `int`, its default when nil, so a consumer never reads a nil whichever
+view it holds. `PullRequestLimits` gets an `IsZero()` (both limits nil), as `doup_config/README.md`'s "Adding a field"
+asks, so `omitzero` leaves an untouched `pull_requests` out when saving. The schema gives `pull_requests`
+`additionalProperties: false`, & each limit a `nonNegativeInteger`: an integer `0` or more, or a string of digits, as
+the `DOUP_REPO_*` env vars are strings, the same way the bot schema's `positiveInteger` does. The defaults are in the
+schema's `default` too, for editors.
 
 Names: `max_open` & `max_new_per_hour` read as what they bound, & sit under `pull_requests`, which leaves room for other
 pull request settings. Renovate's `prConcurrentLimit` & `prHourlyLimit` were considered, but doup's config is snake_case
@@ -72,10 +77,14 @@ this is how:
   plugin:generate`), `lib.go` re-exports `ListNewPrsParams`, & `doup_host`'s `PlatformContainer` gets `ListNewPrs(ctx,
   prefix, since time.Time)`, formatting `since` in UTC with `time.RFC3339`.
 - `observe` lists them concurrently with its other calls, within `concurrency.plugin_calls`, with `since` the start of
-  the current UTC hour (`now.UTC().Truncate(time.Hour)`), `now` taken once per repo when observing starts. It stores the
-  count in `RepoState.NewThisHour`, & the repo config's limits in `RepoState.Limits`, so `reconcile` stays pure. The
-  call is skipped when `max_new_per_hour` is `0`, as nothing reads it, which saves a call per repo by default. A failure
-  fails the repo as an observe error, as the other listings do, since an undercount would break the limit.
+  the current UTC hour (`now().UTC().Truncate(time.Hour)`), `now` read once per repo when observing starts. `now` is an
+  unexported `func() time.Time` on the run, set to `time.Now` by `newRun`, which unit tests in `src/` replace to check
+  the `since` sent to a fake platform (the core's public `Options` gain no clock). It stores the count in
+  `RepoState.NewThisHour`, & the repo config's limits in `RepoState.Limits`, so `reconcile` stays pure. The call is
+  skipped when `max_new_per_hour` is `0`, as nothing reads it, which saves a call per repo by default. It is skipped for
+  `doup rebase` too (`p.target != nil`), which never creates a pull request, so a rebase neither pays for the call nor
+  fails on it. A failure fails the repo as an observe error, as the other listings do, since an undercount would break
+  the limit.
 - The GitHub plugin lists `state=all`, `sort=created`, `direction=desc`, 100 a page, keeping pull requests whose head
   branch is in the repository & starts with the prefix, & stops at the first one created before `since`. A busy repo is
   then one page, not its whole history. It parses `since` first & fails with "invalid input" when it isn't RFC 3339.
@@ -107,18 +116,22 @@ room    = max(room, 0)
 
 The would-be creates are ordered `next` before `latest`, then by their dependency's order (already the walk's order, so
 a stable sort on kind is enough). The first `room` stay creates; the rest become `ActionSkip` with `SkipReason{Kind:
-SkipDeferred, Limit: ..., Value: ..., Count: ...}`, naming the limit that left no room (`max_open` when both did, as
-merging pull requests is what frees it). Their branch stays in `used`, so an existing branch of a deferred update is
-kept for the later run to rebuild with its lease. `linkPairs` runs after this, so a created update whose pair was
-deferred links to nothing, & is rebuilt to add the link once the pair is created, as today.
+SkipDeferred, Limit: ..., Value: ..., Count: ...}`. `Limit` is the limit that left no room (`max_open` when both did, as
+merging pull requests is what frees it), `Value` its value, & `Count` what it counts once this run's creates are added:
+`open + creates` for `max_open`, `new_hour + creates` for `max_new_per_hour`. So with 8 open, `max_open: 10` & 5
+would-be creates, 2 are created & the 3 deferred say 10 are open; when already over the limit (7 open, `max_open: 5`),
+they say 7. Their branch stays in `used`, so an existing branch of a deferred update is kept for the later run to
+rebuild with its lease. `linkPairs` runs after this, so a created update whose pair was deferred links to nothing, & is
+rebuilt to add the link once the pair is created, as today.
 
 The closes are decided before the room is counted, which needs the close pass to move ahead of the limit pass but after
 the update pass; the actions' order in the result (updates, closes, deletes) doesn't change.
 
-Rendered: "doup already has 10 open pull requests, the most `pull_requests.max_open` allows, so this update waits for a
-later run. Merge or close some of them, or raise the limit." & "doup has already opened 2 pull requests this hour, the
-most `pull_requests.max_new_per_hour` allows, so this update waits for a later run." The report shows the action as
-`skip: <update>` with that reason, & a skip never makes a repo unsuccessful, so no change to `report.go` is needed.
+Rendered, stating the count & the limit apart so an over-limit repo reads right: "doup has 10 open pull requests, &
+`pull_requests.max_open` allows 10, so this update waits for a later run. Merge or close some of them, or raise the
+limit." & "doup has opened 2 pull requests this hour, & `pull_requests.max_new_per_hour` allows 2, so this update waits
+for a later run. It goes out in a later hour, or raise the limit." The report shows the action as `skip: <update>` with
+that reason, & a skip never makes a repo unsuccessful, so no change to `report.go` is needed.
 
 Alternatives considered:
 
