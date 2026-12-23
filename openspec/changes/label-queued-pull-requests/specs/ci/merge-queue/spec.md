@@ -2,17 +2,23 @@
 
 ## ADDED Requirements
 
-### Requirement: Queued pull requests carry a label
+### Requirement: Queued pull requests on their way to merging carry a label
 
-Every queued pull request SHALL carry the `queued` label, whether it is being tested, has passed, waits its turn or
-waits for something else, eg: approval. No other pull request SHALL carry it: not one without auto-merge, not one whose
-auto-merge an allowed login didn't enable, not the release pull request & not one from a fork.
+A queued pull request SHALL carry the `queued` label while it needs nobody to act for it to merge, once its tests pass:
+while it is being tested, has passed, waits its turn, or waits only for its checks to finish or for GitHub to settle
+whether it conflicts. No other pull request SHALL carry it.
 
-#### Scenario: Queued & waiting for approval
+#### Scenario: Queued & ready
 
-- **GIVEN** a pull request that isn't approved yet
+- **GIVEN** an approved pull request with no unresolved threads & no conflicts
 - **WHEN** `brad-jones` enables auto-merge on it
-- **THEN** it carries the `queued` label, & its queue status says it is waiting for approval
+- **THEN** it carries the `queued` label
+
+#### Scenario: Queued while its checks run
+
+- **GIVEN** a queued, approved pull request whose checks are still running
+- **WHEN** the queue updates its labels
+- **THEN** it carries the `queued` label, & its queue status says it is waiting for checks
 
 #### Scenario: Auto-merge enabled by someone else
 
@@ -31,6 +37,43 @@ auto-merge an allowed login didn't enable, not the release pull request & not on
 - **GIVEN** a pull request from a fork
 - **WHEN** `brad-jones` enables auto-merge on it
 - **THEN** it doesn't carry the `queued` label, as the queue never accepts it
+
+### Requirement: A queued pull request that needs attention has no label
+
+A queued pull request SHALL NOT carry the `queued` label while it needs someone to act before it can merge: while it is
+a draft, isn't approved, has unresolved review threads, conflicts with `master`, or its checks finished without passing.
+It SHALL carry the label again once it no longer needs anyone, without being queued again.
+
+#### Scenario: Waiting for approval
+
+- **GIVEN** a pull request that isn't approved yet
+- **WHEN** `brad-jones` enables auto-merge on it
+- **THEN** it doesn't carry the `queued` label, its queue status says it is waiting for approval, & it carries the label
+  once it is approved
+
+#### Scenario: Draft
+
+- **GIVEN** a queued draft pull request
+- **WHEN** the queue updates its labels
+- **THEN** it doesn't carry the `queued` label, & it carries the label once it is marked ready for review
+
+#### Scenario: Unresolved review thread
+
+- **GIVEN** a queued pull request carrying the `queued` label
+- **WHEN** a reviewer leaves a review thread on it
+- **THEN** it loses the label, & carries it again once every thread is resolved
+
+#### Scenario: Conflicts with master
+
+- **GIVEN** a queued pull request carrying the `queued` label
+- **WHEN** `master` moves & the pull request now conflicts with it
+- **THEN** it loses the label, & its queue status says it conflicts with `master` & must be rebased
+
+#### Scenario: Checks failed
+
+- **GIVEN** a queued pull request
+- **WHEN** its checks finish without passing
+- **THEN** it doesn't carry the `queued` label
 
 ### Requirement: Leaving the queue removes the label
 
@@ -76,8 +119,8 @@ request merges or is closed.
 ### Requirement: The label only shows the queue
 
 The `queued` label SHALL NOT change what the queue does: adding it SHALL NOT queue a pull request & removing it SHALL
-NOT unqueue one. The next time the queue runs, it SHALL put the label back on a queued pull request it was removed from,
-& take it off a pull request that isn't queued.
+NOT unqueue one. The next time the queue runs, it SHALL put the label back on a pull request that qualifies for it, &
+take it off one that doesn't.
 
 #### Scenario: Label added by hand
 
@@ -88,26 +131,27 @@ NOT unqueue one. The next time the queue runs, it SHALL put the label back on a 
 
 #### Scenario: Label removed by hand
 
-- **GIVEN** a queued pull request
-- **WHEN** someone removes its `queued` label
+- **GIVEN** a queued pull request carrying the `queued` label
+- **WHEN** someone removes the label
 - **THEN** it keeps its place in the queue, & the queue puts the label back the next time it runs
 
 ### Requirement: The label follows the queue promptly
 
-The label SHALL be added or removed within about a minute of auto-merge being enabled or disabled on a pull request, or
-of it merging or being closed, even while another pull request is being tested. Any other change, eg: to the allowed
-logins or a pull request's base, SHALL be reflected the next time the queue runs. A failure to add or remove the label
-SHALL NOT stop the queue or change any queue status, & SHALL be corrected the next time the queue runs.
+The label SHALL be updated within about a minute of any pull request event that wakes the queue, eg: auto-merge being
+enabled or disabled, a draft being marked ready or converted, a pull request closing, or its checks finishing, even
+while another pull request is being tested. Changes no event announces, eg: a person approving or resolving a thread,
+SHALL be reflected the next time the queue runs. A failure to update a label SHALL NOT stop the queue or change any
+queue status.
 
 #### Scenario: Queued while another is tested
 
-- **GIVEN** the queue is testing #41
+- **GIVEN** the queue is testing #41, & #42 is approved with no threads or conflicts
 - **WHEN** `brad-jones` enables auto-merge on #42
 - **THEN** #42 carries the `queued` label within about a minute, before #41's test ends
 
 #### Scenario: Labelling fails
 
-- **GIVEN** a queued pull request
+- **GIVEN** a queued pull request that qualifies for the label
 - **WHEN** adding its `queued` label fails, eg: GitHub's API errors
 - **THEN** the queue still updates every queue status & still tests the next pull request, & adds the label the next
   time it runs
