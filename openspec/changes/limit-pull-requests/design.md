@@ -94,16 +94,10 @@ this is how:
 
 Alternatives considered:
 
-- **A rolling 60 minutes.** Rejected, as an hourly schedule would see the previous run's pull requests made just under
-  an hour ago & create nothing every other run (see the proposal's Assumptions).
 - **Adding `createdAt` to `PullRequest` & reusing the existing listings.** Rejected: they don't return merged pull
   requests, which a creation limit must count, & `listClosedPrs` only covers this run's candidate branches.
-- **Keeping a record of what doup created**, eg: in a file, a branch or a cache. Rejected by ADR-0063: a new kind of
-  state to keep consistent across runs, machines & CI, for a fact the platform already has.
-- **A per-run cap instead of an hourly one.** Simpler, & needs no new method, but depends on how often doup is run, & a
-  rerun or a manual run would double it. The hourly limit with a once a day schedule already behaves as a daily cap.
-- **An optional method**, falling back to a per-run cap. Rejected as two behaviors for one setting, for platform plugins
-  that don't exist (see the proposal's Assumptions).
+- A rolling window, keeping a record of what doup created, a per-run cap & an optional method are ADR-0063's rejected
+  options, see its Considered Options.
 
 ### `reconcile` decides creates in two passes
 

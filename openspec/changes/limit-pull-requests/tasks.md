@@ -46,18 +46,21 @@
 ## 4. doup counts this hour's pull requests & keeps new ones within the limits
 
 - [ ] 4.1 Add `ListNewPrs` to `PlatformContainer` in `projects/doup_core/src/plugins.go` & to the core test fakes
-      (`projects/doup_core/tests/fakes_test.go`, & any fake in `src/`). Add `Limits` (the repo's two limits) &
-      `NewThisHour` to `RepoState`, & in `observe.go` list the pull requests created since the start of the current UTC
-      hour (with `doupgit.BranchPrefix`), concurrently with the other listings & within `concurrency.plugin_calls`, only
-      when `max_new_per_hour` is above `0`. Write a minimal `PlatformContainer` fake in `src/` (none exists there; it
-      can return no branches, so `inspectBranches` never needs the clone's identity). Verify with tests for the spec's
-      "The hour's new pull requests are observed when an hourly limit is set" scenarios: a unit test in `src/` with the
-      run's `now` set to 10:20 UTC checking the fake platform is asked for `since` 10:00Z & that its count reaches
-      `RepoState`; no `listNewPrs` call when `max_new_per_hour` is `0` or for `doup rebase` ("Hourly limit off", "A
-      rebase doesn't count"); & a failing `listNewPrs` failing the repo as an observe error with no action executed.
+      (`projects/doup_core/tests/fakes_test.go`, whose `ListNewPrs` returns every pull request under the prefix,
+      whatever its state, ignoring `since`, as its pull requests have no creation time). Add `Limits` (the repo's two
+      limits) & `NewThisHour` to `RepoState`, & in `observe.go` list the pull requests created since the start of the
+      current UTC hour (with `doupgit.BranchPrefix`), concurrently with the other listings & within
+      `concurrency.plugin_calls`, only when `max_new_per_hour` is above `0`. Write a minimal `PlatformContainer` fake in
+      `src/` (none exists there; it can return no branches, so `inspectBranches` never needs the clone's identity).
+      Verify with tests for the spec's "The hour's new pull requests are observed when an hourly limit is set"
+      scenarios: a unit test in `src/` with the run's `now` set to 10:20 UTC checking the fake platform is asked for
+      `since` 10:00Z & that its count reaches `RepoState`; no `listNewPrs` call when `max_new_per_hour` is `0` or for
+      `doup rebase` ("Hourly limit off", "A rebase doesn't count"); & a failing `listNewPrs` failing the repo as an
+      observe error with no action executed.
 - [ ] 4.2 Add `SkipDeferred` to `SkipKind` in `reason.go`, with the limit it reached, its value & the count, rendered as
       the design's sentences naming `pull_requests.max_open` or `pull_requests.max_new_per_hour`. Verify with a unit
-      test of each rendering, & re-export `SkipDeferred` from `projects/doup_core/lib.go` beside the other kinds.
+      test of each rendering, & re-export `SkipDeferred`, `DeferLimit`, `DeferMaxOpen` & `DeferMaxNewPerHour` from
+      `projects/doup_core/lib.go` beside the other kinds.
 - [ ] 4.3 In `reconcile.go`, after deciding the updates & the closes, count the room as the design says, order the
       would-be creates `next` before `latest` then by dependency, keep the first `room` as creates & defer the rest
       (their branches kept as used), before `linkPairs`. Verify with unit tests in `reconcile_test.go` for every
