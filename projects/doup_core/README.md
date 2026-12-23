@@ -30,6 +30,7 @@ It is a port of the Rust version's [`core`](https://github.com/brad-jones/doup/t
 | `src/neutralize.go`    | Release notes as HTML that mentions no one & links back to nothing.              |
 | `src/fingerprint.go`   | `HostRevision`, building & comparing fingerprints.                               |
 | `src/local.go`         | `UpdateLocal`.                                                                   |
+| `src/rebase.go`        | `Rebase`: picking the repo & the pull request, & narrowing the pipeline to it.   |
 | `src/plugins.go`       | `PluginLoader` & friends, & the `doup_host` backed loader.                       |
 | `src/events.go`        | The progress events & the serialising observer.                                  |
 | `src/action_report.go` | An update's container observer: its tools & output lines as events, throttled.   |
@@ -178,6 +179,36 @@ before committing it. It's what `doup update --local [DIR]` does.
 `use` has an exact tag & no lock entry runs the image the runtime has under that tag, pinned to its local image ID,
 which is also its fingerprint's digest. It's never pulled. A range, or a tag the runtime doesn't have, still fails as
 not locked. Alternatively push it to a registry on `localhost` & run `doup lock`.
+
+## Rebasing one pull request
+
+`Rebase(ctx, prURL, opts)` brings the one doup pull request at `prURL` up to date with its default branch, as `Update`
+would, without touching any other pull request or branch. It's what `doup rebase PR_URL` does, eg: for a merge queue to
+fix a doup pull request that a merge ahead of it left conflicting. See
+[ADR-0061](../../docs/decisions/0061-address-a-doup-pull-request-by-its-url-matched-to-a-bot-repo-and-to-the-platforms-own-url.md).
+
+- **The repo** is the bot config's repo whose origin, parsed by `doupgit.ParseRemoteLocation` whatever its transport, is
+  on the URL's host (ignoring case & port) at a path the URL's path starts with, in whole, case-sensitive segments. The
+  longest path wins, & of equally long ones the first. An origin that isn't a URL (eg: a local path) never matches. A
+  URL that isn't `http`/`https` (`*NotAPullRequestURLError`) or that no repo matches (`*NoRepoForPullRequestError`)
+  fails before anything runs, with no report.
+- It is cloned & its config & plugins loaded as for an update, then a **find** stage (`StageFind`, only a rebase's repo
+  goes through it) lists its open doup pull requests & keeps the one whose URL has the same host & path, ignoring a
+  trailing `/`, the scheme, user info, port, query & fragment. None is a `*PullRequestNotFoundError`.
+- Every ecosystem discovers as usual, but only the dependencies with an update (`next` or `latest`) on the pull
+  request's branch have their versions looked up.
+- Observe is unchanged, & the dependency is reconciled as a whole, so its pair links as an update's would. Then only the
+  actions on the pull request's branch are kept: it's rebuilt when an update would rebuild it, skipped when it is up to
+  date or foreign, closed & its branch deleted when no update claims it. Others are dropped, as the narrowed state makes
+  every other pull request & branch look unwanted.
+- It is reconciled as the only open pull request on its branch, so another open pull request from the same branch (eg:
+  into another base branch) is never the one rebuilt or closed, & the branch isn't deleted while that one uses it.
+- A rebase never creates: if the pull request closed or merged after it was found, the repo fails with a
+  `*PullRequestNotFoundError`. An up-to-date pull request only rebuilt to link to its pair's pull request being created
+  is skipped instead, as the rebase doesn't create it.
+- A pull request reconcile protects (a failed lookup, which is already a `*DependencyError`, or a skipped implicit
+  plugin, a `*PullRequestUndecidedError`) is left alone, & the repo isn't successful.
+- Dry runs, cancellation, limits, leases, redaction, clean up & the report are an update's.
 
 ## Reconciliation
 

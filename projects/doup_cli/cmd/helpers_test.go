@@ -18,6 +18,8 @@ type run struct {
 	// update & local are the options & dir the fake pipeline was called with, nil when it wasn't.
 	update *doupcore.Options
 	local  *localCall
+	// rebase is the URL & options the fake rebase was called with, nil when it wasn't.
+	rebase *rebaseCall
 	// lock is the options fake locking was called with, nil when it wasn't.
 	lock *doupcore.LockOptions
 	// add is the options fake adding was called with, nil when it wasn't.
@@ -35,10 +37,16 @@ type localCall struct {
 	opts doupcore.Options
 }
 
+type rebaseCall struct {
+	url  string
+	opts doupcore.Options
+}
+
 // fakes replace the pipeline in a test run. Unset ones return an empty, successful report.
 type fakes struct {
 	update func(context.Context, doupcore.Options) *doupcore.UpdateReport
 	local  func(context.Context, string, doupcore.Options) (*doupcore.UpdateReport, error)
+	rebase func(context.Context, string, doupcore.Options) (*doupcore.UpdateReport, error)
 	lock   func(context.Context, doupcore.LockOptions) (*doupcore.LockReport, error)
 	add    func(context.Context, doupcore.AddOptions) (*doupcore.AddReport, error)
 	remove func(context.Context, doupcore.RemoveOptions) (*doupcore.RemoveReport, error)
@@ -74,6 +82,13 @@ func runDoup(t *testing.T, env map[string]string, f fakes, args ...string) run {
 		r.local = &localCall{dir: dir, opts: opts}
 		if f.local != nil {
 			return f.local(ctx, dir, opts)
+		}
+		return &doupcore.UpdateReport{Repos: []*doupcore.RepoReport{{Repo: testRepo}}}, nil
+	}
+	a.runRebase = func(ctx context.Context, url string, opts doupcore.Options) (*doupcore.UpdateReport, error) {
+		r.rebase = &rebaseCall{url: url, opts: opts}
+		if f.rebase != nil {
+			return f.rebase(ctx, url, opts)
 		}
 		return &doupcore.UpdateReport{Repos: []*doupcore.RepoReport{{Repo: testRepo}}}, nil
 	}

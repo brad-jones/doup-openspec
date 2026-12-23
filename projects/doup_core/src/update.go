@@ -97,16 +97,22 @@ func cmpOr(v, fallback int) int {
 func Update(ctx context.Context, opts Options) *UpdateReport {
 	r := newRun(opts)
 	jobs := make([]repoJob, len(r.bot.Repos))
-	for i, repo := range r.bot.Repos {
-		jobs[i] = repoJob{
-			id:       RepoID{Index: i, Origin: doupgit.RedactURL(repo.Origin)},
-			cloneURL: repo.Origin,
-			auth:     repoAuth(r.bot, &repo),
-			envScope: doupconfig.RepoEnvPrefix(i),
-			envAllow: r.bot.RepoEnv.Allows,
-		}
+	for i := range r.bot.Repos {
+		jobs[i] = botJob(r.bot, i)
 	}
 	return r.update(ctx, jobs)
+}
+
+// botJob is the job of the bot config's repo at index i: its origin, auth & env scope.
+func botJob(bot *doupconfig.DoupBotConfigFile, i int) repoJob {
+	repo := &bot.Repos[i]
+	return repoJob{
+		id:       RepoID{Index: i, Origin: doupgit.RedactURL(repo.Origin)},
+		cloneURL: repo.Origin,
+		auth:     repoAuth(bot, repo),
+		envScope: doupconfig.RepoEnvPrefix(i),
+		envAllow: bot.RepoEnv.Allows,
+	}
 }
 
 // update runs jobs & reports on them.

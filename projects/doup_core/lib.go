@@ -22,6 +22,13 @@ func UpdateLocal(ctx context.Context, dir string, opts Options) (*UpdateReport, 
 	return src.UpdateLocal(ctx, dir, opts)
 }
 
+// Rebase brings the one doup pull request at prURL up to date with its default branch, as Update would, without
+// touching any other pull request or branch. Its repo is the bot config's repo whose origin's host & path the URL is
+// under. It fails before anything runs when prURL isn't an http or https URL or no repo of the bot config has it.
+func Rebase(ctx context.Context, prURL string, opts Options) (*UpdateReport, error) {
+	return src.Rebase(ctx, prURL, opts)
+}
+
 // Lock pins every image plugin of the repo config to a tag & digest in the doup.lock beside it.
 func Lock(ctx context.Context, opts LockOptions) (*LockReport, error) { return src.Lock(ctx, opts) }
 
@@ -91,6 +98,7 @@ const (
 	StageClone     = src.StageClone
 	StageConfig    = src.StageConfig
 	StagePlugins   = src.StagePlugins
+	StageFind      = src.StageFind
 	StageDiscover  = src.StageDiscover
 	StageLookup    = src.StageLookup
 	StageObserve   = src.StageObserve
@@ -180,6 +188,14 @@ const (
 type (
 	// RepoError is why a repo couldn't be updated.
 	RepoError = src.RepoError
+	// NotAPullRequestURLError fails a rebase given something that isn't an http or https URL.
+	NotAPullRequestURLError = src.NotAPullRequestURLError
+	// NoRepoForPullRequestError fails a rebase whose pull request URL belongs to no repo of the bot config.
+	NoRepoForPullRequestError = src.NoRepoForPullRequestError
+	// PullRequestNotFoundError fails a rebase's repo when its URL isn't one of the repo's open doup pull requests.
+	PullRequestNotFoundError = src.PullRequestNotFoundError
+	// PullRequestUndecidedError fails a rebase's repo when doup can't tell whether its pull request is still wanted.
+	PullRequestUndecidedError = src.PullRequestUndecidedError
 	// DependencyError is why a dependency's versions couldn't be looked up.
 	DependencyError = src.DependencyError
 	// ActionError is why an action failed.
