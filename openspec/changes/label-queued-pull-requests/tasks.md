@@ -48,7 +48,7 @@
 
 ## 4. Docs
 
-- [ ] 4.1 Document the `will-merge` label in `docs/merge-queue.md`: what it means (on its way to merging with nobody
+- [x] 4.1 Document the `will-merge` label in `docs/merge-queue.md`: what it means (on its way to merging with nobody
       acting), who carries it & who doesn't, that it is cosmetic & output only, when it follows within about a minute &
       when only at the next tick, & that the `labels` job mints the App's token too (in "The `brad-jones[bot]` App",
       whose Issues & Pull requests reasons also name the label). Correct "There is no label" in "How it works" to say
@@ -58,7 +58,7 @@
 
 ## 5. Checks
 
-- [ ] 5.1 Run `pixi run -- task lint` & `pixi run -- task test:unit` (which runs `bun test ./scripts/`) & verify both
+- [x] 5.1 Run `pixi run -- task lint` & `pixi run -- task test:unit` (which runs `bun test ./scripts/`) & verify both
       pass
 
 ## Workflow follow-up
