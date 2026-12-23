@@ -61,7 +61,7 @@ We rejected "copy the jobs", because two copies of the gates drift, which is the
 ### Confirmation
 
 `.github/workflows/checks.yaml` is the only workflow that defines the lint, unit, integration & end to end jobs for pull
-requests. `pr-checks.yaml` & the merge queue call it, & neither checks out pull request code itself. Its jobs that run
+requests. `pr-checks.yaml` & the merge queue call it, & neither defines its own lint or test jobs. Its jobs that run
 pull request code have `contents: read` & check out with `persist-credentials: false`.
 
 ## More Information

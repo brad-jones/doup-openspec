@@ -2,8 +2,8 @@
 # pull request code, see docs/decisions/0056-check-pull-requests-rebased-onto-a-base-inside-the-runner-through-one-reusable-workflow.md.
 # The rebase only happens in the runner: nothing is pushed, & no credential is kept that could push.
 #
-# A local action is only on disk once something is checked out, so a job first checks out this directory alone (see
-# checks.yaml), then runs this action, which checks out the whole tree at the head in the same place.
+# A local action is only on disk once something is checked out, so a job first checks out the workflow's own commit
+# (see checks.yaml), then runs this action, which checks out the head with its full history in the same place.
 name: Checkout rebased
 description: Checks out a head commit rebased onto a base commit, without pushing anything.
 

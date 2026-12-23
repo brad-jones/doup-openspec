@@ -77,8 +77,9 @@ jobs:
     needs: [needs-to-run]
     if: needs.needs-to-run.outputs.run == 'true'
     runs-on: ubuntu-latest
-    # Longer than the run's longest chain of jobs: ci's resolve (10) & test (45), review (30) & approve (30).
-    timeout-minutes: 120
+    # Longer than the run's longest chain of jobs, ci's resolve (10) & test (45), review (30) & approve (30), with room
+    # for the macOS, Windows & ARM runners to queue.
+    timeout-minutes: 150
     permissions:
       contents: read
       pull-requests: read

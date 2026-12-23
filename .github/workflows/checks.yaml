@@ -7,7 +7,8 @@
 #   base). The base defaults to the default branch's tip as the run starts.
 # - `workflow_dispatch`: a maintainer runs it for an open PR from the Actions tab (or `gh workflow run checks.yaml -f
 #   pr-number=<n>`), eg to try the slow tests before queueing a risky PR. It checks the PR rebased onto the default
-#   branch as it is now, & reports in its own run, not on the PR. PRs from forks are refused, as the tests get secrets.
+#   branch as it is now, & reports in its own run, not on the PR (so it must be run from the default branch). PRs from
+#   forks are refused, as the tests get secrets.
 #
 # Two tiers: `fast` lints & runs the unit & integration tests (`checks`), & `full` adds the end to end matrix (`test`).
 # A docs-only PR (see scripts/pr-scope.ts) is only linted for its commit messages & formatting, in either tier.
@@ -69,8 +70,9 @@ env:
   CI: true
 
 jobs:
-  # Works out what to check: the head, the base, the tier & the PR's scope. It runs no PR code: the scope comes from
-  # this workflow's own checkout, which only needs to hold the head's & the base's commits.
+  # Works out what to check: the head, the base, the tier & the PR's scope. It never checks out the head: the scope
+  # script runs from this workflow's own commit (on a PR push GitHub's merge commit, as for any `pull_request` workflow,
+  # & on a dispatch the default branch), with read-only permissions & no secrets, & only reads the head's commits.
   resolve:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -83,18 +85,25 @@ jobs:
       tier: ${{ steps.head.outputs.tier }}
       scope: ${{ steps.scope.outputs.scope }}
     steps:
-      # A dispatch names a PR, which must be open & from this repository. A call names the head itself.
+      # A dispatch names a PR, which must be open & from this repository. A call names the head itself. A dispatch must
+      # run from the default branch: from the PR's branch its check runs would land on the PR's head & so on the PR.
       - name: 🎯 Resolve the head
         id: head
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           PR_NUMBER: ${{ inputs.pr-number }}
           HEAD_SHA: ${{ inputs.head-sha }}
           TIER: ${{ inputs.tier }}
         run: |
           case "$TIER" in fast | full) ;; *) echo "::error::Unknown tier '$TIER', expected fast or full."; exit 1 ;; esac
           if [ -n "$PR_NUMBER" ]; then
+            if [ "$REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
+              echo "::error::Run this from $DEFAULT_BRANCH (not $REF), so it leaves the pull request's checks alone."
+              exit 1
+            fi
             IFS=$'\t' read -r state HEAD_SHA head_repo < <(gh api "repos/$REPO/pulls/$PR_NUMBER" \
               --jq '[.state, .head.sha, (.head.repo.full_name // "")] | @tsv')
             if [ "$state" != "open" ]; then echo "::error::Pull request #$PR_NUMBER is $state, not open."; exit 1; fi
@@ -150,11 +159,12 @@ jobs:
     permissions:
       contents: read
     steps:
-      # Only the action that checks out the rebased tree, from this workflow's own commit, which then replaces it.
+      # This workflow's own commit, only for the action below, which replaces it with the rebased tree. Not a sparse
+      # checkout: that makes a blobless clone, & every later fetch in the workspace would then be blobless too.
       - name: ⬇️ Git Checkout the checkout action
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: .github/actions
+          fetch-depth: 1
           persist-credentials: false
 
       # Fails, & so runs no lint or test, when the PR conflicts with the base.
@@ -219,11 +229,12 @@ jobs:
           - { target: windows-amd64, runner: windows-2025, docker: false }
           - { target: darwin-arm64, runner: macos-15, docker: false }
     steps:
-      # Only the action that checks out the rebased tree, from this workflow's own commit, which then replaces it.
+      # This workflow's own commit, only for the action below, which replaces it with the rebased tree. Not a sparse
+      # checkout: that makes a blobless clone, & every later fetch in the workspace would then be blobless too.
       - name: ⬇️ Git Checkout the checkout action
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: .github/actions
+          fetch-depth: 1
           persist-credentials: false
 
       - name: 🔀 Git Checkout, rebased onto the base

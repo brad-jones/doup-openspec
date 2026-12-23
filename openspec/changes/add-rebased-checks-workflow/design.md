@@ -43,12 +43,14 @@ Jobs:
 - `resolve` works out `head` & `base`. Given a `pr-number` (dispatch), it reads the PR: it must be open & its head
   repository must be this one (else it fails with "pull requests from forks aren't accepted"), & `head` is its head SHA.
   `base` is the `base-sha` input if given, else the current tip of the default branch (`git ls-remote`). So a PR push is
-  checked against `master` as it is when the run starts, as GitHub's merge commit was. It runs no PR code.
+  checked against `master` as it is when the run starts, as GitHub's merge commit was. It never checks out the head. A
+  dispatch must run from the default branch, as from the PR's branch its check runs would land on the PR.
 - `resolve` also works out the PR's **scope**, with `skip-tests-for-docs-only-prs`'s rule: `docs` when every file
   changed between `base` & `head` is documentation, else `code`. `scripts/pr-scope.ts` gains a git mode (`--base` &
   `--head`, listing paths with `git diff --name-status`), so the scope comes from the same commits the checks test, for
-  a PR push, a dispatch or the merge queue alike. This needs a checkout of the commits (`fetch-depth: 0`) & pixi, but
-  still runs no PR code.
+  a PR push, a dispatch or the merge queue alike. This needs a checkout of the commits (`fetch-depth: 0`) & pixi. The
+  script runs from the workflow's own commit (GitHub's merge commit on a PR push, as for any `pull_request` workflow, &
+  the default branch on a dispatch), read-only & with no secrets.
 - `checks` & `test` keep their ids, so the Go cache keys stay shared with `ci-cd.yaml`. They need `resolve`. A `docs`
   scope overrides the tier: `checks` runs only `task lint:docs`, & `test` is skipped. Otherwise `test` only runs when
   `tier == 'full'`.
