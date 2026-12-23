@@ -57,7 +57,7 @@ jobs:
           permission-pull-requests: write
 
       - name: 🚀 Update Dependencies with Doup
-        uses: brad-jones/doup-openspec@562f2a71b6d24bdca18b13971345c3e7ad55e053 # v0.1.7
+        uses: brad-jones/doup-openspec@ce7a91b4487452a87e7299307f873411eb0f5ff5 # v0.1.8
         with:
           token: ${{ steps.app-token.outputs.token }}
 
@@ -101,9 +101,7 @@ jobs:
           permission-pull-requests: write
 
       - name: 🔄 Rebase the Pull Request with Doup
-        uses: brad-jones/doup-openspec@562f2a71b6d24bdca18b13971345c3e7ad55e053 # v0.1.7
+        uses: brad-jones/doup-openspec@ce7a91b4487452a87e7299307f873411eb0f5ff5 # v0.1.8
         with:
           token: ${{ steps.app-token.outputs.token }}
           args: rebase ${{ steps.pr.outputs.url }}
-          # `doup rebase` is new in 0.2.0. Drop this when `uses:` is bumped to v0.2.0 or later.
-          version: 0.2.0
