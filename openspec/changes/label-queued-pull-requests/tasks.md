@@ -10,13 +10,13 @@
 - [ ] 1.2 Add `labelled: number[]` (the PRs carrying the label, open or closed) to `Snapshot`, & `label` & `unlabel`
       actions to `Action`. In `decide`, after every other action, emit `label` for each open PR into `master` that
       `wantsLabel` & isn't labelled, & `unlabel` for each labelled PR that isn't wanted, treating a PR whose auto-merge
-      the same decision turns off as unqueued. Verify with unit tests for: a newly queued PR, a waiting queued PR, an
-      unqueued PR, a PR failing in the queue in `report`, a release timeout, a merged lane PR & a closed PR (labelled
-      but absent from `prs`), a label added by hand to a PR without auto-merge, a label removed by hand from a queued
-      PR, & that label actions come after every other action
-- [ ] 1.3 Make `describeAction` describe the new actions, & update existing tests that expect no actions (eg: "isn't
-      rewritten when nothing changed") to give the snapshot the labels it already has. Verify `pixi run -- bun test
-      scripts/merge-queue.test.ts` passes
+      the same decision turns off as unqueued. Default `labelled` to `[]` in the tests' `snap` helper, & give the
+      existing test "isn't rewritten when nothing changed" the labels its PR already has. Verify with unit tests for: a
+      newly queued PR, a waiting queued PR, an unqueued PR, a PR failing in the queue in `report`, a release timeout, a
+      merged lane PR, a closed PR & a PR retargeted away from `master` (each labelled but absent from `prs`), a label
+      added by hand to a PR without auto-merge, a label removed by hand from a queued PR, & that label actions come
+      after every other action, & that the whole of `pixi run -- bun test scripts/merge-queue.test.ts` passes
+- [ ] 1.3 Make `describeAction` describe the new actions, & verify with a unit test of their descriptions
 
 ## 2. Talking to GitHub
 
@@ -26,10 +26,12 @@
       `pixi run -- bun scripts/merge-queue.ts plan --dry-run` against the repository, which prints the label actions it
       would take & changes nothing
 - [ ] 2.2 Add a `label` subcommand (`--pr`): read that one PR (state, base, head repository & branch, auto-merge,
-      labels) & the config, & add or remove the label with the same rule, as a pure `decideLabel` function unit tested
-      for an open queued PR, an open unqueued PR, a merged PR & a closed PR, each with & without the label. Add the
-      `queue:label` task (`PR_NUMBER`, `DRY_RUN`) to `taskfiles/queue.yaml`. Verify with the unit tests & `pixi run --
-      task queue:label PR_NUMBER=<an open PR> DRY_RUN=true`
+      labels) & the config, & add or remove the label with a pure `decideLabel` function (open & into the default
+      branch, then `wantsLabel`), carrying the action out through `apply` so the label is created before it is added &
+      errors are logged. Unit test `decideLabel` for an open queued PR, an open unqueued PR, an open queued PR into
+      another branch, a merged PR & a closed PR, each with & without the label. Add the `queue:label` task (`PR_NUMBER`,
+      `DRY_RUN`) to `taskfiles/queue.yaml`. Verify with the unit tests & `pixi run -- task queue:label PR_NUMBER=<an
+      open PR> DRY_RUN=true`
 
 ## 3. The events workflow
 

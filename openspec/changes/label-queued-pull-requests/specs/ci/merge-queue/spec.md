@@ -67,30 +67,37 @@ request merges or is closed.
 - **WHEN** it is closed without merging
 - **THEN** the closed pull request no longer carries the label
 
+#### Scenario: Retargeted away from master
+
+- **GIVEN** a queued pull request carrying the `queued` label
+- **WHEN** its base is changed to a branch other than `master`
+- **THEN** the queue removes the label the next time it runs
+
 ### Requirement: The label only shows the queue
 
 The `queued` label SHALL NOT change what the queue does: adding it SHALL NOT queue a pull request & removing it SHALL
-NOT unqueue one. The queue SHALL put the label back on a queued pull request it was removed from, & take it off a pull
-request that isn't queued.
+NOT unqueue one. The next time the queue runs, it SHALL put the label back on a queued pull request it was removed from,
+& take it off a pull request that isn't queued.
 
 #### Scenario: Label added by hand
 
 - **GIVEN** an open pull request without auto-merge
 - **WHEN** someone adds the `queued` label to it
 - **THEN** it doesn't enter the queue, its queue status still says auto-merge isn't enabled, & the queue removes the
-  label
+  label the next time it runs
 
 #### Scenario: Label removed by hand
 
 - **GIVEN** a queued pull request
 - **WHEN** someone removes its `queued` label
-- **THEN** it keeps its place in the queue, & the queue puts the label back
+- **THEN** it keeps its place in the queue, & the queue puts the label back the next time it runs
 
 ### Requirement: The label follows the queue promptly
 
-The label SHALL be added or removed within about a minute of a pull request joining or leaving the queue, even while
-another pull request is being tested. A failure to add or remove the label SHALL NOT stop the queue or change any queue
-status, & SHALL be corrected the next time the queue runs.
+The label SHALL be added or removed within about a minute of auto-merge being enabled or disabled on a pull request, or
+of it merging or being closed, even while another pull request is being tested. Any other change, eg: to the allowed
+logins or a pull request's base, SHALL be reflected the next time the queue runs. A failure to add or remove the label
+SHALL NOT stop the queue or change any queue status, & SHALL be corrected the next time the queue runs.
 
 #### Scenario: Queued while another is tested
 

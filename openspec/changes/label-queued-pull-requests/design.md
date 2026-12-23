@@ -25,7 +25,8 @@ What exists today:
 **Goals:**
 
 - One rule for who carries the label, a pure function unit tested alongside `decide`.
-- The label follows a PR joining or leaving the queue within seconds, without waiting behind a running test.
+- The label follows auto-merge being enabled or disabled, & a PR merging or closing, within about a minute, without
+  waiting behind a running test. Anything else (the allowed logins, a PR's base, hand edits) waits for the next tick.
 - The queue converges on the right labels whatever events are missed, & a label failure never affects the queue.
 
 **Non-Goals:**
@@ -54,7 +55,11 @@ says they aren't accepted.
 
 ### One pure rule, used by two writers
 
-`wantsLabel(pr, repo, config)` is the rule, & both writers use it:
+`wantsLabel(pr, repo, config)` is the rule: queued, not the release PR & from this repository. It works on the
+`PullRequest` the tick already has, which has no state or base, because the tick only sees open PRs into `master`.
+`decideLabel` is the rule for one PR read on its own: it checks the PR is open & into the default branch, then calls
+`wantsLabel`, & returns a `label` action, an `unlabel` action or nothing, given whether the PR carries the label now.
+Both writers use these:
 
 1. **The tick reconciles every PR.** `gather` also lists every issue & PR that carries the label, open or closed (one
    paged `GET /repos/{owner}/{repo}/issues?labels=queued&state=all` call, keeping only PRs). `decide` emits a `label`
@@ -63,9 +68,11 @@ says they aren't accepted.
    queue keeps clearing it.
 2. **A `label` job in `merge-queue-events.yaml`** runs on `auto_merge_enabled`, `auto_merge_disabled` & `closed`, with
    `task queue:label PR_NUMBER=...`. It reads that one PR (state, base, head repository & branch, auto-merge, labels) &
-   adds or removes the label. That covers joining & leaving within seconds, even while a tick waits behind a test: a
-   push turns auto-merge off with the App's token (in `unqueue`), & a failure or timeout turns it off in a tick, both of
-   which raise `auto_merge_disabled`, which the App's events do start workflows for. A merge raises `closed`.
+   adds or removes the label through `decideLabel` & `apply`, the same `apply` as a tick's, so it creates the label the
+   same way & catches its errors the same way. That covers joining & leaving within about a minute, even while a tick
+   waits behind a test: a push turns auto-merge off with the App's token (in `unqueue`), & a failure or timeout turns it
+   off in a tick, both of which raise `auto_merge_disabled`, which the App's events do start workflows for. A merge
+   raises `closed`.
 
 - Alternative: only the tick. Rejected, as a newly queued PR would wait for the running test to end (about 12 minutes)
   before it showed, which defeats "at a glance".

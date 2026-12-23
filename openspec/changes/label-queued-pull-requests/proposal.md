@@ -17,8 +17,8 @@ pr list`.
 - The label is cosmetic & output only. Adding it by hand doesn't queue a pull request, & removing it doesn't unqueue
   one. The queue puts it back where it belongs, & takes it off where it doesn't.
 - The release pull request & pull requests from forks never carry the label, as the queue never tests them.
-- The label appears within seconds of a pull request joining or leaving the queue, & doesn't wait behind a test that is
-  running.
+- The label appears or goes within about a minute of auto-merge being enabled or disabled, or the pull request merging
+  or closing, & doesn't wait behind a test that is running.
 - A failure to set or clear the label never stops the queue, & never changes a `queue` status.
 
 ## Capabilities
