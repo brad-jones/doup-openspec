@@ -125,7 +125,7 @@ func rebaseOf(t *testing.T, s *RepoState, number int64, explained bool) ([]Actio
 	}
 	require.NotNil(t, target)
 	pr := *target
-	return narrowToTarget(s, reconcile(s), &pr, "https://example.com/pull/1", explained)
+	return narrowToTarget(s, reconcile(targetState(s, &pr)), &pr, "https://example.com/pull/1", explained)
 }
 
 // Scenario: "Other work pending".
@@ -250,6 +250,38 @@ func TestNarrowClosesAnUnclaimedPullRequest(t *testing.T) {
 	actions, err := rebaseOf(t, s, 5, false)
 	require.NoError(t, err)
 	assert.Equal(t, []ActionKind{ActionClosePr, ActionDeleteBranch}, kinds(actions))
+}
+
+// Two open pull requests from one branch, eg: into different base branches: the requested one is the one decided.
+func TestNarrowActsOnTheRequestedPullRequestOfASharedBranch(t *testing.T) {
+	d := serde("1.4.0")
+	s := state(d)
+	s.Branches[nextBranch(d)] = BranchState{Tip: "a", Behind: true}
+	s.OpenPRs = []doupplugin.PullRequest{
+		openPR(5, nextBranch(d), "1.4.0", currentFingerprint),
+		openPR(7, nextBranch(d), "1.4.0", currentFingerprint),
+	}
+	// An update rebuilds #5 & closes #7.
+	require.Equal(t, []ActionKind{ActionUpdatePr, ActionClosePr}, kinds(reconcile(s)))
+
+	actions, err := rebaseOf(t, s, 7, false)
+	require.NoError(t, err)
+	require.Equal(t, []ActionKind{ActionUpdatePr}, kinds(actions))
+	assert.Equal(t, int64(7), actions[0].PullRequest.Number, "#5 isn't touched")
+}
+
+// The branch of a closed pull request is kept while another open pull request is from it.
+func TestNarrowKeepsABranchAnotherPullRequestUses(t *testing.T) {
+	s := state()
+	s.Branches["doup/cargo/next/gone-1"] = BranchState{Tip: "a"}
+	s.OpenPRs = []doupplugin.PullRequest{
+		openPR(5, "doup/cargo/next/gone-1", "1.0.0", currentFingerprint),
+		openPR(7, "doup/cargo/next/gone-1", "1.0.0", currentFingerprint),
+	}
+	actions, err := rebaseOf(t, s, 7, false)
+	require.NoError(t, err)
+	require.Equal(t, []ActionKind{ActionClosePr}, kinds(actions))
+	assert.Equal(t, int64(7), actions[0].PullRequest.Number)
 }
 
 func TestOnBranch(t *testing.T) {

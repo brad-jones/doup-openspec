@@ -452,9 +452,14 @@ func (p *repo) ecosystem(name string) *ecosystem {
 
 // reconcile decides the repo's actions, & reports each as planned.
 func (p *repo) reconcile(ctx context.Context) error {
-	p.actions = reconcile(p.state)
-	// A rebase reconciles its pull request's whole dependency, so its pair links as an update's would, but only acts on
-	// its branch: the narrowed state makes every other pull request & branch look unwanted.
+	// A rebase reconciles its pull request's whole dependency, so its pair links as an update's would, as the only open
+	// pull request on its branch, but only acts on it: the narrowed state makes every other pull request & branch look
+	// unwanted.
+	state := p.state
+	if p.target != nil {
+		state = targetState(p.state, p.target)
+	}
+	p.actions = reconcile(state)
 	if p.target != nil {
 		actions, err := narrowToTarget(p.state, p.actions, p.target, p.job.target.display,
 			len(p.report.DependencyErrors) > 0)

@@ -108,8 +108,20 @@ func onBranch(d *DependencyState, branch string) bool {
 	return branchOf(d.Plugin, &d.Dependency, Next) == branch || branchOf(d.Plugin, &d.Dependency, Latest) == branch
 }
 
+// targetState is state as a rebase reconciles it: its pull request is the only open one on its branch, so it is the one
+// an update claims, rather than another open pull request from the same branch, eg: into another base branch.
+func targetState(state *RepoState, target *doupplugin.PullRequest) *RepoState {
+	narrowed := *state
+	narrowed.OpenPRs = slices.DeleteFunc(slices.Clone(state.OpenPRs), func(pr doupplugin.PullRequest) bool {
+		return pr.HeadBranch == target.HeadBranch && pr.Number != target.Number
+	})
+	return &narrowed
+}
+
 // narrowToTarget keeps only a rebase's actions on its pull request's branch, from the actions reconciled for its
-// dependency. explained is whether a dependency error already says why the pull request may be left alone.
+// dependency (reconciled from targetState), & only those on its pull request: no other pull request is touched, & its
+// branch isn't deleted while another open pull request (in state, as observed) is from it. explained is whether a
+// dependency error already says why the pull request may be left alone.
 //
 // It fails when the pull request is no longer open, as it may have closed or merged since it was found. A create is
 // never kept, so a rebase never opens a pull request. An up-to-date pull request that is only rebuilt to link to its
@@ -130,9 +142,19 @@ func narrowToTarget(
 		if a.Kind == ActionCreatePr {
 			creating[a.Branch] = true
 		}
-		if a.Branch == target.HeadBranch && a.Kind != ActionCreatePr {
-			kept = append(kept, a)
+		if a.Branch != target.HeadBranch || a.Kind == ActionCreatePr {
+			continue
 		}
+		// A skip changes nothing, & may name another pull request, eg: one that declined its version.
+		if a.PullRequest != nil && a.PullRequest.Number != target.Number && a.Kind != ActionSkip {
+			continue
+		}
+		if a.Kind == ActionDeleteBranch && slices.ContainsFunc(state.OpenPRs, func(pr doupplugin.PullRequest) bool {
+			return pr.HeadBranch == target.HeadBranch && pr.Number != target.Number
+		}) {
+			continue
+		}
+		kept = append(kept, a)
 	}
 	for i := range kept {
 		a := &kept[i]

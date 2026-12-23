@@ -201,6 +201,8 @@ fix a doup pull request that a merge ahead of it left conflicting. See
   actions on the pull request's branch are kept: it's rebuilt when an update would rebuild it, skipped when it is up to
   date or foreign, closed & its branch deleted when no update claims it. Others are dropped, as the narrowed state makes
   every other pull request & branch look unwanted.
+- It is reconciled as the only open pull request on its branch, so another open pull request from the same branch (eg:
+  into another base branch) is never the one rebuilt or closed, & the branch isn't deleted while that one uses it.
 - A rebase never creates: if the pull request closed or merged after it was found, the repo fails with a
   `*PullRequestNotFoundError`. An up-to-date pull request only rebuilt to link to its pair's pull request being created
   is skipped instead, as the rebase doesn't create it.
