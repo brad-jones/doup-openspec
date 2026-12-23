@@ -6,6 +6,9 @@
 # `pull_request_target` & `workflow_run` always run the default branch's copy of this workflow, so a PR can't change
 # what it does, & it never checks out PR code: the unqueue job checks out the default branch, & the wake job checks out
 # nothing. That is what makes the App's secrets safe here, as they are given to runs for PRs from forks too.
+# GitHub blocks `pull_request_target` in public repositories unless an Actions policy allows it, so this needs the
+# "Merge queue events" policy, which allows exactly the triggers below. Add any new trigger to it too, see
+# docs/merge-queue.md.
 #
 # Approvals by pr-checks.yaml's `approve` job are made with the default token, which starts no workflow, but pr-gate
 # only finishes after `approve`, so "Pull Request Gate" completing is the "this PR may now be ready" signal.

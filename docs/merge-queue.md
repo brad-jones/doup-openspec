@@ -142,7 +142,7 @@ A `depth` other than 1 fails every tick with "not supported yet".
 [`update.yaml`](../.github/workflows/update.yaml) enable auto-merge on the PRs it opens, with the App's token. Logins
 are REST logins, so the App is `brad-jones[bot]`, not `brad-jones`.
 
-## Ruleset & App settings
+## Ruleset, Actions policy & App settings
 
 These are set by hand, in the repository's settings.
 
@@ -188,6 +188,41 @@ On top of what `update.yaml` & `release-prepare` already use, the App's installa
 Its token is only minted in `merge-queue.yaml`'s `plan` & `report` jobs & `merge-queue-events.yaml`'s `unqueue` job,
 none of which check out or run PR code. The `test` job never sees it.
 
+### The Actions policy for `merge-queue-events.yaml`
+
+GitHub blocks the `pull_request_target` event in public repositories by default
+([securely using `pull_request_target`](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)).
+A workflow with a blocked trigger fails at startup for every event, with the annotation "GitHub restricts
+`pull_request_target` on public repositories by default", so without a policy `merge-queue-events.yaml` never runs: a
+push to a queued PR doesn't turn its auto-merge off, & PR events don't wake the queue.
+
+The repository has an Actions policy (Settings → Actions → Policies), "Merge queue events", that allows it for this one
+workflow only:
+
+- **Enforcement**: active.
+- **Targets**: only `.github/workflows/merge-queue-events.yaml`, so no other workflow can use `pull_request_target`.
+- **Event rule**: allows `pull_request_target` & `workflow_run`, the workflow's two triggers. The rule is an allowlist,
+  so an event left out of it is blocked for that workflow.
+
+To create it again (`gh api repos/brad-jones/doup-openspec/actions/policies` lists it):
+
+```bash
+gh api -X POST repos/brad-jones/doup-openspec/actions/policies --input - <<'JSON'
+{
+  "name": "Merge queue events",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": { "include": [".github/workflows/merge-queue-events.yaml"], "exclude": [] }
+  },
+  "rules": [
+    { "type": "restrict_action_events", "parameters": { "allowed_events": ["pull_request_target", "workflow_run"] } }
+  ]
+}
+JSON
+```
+
+A new trigger added to `merge-queue-events.yaml` must be added to the policy's allowed events too.
+
 ## Break glass
 
 - **Merge by hand.** `brad-jones` can bypass the ruleset & merge any PR, eg: when the queue is broken. The next tick
@@ -199,8 +234,8 @@ none of which check out or run PR code. The `test` job never sees it.
   whatever is ready.
 - **Retest a PR** that failed on a flake: enable auto-merge on it again.
 - **Turn the queue off.** Remove `queue` from the ruleset's required checks & turn "Require branches to be up to date"
-  back on, then disable the Merge Queue & Merge Queue Events workflows. Switch `pr-checks.yaml`'s `ci` job back to
-  `tier: full` so PRs run the end to end tests again.
+  back on, then disable the Merge Queue & Merge Queue Events workflows (& delete the "Merge queue events" Actions
+  policy). Switch `pr-checks.yaml`'s `ci` job back to `tier: full` so PRs run the end to end tests again.
 
 ## Later: depth > 1
 
