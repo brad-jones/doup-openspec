@@ -48,12 +48,20 @@ When the config lists a plugin named `doup`, the implicit plugin is absent in ev
 unused, exactly as a release does today. Keeping them only when nothing is listed means a development build never
 disagrees with a release about what the lock holds, other than leaving the release's own entry alone.
 
+"Named `doup`" is checked as `implicitDoupEcosystem` already checks it, over every plugin the config lists, so a
+platform with `id: doup` also counts. The specs say "ecosystem", as the existing "A repo's own doup ecosystem wins"
+does; reviewing the plan suggested saying "plugin" instead. That wording, & the platform case, predate this change &
+matter to no realistic config, so both are left as they are rather than widened here.
+
 ### D3. `doup add doup` lists the plugin, & a listed one replaces the implicit one
 
 Adding `doup` is not treated as already present: the implicit plugin isn't in the config, & adding it is how a user
 takes it over (eg: to give it `network` rules). The add pins it to a caret range as any plugin is, the listed one then
 wins (D2), & its range entry replaces the implicit exact-tag entry. Removing a listed `doup` brings the implicit one
 back, locked at doup's version. No code change is needed for either; the change adds the scenarios & tests.
+
+In a development build, `doup add doup` gets no scenario of its own: it produces a listed `doup`, & what a development
+build then does is "Listed in a development build" (D2), already specified & tested.
 
 ### D4. `lock --upgrade doup` in a development build stays an unknown plugin
 
