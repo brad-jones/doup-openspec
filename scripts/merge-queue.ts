@@ -1082,11 +1082,16 @@ export async function apply(ctx: Ctx, snapshot: Pick<Snapshot, "noticeboard" | "
         await $`gh workflow run merge-queue.yaml --repo ${ctx.repo} --ref ${snapshot.defaultBranch}`.env(gh(ctx))
           .quiet();
         break;
-      case "rebase":
-        await $`gh workflow run ${updateWorkflow} --repo ${ctx.repo} --ref ${snapshot.defaultBranch} -f ${`pull-requests=${
-          JSON.stringify(a.prs)
-        }`}`.env(gh(ctx)).quiet();
+      case "rebase": {
+        // A failure (eg: the workflow is disabled) is only logged, so the rest of the tick still happens. The ask is
+        // recorded anyway, so the PR asks for a rebase until it or master moves.
+        const prs = `pull-requests=${JSON.stringify(a.prs)}`;
+        const run =
+          await $`gh workflow run ${updateWorkflow} --repo ${ctx.repo} --ref ${snapshot.defaultBranch} -f ${prs}`
+            .env(gh(ctx)).nothrow().quiet();
+        if (run.exitCode !== 0) log(`Couldn't dispatch ${updateWorkflow}: ${run.stderr.toString().trim()}`);
         break;
+      }
       case "test":
         // Not an API call: `plan` hands it to the `test` job through $GITHUB_OUTPUT.
         break;
