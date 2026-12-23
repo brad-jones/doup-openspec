@@ -11,5 +11,5 @@ require (
 
 require (
 	github.com/sourcegraph/jsonrpc2 v0.2.5 // indirect
-	go.yaml.in/yaml/v3 v3.0.5 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
 )

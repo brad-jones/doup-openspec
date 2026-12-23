@@ -14,5 +14,5 @@ require (
 require (
 	github.com/brad-jones/doup-openspec/projects/doup_jsonrpc v0.0.0-00010101000000-000000000000 // indirect
 	github.com/sourcegraph/jsonrpc2 v0.2.5 // indirect
-	go.yaml.in/yaml/v3 v3.0.5 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
 )
