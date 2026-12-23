@@ -12,8 +12,8 @@ plugin's checks also repeat, once per workspace member, an answer that is the sa
 
 - **Every tool record names its working dir.** The host tells whoever started a container the working dir of each tool
   it runs, alongside its image & command. Plain progress's `tool finished` record gets a `dir` attribute, & so do the
-  host's debug `tool started` & `tool finished` logs. The dir is the tool's working dir in its container, eg:
-  `/workspace/projects/doup_cli`, the same path the Go plugin's own errors use.
+  host's debug `tool started`, `tool output` & `tool finished` logs. The dir is the tool's working dir in its container,
+  eg: `/workspace/projects/doup_cli`, the same path the Go plugin's own errors use.
 - **A tool that exits with code 0 has no plain progress record.** Plain progress records a tool only when it exits
   non-zero, couldn't be run or was killed, at warn, as today. A successful tool's end is still on standard error at
   `-vv`, as the host's existing debug `tool finished` log, which now names its dir.
@@ -45,8 +45,8 @@ None.
 
 ## Impact
 
-- `projects/doup_host`: `ContainerObserver.ToolStarted` takes the tool's working dir; the `tool started` & `tool
-  finished` debug logs carry `dir`. Its README & tests.
+- `projects/doup_host`: `ContainerObserver.ToolStarted` takes the tool's working dir; the `tool started`, `tool output`
+  & `tool finished` debug logs carry `dir`. Its README & tests.
 - `projects/doup_core`: `ToolStarted` gets a `Dir` field, masked like the image & command; its README's event table.
 - `projects/doup_cli`: `progress_plain.go` drops the record of a tool that exited with code 0 & adds `dir` to the rest;
   `preview_scenarios.go` fills in `Dir`; progress & preview tests; the README's plain progress section.

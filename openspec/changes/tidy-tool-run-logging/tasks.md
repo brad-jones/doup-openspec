@@ -69,7 +69,9 @@
       everything else with empty output: for a fixture workspace of 3 members each requiring the target directly, the
       version check runs 3 times with `GOWORK=off` & once with `GOWORK` set to the `go.work`, & `-deps -test` runs 6
       times (the `ecosystem-go/updates` "Workspace of three members" scenario); & a fake answer of another version in
-      workspace mode fails with `InvalidWorkspace` naming the `go.work` ("Workspace selects another version").
+      workspace mode fails with `InvalidWorkspace` naming the `go.work` ("Workspace selects another version"); & for a
+      workspace whose first member in sorted order doesn't require the target, the `GOWORK`-set version check runs once,
+      with the `WorkingDir` of the first member that does.
 - [ ] 4.2 Note in `projects/doup_plugins/ecosystem/go/README.md`'s "Applying an update" that each affected module is
       checked on its own (where it resolves without its workspace) & inside its workspace, & that a workspace's
       selection of the target is checked once, while each module requiring it that resolves on its own has its own
