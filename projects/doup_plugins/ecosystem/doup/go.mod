@@ -19,7 +19,7 @@ require (
 	github.com/brad-jones/doup-openspec/projects/doup_registry v0.0.0-00010101000000-000000000000
 	github.com/google/go-containerregistry v0.22.1
 	github.com/stretchr/testify v1.12.1
-	golang.org/x/crypto/x509roots/fallback v0.0.0-20261216131220-24b868333c62
+	golang.org/x/crypto/x509roots/fallback v0.0.0-20261222204925-9fdfd382df7f
 )
 
 require (
