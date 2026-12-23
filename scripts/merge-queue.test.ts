@@ -940,13 +940,14 @@ describe("the will-merge label", () => {
 describe("labelling GitHub", () => {
   type Ctx = Parameters<typeof apply>[0];
   // A stub of the App's client: each label call records itself, & rejects for the PRs in `failing`.
-  const stub = (failing: number[], createFails = false) => {
+  const stub = (failing: number[], createFails: boolean | number = false) => {
     const calls: string[] = [];
     const call = (name: string) => async (args: { issue_number?: number }) => {
       calls.push(`${name}${args.issue_number ? ` #${args.issue_number}` : ""}`);
-      if ((name === "createLabel" && createFails) || failing.includes(args.issue_number ?? -1)) {
-        throw new Error(`${name} failed`);
+      if (name === "createLabel" && createFails) {
+        throw Object.assign(new Error("createLabel failed"), { status: createFails === true ? 422 : createFails });
       }
+      if (failing.includes(args.issue_number ?? -1)) throw new Error(`${name} failed`);
       return {};
     };
     const app = {
@@ -977,6 +978,19 @@ describe("labelling GitHub", () => {
       logged.mockRestore();
     }
     expect(calls).toEqual(["createLabel", "addLabels #41", "removeLabel #43", "addLabels #44"]);
+  });
+
+  test("a label that can't be created for any reason but already existing isn't added grey, & is tried again", async () => {
+    const { ctx, calls } = stub([], 503);
+    const logged = spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await apply(ctx, nothing, [{ type: "label", pr: 41 }, { type: "label", pr: 42 }]);
+      const lines = logged.mock.calls.map((_) => String(_[0]));
+      expect(lines.some((_) => _.includes("Couldn't add #41's will-merge label: createLabel failed"))).toBe(true);
+    } finally {
+      logged.mockRestore();
+    }
+    expect(calls).toEqual(["createLabel", "createLabel"]);
   });
 
   test("the labels subcommand keeps only a decision's label actions", () => {

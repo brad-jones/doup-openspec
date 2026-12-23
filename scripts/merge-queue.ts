@@ -933,12 +933,14 @@ async function writeLabel(ctx: Ctx, a: Extract<Action, { type: "label" | "unlabe
       return;
     }
     if (!created.done) {
-      created.done = true;
       try {
         await ctx.app.rest.issues.createLabel({ ...repo, ...willMergeLabel });
-      } catch {
-        // It exists already, or can't be made, in which case adding it says why.
+      } catch (e) {
+        // A 422 is "already exists". Anything else skips adding it, which would create it grey, & the next label
+        // action (or tick) tries to create it again.
+        if ((e as { status?: number }).status !== 422) throw e;
       }
+      created.done = true;
     }
     await ctx.app.rest.issues.addLabels({ ...repo, issue_number: a.pr, labels: [willMergeLabel.name] });
   } catch (e) {
