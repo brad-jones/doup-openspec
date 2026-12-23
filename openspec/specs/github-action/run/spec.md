@@ -66,6 +66,12 @@ the workflow's repository isn't known, it SHALL fail without running doup.
 - **WHEN** the action runs `doup update`
 - **THEN** doup updates the one repo `https://github.com/acme/app.git`
 
+#### Scenario: Rebase a pull request of the workflow's repo
+
+- **GIVEN** a workflow in `acme/app` on github.com, with no bot config file & no `DOUP_BOT_REPOS*` env var
+- **WHEN** the action runs with `args: rebase https://github.com/acme/app/pull/42`
+- **THEN** doup brings pull request #42 of `https://github.com/acme/app.git` up to date, & changes no other pull request
+
 #### Scenario: Bot config file
 
 - **GIVEN** a `doupbot.yaml` in the working directory listing two repos
