@@ -37,6 +37,7 @@ None.
   dir.
 - `cli/progress-preview`: the `execute` scenario's plain records follow suit: only its failing tool has a `tool
   finished` record.
+- `core/progress`: a tool's reported start includes its working dir.
 - `host/tools`: a tool's start, as reported to its container's starter, includes its working dir.
 - `host/telemetry`: the host's debug records of a tool's start, output & end are tagged with its working dir.
 - `ecosystem-go/updates`: a workspace's selected version of the target is checked once per workspace, not once per

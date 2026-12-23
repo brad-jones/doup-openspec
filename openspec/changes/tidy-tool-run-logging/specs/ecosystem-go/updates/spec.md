@@ -18,7 +18,7 @@ workspace.
 
 #### Scenario: Workspace selects another version
 
-- **GIVEN** a workspace in which one member depends on a module that requires `example.org/lib v1.4.0`, & another member
-  requires `example.org/lib v1.2.0` directly
+- **GIVEN** a workspace in which a member that doesn't itself declare `example.org/lib` depends on a module that
+  requires `example.org/lib v1.4.0`, & another member requires `example.org/lib v1.2.0` directly
 - **WHEN** updating `example.org/lib` to `v1.3.0`
 - **THEN** it fails with `InvalidWorkspace`, naming the workspace's `go.work`

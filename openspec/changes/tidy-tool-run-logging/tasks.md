@@ -25,7 +25,8 @@
       it. Update every caller & check of it in `doup_core`'s tests: `src/action_report_test.go` (its `ToolStarted`
       calls, plus a test that a dir holding a secret is masked), `tests/fakes_test.go`'s `defaultTool` (pass a dir, eg:
       `/workspace`) & `tests/progress_test.go`'s whole-event check of `ToolStarted` (expect that `Dir`). Verify with
-      `pixi run -- task test:unit` & `pixi run -- task test:integration` for `doup_core`.
+      `pixi run -- task test:unit` & `pixi run -- task test:integration` for `doup_core` (the `core/progress` "Two
+      tools" scenario: each tool's start has its image, command & working dir).
 - [ ] 2.2 Update `projects/doup_core/README.md`'s event table row for `ToolStarted` to say it carries the working dir.
       Verify with `pixi run -- task lint:docs`.
 

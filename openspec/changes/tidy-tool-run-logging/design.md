@@ -78,8 +78,10 @@ the repo, action, plugin, image, command, dir, exit code & `took_ms`.
 - **Kept: the record of a failed tool.** It is a warning `-q` silences along with progress, but it is what tells a CI
   log's reader which command in which dir went wrong, before the action's own `action finished` error.
 
-This is a refinement of what ADR-0043 already lets plain progress skip as noise (a tool's start, steps & output lines),
-not a new rule, so it needs no ADR of its own.
+This extends `cli/progress`' "Plain progress skips the noise", which already has no record for a tool's start, an
+action's steps or an output line, by one more kind of event. ADR-0043 settles the format of plain progress (a record in
+the log format, following the progress rules rather than the log level), not which events get a record, so this doesn't
+contradict it & needs no ADR of its own.
 
 ### 3. Live progress ignores the dir
 
@@ -111,9 +113,10 @@ progress follows the progress rules, not the log level),
 [ADR-0044](../../../docs/decisions/0044-stream-tool-output-to-the-hosts-logs-and-to-progress-as-an-actions-latest-line.md)
 (the host logs a tool's run at debug & reports it to the container's starter) &
 [ADR-0027](../../../docs/decisions/0027-discover-go-modules-natively-and-apply-with-the-go-toolchain.md) (the Go plugin
-verifies module & workspace results with Go). Decision 1 adds a detail to what ADR-0044 already reports, Decision 2
-refines what ADR-0043 already lets plain progress skip as noise, & Decision 4 is how this change builds the Go plugin's
-checks. None of them is a new choice that outlives the change, so they stay here & in the specs.
+verifies module & workspace results with Go). Decision 1 adds a detail to what ADR-0044 already reports, Decision 2 adds
+to what `cli/progress` already lets plain progress skip as noise, within ADR-0043's record format, & Decision 4 is how
+this change builds the Go plugin's checks. None of them is a new choice that outlives the change, so they stay here & in
+the specs.
 
 ## Risks / Trade-offs
 
