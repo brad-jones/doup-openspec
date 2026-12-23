@@ -94,7 +94,28 @@ const (
 	SkipClosed
 	// SkipUpToDate is an update whose open pull request needs nothing doing.
 	SkipUpToDate
+	// SkipDeferred is an update that would be created, held back by a limit on new pull requests (see Limit) for a
+	// later run.
+	SkipDeferred
 )
+
+// DeferLimit is the limit on new pull requests that deferred an update.
+type DeferLimit int
+
+const (
+	// DeferMaxOpen is `pull_requests.max_open`, the most pull requests from doup branches open at once.
+	DeferMaxOpen DeferLimit = iota
+	// DeferMaxNewPerHour is `pull_requests.max_new_per_hour`, the most new pull requests in each UTC clock hour.
+	DeferMaxNewPerHour
+)
+
+// String is the limit's setting in the repo config, eg: `pull_requests.max_open`.
+func (l DeferLimit) String() string {
+	if l == DeferMaxNewPerHour {
+		return "pull_requests.max_new_per_hour"
+	}
+	return "pull_requests.max_open"
+}
 
 // SkipReason is why an update is left as it is.
 type SkipReason struct {
@@ -104,6 +125,11 @@ type SkipReason struct {
 	// Uncomparable is set for SkipForeign when the branch couldn't be compared with the default branch, so doup
 	// couldn't tell who pushed to it.
 	Uncomparable bool
+	// Limit is the limit that deferred a SkipDeferred update, Value its value, & Count what it counts once the run's
+	// new pull requests are added: the open pull requests from doup branches for DeferMaxOpen, or those created this
+	// UTC hour for DeferMaxNewPerHour.
+	Limit        DeferLimit
+	Value, Count int
 }
 
 func (SkipReason) isReason() {}
@@ -119,6 +145,13 @@ func (r SkipReason) String() string {
 	case SkipClosed:
 		return fmt.Sprintf("Pull request #%d, which proposed this version, was closed without being merged, so doup "+
 			"won't propose it again.", r.Number)
+	case SkipDeferred:
+		if r.Limit == DeferMaxNewPerHour {
+			return fmt.Sprintf("doup has opened %d pull requests this hour, & `%s` allows %d, so this update waits for "+
+				"a later run. It goes out in a later hour, or raise the limit.", r.Count, r.Limit, r.Value)
+		}
+		return fmt.Sprintf("doup has %d open pull requests, & `%s` allows %d, so this update waits for a later run. "+
+			"Merge or close some of them, or raise the limit.", r.Count, r.Limit, r.Value)
 	default:
 		return fmt.Sprintf("Pull request #%d is up to date.", r.Number)
 	}

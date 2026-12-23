@@ -75,6 +75,8 @@ type repoOptions struct {
 	unlocked bool
 	// noConfig leaves the doup config out.
 	noConfig bool
+	// pullRequests is the doup config's `pull_requests`, as YAML, left out when empty.
+	pullRequests string
 }
 
 // newRemote is a remote whose `main` holds a doup config & a `deps/<plugin>.txt` per ecosystem, from deps (a
@@ -139,6 +141,9 @@ func doupYAML(bare string, opts repoOptions) string {
 			use = "ghcr.io/acme/ecosystem:dev"
 		}
 		b.WriteString("  - id: " + e + "\n    use: " + use + "\n")
+	}
+	if opts.pullRequests != "" {
+		b.WriteString("pull_requests: " + opts.pullRequests + "\n")
 	}
 	return b.String()
 }

@@ -45,7 +45,7 @@
 
 ## 4. doup counts this hour's pull requests & keeps new ones within the limits
 
-- [ ] 4.1 Add `ListNewPrs` to `PlatformContainer` in `projects/doup_core/src/plugins.go` & to the core test fakes
+- [x] 4.1 Add `ListNewPrs` to `PlatformContainer` in `projects/doup_core/src/plugins.go` & to the core test fakes
       (`projects/doup_core/tests/fakes_test.go`, whose `ListNewPrs` returns every pull request under the prefix,
       whatever its state, ignoring `since`, as its pull requests have no creation time). Add `Limits` (the repo's two
       limits) & `NewThisHour` to `RepoState`, & in `observe.go` list the pull requests created since the start of the
@@ -57,21 +57,21 @@
       `since` 10:00Z & that its count reaches `RepoState`; no `listNewPrs` call when `max_new_per_hour` is `0` or for
       `doup rebase` ("Hourly limit off", "A rebase doesn't count"); & a failing `listNewPrs` failing the repo as an
       observe error with no action executed.
-- [ ] 4.2 Add `SkipDeferred` to `SkipKind` in `reason.go`, with the limit it reached, its value & the count, rendered as
+- [x] 4.2 Add `SkipDeferred` to `SkipKind` in `reason.go`, with the limit it reached, its value & the count, rendered as
       the design's sentences naming `pull_requests.max_open` or `pull_requests.max_new_per_hour`. Verify with a unit
       test of each rendering, & re-export `SkipDeferred`, `DeferLimit`, `DeferMaxOpen` & `DeferMaxNewPerHour` from
       `projects/doup_core/lib.go` beside the other kinds.
-- [ ] 4.3 In `reconcile.go`, after deciding the updates & the closes, count the room as the design says, order the
+- [x] 4.3 In `reconcile.go`, after deciding the updates & the closes, count the room as the design says, order the
       would-be creates `next` before `latest` then by dependency, keep the first `room` as creates & defer the rest
       (their branches kept as used), before `linkPairs`. Verify with unit tests in `reconcile_test.go` for every
       scenario of the spec's "New pull requests are kept within the limits", "Updates go in a fixed order", "A deferred
       update waits for a later run" (including "Deferred after partial creates", "Over the limit reason", "Hourly
       reason" & "Both full") & "A new update gets a pull request" requirements, & that the existing tests still pass
       with the default limits.
-- [ ] 4.4 Verify the pipeline end to end in `projects/doup_core/tests` with the fakes: a repo with `max_open: 1` & three
+- [x] 4.4 Verify the pipeline end to end in `projects/doup_core/tests` with the fakes: a repo with `max_open: 1` & three
       updates creates one pull request & reports two skips with the deferred reason, & the run is successful (the spec's
       "Deferred updates" scenario); & a dry run reports the same plan.
-- [ ] 4.5 Describe the limits & deferred updates in `projects/doup_core/README.md`'s "How a repo is updated" (its
+- [x] 4.5 Describe the limits & deferred updates in `projects/doup_core/README.md`'s "How a repo is updated" (its
       Observe step) & "Reconciliation" (its action table) sections, & the rebase section's "Observe is unchanged" (a
       rebase now skips the hour's listing), & verify `pixi run -- task lint` & `pixi run -- task test:unit` pass.
 

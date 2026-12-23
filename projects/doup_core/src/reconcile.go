@@ -46,6 +46,19 @@ type RepoState struct {
 	ClosedPRs []doupplugin.PullRequest
 	// Fingerprints are the current fingerprints, by ecosystem plugin.
 	Fingerprints map[string]Fingerprint
+	// Limits are the repo's limits on new pull requests. The zero value has none.
+	Limits Limits
+	// NewThisHour is how many pull requests from doup branches were created in the current UTC hour, whatever became
+	// of them. Only counted when Limits.MaxNewPerHour is set.
+	NewThisHour int
+}
+
+// Limits are a repo's limits on new pull requests, see the repo config's `pull_requests`. A limit of 0 is off.
+type Limits struct {
+	// MaxOpen is the most pull requests from doup branches open at once.
+	MaxOpen int
+	// MaxNewPerHour is the most new pull requests from doup branches in each UTC clock hour.
+	MaxNewPerHour int
 }
 
 // branchOf names the branch of an update, see doupgit.UpdateBranch.
@@ -182,8 +195,7 @@ func reconcile(state *RepoState) []Action {
 		}
 	}
 
-	linkPairs(actions)
-
+	var closes []Action
 	closing := map[string]int64{}
 	for i := range open {
 		pr := &open[i]
@@ -194,11 +206,15 @@ func reconcile(state *RepoState) []Action {
 		if _, ok := closing[pr.HeadBranch]; !ok {
 			closing[pr.HeadBranch] = pr.Number
 		}
-		actions = append(actions, Action{
+		closes = append(closes, Action{
 			Kind: ActionClosePr, PullRequest: pr, Branch: pr.HeadBranch, Lease: state.Branches[pr.HeadBranch].Tip,
 			Reason: CloseReason{Kind: closeKind(known[pr.HeadBranch])},
 		})
 	}
+
+	deferCreates(actions, state.Limits, len(open)-len(closes), state.NewThisHour)
+	linkPairs(actions)
+	actions = append(actions, closes...)
 
 	names := make([]string, 0, len(state.Branches))
 	for name := range state.Branches {
@@ -219,6 +235,38 @@ func reconcile(state *RepoState) []Action {
 		actions = append(actions, Action{Kind: ActionDeleteBranch, Branch: name, Lease: branch.Tip, Reason: reason})
 	}
 	return actions
+}
+
+// deferCreates keeps the creates among actions within limits, given how many pull requests from doup branches stay
+// open & how many were created this UTC hour. `next` updates are kept before `latest` ones, each in the order they
+// were decided (dependency order), & the rest become skips deferred to a later run, naming the limit that held them
+// back. Their branches stay used, so they are kept.
+func deferCreates(actions []Action, limits Limits, open, newThisHour int) {
+	var creates []*Action
+	for i := range actions {
+		if actions[i].Kind == ActionCreatePr {
+			creates = append(creates, &actions[i])
+		}
+	}
+	slices.SortStableFunc(creates, func(a, b *Action) int { return cmp.Compare(a.Update.Kind, b.Update.Kind) })
+
+	room, limit := len(creates), DeferMaxOpen
+	if limits.MaxOpen > 0 {
+		room = min(room, max(limits.MaxOpen-open, 0))
+	}
+	if limits.MaxNewPerHour > 0 && limits.MaxNewPerHour-newThisHour < room {
+		room, limit = max(limits.MaxNewPerHour-newThisHour, 0), DeferMaxNewPerHour
+	}
+	if room == len(creates) {
+		return
+	}
+	reason := SkipReason{Kind: SkipDeferred, Limit: limit, Value: limits.MaxOpen, Count: open + room}
+	if limit == DeferMaxNewPerHour {
+		reason.Value, reason.Count = limits.MaxNewPerHour, newThisHour+room
+	}
+	for _, a := range creates[room:] {
+		a.Kind, a.Reason = ActionSkip, reason
+	}
 }
 
 // linkPairs links the pull requests of a dependency's next & latest updates to each other. Each update is given its

@@ -5,15 +5,22 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	doupgit "github.com/brad-jones/doup-openspec/projects/doup_git"
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
 	"golang.org/x/sync/errgroup"
 )
 
-// observe inspects the repo's doup branches, & lists its open doup pull requests & the closed pull requests of every
-// available update, concurrently, then builds the state reconciliation decides from.
+// observe inspects the repo's doup branches, & lists its open doup pull requests, the closed pull requests of every
+// available update & (when an hourly limit needs them) the pull requests created this UTC hour, concurrently, then
+// builds the state reconciliation decides from.
 func (p *repo) observe(ctx context.Context) error {
+	limits := p.limits()
+	// A rebase never creates a pull request, so it doesn't count the hour's.
+	countNew := limits.MaxNewPerHour > 0 && p.target == nil
+	since := p.r.now().UTC().Truncate(time.Hour)
+
 	var candidates []string
 	for i := range p.dependencies {
 		for _, u := range updatesOf(&p.dependencies[i]) {
@@ -34,6 +41,15 @@ func (p *repo) observe(ctx context.Context) error {
 			return err
 		})
 	})
+	var created []doupplugin.PullRequest
+	if countNew {
+		g.Go(func() error {
+			return p.pluginCalls.with(gctx, func() (err error) {
+				created, err = p.pc.ListNewPrs(gctx, doupgit.BranchPrefix, since)
+				return err
+			})
+		})
+	}
 	if len(candidates) > 0 {
 		g.Go(func() error {
 			return p.pluginCalls.with(gctx, func() (err error) {
@@ -58,8 +74,19 @@ func (p *repo) observe(ctx context.Context) error {
 		OpenPRs:      open,
 		ClosedPRs:    closed,
 		Fingerprints: fingerprints,
+		Limits:       limits,
+		NewThisHour:  len(created),
 	}
 	return nil
+}
+
+// limits are the repo config's limits on new pull requests.
+func (p *repo) limits() Limits {
+	if p.config == nil || p.config.merged == nil {
+		return Limits{}
+	}
+	prs := p.config.merged.PullRequests
+	return Limits{MaxOpen: prs.MaxOpen(), MaxNewPerHour: prs.MaxNewPerHour()}
 }
 
 // inspectBranches inspects every doup branch: with the platform when it can, otherwise with git. It also learns the

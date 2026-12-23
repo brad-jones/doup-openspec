@@ -130,6 +130,10 @@ type (
 	SkipReason = src.SkipReason
 	// SkipKind is the kind of a SkipReason.
 	SkipKind = src.SkipKind
+	// DeferLimit is the limit on new pull requests that deferred an update, see SkipDeferred.
+	DeferLimit = src.DeferLimit
+	// Limits are a repo's limits on new pull requests, as reconciliation sees them.
+	Limits = src.Limits
 	// CloseReason is why a pull request is closed.
 	CloseReason = src.CloseReason
 	// CloseKind is the kind of a CloseReason.
@@ -162,6 +166,10 @@ const (
 	SkipForeign  = src.SkipForeign
 	SkipClosed   = src.SkipClosed
 	SkipUpToDate = src.SkipUpToDate
+	SkipDeferred = src.SkipDeferred
+
+	DeferMaxOpen       = src.DeferMaxOpen
+	DeferMaxNewPerHour = src.DeferMaxNewPerHour
 
 	CloseNoLongerUsed = src.CloseNoLongerUsed
 	CloseUpToDate     = src.CloseUpToDate
