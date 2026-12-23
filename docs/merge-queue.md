@@ -19,8 +19,9 @@ enable auto-merge --> queued --> ready (approved, checks green, no conflict) -->
 queue: success --> GitHub's auto-merge merges it --> push to master --> the next PR is tested
 ```
 
-1. **Enabling auto-merge queues a PR.** Only auto-merge enabled by a login in `allowed-enablers` counts. There is no
-   label.
+1. **Enabling auto-merge queues a PR.** Only auto-merge enabled by a login in `allowed-enablers` counts. Being queued
+   isn't a label: the [`will-merge` label](#the-will-merge-label) only marks the queued PRs that will merge with nobody
+   acting.
 2. **The queue tests one ready PR at a time, lowest number first.** A queued PR is ready once it isn't a draft, comes
    from this repository (PRs from forks are refused), is approved, has no unresolved review threads, has passed its
    checks (its "Pull Request Checks" runs on its head have finished, & the one that finished last passed) & doesn't
@@ -119,6 +120,32 @@ merge base with `master` is `master`'s tip). It is merged by hand, or by auto-me
 turned off whenever it is pushed to, which `release-prepare` does on every push to `master`, so enable auto-merge on it
 once it is built from the `master` you want to release.
 
+## The `will-merge` label
+
+At a glance, in the PR list, `gh pr list` or GitHub's mobile app, a PR with the green `will-merge` label is going to
+merge without anyone doing anything more, as long as its tests pass. A PR without it either isn't queued or needs
+someone.
+
+- **Labelled:** a queued PR that isn't a draft, comes from this repository, is approved, has no unresolved review
+  threads, doesn't conflict with `master`, & whose checks have passed or are still running. That covers a PR being
+  tested, passed, waiting its turn, waiting for its checks, or waiting for GitHub to settle whether it conflicts.
+- **Not labelled:** every other PR. A queued PR that is a draft, isn't approved, has an unresolved thread, conflicts
+  with `master`, has no "Pull Request Checks" run on its head (eg: it was retargeted onto `master`), or whose checks
+  finished without passing (failed, cancelled, timed out, failed to start or waiting for approval to run) needs someone,
+  so it loses the label until it qualifies again. The release PR & PRs from forks are never labelled, as the queue never
+  tests them. A PR that leaves the queue (auto-merge off, a push, a failure, a release timeout, a merge or a close)
+  loses it.
+- **Cosmetic & output only.** Adding the label by hand doesn't queue a PR & removing it doesn't unqueue one: the queue
+  puts it back where it belongs, & takes it off where it doesn't, the next time it runs.
+- **When it changes.** Every tick reconciles every PR's label, merged & closed PRs included. On top of that,
+  `merge-queue-events.yaml`'s `labels` job brings the labels up to date within about a minute of every PR event that
+  wakes the queue (auto-merge enabled or disabled, a PR opened, closed, reopened, edited, marked ready or draft, & "Pull
+  Request Checks" finishing, which is also when its `approve` job has approved), even while a tick waits behind a test.
+  Changes no event announces (a person approving a PR, a thread resolved, a new conflict after `master` moves) show at
+  the next tick.
+- **Never in the way.** The label is created by the queue the first time it is needed. A failure to read or write it is
+  logged & changes nothing else: statuses & tests go on, & the next run tries again.
+
 ## The noticeboard
 
 A pinned issue titled "🚦 Merge queue", labelled `merge-queue` & opened by the App, shows the queue: the PR being tested
@@ -189,12 +216,14 @@ every merge.
 On top of what `update.yaml` & `release-prepare` already use, the App's installation needs these repository permissions:
 
 - **Commit statuses**: read & write, to post `queue`.
-- **Issues**: read & write, for the noticeboard.
-- **Pull requests**: read & write, to read PRs & turn their auto-merge off.
+- **Issues**: read & write, for the noticeboard & the `will-merge` label.
+- **Pull requests**: read & write, to read PRs, turn their auto-merge off & label them.
 - **Contents**: read & write (already granted), as turning auto-merge off is a merge permission.
 
-Its token is only minted in `merge-queue.yaml`'s `plan` & `report` jobs & `merge-queue-events.yaml`'s `unqueue` job,
-none of which check out or run PR code. The `test` job never sees it.
+Its token is only minted in `merge-queue.yaml`'s `plan` & `report` jobs & `merge-queue-events.yaml`'s `unqueue` &
+`labels` jobs, none of which check out or run PR code. The `labels` job's token writes only through `issues: write`
+(labels on PRs are issues), so it can't post statuses, change auto-merge or review a PR, & the job writes nothing but
+labels. The `test` job never sees it.
 
 ### The Actions policy for `merge-queue-events.yaml`
 
@@ -243,7 +272,8 @@ A new trigger added to `merge-queue-events.yaml` must be added to the policy's a
 - **Retest a PR** that failed on a flake: enable auto-merge on it again.
 - **Turn the queue off.** Remove `queue` from the ruleset's required checks & turn "Require branches to be up to date"
   back on, then disable the Merge Queue & Merge Queue Events workflows (& delete the "Merge queue events" Actions
-  policy). Switch `pr-checks.yaml`'s `ci` job back to `tier: full` so PRs run the end to end tests again.
+  policy). Switch `pr-checks.yaml`'s `ci` job back to `tier: full` so PRs run the end to end tests again. Delete the
+  `will-merge` label (`gh label delete will-merge`), so no stale label says a PR will merge.
 
 ## Later: depth > 1
 

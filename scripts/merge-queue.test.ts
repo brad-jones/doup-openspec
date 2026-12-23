@@ -1,6 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import {
   type Action,
+  apply,
   checksDescription,
   checksState,
   clampDescription,
@@ -9,6 +10,7 @@ import {
   decideUnqueue,
   describeAction,
   emptyState,
+  labelActions,
   type Lane,
   maxDescription,
   needsSettling,
@@ -22,6 +24,8 @@ import {
   sameStatus,
   type Snapshot,
   type State,
+  wantsLabel,
+  willMergeLabel,
   type WorkflowRun,
 } from "./merge-queue";
 
@@ -66,6 +70,7 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
     config,
     now: t0,
     runId: 100,
+    labelled: [],
     ...over,
   };
 }
@@ -556,6 +561,7 @@ describe("the noticeboard", () => {
       state: first.state,
       noticeboard: { ...board, body: body.replaceAll("\n", "\r\n") },
       laneRunActive: true,
+      labelled: [41],
     }));
     expect(again.actions).toEqual([]);
   });
@@ -787,5 +793,222 @@ describe("a tick cancels the checks of a pull request that now conflicts", () =>
     expect(describeAction({ type: "cancel-run", runId: 7, reason: "#41 conflicts with master" })).toBe(
       "cancel run 7 (#41 conflicts with master)",
     );
+  });
+});
+
+describe("the will-merge label", () => {
+  const labels = (actions: Action[]) => ({
+    label: of(actions, "label").map((_) => _.pr),
+    unlabel: of(actions, "unlabel").map((_) => _.pr),
+  });
+  const release = pr(50, { headRef: "release/next" });
+
+  describe("who carries it", () => {
+    const yes: [string, Partial<PullRequest>][] = [
+      ["a ready PR", {}],
+      ["checks running", { checks: { state: "PENDING", runIds: [7] } }],
+      ["an unsettled mergeable", { mergeable: "UNKNOWN" }],
+    ];
+    for (const [name, over] of yes) {
+      test(`${name}: carries it`, () => expect(wantsLabel(pr(41, over), repo, config)).toBe(true));
+    }
+
+    const no: [string, PullRequest][] = [
+      ["no auto-merge", pr(41, { autoMerge: null })],
+      ["auto-merge by a login that isn't allowed", pr(41, { autoMerge: { enabledBy: "some-agent" } })],
+      ["the release PR", release],
+      ["a fork", pr(41, { headRepository: "someone/fork" })],
+      ["a draft", pr(41, { isDraft: true })],
+      ["not approved", pr(41, { reviewDecision: "REVIEW_REQUIRED" })],
+      ["an unresolved thread", pr(41, { unresolvedThreads: 1 })],
+      ["a conflict", pr(41, { mergeable: "CONFLICTING" })],
+      ["no checks run on its head", pr(41, { checks: { state: "MISSING", runIds: [] } })],
+      ...["FAILURE", "CANCELLED", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"].map((state): [
+        string,
+        PullRequest,
+      ] => [`checks ${state.toLowerCase()}`, pr(41, { checks: { state, runIds: [] } })]),
+    ];
+    for (const [name, it] of no) {
+      test(`${name}: doesn't carry it`, () => expect(wantsLabel(it, repo, config)).toBe(false));
+    }
+  });
+
+  test("a newly qualifying PR is labelled", () => {
+    expect(labels(decide(snap({ prs: [pr(41)] })).actions)).toEqual({ label: [41], unlabel: [] });
+  });
+
+  test("a queued PR that needs someone isn't labelled, & loses a label it had", () => {
+    const d = decide(
+      snap({ prs: [pr(41, { reviewDecision: "REVIEW_REQUIRED" }), pr(42, { isDraft: true })], labelled: [42] }),
+    );
+    expect(labels(d.actions)).toEqual({ label: [], unlabel: [42] });
+  });
+
+  test("a passed PR that gets a new thread loses its label", () => {
+    const d = decide(snap({ prs: [pr(41, { unresolvedThreads: 1 })], state: passed(41), labelled: [41] }));
+    expect(labels(d.actions)).toEqual({ label: [], unlabel: [41] });
+  });
+
+  test("an unqueued PR loses its label", () => {
+    const d = decide(snap({ prs: [pr(41, { autoMerge: null })], labelled: [41] }));
+    expect(labels(d.actions)).toEqual({ label: [], unlabel: [41] });
+  });
+
+  test("a PR failing in the queue loses its label in the same report", () => {
+    const d = decide(snap({
+      mode: "report",
+      prs: [pr(41), pr(42)],
+      state: testing(41),
+      report: { result: "failure", tree: "" },
+      labelled: [41, 42],
+    }));
+    expect(of(d.actions, "disable-auto-merge").map((_) => _.pr)).toEqual([41]);
+    expect(labels(d.actions)).toEqual({ label: [], unlabel: [41] });
+  });
+
+  test("a release timeout loses the label in the same tick", () => {
+    const d = decide(snap({
+      prs: [pr(41, { mergeStateStatus: "BLOCKED" })],
+      state: passed(41),
+      now: t0 + 11 * minute,
+      labelled: [41],
+    }));
+    expect(d.state.history[0]?.result).toBe("timed-out");
+    expect(labels(d.actions)).toEqual({ label: [], unlabel: [41] });
+  });
+
+  test("a merged lane PR, a closed PR & a PR retargeted away from master lose their labels", () => {
+    // None of them is an open PR into master any more, so none is in the snapshot's PRs.
+    const d = decide(snap({
+      prs: [pr(44)],
+      master: { sha: M2, tree: "tested-tree" },
+      state: passed(41),
+      lanePr: { state: "MERGED", mergeTree: "tested-tree" },
+      labelled: [41, 42, 43, 44],
+    }));
+    expect(d.state.history[0]).toMatchObject({ pr: 41, result: "merged" });
+    expect(labels(d.actions)).toEqual({ label: [], unlabel: [41, 42, 43] });
+  });
+
+  test("a label added by hand to a PR without auto-merge is removed, & doesn't queue it", () => {
+    const d = decide(snap({ prs: [pr(41, { autoMerge: null })], labelled: [41] }));
+    expect(statuses(d.actions)[41]).toBe("pending: waiting: auto-merge not enabled");
+    expect(of(d.actions, "test")).toEqual([]);
+    expect(labels(d.actions).unlabel).toEqual([41]);
+  });
+
+  test("a label removed by hand from a qualifying PR is put back, & it keeps its place", () => {
+    const d = decide(snap({ prs: [pr(41)], state: testing(41, { runId: 90 }), laneRunActive: true, labelled: [] }));
+    expect(d.state.lane?.prs[0]?.number).toBe(41);
+    expect(labels(d.actions).label).toEqual([41]);
+  });
+
+  test("the release PR & a fork are never labelled", () => {
+    const d = decide(snap({ prs: [{ ...release, behindBy: 0 }, pr(42, { headRepository: "someone/fork" })] }));
+    expect(labels(d.actions)).toEqual({ label: [], unlabel: [] });
+  });
+
+  test("label actions come after every other action", () => {
+    const d = decide(snap({
+      mode: "report",
+      prs: [pr(41), pr(42), pr(43)],
+      state: testing(41),
+      report: { result: "failure", tree: "" },
+      labelled: [41],
+    }));
+    const types = d.actions.map((_) => _.type);
+    const first = types.findIndex((_) => _ === "label" || _ === "unlabel");
+    expect(first).toBeGreaterThan(0);
+    expect(types.slice(first).every((_) => _ === "label" || _ === "unlabel")).toBe(true);
+    expect(types).toContain("dispatch");
+  });
+
+  test("unknown labels give no label actions, & otherwise the same actions", () => {
+    const over = { prs: [pr(41), pr(42, { autoMerge: null })] };
+    const known = decide(snap({ ...over, labelled: [42] }));
+    const unknown = decide(snap({ ...over, labelled: null }));
+    expect(labels(unknown.actions)).toEqual({ label: [], unlabel: [] });
+    expect(unknown.actions).toEqual(known.actions.filter((_) => _.type !== "label" && _.type !== "unlabel"));
+  });
+
+  test("its actions are described", () => {
+    expect(describeAction({ type: "label", pr: 41 })).toBe(`#41: add the ${willMergeLabel.name} label`);
+    expect(describeAction({ type: "unlabel", pr: 41 })).toBe("#41: remove the will-merge label");
+  });
+});
+
+describe("labelling GitHub", () => {
+  type Ctx = Parameters<typeof apply>[0];
+  // A stub of the App's client: each label call records itself, & rejects for the PRs in `failing`.
+  const stub = (failing: number[], createFails: boolean | number = false) => {
+    const calls: string[] = [];
+    const call = (name: string) => async (args: { issue_number?: number }) => {
+      calls.push(`${name}${args.issue_number ? ` #${args.issue_number}` : ""}`);
+      if (name === "createLabel" && createFails) {
+        throw Object.assign(new Error("createLabel failed"), { status: createFails === true ? 422 : createFails });
+      }
+      if (failing.includes(args.issue_number ?? -1)) throw new Error(`${name} failed`);
+      return {};
+    };
+    const app = {
+      rest: {
+        issues: { createLabel: call("createLabel"), addLabels: call("addLabels"), removeLabel: call("removeLabel") },
+      },
+    };
+    const ctx = { app, owner: "brad-jones", name: "doup-openspec", repo, dryRun: false } as unknown as Ctx;
+    return { ctx, calls };
+  };
+  const nothing = { noticeboard: null, defaultBranch: "master" };
+
+  test("creates the label once, before adding it, & removes it", async () => {
+    const { ctx, calls } = stub([]);
+    await apply(ctx, nothing, [{ type: "label", pr: 41 }, { type: "label", pr: 42 }, { type: "unlabel", pr: 43 }]);
+    expect(calls).toEqual(["createLabel", "addLabels #41", "addLabels #42", "removeLabel #43"]);
+  });
+
+  test("a failing label call is logged & the actions after it still run", async () => {
+    const { ctx, calls } = stub([41, 43], true);
+    const logged = spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await apply(ctx, nothing, [{ type: "label", pr: 41 }, { type: "unlabel", pr: 43 }, { type: "label", pr: 44 }]);
+      const lines = logged.mock.calls.map((_) => String(_[0]));
+      expect(lines.some((_) => _.includes("Couldn't add #41's will-merge label: addLabels failed"))).toBe(true);
+      expect(lines.some((_) => _.includes("Couldn't remove #43's will-merge label: removeLabel failed"))).toBe(true);
+    } finally {
+      logged.mockRestore();
+    }
+    expect(calls).toEqual(["createLabel", "addLabels #41", "removeLabel #43", "addLabels #44"]);
+  });
+
+  test("a label that can't be created for any reason but already existing isn't added grey, & is tried again", async () => {
+    const { ctx, calls } = stub([], 503);
+    const logged = spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await apply(ctx, nothing, [{ type: "label", pr: 41 }, { type: "label", pr: 42 }]);
+      const lines = logged.mock.calls.map((_) => String(_[0]));
+      expect(lines.some((_) => _.includes("Couldn't add #41's will-merge label: createLabel failed"))).toBe(true);
+    } finally {
+      logged.mockRestore();
+    }
+    expect(calls).toEqual(["createLabel", "createLabel"]);
+  });
+
+  test("the labels subcommand keeps only a decision's label actions", () => {
+    // #41 passed but timed out, so it is failed & unqueued, & #42 is tested next.
+    const d = decide(snap({
+      prs: [pr(41, { mergeStateStatus: "BLOCKED" }), pr(42), pr(43, { autoMerge: null })],
+      state: passed(41),
+      now: t0 + 11 * minute,
+      labelled: [41, 43],
+      noticeboard: null,
+    }));
+    expect(d.actions.map((_) => _.type)).toEqual(
+      expect.arrayContaining(["noticeboard", "status", "disable-auto-merge", "test"]),
+    );
+    expect(labelActions(d)).toEqual([
+      { type: "label", pr: 42 },
+      { type: "unlabel", pr: 41 },
+      { type: "unlabel", pr: 43 },
+    ]);
   });
 });

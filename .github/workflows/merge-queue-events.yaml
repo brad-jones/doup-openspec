@@ -1,11 +1,12 @@
 # Wakes the merge queue (merge-queue.yaml) up on the PR events that can change it, within seconds, see
 # docs/merge-queue.md. A push to a PR takes it out of the queue: its auto-merge is turned off, so it needs a maintainer
-# to queue it again, & a test of it still running is cancelled. Every other event just dispatches a tick, which works
-# out what changed from GitHub's current state.
+# to queue it again, & a test of it still running is cancelled. Every other event dispatches a tick, which works out
+# what changed from GitHub's current state, & brings the will-merge labels up to date straight away (the labels job),
+# as a tick may wait behind a test.
 #
 # `pull_request_target` & `workflow_run` always run the default branch's copy of this workflow, so a PR can't change
-# what it does, & it never checks out PR code: the unqueue job checks out the default branch, & the wake job checks out
-# nothing. That is what makes the App's secrets safe here, as they are given to runs for PRs from forks too.
+# what it does, & it never checks out PR code: the unqueue & labels jobs check out the default branch, & the wake job
+# checks out nothing. That is what makes the App's secrets safe here, as they are given to runs for PRs from forks too.
 # GitHub blocks `pull_request_target` in public repositories unless an Actions policy allows it, so this needs the
 # "Merge queue events" policy, which allows exactly the triggers below. Add any new trigger to it too, see
 # docs/merge-queue.md.
@@ -21,8 +22,8 @@ concurrency:
     merge-queue-events-${{ github.event.pull_request.number || github.event.workflow_run.id }}-${{ github.event.action }}
   cancel-in-progress: true
 
-# Both triggers are needed to react to PR events with the App's token, & neither job runs or reads anything from the PR
-# or the triggering run but the PR's number, see above.
+# Both triggers are needed to react to PR events with the App's token, & no job runs or reads anything from the PR or
+# the triggering run but the PR's number, see above.
 on:
   # arbitre ignore=dangerous-triggers
   pull_request_target:
@@ -112,3 +113,55 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+
+  # The will-merge label follows the PR within seconds, rather than waiting for a tick, which waits behind a test. It
+  # runs the tick's own snapshot & decision, & applies only their label changes, for every PR at once. One run at a time,
+  # & at most one waits, the newest, so a burst of events collapses into one more run, which reads GitHub after them all.
+  # A running one is never cancelled. A waiting one is, when a newer one replaces it, which is only noise on its PR.
+  labels:
+    name: merge-queue-labels
+    if: github.event_name != 'pull_request_target' || github.event.action != 'synchronize'
+    runs-on: ubuntu-latest
+    # Includes waiting up to 30 seconds for GitHub to settle whether queued PRs can merge.
+    timeout-minutes: 10
+    concurrency:
+      group: merge-queue-labels
+      cancel-in-progress: false
+    permissions:
+      # To read each PR's "Pull Request Checks" runs & the lane's run.
+      actions: read
+      contents: read
+    steps:
+      # The default branch, never the PR's code.
+      - name: ⬇️ Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
+        with:
+          pixi-version: v0.87.0
+          activate-environment: true
+
+      # Reads what a tick reads, & writes only labels, which `issues: write` covers on PRs too. It can't post a `queue`
+      # status, change auto-merge or review a PR.
+      - name: 🔑 Authenticate as GitHub App
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app-token
+        with:
+          client-id: ${{ secrets.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-issues: write
+          permission-pull-requests: read
+          permission-statuses: read
+
+      - name: 🏷️ Update the will-merge labels
+        run: task queue:labels
+        env:
+          QUEUE_APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}

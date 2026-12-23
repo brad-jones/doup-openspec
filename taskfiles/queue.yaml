@@ -53,3 +53,16 @@ tasks:
       DRY_RUN: '{{.DRY_RUN | default "false"}}'
     cmds:
       - bun scripts/merge-queue.ts unqueue --pr {{.PR_NUMBER}} {{if eq .DRY_RUN "true"}}--dry-run{{end}}
+
+  labels:
+    desc: Brings every PR's will-merge label up to date, as a merge queue tick would, without waiting for one.
+    summary: |
+      Gathers the same snapshot as `queue:plan` & applies only its label changes: the will-merge label is on every queued PR that will merge with
+      nobody acting, & on no other PR, open or closed. Posts no status, writes no noticeboard & starts nothing. Run by merge-queue-events.yaml on
+      every PR event that wakes the queue. Needs the same tokens as `queue:plan`. Set DRY_RUN=true to only print what it would do. See
+      docs/merge-queue.md & scripts/merge-queue.ts.
+    deps: [":init:bun"]
+    vars:
+      DRY_RUN: '{{.DRY_RUN | default "false"}}'
+    cmds:
+      - bun scripts/merge-queue.ts labels {{if eq .DRY_RUN "true"}}--dry-run{{end}}
