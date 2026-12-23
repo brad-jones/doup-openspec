@@ -11,7 +11,8 @@ conflict watch & its paid AI reviews run.
 
 When every file a pull request changes is documentation, its run SHALL lint its commit messages & the formatting of its
 files, & SHALL run no unit, integration or end to end tests. Documentation is Markdown anywhere in the repository
-(including agent skills & instructions), the license, & the agent harness's generated lock file.
+(including agent skills & instructions), an OpenSpec change's `.openspec.yaml`, the license, & the agent harness's
+generated lock file.
 
 #### Scenario: Plans & decision records only
 

@@ -10,9 +10,9 @@ which are what such a pull request actually needs.
 ## What Changes
 
 - Each pull request run works out whether the pull request is **docs-only**: every file it changes is documentation.
-  Documentation is Markdown (including the agent skills & instructions), the license & the agent harness's generated
-  lock file. Markdown that tests read (the OpenRPC spec's `SPEC.md` & `README.md`, & anything under a `testdata/`
-  directory) counts as code.
+  Documentation is Markdown (including the agent skills & instructions), an OpenSpec change's `.openspec.yaml`, the
+  license & the agent harness's generated lock file. Markdown that tests read (the OpenRPC spec's `SPEC.md` &
+  `README.md`, & anything under a `testdata/` directory) counts as code.
 - A docs-only pull request is linted for its commit messages & formatting only, & runs no unit, integration or end to
   end tests.
 - A docs-only pull request is still reviewed by the AI reviewers & approved as usual.

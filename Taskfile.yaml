@@ -84,13 +84,20 @@ tasks:
     cmds:
       - bun scripts/go-workspace.ts tidy
 
-  lint:
-    desc: Lint our code base to ensure we maintain decent quality.
-    deps: [init:bun]
+  lint:docs:
+    desc: Lint what a docs-only change can break, its commit messages & formatting.
+    summary: |
+      What a docs-only pull request is checked with, see `task test:scope`. `task lint` runs it first.
     cmds:
       # COMMIT_RANGE (eg: base..head) should be set in CI to only check a PR's commits.
       - convco check {{.COMMIT_RANGE}}
       - dprint check
+
+  lint:
+    desc: Lint our code base to ensure we maintain decent quality.
+    deps: [init:bun]
+    cmds:
+      - task: lint:docs
       # Every workflow, with arbitre's default profile & shellcheck on its scripts, see .github/arbitre.yaml.
       - arbitre
       # The install script, install.ps1 is only exercised by scripts/install.test.ts, which needs Windows & pwsh.

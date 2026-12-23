@@ -36,9 +36,10 @@ Markdown file is a test fixture (`projects/doup_selfupdate/src/testdata/README.m
 
 `scripts/pr-scope.ts` (Bun, Crust, `help()` & `schema()`) exports:
 
-- `isDocs(path)`: true for `**/*.md`, `LICENSE` & `apm.lock.yaml`, except paths under any `testdata/` directory & the
-  docs tests read (`projects/doup_openrpc/SPEC.md` & `projects/doup_openrpc/README.md`). The rules are constants at the
-  top of the file, with a comment saying to add any Markdown a test reads.
+- `isDocs(path)`: true for `**/*.md`, `openspec/changes/*/.openspec.yaml`, `LICENSE` & `apm.lock.yaml`, except paths
+  under any `testdata/` directory & the docs tests read (`projects/doup_openrpc/SPEC.md` &
+  `projects/doup_openrpc/README.md`). The rules are constants at the top of the file, with a comment saying to add any
+  Markdown a test reads.
 - `scope(paths)`: `docs` when there is at least one path & every one is docs, else `code`.
 
 Its CLI takes `--pr`, lists the PR's files through `octokit` (`pulls.listFiles`, paginated), counts both the old & the
