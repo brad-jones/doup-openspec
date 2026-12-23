@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -74,15 +75,26 @@ func (a *app) update(cmd *cobra.Command, flags updateFlags, dir string) error {
 		Logger:        a.logger,
 		CacheDir:      cacheDir,
 	}
-	progress := a.newProgress(ctx, flags.local)
-	opts.Observer = progress.observer()
+	return a.runPipeline(ctx, flags.local, opts, func(ctx context.Context, opts doupcore.Options,
+	) (*doupcore.UpdateReport, error) {
+		if flags.local {
+			return a.runLocal(ctx, dir, opts)
+		}
+		return a.runUpdate(ctx, opts), nil
+	})
+}
 
-	var report *doupcore.UpdateReport
-	if flags.local {
-		report, err = a.runLocal(ctx, dir, opts)
-	} else {
-		report = a.runUpdate(ctx, opts)
-	}
+// runPipeline runs the update pipeline through run, showing its progress (local mode's view when local), then writes
+// its report & fails unless every repo was successful. An error from run fails without a report.
+func (a *app) runPipeline(
+	ctx context.Context,
+	local bool,
+	opts doupcore.Options,
+	run func(context.Context, doupcore.Options) (*doupcore.UpdateReport, error),
+) error {
+	progress := a.newProgress(ctx, local)
+	opts.Observer = progress.observer()
+	report, err := run(ctx, opts)
 	progress.close()
 	if err != nil {
 		return err

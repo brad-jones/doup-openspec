@@ -40,15 +40,15 @@
 
 ## 3. The `doup rebase` command (`doup_cli`)
 
-- [ ] 3.1 Extract `update`'s shared run tail (progress, report, exit status) into a helper, add a `runRebase` field to
+- [x] 3.1 Extract `update`'s shared run tail (progress, report, exit status) into a helper, add a `runRebase` field to
       `app` (default `doupcore.Rebase`) beside `runUpdate` & `runLocal`, & add `cmd/rebase.go` (`rebase PR_URL`,
       `cobra.ExactArgs(1)`, `--dry-run`, its own no-repos message without `--local`), registered in `root.go`; verify
       `doup update`'s unit tests still pass
-- [ ] 3.2 Add `cmd/rebase_test.go` unit tests for the `cli/rebase` scenarios that need no plugin: no argument, two
+- [x] 3.2 Add `cmd/rebase_test.go` unit tests for the `cli/rebase` scenarios that need no plugin: no argument, two
       arguments, no bot config, URL of no repo, & that a run's report & exit status follow its repo (with the stubbed
       `runRebase` seam), that `--dry-run` reaches `Options.DryRun`, that `-q` writes no progress but still writes the
       report, & that a cancelled run still writes the report & exits non-zero; verify with `pixi run -- task test:unit`
-- [ ] 3.3 Document `doup rebase` (usage, flags, exit statuses, how the repo & pull request are found) in
+- [x] 3.3 Document `doup rebase` (usage, flags, exit statuses, how the repo & pull request are found) in
       `projects/doup_cli/README.md`, & update its command count
 
 ## 4. The GitHub Action

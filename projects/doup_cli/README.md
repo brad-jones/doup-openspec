@@ -11,8 +11,8 @@ It is an executable-only project: just [`cmd/`](cmd/), as nothing imports a CLI,
 > after its project, because `doup` is the command people type. `task cli:build` writes `bin/doup-<os>-<arch>` (`.exe`
 > on Windows).
 
-It has seven commands: `doup init`, `doup update`, `doup lock`, `doup add`, `doup remove`, `doup cache` & `doup
-self-update`.
+It has eight commands: `doup init`, `doup update`, `doup rebase`, `doup lock`, `doup add`, `doup remove`, `doup cache` &
+`doup self-update`.
 
 ## `doup init`
 
@@ -270,6 +270,40 @@ A repo with nothing to do says `nothing to do`, & a dry run's summary ends with 
 The first Ctrl+C (`SIGINT`) or `SIGTERM` cancels the run: repos stop at their next stage, every container, clone &
 worktree is removed, & the report of what happened is written before exiting `1`. A second Ctrl+C exits straight away,
 without waiting for that cleanup.
+
+## `doup rebase`
+
+```sh
+doup rebase [--dry-run] PR_URL
+```
+
+Brings the one doup pull request at `PR_URL` up to date with its default branch, as `doup update` would, without
+touching any other pull request or branch, through `doup_core`'s `Rebase` (see
+[its README](../doup_core/README.md#rebasing-one-pull-request)). It's for a merge queue to fix a doup pull request that
+a merge ahead of it left conflicting, without waiting for the next scheduled `doup update`. In a workflow, run it
+through the [GitHub Action](../doup_action/README.md) with `args: rebase <PR_URL>`.
+
+| Flag        | What it does                                                                                             |
+| ----------- | -------------------------------------------------------------------------------------------------------- |
+| `--dry-run` | Works out what would be done to the pull request without doing it: nothing is pushed & it isn't touched. |
+
+- **The repo** is the bot config's repo (which must have at least one) whose origin is on `PR_URL`'s host, at a path
+  `PR_URL`'s path starts with, eg: `https://github.com/acme/app.git` or `git@github.com:acme/app.git` for
+  `https://github.com/acme/app/pull/42`. Paths are compared case-sensitively, & an SSH host alias never matches.
+- **The pull request** is the repo's open doup pull request whose URL, as its platform gives it, is `PR_URL`, ignoring a
+  trailing `/`, the query & the fragment.
+- It's **rebuilt** on the latest default branch when `doup update` would rebuild it (eg: behind, a newer version, or
+  doup changed), **skipped** when it is up to date (nothing is pushed) or someone else pushed to it, & **closed** with
+  its branch deleted when it is no longer wanted. A rebase never opens a pull request.
+
+Its progress, report, quiet & log flags, redaction & cancelling are `doup update`'s.
+
+### Rebase exit statuses
+
+| Status | When                                                                                                                                                                                                                                           |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`    | The pull request was found, & every action on it was done or skipped, with no dependency error.                                                                                                                                                |
+| `1`    | `PR_URL` isn't a URL, no repo of the bot config has it, it isn't an open doup pull request, its dependency's versions couldn't be looked up, an action failed, the bot config couldn't be loaded, or a usage error (not exactly one `PR_URL`). |
 
 ## `doup lock`
 

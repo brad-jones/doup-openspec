@@ -47,10 +47,12 @@ type app struct {
 	span         trace.Span
 	flushTimeout time.Duration
 
-	// runUpdate, runLocal, runLock, runAdd, runRemove, runCacheRead & runCacheClear run the pipeline, locking,
-	// adding, removing & reading & clearing the caches, swapped for fakes in tests.
+	// runUpdate, runLocal, runRebase, runLock, runAdd, runRemove, runCacheRead & runCacheClear run the pipeline (over
+	// the bot's repos, the local repo or one pull request), locking, adding, removing & reading & clearing the caches,
+	// swapped for fakes in tests.
 	runUpdate     func(context.Context, doupcore.Options) *doupcore.UpdateReport
 	runLocal      func(context.Context, string, doupcore.Options) (*doupcore.UpdateReport, error)
+	runRebase     func(context.Context, string, doupcore.Options) (*doupcore.UpdateReport, error)
 	runLock       func(context.Context, doupcore.LockOptions) (*doupcore.LockReport, error)
 	runAdd        func(context.Context, doupcore.AddOptions) (*doupcore.AddReport, error)
 	runRemove     func(context.Context, doupcore.RemoveOptions) (*doupcore.RemoveReport, error)
@@ -98,6 +100,7 @@ func newApp(stdout, stderr io.Writer, environ []string) *app {
 		flushTimeout:  5 * time.Second,
 		runUpdate:     doupcore.Update,
 		runLocal:      doupcore.UpdateLocal,
+		runRebase:     doupcore.Rebase,
 		runLock:       doupcore.Lock,
 		runAdd:        doupcore.Add,
 		runRemove:     doupcore.Remove,
@@ -142,8 +145,8 @@ func (a *app) command() *cobra.Command {
 	flags.StringVar(&a.progressMode, "progress", "auto",
 		"how progress is shown on stderr: tty draws it live, plain writes a record per event like the logs, "+
 			"auto is tty on a terminal with human logs, else plain")
-	root.AddCommand(a.initCommand(), a.updateCommand(), a.lockCommand(), a.addCommand(), a.removeCommand(),
-		a.cacheCommand(), a.selfUpdateCommand())
+	root.AddCommand(a.initCommand(), a.updateCommand(), a.rebaseCommand(), a.lockCommand(), a.addCommand(),
+		a.removeCommand(), a.cacheCommand(), a.selfUpdateCommand())
 	for _, extra := range extraCommands {
 		root.AddCommand(extra(a))
 	}
