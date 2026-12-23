@@ -223,6 +223,13 @@ func TestDeferredUpdateWaitsForALaterRun(t *testing.T) {
 		assert.Contains(t, reasons[0].String(), "doup has 7 open pull requests, & `pull_requests.max_open` allows 5")
 	})
 
+	t.Run("One pull request", func(t *testing.T) {
+		assert.Contains(t, SkipReason{Kind: SkipDeferred, Limit: DeferMaxOpen, Value: 1, Count: 1}.String(),
+			"doup has 1 open pull request, & `pull_requests.max_open` allows 1")
+		assert.Contains(t, SkipReason{Kind: SkipDeferred, Limit: DeferMaxNewPerHour, Value: 1, Count: 1}.String(),
+			"doup has opened 1 pull request this hour")
+	})
+
 	t.Run("Hourly reason", func(t *testing.T) {
 		s := state(dep("anyhow"))
 		s.Limits, s.NewThisHour = Limits{MaxNewPerHour: 2}, 2

@@ -146,12 +146,16 @@ func (r SkipReason) String() string {
 		return fmt.Sprintf("Pull request #%d, which proposed this version, was closed without being merged, so doup "+
 			"won't propose it again.", r.Number)
 	case SkipDeferred:
-		if r.Limit == DeferMaxNewPerHour {
-			return fmt.Sprintf("doup has opened %d pull requests this hour, & `%s` allows %d, so this update waits for "+
-				"a later run. It goes out in a later hour, or raise the limit.", r.Count, r.Limit, r.Value)
+		prs := "pull requests"
+		if r.Count == 1 {
+			prs = "pull request"
 		}
-		return fmt.Sprintf("doup has %d open pull requests, & `%s` allows %d, so this update waits for a later run. "+
-			"Merge or close some of them, or raise the limit.", r.Count, r.Limit, r.Value)
+		if r.Limit == DeferMaxNewPerHour {
+			return fmt.Sprintf("doup has opened %d %s this hour, & `%s` allows %d, so this update waits for a later "+
+				"run. It goes out in a later hour, or raise the limit.", r.Count, prs, r.Limit, r.Value)
+		}
+		return fmt.Sprintf("doup has %d open %s, & `%s` allows %d, so this update waits for a later run. Merge or "+
+			"close some of them, or raise the limit.", r.Count, prs, r.Limit, r.Value)
 	default:
 		return fmt.Sprintf("Pull request #%d is up to date.", r.Number)
 	}
