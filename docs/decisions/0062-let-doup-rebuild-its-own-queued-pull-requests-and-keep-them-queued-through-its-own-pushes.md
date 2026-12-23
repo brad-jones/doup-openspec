@@ -55,8 +55,10 @@ Its shape:
   repository that the App opened leaves its auto-merge on, whether it comes from a rebuild the queue asked for or from
   the scheduled `doup update`. Every other push, including a person's push to a doup pull request, still turns it off.
 - **Everything else still applies to the new head.** Its own checks must pass, it must be approved again (stale
-  approvals are dismissed & the last push must be approved), & it must pass the queue's test on the latest `master`. The
-  exemption only spares the maintainer the click to queue it again.
+  approvals are dismissed & the last push must be approved), & it must pass the queue's test on the latest `master`.
+  That approval is the `approve` job's, given once the AI reviewers are happy, so a rebuilt doup pull request can merge
+  with no person seeing its new head. We accept that: queueing a doup pull request accepts doup's rebuilds of it. A
+  maintainer who wants to see a rebuild first turns its auto-merge off.
 
 We rejected "turn auto-merge back on as the App", because the queue only honours auto-merge enabled by
 `allowed-enablers`, so the App would have to be added there, which would let it queue any pull request, not only doup's.
@@ -75,8 +77,8 @@ update a day & a maintainer's click.
   stays queued.
 - Good, because doup's existing rules (leases, foreign branches, pair links) apply to the rebuild, as it is the update
   pipeline.
-- Neutral, because a rebuild may bring a newer version of the same dependency on the same track than the one queued, as
-  the scheduled update already would.
+- Bad, because a rebuild may bring a newer version of the same dependency on the same track than the one queued, as the
+  scheduled update already would, & it can merge with only the AI reviewers & the checks having seen it.
 - Bad, because each rebuild re-runs the pull request's checks & its paid AI reviews.
 - Bad, because anyone who can mint the App's token can push to a doup branch as the App & keep it queued. They can
   already post a passing `queue` status (see docs/merge-queue.md), & their push still needs checks, an approval & a

@@ -25,8 +25,12 @@ by [#108](https://github.com/brad-jones/doup-openspec/pull/108)) can rebuild one
   ended without fixing the conflict, the status goes back to `conflicts with master, rebase`.
 - **doup's own pushes keep a doup pull request queued.** A push by the App to a pull request from a `doup/` branch of
   this repository that the App opened leaves its auto-merge on. Its queue test, if running, is still cancelled, & the
-  new head still needs its checks, an approval & a queue test before it merges. This covers the scheduled `doup
-  update`'s rebuilds too. A push by anyone else, to any pull request, still turns auto-merge off.
+  new head still needs its checks, an approval & a queue test before it merges. That approval is the `approve` job's,
+  given once the AI reviewers are happy, so a rebuilt doup pull request can merge with no person seeing its new head.
+  This covers the scheduled `doup update`'s rebuilds too. A push by anyone else, to any pull request, still turns
+  auto-merge off.
+- **Statuses & labels follow.** A conflicting doup pull request being rebuilt loses the `will-merge` label like any
+  conflicting pull request, & regains it once its new head qualifies, without being queued again.
 - **A new ADR** records letting doup rebuild its own queued pull requests & exempting its pushes from unqueueing, which
   narrows ADR-0057's "a push turns auto-merge off" rule.
 
@@ -62,6 +66,9 @@ None.
   The `version` input is dropped when the action is next bumped to v0.2.0 or later.
 - **Only queued doup pull requests are rebuilt by the queue.** Unqueued ones are rebuilt by the scheduled update, as
   now. The queue's job is getting queued pull requests merged.
-- **`remove-waiting-ci-jobs` is already implemented on `master`** (PR #106), with only its rollout & archive left. This
-  change builds on its code & changes different requirements of `ci/merge-queue`, so the two can be synced in either
-  order.
+- **A rebuilt doup pull request may merge unseen.** A maintainer who queues a doup pull request accepts doup's later
+  rebuilds of it, which may carry a newer version of the same dependency on the same track. The checks, the AI
+  reviewers' approval & the queue's test still gate it. A maintainer who wants to see it first can turn its auto-merge
+  off (ADR-0062).
+- **`remove-waiting-ci-jobs` has landed & is archived**, so this change's deltas start from the main specs as it left
+  them, & ADR-0060 is accepted.

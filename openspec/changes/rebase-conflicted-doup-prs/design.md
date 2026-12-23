@@ -22,13 +22,13 @@ See proposal.md for why. What exists today:
   ([ADR-0061](../../../docs/decisions/0061-address-a-doup-pull-request-by-its-url-matched-to-a-bot-repo-and-to-the-platforms-own-url.md),
   added by #108). Its design's Risks leave three things to this change: the push turning auto-merge off, sharing
   `update.yaml`'s concurrency group, & (accepted there) a stale pair link left until the next `doup update`.
-- `remove-waiting-ci-jobs`
-  ([ADR-0060](../../../docs/decisions/0060-never-hold-a-ci-runner-to-wait-for-our-own-jobs-and-wait-in-the-merge-queues-ticks-instead.md),
-  proposed) is implemented on `master` (#106): checks are read from "Pull Request Checks" runs, & a tick cancels the run
-  of a PR that now conflicts. Only its rollout & archive are left. Its deltas modify "Only mergeable pull requests are
-  tested", "The queue never stalls" & "Every open pull request shows where it stands"; this change's modify "Pushing to
-  a queued pull request unqueues it" & add new requirements, so the two sync in either order. Its rule (no job holds a
-  runner to wait for our own jobs) holds here: the tick never waits for a rebuild, it reads the outcome at a later tick.
+- `remove-waiting-ci-jobs` is implemented (#106) & archived, & its
+  [ADR-0060](../../../docs/decisions/0060-never-hold-a-ci-runner-to-wait-for-our-own-jobs-and-wait-in-the-merge-queues-ticks-instead.md)
+  is accepted: checks are read from "Pull Request Checks" runs, & a tick cancels the run of a PR that now conflicts.
+  This change's deltas start from the main specs as that change left them. Its rule (no job holds a runner to wait for
+  our own jobs) holds here: the tick never waits for a rebuild, it reads the outcome at a later tick.
+- The `approve` job of "Pull Request Checks" approves a PR once the AI reviewers are happy, so for a bot's PR the
+  approval is automatic. `unqueue` turning auto-merge off on a push is what keeps a human in the loop today.
 
 This change records
 [ADR-0062](../../../docs/decisions/0062-let-doup-rebuild-its-own-queued-pull-requests-and-keep-them-queued-through-its-own-pushes.md),
@@ -54,7 +54,7 @@ which narrows
 - Queueing doup's pull requests automatically (adding `brad-jones[bot]` to `allowed-enablers`). That stays the
   maintainer's call, see docs/merge-queue.md.
 - Keeping the `will-merge` label on a doup pull request while it is rebuilt. A conflict still clears the label, & the
-  rebuilt pull request regains it once approved & checked, as after any push.
+  rebuilt pull request regains it once approved & checked, without being queued again (see the delta spec).
 
 ## Decisions
 
@@ -66,7 +66,8 @@ update.yaml --ref <default branch> -f pull-requests=<JSON array>` with the run's
 
 `update.yaml` gets a `workflow_dispatch` input, `pull-requests` (a JSON array of PR numbers, default empty), &:
 
-- its `update` job runs only when the input is empty (the schedule, or a dispatch without it);
+- its `update` job runs only when the input is empty: `if: ${{ !inputs.pull-requests }}`, which is true both on the
+  schedule (where `inputs` has no such key, so it is null) & on a dispatch without it (`''`);
 - a new `rebase` job runs only when it isn't, with a matrix over `fromJSON(inputs.pull-requests || '[0]')` (`[0]` keeps
   the expression valid when the job is skipped), `fail-fast: false` & `max-parallel: 3`. Each leg checks its number is a
   positive integer, mints the same App token as `update`, & runs the action with `args: rebase ${{ github.server_url
@@ -102,15 +103,18 @@ Alternatives considered:
 - _A run per PR, & rely on the schedule to catch up._ Loses rebuilds in every burst, & can cancel the daily update.
   Rejected.
 - _Its own concurrency group per PR._ Rebuilds & the update would race on the same branches. Leases stop an overwrite
-  but fail the loser, which is noise. Rejected, & the task asked for the shared group.
+  but fail the loser, which is noise, & #108's design left sharing `update.yaml`'s group to this change for that reason.
+  Rejected.
 
 ### At most one ask per PR, head & `master`, remembered on the noticeboard
 
 `State` gains `rebases: { pr, head, base }[]` (default `[]`, so a saved state without it still parses). In `decide`:
 
-- A PR is **due a rebuild** when it is queued (`isQueued`), isn't the release PR, comes from this repository, its
-  `headRef` starts with `doup/`, its author is the App (`ctx.appLogin`, `brad-jones[bot]`) & its `mergeable` is
-  `CONFLICTING`.
+- A PR is a **doup PR** (`isDoupPr`) when it comes from this repository, its `headRef` starts with `doup/` & its author
+  is the App (`Snapshot.appLogin`, `brad-jones[bot]`). An empty `appLogin` (the CLI's "trust any") makes no PR a doup
+  PR, as a deleted author's login also reads as empty.
+- A doup PR is **due a rebuild** when it is queued (`isQueued`), isn't the release PR, its `mergeable` is `CONFLICTING`,
+  & this decision doesn't turn its auto-merge off (eg: `report` failing it because its rebase conflicted in the test).
 - It was **already asked for** when `state.rebases` has its number with its current head & `master`'s sha.
 - Due & not asked & not busy -> it is in this tick's `rebase` action, & recorded.
 - The saved list keeps only entries whose PR is open with that head, on the current `master`, so it stays as short as
@@ -128,10 +132,12 @@ Alternatives considered:
 
 ### The status of a PR being rebuilt
 
-In step 4 of `decide`, a PR that is due a rebuild & either isn't asked for yet or `updateBusy` is true gets `pending:
-conflicts with master, doup is rebuilding it`, instead of its `waitingFor` reason. A PR whose ask is recorded while the
-group is idle has had its rebuild & still conflicts, so it gets the usual `conflicts with master, rebase`, & a person
-can see the rebuild didn't help. The noticeboard's queue table shows the same description.
+In step 4 of `decide`, a PR's status comes from the first of: the release PR's rule, a status `decided` while resolving
+the lane (eg: a failure), the lane's own (testing or passed), then **rebuilding**, then its `waitingFor` reason. A PR
+due a rebuild that either isn't asked for yet or whose ask is recorded while `updateBusy` is true is rebuilding, & gets
+`pending: conflicts with master, doup is rebuilding it`. A PR whose ask is recorded while the group is idle has had its
+rebuild & still conflicts, so it gets the usual `conflicts with master, rebase`, & a person can see the rebuild didn't
+help. The noticeboard's queue table shows the same description.
 
 ### doup's own pushes leave auto-merge on
 
@@ -142,8 +148,10 @@ test of the PR (its old head) & dispatches a tick. `merge-queue-events.yaml` pas
 as now.
 
 The new head still needs its "Pull Request Checks" to pass & an approval, as the ruleset dismisses stale approvals &
-wants the last push approved, & then a queue test on the latest `master`. So the exemption only skips the maintainer's
-click to queue it again. See ADR-0062 for why that is safe.
+wants the last push approved, & then a queue test on the latest `master`. That approval is the `approve` job's, given
+once the AI reviewers are happy, so a rebuilt doup PR can merge with no person seeing its new head. This is accepted:
+the maintainer queued the dependency update, & the new head is doup's rebuild of it, with nothing a person or agent
+wrote. See ADR-0062. `merge-queue-events.yaml`'s comment on why `unqueue` turns auto-merge off says so.
 
 Alternatives considered:
 
@@ -168,8 +176,10 @@ Alternatives considered:
 ## Risks / Trade-offs
 
 - [A rebuild may carry a newer version of the same dependency than the maintainer queued, as `doup rebase` looks it up
-  again] -> Accepted, as the scheduled update would do the same. The PR keeps its branch (dependency & track), & still
-  needs its checks, an approval & a full queue test on the latest `master` before it merges. See ADR-0062.
+  again, & it can merge with no person seeing it, as its approval is the `approve` job's] -> Accepted, as the scheduled
+  update would do the same. The PR keeps its branch (dependency & track), & still needs its checks, the AI reviewers'
+  approval & a full queue test on the latest `master` before it merges. A maintainer who wants to see it first can turn
+  its auto-merge off. See ADR-0062.
 - [Each rebuild is a push, so its AI reviews run again] -> The same cost as the scheduled update's rebuild, a day
   sooner, & only for queued PRs.
 - [Anyone who can push a branch here can mint the App's token & push to a doup branch as the App, keeping a PR queued]
