@@ -40,7 +40,7 @@
       `grep -niE "unused entr|no plugin uses|prun" projects/doup_core/README.md projects/doup_cli/README.md`, eg: the
       lock, add, remove & upgrade sections). Verify by re-running that grep & reading each hit, & with `pixi run --
       dprint check`.
-- [ ] 3.2 Run the repo's checks: `pixi run -- task lint` & `pixi run -- task test:unit`, & `pixi run -- task
+- [x] 3.2 Run the repo's checks: `pixi run -- task lint` & `pixi run -- task test:unit`, & `pixi run -- task
       test:integration`, & fix anything they find.
 
 ## Workflow follow-up
