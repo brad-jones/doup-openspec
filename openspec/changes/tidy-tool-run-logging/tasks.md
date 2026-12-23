@@ -79,9 +79,9 @@
 
 ## 5. Integration
 
-- [ ] 5.1 Run `pixi run -- task lint`, `pixi run -- task test:unit` & `pixi run -- task test:integration`, &
+- [x] 5.1 Run `pixi run -- task lint`, `pixi run -- task test:unit` & `pixi run -- task test:integration`, &
       `CGO_ENABLED=0 go build ./...` in `doup_host`, `doup_core`, `doup_cli` & the Go plugin, & fix what they find.
       Verify they all pass.
-- [ ] 5.2 Run the end to end tests of the projects touched (`doup_host`'s tools & the Go plugin's apply tests) with
+- [x] 5.2 Run the end to end tests of the projects touched (`doup_host`'s tools & the Go plugin's apply tests) with
       `pixi run -- task test:e2e` where docker is available, & verify they pass; if docker isn't available, say so in
       the PR rather than skipping silently.
