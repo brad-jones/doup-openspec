@@ -2,14 +2,14 @@
 
 ## 1. Finding the repo & the pull request (`doup_core`)
 
-- [ ] 1.1 Add `samePullRequestURL` & the repo picker (`pickRepoForPullRequest`: bot repos by
-      `doupgit.ParseRemoteLocation`, whole-segment path prefix, longest wins) in `src/rebase.go`, with unit tests in
-      `src/rebase_test.go` covering every scenario of "The URL picks a repo of the bot config" & "URLs are compared
-      without their decoration"; verify with `pixi run -- task test:unit`
-- [ ] 1.2 Add `StageFind` (`"find"`, "failed to find the pull request") between `StagePlugins` & `StageDiscover`, the
-      `NotAPullRequestURLError`, `ErrNoRepoForPullRequest`, `PullRequestNotFoundError` & `PullRequestUndecidedError`
-      errors (redacting URL passwords), & their unit tests for messages & `errors.Is`/`As`; verify with `pixi run --
-      task test:unit`
+- [ ] 1.1 Add `StageFind` (`"find"`, "failed to find the pull request") between `StagePlugins` & `StageDiscover`, & the
+      `NotAPullRequestURLError`, `NoRepoForPullRequestError`, `PullRequestNotFoundError` & `PullRequestUndecidedError`
+      errors (each naming the URL with its password redacted), with unit tests for their messages & `errors.As`; verify
+      with `pixi run -- task test:unit`
+- [ ] 1.2 Add the URL parse (`http`/`https` only), `samePullRequestURL` & the repo picker (`pickRepoForPullRequest`: bot
+      repos by `doupgit.ParseRemoteLocation`, whole-segment case-sensitive path prefix, longest wins, ties to the first)
+      in `src/rebase.go`, with unit tests in `src/rebase_test.go` covering every scenario of "The URL picks a repo of
+      the bot config" & "URLs are compared without their decoration"; verify with `pixi run -- task test:unit`
 
 ## 2. Narrowing the pipeline (`doup_core`)
 
@@ -17,23 +17,26 @@
       requests under `concurrency.plugin_calls`), so untargeted jobs emit no `StageEntered` for it; verify the existing
       `doup_core` unit & integration tests still pass unchanged
 - [ ] 2.2 Narrow lookup to the dependencies with an update on the target's branch, & reconcile to the actions on the
-      target's branch, failing with `PullRequestUndecidedError` when none is left & no dependency error explains it, &
-      turning an `UpdatePairChanged` caused only by a filtered-out pair create back into `SkipUpToDate`, failing with
-      `PullRequestNotFoundError` when the target's number isn't in observe's open pull requests, & never keeping an
-      `ActionCreatePr`; add unit tests for the no-longer-open failure & the dropped create, & tests that the narrowed
-      reconcile keeps the pair link (`OtherPR`) of the target's update, & that an up-to-date target with an unopened
-      pair is skipped
-- [ ] 2.3 Add `Rebase(ctx, prURL, opts)` in `src/rebase.go` & re-export it, its errors & `StageFind` from `lib.go`, with
+      target's branch; add unit tests that no action on another branch survives the filter & that the target's kept
+      update has its pair link (`OtherPR`)
+- [ ] 2.3 Fail with `PullRequestNotFoundError` when the target's number isn't in observe's open pull requests, & never
+      keep an `ActionCreatePr`; add unit tests for the no-longer-open failure & the dropped create
+- [ ] 2.4 Turn an `UpdatePairChanged` caused only by a filtered-out pair create (no recorded pair) back into
+      `SkipUpToDate`, keep one whose recorded pair is stale, & fail with `PullRequestUndecidedError` when no action is
+      left on the target & no dependency error explains it; add unit tests for the unopened pair (skipped), the stale
+      pair (rebuilt), the undecided failure & the "dependency error already explains it" branch (no extra error)
+- [ ] 2.5 Add `Rebase(ctx, prURL, opts)` in `src/rebase.go` & re-export it, its errors & `StageFind` from `lib.go`, with
       a doc comment matching `UpdateLocal`'s style
-- [ ] 2.4 Add `tests/rebase_test.go` integration tests with the fake plugins for the `core/rebase` scenarios: found, not
+- [ ] 2.6 Add `tests/rebase_test.go` integration tests with the fake plugins for the `core/rebase` scenarios: found, not
       a doup pull request, already merged, one lookup, dependency removed, behind, up to date, someone else pushed,
-      superseded, newer version, other work pending, pair kept linked, lookup failed, plugin skipped, dry run & cleaned
-      up, plus "pair's other update not yet opened". Serve each rebased remote over HTTP with the existing
-      `remote.serveHTTP(user, pass)` (giving the bot repo that auth), as `file://` origins never match a URL, & have the
-      fake platform build its pull request URLs from that origin's host & path (eg: from the platform's `with`), so the
-      URLs it lists match the ones the tests rebase. Served remotes share `127.0.0.1/origin`, so a test with two repos
-      relies on the first-in-config tie rule. Verify with `pixi run -- task test:integration`
-- [ ] 2.5 Document `Rebase` in `projects/doup_core/README.md`
+      superseded, newer version, other work pending, pair kept linked, pair's other pull request no longer needed,
+      closed while rebasing, lookup failed, plugin skipped, dry run & cleaned up, plus "pair's other update not yet
+      opened". Serve each rebased remote over HTTP with the existing `remote.serveHTTP(user, pass)` (giving the bot repo
+      that auth), as `file://` origins never match a URL, & have the fake platform build its pull request URLs from that
+      origin's host & path (eg: from the platform's `with`), so the URLs it lists match the ones the tests rebase.
+      Served remotes share `127.0.0.1/origin`, so a test with two repos relies on the first-in-config tie rule. Verify
+      with `pixi run -- task test:integration`
+- [ ] 2.7 Document `Rebase` in `projects/doup_core/README.md`
 
 ## 3. The `doup rebase` command (`doup_cli`)
 

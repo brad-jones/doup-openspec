@@ -50,8 +50,8 @@ URLs).
 `doupcore.Rebase(ctx, prURL, opts) (*UpdateReport, error)`, re-exported from `lib.go`, is built like `UpdateLocal`:
 
 1. Parse `prURL` (`http`/`https` only, else a `*NotAPullRequestURLError`).
-2. Pick the bot repo (see the next decision), else fail with `ErrNoRepoForPullRequest`. Both fail before `run.update`,
-   so no plugin host is opened & no report is written, as local mode's early failures do.
+2. Pick the bot repo (see the next decision), else fail with a `*NoRepoForPullRequestError` naming the redacted URL.
+   Both fail before `run.update`, so no plugin host is opened & no report is written, as local mode's early failures do.
 3. Build that repo's `repoJob` exactly as `Update` does (index, origin, auth, env scope & allow list), plus a new
    `target` field holding the parsed URL, & call `run.update` with that one job.
 
@@ -90,7 +90,10 @@ clone -> config -> plugins -> FIND -> discover -> lookup* -> observe -> reconcil
   filters that create out, so the rebuild would push an unchanged pull request & claim a link that never comes. After
   filtering, a target whose reason is `UpdatePairChanged`, whose other update was an `ActionCreatePr`, & whose recorded
   pair (`PairOf(fingerprint)`) is none, goes back to `ActionSkip` with `SkipUpToDate`. One whose recorded pair is a pull
-  request that is gone keeps its rebuild, as its link really is stale.
+  request that is gone keeps its rebuild, as its link really is stale. Likewise an up-to-date target whose recorded pair
+  is an open pull request that reconcile would close (its update is gone) keeps its `UpdatePairChanged` rebuild, which
+  drops the stale link, while that other pull request's close is filtered out & it stays open until the next `doup
+  update` (see Risks).
 - **No action on the target** after filtering means reconcile protected it (a failed lookup, or a skipped implicit
   plugin). With a dependency error already recorded, that error already makes the repo unsuccessful. Otherwise reconcile
   fails the repo with `*PullRequestUndecidedError` ("doup can't tell whether <url> is still wanted, so it's left

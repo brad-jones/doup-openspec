@@ -160,6 +160,13 @@ create that pull request, so it SHALL NOT rebuild the pull request for that reas
 - **WHEN** the `next` pull request is rebased
 - **THEN** it is skipped as up to date, nothing is pushed, & no `latest` pull request is created
 
+#### Scenario: Pair's other pull request no longer needed
+
+- **GIVEN** an up-to-date `next` pull request for `serde` linked to an open `latest` pull request, & `serde` no longer
+  has a `latest` update
+- **WHEN** the `next` pull request is rebased
+- **THEN** it is rebuilt to drop its link, & the `latest` pull request isn't closed
+
 ### Requirement: A pull request closed mid-rebase isn't reopened
 
 A rebase SHALL NOT create a pull request. When the pull request is no longer open by the time the repo's branches & pull
