@@ -211,8 +211,9 @@ change relies on arrive with it, & ADR-0062's number assumes #108 keeps 0061 (se
   is replaced by the other: a lost rebuild is retried when `master` moves, & a lost update runs the next day. Leases
   stop either overwriting the other's push.
 - [The noticeboard is written before the dispatch (it is always the first action), so a failed dispatch is recorded as
-  asked] -> The tick fails & shows red. The PR's status falls back to `rebase` at the next tick, & the rebuild is asked
-  for again when `master` moves.
+  asked, eg: when `update.yaml` is disabled] -> `apply` only logs the failure, like a failed `cancel-run`, so the rest
+  of the tick (eg: the labels) still happens. The PR's status falls back to `rebase` once the ask is older than
+  `rebaseStartMinutes`, & the rebuild is asked for again when the PR or `master` moves.
 - [`doup rebase` leaves a stale pair link on the other PR of a pair until the next `doup update`] -> Accepted by #108's
   design. The scheduled update tidies it.
 - [A rebuilt PR still conflicts when another PR merges while it is being rebuilt] -> The next tick sees a new `master`,

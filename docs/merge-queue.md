@@ -58,7 +58,8 @@ broken.
 
 - **A push to a queued PR turns its auto-merge off**, so it leaves the queue until a maintainer enables auto-merge
   again, & a test of it still running is cancelled. That keeps a human in the loop: otherwise the next approval, which
-  an AI reviewer may give, would let auto-merge merge code nobody queued.
+  an AI reviewer may give, would let auto-merge merge code nobody queued. **doup's own push to its own PR** is the
+  exception: its test is still cancelled, but it stays queued, see [doup's pull requests](#doups-pull-requests).
 - **A test whose inputs changed reports nothing.** If the PR's head, `master` or the PR's auto-merge changed while it
   was tested, the result is dropped, & the PR is tested again if it is still queued.
 - **A pass only counts on the `master` it was tested on.** If `master` moves before the passed PR merges, its status
@@ -73,8 +74,8 @@ broken.
 
 - **Queue it:** "Enable auto-merge" on the PR (or `gh pr merge <n> --auto --squash`, or `--rebase`), as a login in
   `allowed-enablers`. You can enable it before the PR is approved or green: it waits in the queue until it is ready.
-- **Leave the queue:** "Disable auto-merge" (or `gh pr merge <n> --disable-auto`). A push, a failure in the queue & a
-  release timeout also turn it off.
+- **Leave the queue:** "Disable auto-merge" (or `gh pr merge <n> --disable-auto`). A push (but doup's to its own PR), a
+  failure in the queue & a release timeout also turn it off.
 - Agents (eg: the `watch-pr` skill) never enable auto-merge. When they report a PR green & approved, it is ready for you
   to queue.
 
@@ -94,6 +95,7 @@ to the run that decided it, or to the noticeboard.
 | `pending` | `waiting: checks failed` (`cancelled`, `timed out`…) | Queued, but its PR checks didn't pass. Fix & push, or re-run them.        |
 | `pending` | `waiting: GitHub is checking for conflicts`          | GitHub hasn't settled whether it can merge yet. The next tick asks again. |
 | `pending` | `conflicts with master, rebase`                      | Conflicts with `master`, queued or not. Rebase it onto `master` & push.   |
+| `pending` | `conflicts with master, doup is rebuilding it`       | A queued doup PR that conflicts. doup rebuilds it, & it stays queued.     |
 | `pending` | `next in the queue` / `2nd in the queue, behind #41` | Ready, & waiting its turn.                                                |
 | `pending` | `testing against master@abc1234`                     | Being tested, on that commit of `master`. The link is the run.            |
 | `success` | `passed on master@abc1234`                           | Passed. Auto-merge merges it while `master` is still at that commit.      |
@@ -120,6 +122,36 @@ merge base with `master` is `master`'s tip). It is merged by hand, or by auto-me
 turned off whenever it is pushed to, which `release-prepare` does on every push to `master`, so enable auto-merge on it
 once it is built from the `master` you want to release.
 
+### doup's pull requests
+
+A doup PR is one from a `doup/` branch of this repository, opened by the `brad-jones[bot]` App, ie: a dependency update
+opened by [`update.yaml`](../.github/workflows/update.yaml). Many of them change the same files, so once one merges, the
+queued ones behind it often conflict. The queue has doup rebuild those itself
+([ADR-0062](decisions/0062-let-doup-rebuild-its-own-queued-pull-requests-and-keep-them-queued-through-its-own-pushes.md)):
+
+- **What is rebuilt.** A queued doup PR that conflicts with `master`. Other PRs that conflict are left to their authors,
+  & so are doup PRs that aren't queued (the daily `doup update` rebuilds those).
+- **How.** The tick dispatches `update.yaml` with `pull-requests` set (eg: `[41,42]`), whose `rebase` job runs doup's
+  action with `args: rebase <PR_URL>`, one leg per PR. `doup rebase` brings just that PR up to date on the latest
+  `master`, exactly as `doup update` would, & touches nothing else. Its status meanwhile says `conflicts with master,
+  doup is rebuilding it`.
+- **One run at a time.** The rebuild shares `update.yaml`'s `update` concurrency group, so it never races the daily
+  update on doup's branches. GitHub keeps only one waiting run per group & cancels an older waiting one, so a tick only
+  dispatches a rebuild when no `update.yaml` run is going or waiting, & none was asked for in the last 2 minutes. One
+  run rebuilds every PR due at once.
+- **Once per head & `master`.** Each ask is recorded in the noticeboard's state. A rebuild that fails, or changes
+  nothing, isn't asked for again until the PR or `master` moves, & the PR's status goes back to `conflicts with master,
+  rebase`, so a person can step in.
+- **doup's own pushes keep it queued.** A push by the App to its own doup PR leaves auto-merge on, whether it is a
+  rebuild the queue asked for or the daily update's. A push by anyone else, including a maintainer's push to a doup PR,
+  takes it out of the queue as usual. The new head still needs its checks to pass, the `approve` job's approval (given
+  once the AI reviewers are happy) & a queue test on the latest `master`. So **a rebuilt doup PR can merge with no
+  person seeing its new head**, & a rebuild may bring a newer version of the same dependency than the one you queued. To
+  see a doup PR before it merges, don't queue it until you have, or turn its auto-merge off.
+- **doup 0.2.0.** `doup rebase` is new in doup 0.2.0. Until `update.yaml`'s `uses:` is bumped to a release that has it,
+  the `rebase` job runs doup 0.2.0 through the action's `version` input. Before 0.2.0 is published a rebuild fails at
+  the download, & the PR asks for a rebase as before.
+
 ## The `will-merge` label
 
 At a glance, in the PR list, `gh pr list` or GitHub's mobile app, a PR with the green `will-merge` label is going to
@@ -134,7 +166,8 @@ someone.
   finished without passing (failed, cancelled, timed out, failed to start or waiting for approval to run) needs someone,
   so it loses the label until it qualifies again. The release PR & PRs from forks are never labelled, as the queue never
   tests them. A PR that leaves the queue (auto-merge off, a push, a failure, a release timeout, a merge or a close)
-  loses it.
+  loses it. A doup PR being rebuilt conflicts, so it loses it too, & gets it back once its new head qualifies, without
+  being queued again.
 - **Cosmetic & output only.** Adding the label by hand doesn't queue a PR & removing it doesn't unqueue one: the queue
   puts it back where it belongs, & takes it off where it doesn't, the next time it runs.
 - **When it changes.** Every tick reconciles every PR's label, merged & closed PRs included. On top of that,
@@ -221,9 +254,11 @@ On top of what `update.yaml` & `release-prepare` already use, the App's installa
 - **Contents**: read & write (already granted), as turning auto-merge off is a merge permission.
 
 Its token is only minted in `merge-queue.yaml`'s `plan` & `report` jobs & `merge-queue-events.yaml`'s `unqueue` &
-`labels` jobs, none of which check out or run PR code. The `labels` job's token writes only through `issues: write`
-(labels on PRs are issues), so it can't post statuses, change auto-merge or review a PR, & the job writes nothing but
-labels. The `test` job never sees it.
+`labels` jobs, none of which check out or run PR code, & in `update.yaml`'s jobs, which run doup with the same contents,
+pull requests & attestations permissions as before. The ticks dispatch `update.yaml`'s rebuilds with the run's own token
+(`actions: write`), not the App's. The `labels` job's token writes only through `issues: write` (labels on PRs are
+issues), so it can't post statuses, change auto-merge or review a PR, & the job writes nothing but labels. The `test`
+job never sees it.
 
 ### The Actions policy for `merge-queue-events.yaml`
 
@@ -270,6 +305,9 @@ A new trigger added to `merge-queue-events.yaml` must be added to the policy's a
   wrong, edit the noticeboard & delete the hidden `merge-queue-state` comment: the next tick starts empty & tests again
   whatever is ready.
 - **Retest a PR** that failed on a flake: enable auto-merge on it again.
+- **Rebuild a doup PR by hand**: `gh workflow run update.yaml --ref master -f pull-requests='[42]'`.
+- **Stop doup rebuilding a PR**: turn its auto-merge off. To stop every rebuild (& the daily update), disable the Update
+  Dependencies workflow: the ticks' dispatches then fail, which they only log.
 - **Turn the queue off.** Remove `queue` from the ruleset's required checks & turn "Require branches to be up to date"
   back on, then disable the Merge Queue & Merge Queue Events workflows (& delete the "Merge queue events" Actions
   policy). Switch `pr-checks.yaml`'s `ci` job back to `tier: full` so PRs run the end to end tests again. Delete the

@@ -32,9 +32,9 @@
 - [x] 1.4 In `gather`, read `update.yaml`'s newest runs (`listWorkflowRuns`, `per_page: 20`) with the run's own token &
       set `updateBusy` when any is `queued`, `in_progress`, `waiting`, `requested` or `pending`, or when the read fails
       (logged). In `apply`, carry out `rebase` as `gh workflow run update.yaml --repo <repo> --ref <default branch> -f
-      pull-requests=<JSON>` with the run's own token. Verify with a unit test of `apply` in dry run (it logs & calls
-      nothing) & of `describeAction`, & with `pixi run -- task queue:plan DRY_RUN=true` against this repo: it finishes,
-      & prints any `rebase` it would dispatch.
+      pull-requests=<JSON>` with the run's own token, logging a failure rather than failing the tick. Verify with a unit
+      test of `apply` in dry run (it logs & calls nothing) & of `describeAction`, & with `pixi run -- task queue:plan
+      DRY_RUN=true` against this repo: it finishes, & prints any `rebase` it would dispatch.
 
 ## 2. doup's own pushes keep its pull requests queued
 
@@ -65,21 +65,21 @@
 
 ## 4. Docs & ADRs
 
-- [ ] 4.1 Update `docs/merge-queue.md`: a "doup's pull requests" section (what is rebuilt, when, the shared group, one
+- [x] 4.1 Update `docs/merge-queue.md`: a "doup's pull requests" section (what is rebuilt, when, the shared group, one
       ask per head & `master`, doup 0.2.0); the "A push to a queued PR" bullet with the doup exception; the status
       table's `conflicts with master, doup is rebuilding it` row; & the App section (the `rebase` job mints the same
       token as `update`, & `merge-queue.yaml` dispatches `update.yaml`); & in Break glass, how to stop a rebuild for one
       PR (turn its auto-merge off) & all of them (disable the Update Dependencies workflow). In `docs/releasing.md`'s
       step that bumps the action's pin, say to bump both of `update.yaml`'s `uses:` & drop the `rebase` job's `version`
       input. Verify with `pixi run -- task lint:docs`.
-- [ ] 4.2 ADR-0062 (accepted), its row in `docs/decisions/README.md` & the pointer in ADR-0057's More Information were
+- [x] 4.2 ADR-0062 (accepted), its row in `docs/decisions/README.md` & the pointer in ADR-0057's More Information were
       written with the plan. Check, with the `adr` skill if anything needs changing, that ADR-0062's shape &
       Confirmation match what was built (the tests it names exist, & `update.yaml`'s `rebase` job is in the `update`
       group). Verify with `pixi run -- dprint check`.
 
 ## 5. Checks
 
-- [ ] 5.1 Run `pixi run -- task lint` & `pixi run -- bun test scripts/`, & confirm both pass.
+- [x] 5.1 Run `pixi run -- task lint` & `pixi run -- bun test scripts/`, & confirm both pass.
 
 ## Workflow follow-up
 
