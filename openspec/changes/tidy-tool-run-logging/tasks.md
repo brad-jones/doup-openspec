@@ -2,7 +2,7 @@
 
 ## 1. The host names a tool's working dir
 
-- [ ] 1.1 In `projects/doup_host/src/plugin.go`, change `ContainerObserver.ToolStarted(image, command string)` to
+- [x] 1.1 In `projects/doup_host/src/plugin.go`, change `ContainerObserver.ToolStarted(image, command string)` to
       `ToolStarted(image, command, dir string)`, documenting `dir` as the tool's working dir in its container. In
       `src/run.go`, work out the real working dir (`request.WorkingDir`, or `/workspace`) once in `runTool`, & give it
       to both `runSandboxed` (which runs the tool in it, unmasked) & `startReport`, which masks it only for what it
@@ -15,19 +15,19 @@
       masked, while the sandbox gets it unmasked (the `host/tools` "Working dir" & "Secret in working dir" &
       `host/telemetry` "Tool end names its dir" & "Default dir" scenarios, & the host's half of `cli/progress`
       "Successful tool when verbose").
-- [ ] 1.2 Update `projects/doup_host/README.md`'s description of the observer (`ToolStarted`) & of the tool debug logs
+- [x] 1.2 Update `projects/doup_host/README.md`'s description of the observer (`ToolStarted`) & of the tool debug logs
       to name the working dir. Verify with `pixi run -- task lint:docs`.
 
 ## 2. Core carries the dir on its tool events
 
-- [ ] 2.1 In `projects/doup_core/src/events.go`, add `Dir string` to `ToolStarted` (documented as the tool's working dir
+- [x] 2.1 In `projects/doup_core/src/events.go`, add `Dir string` to `ToolStarted` (documented as the tool's working dir
       in its container), & in `src/action_report.go` take the observer's `dir`, mask it like the image & command & set
       it. Update every caller & check of it in `doup_core`'s tests: `src/action_report_test.go` (its `ToolStarted`
       calls, plus a test that a dir holding a secret is masked), `tests/fakes_test.go`'s `defaultTool` (pass a dir, eg:
       `/workspace`) & `tests/progress_test.go`'s whole-event check of `ToolStarted` (expect that `Dir`). Verify with
       `pixi run -- task test:unit` & `pixi run -- task test:integration` for `doup_core` (the `core/progress` "Two
       tools" scenario: each tool's start has its image, command & working dir).
-- [ ] 2.2 Update `projects/doup_core/README.md`'s event table row for `ToolStarted` to say it carries the working dir.
+- [x] 2.2 Update `projects/doup_core/README.md`'s event table row for `ToolStarted` to say it carries the working dir.
       Verify with `pixi run -- task lint:docs`.
 
 ## 3. Plain progress records a tool only when it fails

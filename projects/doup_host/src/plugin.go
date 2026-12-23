@@ -25,9 +25,10 @@ type Workspace struct {
 // ContainerObserver is told of a container's tool runs & plugin messages, as they happen. Every string it is given has
 // every secret value the host holds for the plugin masked.
 type ContainerObserver interface {
-	// ToolStarted is a tool starting, with its image & command, returning what to tell of that run. It may be called
-	// again before an earlier run has finished, when the plugin runs tools at once.
-	ToolStarted(image, command string) ToolObserver
+	// ToolStarted is a tool starting, with its image, command & dir, the working dir it runs in inside its container,
+	// returning what to tell of that run. It may be called again before an earlier run has finished, when the plugin
+	// runs tools at once.
+	ToolStarted(image, command, dir string) ToolObserver
 	// PluginLogged is a message the plugin logged with `host.log`, at its level, on one line & cleaned like a tool's
 	// output, unless it is left blank.
 	PluginLogged(level, message string)

@@ -189,6 +189,8 @@ type ToolStarted struct {
 	Tool    int
 	Image   string
 	Command string
+	// Dir is the working dir the tool runs in, inside its container, eg: /workspace/lib.
+	Dir string
 }
 
 // ToolFinished is the end of a tool, after the action's output lines of it.

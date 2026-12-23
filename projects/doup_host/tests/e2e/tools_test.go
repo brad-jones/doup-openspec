@@ -301,7 +301,7 @@ func (e *toolEvents) texts() []string {
 	return texts
 }
 
-func (e *toolEvents) ToolStarted(image, command string) douphost.ToolObserver {
+func (e *toolEvents) ToolStarted(_, command, _ string) douphost.ToolObserver {
 	e.add("started " + command)
 	return toolRun{e}
 }

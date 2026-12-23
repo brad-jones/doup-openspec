@@ -557,7 +557,7 @@ func (w *world) set(fn func(w *world)) {
 
 // defaultTool is the tool a fake update's plugin runs, unless the world says otherwise.
 func defaultTool(o doupcore.ContainerObserver, dep, to string) {
-	tool := o.ToolStarted("fake:1", "fake apply "+dep+"@"+to)
+	tool := o.ToolStarted("fake:1", "fake apply "+dep+"@"+to, "/workspace")
 	tool.Output(doupsandbox.Stdout, "applying "+dep)
 	zero := 0
 	tool.Finished(&zero, "")

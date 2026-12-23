@@ -320,26 +320,26 @@ Per [ADR-0030](../../docs/decisions/0030-report-progress-as-typed-events-apart-f
 of a run's progress through typed events, so a UI never depends on log messages. It is never called concurrently, & a
 repo's events arrive in order. Every event about a repo names its `RepoID`. No event holds a secret.
 
-| Event              | When                                                                           |
-| ------------------ | ------------------------------------------------------------------------------ |
-| `RunStarted`       | First, with how many repos & whether it's a dry run.                           |
-| `RepoStarted`      | A repo starts, its first event.                                                |
-| `StageEntered`     | A repo enters a stage, in pipeline order.                                      |
-| `UpdateAvailable`  | A dependency has new versions: its plugin, current, next & latest.             |
-| `BranchInspecting` | A branch starts being inspected with git.                                      |
-| `BranchInspected`  | It's done, `Done` of `Total`, with `Err` when it couldn't be compared.         |
-| `TaskStarted`      | A task starts: slow work, with an id, a parent, a kind, a label & a unit.      |
-| `TaskProgress`     | A task's `Done` of `Total` (0 when unknown), throttled to one per 100ms.       |
-| `TaskFinished`     | A task ends, with `Err` when it failed, after its parts.                       |
-| `ActionPlanned`    | An action is decided, with its reason.                                         |
-| `ActionStarted`    | An action starts being carried out, once it no longer waits its turn.          |
-| `ActionStep`       | An update enters a `Step`: worktree, start, apply, commit, push, notes, pr.    |
-| `ToolStarted`      | A tool the update's plugin runs starts, with its image & command.              |
-| `ActionOutput`     | The latest line of an applying update's tools or plugin, throttled.            |
-| `ToolFinished`     | A tool ends, with its `ExitCode`, or `Err` when it couldn't run or was killed. |
-| `ActionFinished`   | An action is carried out or skipped, with its outcome. Never in dry runs.      |
-| `RepoFinished`     | A repo is done & cleaned up, its last event, with its report.                  |
-| `RunFinished`      | Last, with the report.                                                         |
+| Event              | When                                                                             |
+| ------------------ | -------------------------------------------------------------------------------- |
+| `RunStarted`       | First, with how many repos & whether it's a dry run.                             |
+| `RepoStarted`      | A repo starts, its first event.                                                  |
+| `StageEntered`     | A repo enters a stage, in pipeline order.                                        |
+| `UpdateAvailable`  | A dependency has new versions: its plugin, current, next & latest.               |
+| `BranchInspecting` | A branch starts being inspected with git.                                        |
+| `BranchInspected`  | It's done, `Done` of `Total`, with `Err` when it couldn't be compared.           |
+| `TaskStarted`      | A task starts: slow work, with an id, a parent, a kind, a label & a unit.        |
+| `TaskProgress`     | A task's `Done` of `Total` (0 when unknown), throttled to one per 100ms.         |
+| `TaskFinished`     | A task ends, with `Err` when it failed, after its parts.                         |
+| `ActionPlanned`    | An action is decided, with its reason.                                           |
+| `ActionStarted`    | An action starts being carried out, once it no longer waits its turn.            |
+| `ActionStep`       | An update enters a `Step`: worktree, start, apply, commit, push, notes, pr.      |
+| `ToolStarted`      | A tool the update's plugin runs starts, with its image, command & working `Dir`. |
+| `ActionOutput`     | The latest line of an applying update's tools or plugin, throttled.              |
+| `ToolFinished`     | A tool ends, with its `ExitCode`, or `Err` when it couldn't run or was killed.   |
+| `ActionFinished`   | An action is carried out or skipped, with its outcome. Never in dry runs.        |
+| `RepoFinished`     | A repo is done & cleaned up, its last event, with its report.                    |
+| `RunFinished`      | Last, with the report.                                                           |
 
 Tasks (see [ADR-0042](../../docs/decisions/0042-report-slow-work-as-generic-task-events.md)) report slow work. The run
 reports two kinds: an image pull, by `doup_sandbox`'s pull listener, as a `TaskPull` with a `TaskPullPart` child, in

@@ -132,8 +132,12 @@ func (c *container) runTool(callCtx, updateCtx context.Context, request doupplug
 	defer stop()
 	runCtx = trace.ContextWithSpan(runCtx, span)
 
-	report := c.startReport(runCtx, request)
-	output, code, reason, err := c.runSandboxed(callCtx, updateCtx, runCtx, request, report.output)
+	workingDir := "/workspace"
+	if request.WorkingDir != nil {
+		workingDir = *request.WorkingDir
+	}
+	report := c.startReport(runCtx, request, workingDir)
+	output, code, reason, err := c.runSandboxed(callCtx, updateCtx, runCtx, request, workingDir, report.output)
 	if code != nil {
 		exitCode = *code
 	}
@@ -141,11 +145,12 @@ func (c *container) runTool(callCtx, updateCtx context.Context, request doupplug
 	return output, err
 }
 
-// runSandboxed runs the tool, giving each line it writes to output, & maps its outcome to what the plugin gets: its
+// runSandboxed runs the tool in workingDir, giving each line it writes to output, & maps its outcome to what the plugin
+// gets: its
 // output & exit code, a `host.run` error with its exit code when it exited non-zero, or one with the reason it gives
 // when it couldn't be run or was killed.
 func (c *container) runSandboxed(callCtx, updateCtx, runCtx context.Context, request doupplugin.RunRequest,
-	output func(doupsandbox.Stream, string),
+	workingDir string, output func(doupsandbox.Stream, string),
 ) (_ doupplugin.RunOutput, exitCode *int, reason string, _ error) {
 	fail := func(format string, args ...any) (doupplugin.RunOutput, *int, string, error) {
 		reason := fmt.Sprintf(format, args...)
@@ -155,10 +160,6 @@ func (c *container) runSandboxed(callCtx, updateCtx, runCtx context.Context, req
 	cache, err := c.p.toolCacheDir()
 	if err != nil {
 		return fail("the tool %s couldn't be given its cache dir", request.Image)
-	}
-	workingDir := "/workspace"
-	if request.WorkingDir != nil {
-		workingDir = *request.WorkingDir
 	}
 	spec := doupsandbox.Spec{
 		Image:      request.Image,
@@ -218,20 +219,24 @@ type toolReport struct {
 	observer ToolObserver
 }
 
-// startReport logs the tool's start & tells the observer, tagging the logger with the plugin, image, command & the
-// workspace's LogAttrs.
-func (c *container) startReport(ctx context.Context, request doupplugin.RunRequest) *toolReport {
+// startReport logs the tool's start & tells the observer, tagging the logger with the plugin, image, command, the
+// working dir it runs in & the workspace's LogAttrs, masked.
+func (c *container) startReport(ctx context.Context, request doupplugin.RunRequest, workingDir string) *toolReport {
 	m := c.p.net.masker
 	command := m.mask(commandText(request))
 	image := m.mask(request.Image)
-	args := []any{slog.String("plugin", c.p.spec.Name), slog.String("image", image), slog.String("command", command)}
+	dir := m.mask(workingDir)
+	args := []any{
+		slog.String("plugin", c.p.spec.Name), slog.String("image", image), slog.String("command", command),
+		slog.String("dir", dir),
+	}
 	for _, a := range c.ws.LogAttrs {
 		args = append(args, a)
 	}
 	r := &toolReport{ctx: ctx, logger: c.p.h.logger.With(args...), masker: m, started: time.Now()}
 	r.logger.DebugContext(ctx, "tool started")
 	if c.ws.Observer != nil {
-		r.observer = c.ws.Observer.ToolStarted(image, command)
+		r.observer = c.ws.Observer.ToolStarted(image, command, dir)
 	}
 	return r
 }
