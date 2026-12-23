@@ -393,9 +393,11 @@ problems that fail nothing (eg: release notes), `error` for failures. A plugin's
   repo config is never changed.
 - **The `doup` ecosystem**: with a `Version` that is a release (`IsRelease`), the ecosystem plugin `doup:<version>` doup
   adds to every repo (see [Plugins & testing](#plugins--testing)) is locked & upgraded as the listed plugins are, & its
-  entry is never pruned, unless an ecosystem named `doup` is listed, which then wins. A development build adds nothing.
-  `AddOptions`, `RemoveOptions`, `UpgradeOptions` & `InitOptions` take the same `Version`.
-- Entries no plugin uses are removed.
+  entry is never pruned, unless an ecosystem named `doup` is listed, which then wins. A development build adds nothing,
+  but leaves every exact-tag entry of `ecosystem-doup` as it is, never re-resolving, pruning or reporting it, so it
+  doesn't undo what a release locked (unless a plugin named `doup` is listed). `AddOptions`, `RemoveOptions`,
+  `UpgradeOptions` & `InitOptions` take the same `Version`.
+- Entries no plugin uses are removed, except those a development build keeps for the `doup` ecosystem.
 - The file is written only when it changed (atomically, see `doup_config`), & only once every plugin is locked: any
   failure, eg: a `*PluginLockError` from a registry, leaves it as it was. Identical references are resolved once, up to
   4 at once.
@@ -420,10 +422,11 @@ add`, then locks the edited config as `Lock` does:
 - **Rejected**, with an `*UnsupportedPluginError` before any registry is reached: scripts (not supported yet), official
   platform images & a plugin with the platform's name.
 - **Nothing is written unless everything resolves**: the new plugins are pinned, appended after the ecosystems & the
-  whole edited config is locked in memory, keeping what's locked, resolving what isn't & pruning unused entries. Only
-  then is the config saved (a YAML file keeps its comments), then the lock. Any failure before that, eg: a
-  `*PluginLockError` or `*NoMatchingTagError` for any plugin, leaves both files as they were. Should the lock's write
-  alone fail, a `*ConfigWrittenError` says so, & `doup lock` finishes the job.
+  whole edited config is locked in memory, keeping what's locked, resolving what isn't & pruning unused entries (as
+  `Lock` does, so a development build keeps the `doup` ecosystem's). Only then is the config saved (a YAML file keeps
+  its comments), then the lock. Any failure before that, eg: a `*PluginLockError` or `*NoMatchingTagError` for any
+  plugin, leaves both files as they were. Should the lock's write alone fail, a `*ConfigWrittenError` says so, & `doup
+  lock` finishes the job.
 - With every plugin present, nothing is resolved or written. `DryRun` resolves everything but writes nothing.
 
 `AddReport` has the config's `ConfigPath`, every plugin asked for in order (`Requested`, `Name`, `Use`, `Status`: added
@@ -453,10 +456,11 @@ or present, & `NoVersionTags`), whether the config was `Written`, `DryRun`, & th
 - **The last ecosystem**: removing every ecosystem fails with a `*LastEcosystemError`, as a repo config needs one.
 - **Nothing is written unless everything resolves**: every plugin is checked first, so any rejection fails the whole
   request. Then the matched ecosystems are taken out & the whole edited config is locked in memory, keeping what's
-  locked, resolving what isn't & pruning the removed plugins' entries. When every remaining plugin is locked, no
-  registry is reached. Only then, & if not cancelled meanwhile, is the config saved (a YAML file keeps every other
-  ecosystem's comments), then the lock. Any failure before that leaves both files as they were. Should the lock's write
-  alone fail, a `*ConfigWrittenError` says so, & `doup lock` finishes the job.
+  locked, resolving what isn't & pruning the removed plugins' entries (as `Lock` does, so a development build keeps the
+  `doup` ecosystem's). When every remaining plugin is locked, no registry is reached. Only then, & if not cancelled
+  meanwhile, is the config saved (a YAML file keeps every other ecosystem's comments), then the lock. Any failure before
+  that leaves both files as they were. Should the lock's write alone fail, a `*ConfigWrittenError` says so, & `doup
+  lock` finishes the job.
 - With no plugin present, nothing is resolved or written. `DryRun` resolves everything but writes nothing.
 
 `RemoveReport` has the config's `ConfigPath`, every plugin asked for in order (`Requested`, `Name`, `Use` & `Status`:
@@ -536,7 +540,7 @@ writes:
 - The config is found & read as `Lock` finds & reads it. No config fails with a `*NoConfigError`.
 - **Every image plugin is re-resolved**, the platform's included, as `Lock` with `UpgradeAll` does: a range to its
   highest matching tag, an exact tag (`latest` among them) to its digest now. Plugins pinned to a digest & scripts are
-  left out & reach no registry. Entries no plugin uses are removed.
+  left out & reach no registry. Entries no plugin uses are removed, as `Lock` removes them.
 - **Newer releases outside a range**: for each plugin whose `use` has a range, its image's newest release (its highest
   tag that is a version & not a pre-release) is newer when the range doesn't match it, & matches no tag or only lower
   ones. Each is reported as the plugin's `NewerRelease`, & the range is left as it is. A range that matches no tag while
@@ -606,8 +610,9 @@ for fakes.
 When `Options.Version` is a release, every repo's ecosystems also include `doup:<version>` (the official
 `ecosystem-doup`, which keeps the plugin pins of the repo config & `doup.lock` up to date), after the listed ones & with
 the repo config's shared `with`. It isn't in the repo config & is never saved to it. An ecosystem named `doup`, by its
-`use` or `id`, replaces it. A development build adds nothing. It is the one plugin that fails softly: when it isn't
-locked or its container can't start, a warning says so & it is skipped, rather than failing the repo.
+`use` or `id`, replaces it. A development build adds nothing, & keeps the lock entries a release locked for it (see
+[Locking](#locking)). It is the one plugin that fails softly: when it isn't locked or its container can't start, a
+warning says so & it is skipped, rather than failing the repo.
 
 ```sh
 task test:unit        # src/: reconciliation, content, fingerprints, release notes, events, & locking against an

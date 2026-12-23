@@ -34,7 +34,7 @@
 
 ## 3. Docs & checks
 
-- [ ] 3.1 Update `projects/doup_core/README.md` (around the implicit `doup` ecosystem's locking) & the matching
+- [x] 3.1 Update `projects/doup_core/README.md` (around the implicit `doup` ecosystem's locking) & the matching
       paragraph of `projects/doup_cli/README.md` to say a development build keeps its lock entries, untouched, & add the
       same exception to every statement in either README that unused entries are removed or pruned (find them all with
       `grep -niE "unused entr|no plugin uses|prun" projects/doup_core/README.md projects/doup_cli/README.md`, eg: the

@@ -331,13 +331,15 @@ Without `--upgrade`, each image plugin is:
   `latest`, or `go:0.1.1`) to the digest it points at now.
 
 With `--upgrade`, plugins are resolved as though they had no entry, & reported as **upgraded** when their tag or digest
-changed. Entries no plugin uses any more (eg: after editing a range) are **removed**. Plugins pinned to a digest
-(`image@sha256:…`) & script plugins aren't locked.
+changed. Entries no plugin uses any more (eg: after editing a range) are **removed**, except the `doup` ecosystem's,
+which a development build keeps (see below). Plugins pinned to a digest (`image@sha256:…`) & script plugins aren't
+locked.
 
 A release of doup also locks the ecosystem plugin `doup:<version>` (`ecosystem-doup`, at doup's own version) that it
 adds to every repo to keep these pins up to date, though it isn't in the repo config. A repo that lists an ecosystem
-named `doup` pins it itself. A development build adds nothing. After upgrading doup, run `doup lock` to lock it: until
-then `doup update` skips it with a warning.
+named `doup` pins it itself. A development build adds nothing, & leaves the entries a release locked for it as they are,
+never re-resolving, removing or reporting them. After upgrading doup, run `doup lock` to lock it: until then `doup
+update` skips it with a warning.
 
 Registry credentials come from the docker config, as `docker login` writes them (`$DOCKER_CONFIG/config.json`, else
 `~/.docker/config.json`), exactly as images are pulled. Registries without credentials are used anonymously, which is
@@ -397,10 +399,10 @@ optionally with a tag, digest or range. New plugins are added after the existing
   platform plugins, & a plugin whose name is the platform's.
 
 Every new plugin, & the lock of the whole edited config, is resolved before anything is written: plugins already locked
-are kept, any without an entry (added or not) are resolved, & unused entries are removed. Only then is the config
-written, then the lock. So a failure, eg: a range with no matching tag or a registry that refuses access, for any plugin
-leaves both files as they were. When every plugin is present, nothing is resolved or written. Registry credentials come
-from the docker config, as for `doup lock`.
+are kept, any without an entry (added or not) are resolved, & unused entries are removed, as `doup lock` removes them.
+Only then is the config written, then the lock. So a failure, eg: a range with no matching tag or a registry that
+refuses access, for any plugin leaves both files as they were. When every plugin is present, nothing is resolved or
+written. Registry credentials come from the docker config, as for `doup lock`.
 
 ### Add report
 
@@ -464,11 +466,11 @@ Each `PLUGIN` is matched against the config's ecosystems:
   error names the missing script. Remove the plugin before its script, or edit the config by hand.
 
 Every `PLUGIN` is checked, & the lock of the whole edited config resolved, before anything is written: plugins already
-locked are kept, any without an entry are resolved, & the removed plugins' entries are pruned. Only then is the config
-written, then the lock. So a failure, eg: another plugin with no tag in its range, leaves both files as they were. When
-every other plugin is already locked, no registry is reached, & when no `PLUGIN` is present, nothing is resolved or
-written. Registry credentials come from the docker config, as for `doup lock`, & are only needed when another plugin
-isn't locked yet.
+locked are kept, any without an entry are resolved, & the removed plugins' entries are pruned, as `doup lock` prunes
+them. Only then is the config written, then the lock. So a failure, eg: another plugin with no tag in its range, leaves
+both files as they were. When every other plugin is already locked, no registry is reached, & when no `PLUGIN` is
+present, nothing is resolved or written. Registry credentials come from the docker config, as for `doup lock`, & are
+only needed when another plugin isn't locked yet.
 
 ### Remove report
 
