@@ -27,6 +27,8 @@ order.
 - Changing `doup_core`'s reports or the `core/*` specs. Locking still reports kept plugins. Only the CLI leaves them
   out, so other callers (eg: a future JSON output) can still see every pin.
 - Changing how or when either file is written (issue #69's third point). See the decision below.
+- `doup self-update`'s report, which still writes its own `wrote` line per file. It has no plugin rows to repeat them, &
+  isn't part of issue #69.
 - A machine-readable report format, or a flag to list every pin. `doup.lock` is that list.
 
 ## Decisions

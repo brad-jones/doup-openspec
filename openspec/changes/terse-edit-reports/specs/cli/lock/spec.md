@@ -27,6 +27,12 @@ standard output.
 - **THEN** standard output shows `go` upgraded with its new tag & digest, & that the lock was written, & has no line for
   `github`
 
+#### Scenario: Upgrade with nothing newer
+
+- **GIVEN** a lock pinning every plugin at the newest tag in its range, & no tag since moved
+- **WHEN** `doup lock --upgrade` is run
+- **THEN** standard output only says that the lock is up to date, & the file isn't written
+
 #### Scenario: Up to date
 
 - **GIVEN** a lock that already pins every plugin & has no unused entries

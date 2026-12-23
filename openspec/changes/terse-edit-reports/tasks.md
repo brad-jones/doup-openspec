@@ -6,8 +6,8 @@
       name column from the plugins it prints, keeping `lockFileLine`'s `no plugins to lock` check on the whole report.
       Update `lock_test.go` for the `cli/lock` scenarios ("Added, kept & removed" with no `github` line, "Upgraded" with
       no kept line, "Up to date" & "Kept plugins at a verbose log level" printing only the up to date line, "Rewritten
-      with every entry kept" printing only `wrote <lock>`, "Nothing to lock"). Verify with `pixi run -- go test
-      ./projects/doup_cli/cmd/ -run Lock`.
+      with every entry kept" printing only `wrote <lock>`, "Nothing to lock"). Also cover `--upgrade` with nothing newer
+      printing only the up to date line. Verify with `pixi run -- go test ./projects/doup_cli/cmd/ -run '^TestLock'`.
 - [ ] 1.2 Update `projects/doup_cli/tests/e2e/lock_test.go`: the second `doup lock` in `TestLockTheOfficialPlugins`
       asserts no plugin rows (only the up to date line); `TestLockUpgradeOnePlugin` expects one row, `go` upgraded, &
       proves `github` was kept by the existing lock file comparison rather than a report row; & `kept` is dropped from
@@ -23,12 +23,15 @@
       is unchanged` endings. Verify with `pixi run -- go build ./projects/doup_cli/...`.
 - [ ] 2.2 Update `add_test.go` & `remove_test.go` for the `cli/add` & `cli/remove` scenarios, with `removed` rows losing
       the name column where no plugin row is printed ("Added & present" / "Removed & not present" with no kept lock
-      lines & one last line naming both files, "Config written but the lock up to date", the dry runs, "Everything
-      present" / "Nothing present"). Verify with `pixi run -- go test ./projects/doup_cli/cmd/ -run 'Add|Remove'`.
+      lines & one last line naming both files, "Lock up to date", the dry runs, "Everything present" / "Nothing
+      present"). Verify with `pixi run -- go test ./projects/doup_cli/cmd/ -run 'Add|Remove'`.
 - [ ] 2.3 Update `projects/doup_cli/tests/e2e/add_test.go` & `remove_test.go` for the folded last line & the missing
-      kept rows. `TestRemoveTheOfficialGoPlugin` expects 2 lines, proves `github`'s entry unchanged by comparing the
-      lock file before & after rather than through a report row, & expects `removed` rows without a name column. Verify
-      with `pixi run -- go vet ./projects/doup_cli/tests/...`.
+      kept rows. `TestRemoveTheOfficialGoPlugin` expects 3 lines (the `removed go` row, the `removed <goImage>@^0.1` row
+      & `wrote <config> & <lock>`), proves `github`'s entry unchanged by comparing the lock file before & after rather
+      than through a report row, & expects `removed` rows without a name column, as does
+      `TestRemoveDryRunWritesNothing`. `TestAddTheOfficialGoPlugin` expects 4 lines (the `added go` row, the `added`
+      lock rows of `github` & `go`, & `wrote <config> & <lock>`). Verify with `pixi run -- go vet
+      ./projects/doup_cli/tests/...`.
 - [ ] 2.4 Update the `### Add report` & `### Remove report` sections of `projects/doup_cli/README.md`: the examples lose
       the `wrote <config>` line & the `kept` rows (so the remove example's `removed` row has no name column), & the text
       describes the one last line & its three forms. Verify with `pixi run -- dprint check projects/doup_cli/README.md`.

@@ -10,7 +10,7 @@ Once removing succeeds, `doup remove` SHALL write a report to standard output:
   present with its name;
 - when the config was or would be edited, the lock's lines for added, upgraded & removed entries, as `doup lock` lists
   them;
-- & last, one line saying what became of the config & the lock file.
+- & last, one line saying what became of both files, as the next requirement describes.
 
 Logs & errors SHALL never be written to standard output.
 
@@ -20,12 +20,6 @@ Logs & errors SHALL never be written to standard output.
 - **WHEN** `doup remove bun npm` is run
 - **THEN** standard output shows `bun` removed with `bun@^0.1`, `npm` not present, the lock's line with `bun`'s entry
   removed, & a last line saying `doup.yaml` & `doup.lock` were written, & has no lock line for `go`
-
-#### Scenario: Config written but the lock up to date
-
-- **GIVEN** a config with ecosystems `go@^0.1`, locked, & `ghcr.io/acme/doup-foo@sha256:ab…`
-- **WHEN** `doup remove acme-doup-foo` is run
-- **THEN** standard output shows it removed, & a last line saying `doup.yaml` was written & `doup.lock` is up to date
 
 #### Scenario: Nothing present
 
@@ -61,16 +55,11 @@ file was written, is up to date, or has no plugins to lock. The config SHALL NOT
 
 #### Scenario: Nothing to lock
 
-- **GIVEN** a config with ecosystems `ghcr.io/acme/doup-bar@sha256:cd…` & `./.doup/ecosystems/apm.ts`, & no `doup.lock`,
-  run by a doup that isn't a release (so no implicit `doup` ecosystem is locked)
+- **GIVEN** a config whose platform is pinned to a digest, with ecosystems `ghcr.io/acme/doup-bar@sha256:cd…` &
+  `./.doup/ecosystems/apm.ts`, & no `doup.lock`, run by a doup that isn't a release (so no implicit `doup` ecosystem is
+  locked)
 - **WHEN** `doup remove apm` is run
 - **THEN** the report's last line is `wrote <config>, no plugins to lock`, & no `doup.lock` is written
-
-#### Scenario: Unchanged
-
-- **GIVEN** a config with ecosystems `go@^0.1` & `bun@^0.1`
-- **WHEN** `doup remove npm` is run
-- **THEN** the report's last line is `<config> is unchanged`
 
 #### Scenario: Dry run ending
 
