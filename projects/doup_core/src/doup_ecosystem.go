@@ -12,15 +12,46 @@ const doupEcosystemName = "doup"
 // release (a development build adds nothing, as its tag can't be locked) or a listed plugin already has the name
 // `doup`, which then wins.
 func implicitDoupEcosystem(version string, listed []*doupconfig.DoupRepoPlugin) *doupconfig.DoupRepoPlugin {
-	if !IsRelease(version) {
+	if !IsRelease(version) || listsDoup(listed) {
 		return nil
 	}
+	return &doupconfig.DoupRepoPlugin{Use: doupEcosystemName + ":" + version}
+}
+
+// listsDoup reports whether a listed plugin has the name `doup`, by its `id` or its `use`, which then wins over the
+// implicit `doup` ecosystem.
+func listsDoup(listed []*doupconfig.DoupRepoPlugin) bool {
 	for _, plugin := range listed {
 		if plugin.Name() == doupEcosystemName {
-			return nil
+			return true
 		}
 	}
-	return &doupconfig.DoupRepoPlugin{Use: doupEcosystemName + ":" + version}
+	return false
+}
+
+// keptDoupRefs are the references locking keeps in lock for the implicit `doup` ecosystem when version isn't a
+// release: one `doup:<tag>` for each exact-tag entry (ie: without a requirement) of its image. A development build
+// adds no implicit ecosystem, as it can't tell which doup the repo runs, but it mustn't prune the entries a release
+// locked either. Nothing is kept for a release, which locks its own, or when a listed plugin named `doup` wins.
+func keptDoupRefs(
+	lock *doupconfig.DoupLockFile, version string, listed []*doupconfig.DoupRepoPlugin,
+) []doupconfig.PluginRef {
+	if IsRelease(version) || listsDoup(listed) {
+		return nil
+	}
+	image := (&doupconfig.DoupRepoPlugin{Use: doupEcosystemName}).Reference().Image.Repository
+	var refs []doupconfig.PluginRef
+	for _, locked := range lock.Images() {
+		if locked.Name != image {
+			continue
+		}
+		for _, entry := range locked.Versions {
+			if entry.Requirement == "" {
+				refs = append(refs, (&doupconfig.DoupRepoPlugin{Use: doupEcosystemName + ":" + entry.Tag}).Reference())
+			}
+		}
+	}
+	return refs
 }
 
 // pluginsWithDoup are the plugins a config lists, followed by the implicit `doup` ecosystem when there is one. Only

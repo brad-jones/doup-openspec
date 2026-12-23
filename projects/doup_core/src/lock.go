@@ -237,6 +237,8 @@ func planLock(
 		return nil, err
 	}
 
+	// A development build keeps the implicit `doup` ecosystem's entries, without locking or reporting them.
+	refs = append(refs, keptDoupRefs(lock, opts.Version, config.Plugins())...)
 	removed := removedEntries(lock, refs)
 	report := &LockReport{Path: lockPath, Removed: removed}
 	for i, plugin := range plugins {
