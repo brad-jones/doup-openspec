@@ -77,7 +77,7 @@
 
 ## 5. Integration
 
-- [ ] 5.1 Run `pixi run -- task tidy`, `pixi run -- task lint`, `pixi run -- task test:unit`, `pixi run -- task
+- [x] 5.1 Run `pixi run -- task tidy`, `pixi run -- task lint`, `pixi run -- task test:unit`, `pixi run -- task
       test:integration` & `pixi run -- task build`, & verify each passes with no tidy diff.
 
 ## Workflow follow-up
