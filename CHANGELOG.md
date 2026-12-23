@@ -5,7 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-### [v0.1.7](https://github.com/brad-jones/doup-openspec/compare/v0.1.6...3b95f9b003c7db8ddc4e0e9a594014c549281bdd) (2026-12-23)
+### [v0.1.8](https://github.com/brad-jones/doup-openspec/compare/v0.1.7...97a4ae28c41914013e795daf0c9b3061147c2996) (2026-12-23)
+
+#### Added
+
+* **merge-queue:** have doup rebuild queued doup PRs that conflict (#110) ([97a4ae2](https://github.com/brad-jones/doup-openspec/commit/97a4ae28c41914013e795daf0c9b3061147c2996)), closes [#110](https://github.com/brad-jones/doup-openspec/issues/110)
+* add doup rebase to bring one doup pull request up to date (#108) ([d6b09b1](https://github.com/brad-jones/doup-openspec/commit/d6b09b19864d5bf79d103d7ddd4f758079f1c676)), closes [#108](https://github.com/brad-jones/doup-openspec/issues/108)
+
+#### Changed
+
+* **openspec:** archive remove-waiting-ci-jobs & accept ADR-0060 ([e939379](https://github.com/brad-jones/doup-openspec/commit/e9393790a71a137865e56d831aed14a13acc5e2f))
+* **merge-queue:** label PRs that will merge with the will-merge label (#107) ([3e95510](https://github.com/brad-jones/doup-openspec/commit/3e95510989771efab6451cb5ee602414144312d8)), closes [#107](https://github.com/brad-jones/doup-openspec/issues/107)
+* **doup:** update golang.org/x/sync from v0.22.0 to v0.25.0 ([68e81b0](https://github.com/brad-jones/doup-openspec/commit/68e81b0eb4941dd11d248fd2dfcb567bcb46723c))
+* **doup:** update @types/node from 24.19.5 to 26.6.12 ([287a031](https://github.com/brad-jones/doup-openspec/commit/287a031cbff530c39038b5c5dbb8b6301fb08617))
+* **doup:** update @ai-sdk/typesafe-ai from 3.0.57 to 3.0.58 ([6b325ae](https://github.com/brad-jones/doup-openspec/commit/6b325aecbf48f91e789eb02b722e3a1dff422da5))
+* **doup:** update golang.org/x/crypto/x509roots/fallback from v0.0.0-20261216131220-24b868333c62 to v0.0.0-20261222204925-9fdfd382df7f ([5f0a2e5](https://github.com/brad-jones/doup-openspec/commit/5f0a2e506f09c406cc5542a92e2bc6c76ce9b723))
+* **doup:** update @sigstore/oci from 0.7.2 to 0.8.1 ([b1704ce](https://github.com/brad-jones/doup-openspec/commit/b1704ce58cd2f1579953516840f3d0872fae9bbd))
+* **doup:** update @ai-sdk/openai-compatible from 3.0.110 to 3.0.111 ([78fc7bf](https://github.com/brad-jones/doup-openspec/commit/78fc7bfe7867b587db3d800c97b93255b24de5f0))
+* **doup:** update go.yaml.in/yaml/v3 from v3.0.5 to v3.0.6 ([d34fa54](https://github.com/brad-jones/doup-openspec/commit/d34fa54b640fcf83b1e86fa411eb1dcbc7576d7f))
+* **doup:** update github.com/klauspost/compress from v1.19.2 to v1.21.0 ([ef9fe8d](https://github.com/brad-jones/doup-openspec/commit/ef9fe8d38c526188a30868ddd31821ba3c880512))
+* **doup:** update github.com/tidwall/gjson from v1.21.3 to v1.22.1 ([1f802b6](https://github.com/brad-jones/doup-openspec/commit/1f802b6f618f6f14a3e80f78643a297238fd6b1b))
+* **doup:** update golang.org/x/sys from v0.47.0 to v0.51.0 ([29f0273](https://github.com/brad-jones/doup-openspec/commit/29f02734ec76d2130ad1d10d6c2b0c6fcdd2446f))
+* **doup:** update github.com/aws/aws-sdk-go-v2 from v1.51.1 to v1.51.2 ([d6128b0](https://github.com/brad-jones/doup-openspec/commit/d6128b0949252ca88ab8b05a41a00f0c429a0565))
+* wait for pr checks in the merge queue's ticks, not in jobs (#106) ([01ddbb1](https://github.com/brad-jones/doup-openspec/commit/01ddbb1421613ae50d2dd113c46e07a6bf79a27e)), closes [#106](https://github.com/brad-jones/doup-openspec/issues/106)
+* **doup:** update ai from 7.1.17 to 7.1.18 ([d450d5f](https://github.com/brad-jones/doup-openspec/commit/d450d5f85cffbdaa2cfbdf3d406fb188ab1c7853))
+* bump doup to v0.1.7 ([7599a90](https://github.com/brad-jones/doup-openspec/commit/7599a907c13697aea538844c49860fcb5ad8a8cc))
+* document the actions policy the merge queue events need ([5a9705f](https://github.com/brad-jones/doup-openspec/commit/5a9705fe1c6acec689ae39f9663fc965abf6f7ec))
+
+### [v0.1.7](https://github.com/brad-jones/doup-openspec/compare/v0.1.6...v0.1.7) (2026-12-23)
 
 #### Added
 
