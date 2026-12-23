@@ -48,7 +48,8 @@ None.
   finished` debug logs carry `dir`. Its README & tests.
 - `projects/doup_core`: `ToolStarted` gets a `Dir` field, masked like the image & command; its README's event table.
 - `projects/doup_cli`: `progress_plain.go` drops the record of a tool that exited with code 0 & adds `dir` to the rest;
-  `preview_scenarios.go` fills in `Dir`; progress tests. `progress_live.go` is untouched.
+  `preview_scenarios.go` fills in `Dir`; progress & preview tests; the README's plain progress section.
+  `progress_live.go` is untouched.
 - `projects/doup_plugins/ecosystem/go`: `maintain` in `cmd/tools.go` checks a workspace's selected target once; a unit
   test counts the tool runs of a workspace update.
 - No new dependencies, & no change to the plugin interface (`host.run` already takes a working dir).

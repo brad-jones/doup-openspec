@@ -5,8 +5,9 @@
 ### Requirement: A workspace's selection is checked once
 
 When verifying a module update, the plugin SHALL check which version of the target an affected workspace selects once
-for that workspace, as every member shares the workspace's selection. It SHALL still check each affected module's own
-selection on its own, & load each member's packages inside the workspace.
+for that workspace, as every member shares the workspace's selection. It SHALL still check, on its own, the selection of
+each affected module that requires the target & resolves without the workspace, & load each member's packages inside the
+workspace.
 
 #### Scenario: Workspace of three members
 
