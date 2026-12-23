@@ -179,6 +179,7 @@ every merge.
 
 On top of what `update.yaml` & `release-prepare` already use, the App's installation needs these repository permissions:
 
+- **Checks**: read, to read each PR's `pr-gate` check run.
 - **Commit statuses**: read & write, to post `queue`.
 - **Issues**: read & write, for the noticeboard.
 - **Pull requests**: read & write, to read PRs & turn their auto-merge off.

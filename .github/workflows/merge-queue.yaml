@@ -68,6 +68,8 @@ jobs:
         with:
           client-id: ${{ secrets.GH_APP_CLIENT_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          # To read each PR's `pr-gate` check run.
+          permission-checks: read
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
@@ -129,6 +131,8 @@ jobs:
         with:
           client-id: ${{ secrets.GH_APP_CLIENT_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          # To read each PR's `pr-gate` check run.
+          permission-checks: read
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
