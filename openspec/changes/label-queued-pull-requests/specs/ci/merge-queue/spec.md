@@ -48,9 +48,6 @@ whether it conflicts. No other pull request SHALL carry it.
 
 A queued pull request SHALL NOT carry the `queued` label while it needs someone to act before it can merge: while it is
 a draft, isn't approved, has unresolved review threads, conflicts with `master`, or its checks finished without passing.
-It SHALL carry the label again as soon as it qualifies while still queued, eg: once it is approved, marked ready, its
-threads are resolved or its checks are re-run & pass. A push to fix it turns its auto-merge off, so it is labelled again
-only once it is queued again.
 
 #### Scenario: Waiting for approval
 
@@ -82,6 +79,24 @@ only once it is queued again.
 - **GIVEN** a queued pull request
 - **WHEN** its checks finish without passing
 - **THEN** it doesn't carry the `queued` label
+
+### Requirement: A pull request regains the label once it qualifies
+
+A queued pull request that lost the `queued` label, or never had it, SHALL carry it as soon as it qualifies while still
+queued, eg: once it is approved, marked ready, its threads are resolved or its checks are re-run & pass. A push to fix
+it turns its auto-merge off, so it is labelled again only once it is queued again.
+
+#### Scenario: Approved after queueing
+
+- **GIVEN** a queued pull request without the label, waiting for approval
+- **WHEN** it is approved
+- **THEN** it carries the `queued` label
+
+#### Scenario: Fixed by a push
+
+- **GIVEN** a queued pull request without the label, as it conflicts with `master`
+- **WHEN** its author rebases it & pushes
+- **THEN** its auto-merge is off & it doesn't carry the label, until an allowed login enables auto-merge again
 
 ### Requirement: Leaving the queue removes the label
 
