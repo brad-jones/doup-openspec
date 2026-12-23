@@ -108,7 +108,8 @@ Alternatives considered:
 
 ### At most one ask per PR, head & `master`, remembered on the noticeboard
 
-`State` gains `rebases: { pr, head, base }[]` (default `[]`, so a saved state without it still parses). In `decide`:
+`State` gains `rebases: { pr, head, base, at }[]` (default `[]`, so a saved state without it still parses), `at` being
+when the tick asked. In `decide`:
 
 - A PR is a **doup PR** (`isDoupPr`) when it comes from this repository, its `headRef` starts with `doup/` & its author
   is the App (`Snapshot.appLogin`, `brad-jones[bot]`). An empty `appLogin` (the CLI's "trust any") makes no PR a doup
@@ -134,10 +135,12 @@ Alternatives considered:
 
 In step 4 of `decide`, a PR's status comes from the first of: the release PR's rule, a status `decided` while resolving
 the lane (eg: a failure), the lane's own (testing or passed), then **rebuilding**, then its `waitingFor` reason. A PR
-due a rebuild that either isn't asked for yet or whose ask is recorded while `updateBusy` is true is rebuilding, & gets
-`pending: conflicts with master, doup is rebuilding it`. A PR whose ask is recorded while the group is idle has had its
-rebuild & still conflicts, so it gets the usual `conflicts with master, rebase`, & a person can see the rebuild didn't
-help. The noticeboard's queue table shows the same description.
+due a rebuild that either isn't asked for yet, or whose ask is recorded while `updateBusy` is true or was made less than
+`rebaseStartMinutes` (2) ago, is rebuilding, & gets `pending: conflicts with master, doup is rebuilding it`. The minutes
+cover the seconds between `gh workflow run` returning & the new run showing in `update.yaml`'s list, so a tick woken in
+that gap doesn't say the rebuild is over. A PR whose older ask is recorded while the group is idle has had its rebuild &
+still conflicts, so it gets the usual `conflicts with master, rebase`, & a person can see the rebuild didn't help. The
+noticeboard's queue table shows the same description.
 
 ### doup's own pushes leave auto-merge on
 
@@ -171,7 +174,11 @@ a rebuild fails at the download, the PR's status falls back to `rebase`, & nothi
 Alternatives considered:
 
 - _Pin both jobs to v0.2.0's commit._ It doesn't exist yet. Rejected for now: the next bump does it.
-- _Leave this change unmerged until v0.2.0._ Possible, but the `version` input makes the order of merging not matter.
+- _Leave this change unmerged until v0.2.0._ Possible, but the `version` input makes the order of merging this change &
+  the release not matter at runtime.
+
+#108 must still merge before this change: ADR-0061, which this design & ADR-0062 link to, & the `doup rebase` specs this
+change relies on arrive with it, & ADR-0062's number assumes #108 keeps 0061 (see proposal.md - Assumptions).
 
 ## Risks / Trade-offs
 
@@ -187,6 +194,11 @@ Alternatives considered:
   a queue test. Moving the App's secrets into a `master`-only environment closes both.
 - [The `version: 0.2.0` input outlives the next bump & pins doup behind the action] -> The comment beside it & in
   `update.yaml`'s header. If #108 ships in another release, the input is corrected when the action is bumped.
+- [Once v0.2.0 is out & until both `uses:` are bumped, `update` runs doup 0.1.7 & `rebase` runs 0.2.0 on the same
+  `doup/` branches] -> Accepted for that short window: 0.2.0 only adds `rebase` to 0.1.7's update pipeline, & both
+  rebuild a PR the same way, through the same pipeline & leases. Pinning `update` to 0.2.0 now would break the daily
+  update until the release exists. The Workflow follow-up makes bumping both pins (& dropping `version`) the first thing
+  done once v0.2.0 is published.
 - [A dispatch races a scheduled update that starts in the same seconds, & one of them waits] -> At worst a waiting run
   is replaced by the other: a lost rebuild is retried when `master` moves, & a lost update runs the next day. Leases
   stop either overwriting the other's push.

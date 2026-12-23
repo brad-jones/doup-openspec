@@ -108,7 +108,7 @@ can't merge as it is.
 
 #### Scenario: Conflicts with master
 
-- **GIVEN** a queued pull request carrying the `will-merge` label, that isn't from a `doup/` branch
+- **GIVEN** a queued pull request carrying the `will-merge` label, that isn't a doup pull request
 - **WHEN** `master` moves & the pull request now conflicts with it
 - **THEN** it loses the label, & its queue status says it conflicts with `master` & must be rebased
 
@@ -165,10 +165,10 @@ its own pull request, after which it is labelled again as soon as it qualifies.
 
 ### Requirement: A queued doup pull request that conflicts is rebuilt
 
-When a queued pull request from a `doup/` branch of this repository, opened by the `brad-jones[bot]` App, conflicts with
-`master`, the queue SHALL have doup bring that pull request up to date on the latest `master`, as `doup update` would,
-without anyone acting & without changing any other pull request. Every other conflicting pull request SHALL be left to
-its author.
+A doup pull request is one from a `doup/` branch of this repository, opened by the `brad-jones[bot]` App. When a queued
+doup pull request conflicts with `master`, the queue SHALL have doup bring that pull request up to date on the latest
+`master`, as `doup update` would, without anyone acting & without changing any other pull request. Every other
+conflicting pull request SHALL be left to its author.
 
 #### Scenario: The pull request ahead of it merges
 

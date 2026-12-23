@@ -3,12 +3,12 @@
 ## 1. The queue decides which doup pull requests to rebuild
 
 - [ ] 1.1 In `scripts/merge-queue.ts`, add `author` (a REST login) to `PullRequest`, read as `author { __typename login
-      }` in `prsQuery` & mapped through `restLogin`; `rebases: { pr, head, base }[]` (default `[]`) to `stateSchema`;
-      `updateBusy: boolean` to `Snapshot`; & a `rebase` action (`prs`, `reason`) with its `describeAction` line. Add a
-      pure `isDoupPr(pr, repo, appLogin)` (from this repo, `headRef` starting `doup/`, author the App, & false when
-      `appLogin` is empty). The snapshot needs the App's login, so add `appLogin` to `Snapshot`, set by `gather` from
-      `ctx.appLogin`. Verify with `pixi run -- bun test scripts/` (existing tests updated for the new fields) & `pixi
-      run -- task lint`.
+      }` in `prsQuery` & mapped through `restLogin`; `rebases: { pr, head, base, at }[]` (default `[]`) to
+      `stateSchema`; `updateBusy: boolean` to `Snapshot`; & a `rebase` action (`prs`, `reason`) with its
+      `describeAction` line. Add a pure `isDoupPr(pr, repo, appLogin)` (from this repo, `headRef` starting `doup/`,
+      author the App, & false when `appLogin` is empty). The snapshot needs the App's login, so add `appLogin` to
+      `Snapshot`, set by `gather` from `ctx.appLogin`. Verify with `pixi run -- bun test scripts/` (existing tests
+      updated for the new fields) & `pixi run -- task lint`.
 - [ ] 1.2 In `decide`, work out the PRs due a rebuild (queued, not the release PR, `isDoupPr`, `CONFLICTING`, & not
       among the PRs this decision turns auto-merge off for), which of them were already asked for (`state.rebases` has
       the PR with its head & `master`'s sha), push one `rebase` action listing those due & not asked when `updateBusy`
@@ -21,13 +21,13 @@
       `appLogin`; busy -> no action & nothing recorded; asked & idle -> no action; master moved after a failed ask ->
       asked again; stale entries pruned.
 - [ ] 1.3 In step 4 of `decide`, keep the design's order (release PR, `decided`, lane, rebuilding, `waitingFor`) & give
-      a PR due a rebuild that isn't asked for yet, or whose ask is recorded while `updateBusy` is true, the status
-      `pending: conflicts with <branch>, doup is rebuilding it`, linking to the noticeboard; a recorded ask while idle
-      keeps `conflicts with <branch>, rebase`. The noticeboard's queue table shows the same. Leave `wantsLabel` as it is
-      (a conflict has no label). Verify with unit tests for the spec's "Every open pull request shows where it stands"
-      scenarios ("Conflicted & queued", "Rebuild started", "Rebuild waiting for a dependency update"), "The rebuild
-      fails", & the label scenarios "doup pull request conflicts with master" & "Rebuilt by doup" (a rebuilt, queued,
-      approved PR with passing checks is labelled).
+      a PR due a rebuild that isn't asked for yet, or whose ask is recorded while `updateBusy` is true or was made less
+      than `rebaseStartMinutes` (2) ago, the status `pending: conflicts with <branch>, doup is rebuilding it`, linking
+      to the noticeboard; a recorded ask while idle keeps `conflicts with <branch>, rebase`. The noticeboard's queue
+      table shows the same. Leave `wantsLabel` as it is (a conflict has no label). Verify with unit tests for the spec's
+      "Every open pull request shows where it stands" scenarios ("Conflicted & queued", "Rebuild started", "Rebuild
+      waiting for a dependency update"), "The rebuild fails", & the label scenarios "doup pull request conflicts with
+      master" & "Rebuilt by doup" (a rebuilt, queued, approved PR with passing checks is labelled).
 - [ ] 1.4 In `gather`, read `update.yaml`'s newest runs (`listWorkflowRuns`, `per_page: 20`) with the run's own token &
       set `updateBusy` when any is `queued`, `in_progress`, `waiting`, `requested` or `pending`, or when the read fails
       (logged). In `apply`, carry out `rebase` as `gh workflow run update.yaml --repo <repo> --ref <default branch> -f
@@ -79,6 +79,8 @@
 
 ## Workflow follow-up
 
-- Once v0.2.0 (with #108) is released, bump `update.yaml`'s two `uses:` to it & drop the `rebase` job's `version` input.
+- Merge #108 before this change.
+- As soon as v0.2.0 (with #108) is released, bump `update.yaml`'s two `uses:` to it & drop the `rebase` job's `version`
+  input, so the two jobs run the same doup.
 - Confirm on a real burst: a queued doup PR that conflicts after another PR merges is rebuilt, stays queued, & merges
   through the queue.
