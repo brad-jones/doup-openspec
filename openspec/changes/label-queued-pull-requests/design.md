@@ -4,8 +4,8 @@
 
 See proposal.md for why, & `specs/ci/merge-queue/spec.md` for what. This change builds on the merge queue of
 [ADR-0057](../../../docs/decisions/0057-merge-through-an-actions-native-queue-that-gates-github-auto-merge-with-a-status-from-our-github-app.md),
-& keeps to it: being queued is auto-merge enabled by an allowed login, never a label. The `queued` label is derived from
-GitHub's state & never read back as an input. How a tick reads a PR's checks comes from
+& keeps to it: being queued is auto-merge enabled by an allowed login, never a label. The `will-merge` label is derived
+from GitHub's state & never read back as an input. How a tick reads a PR's checks comes from
 [ADR-0060](../../../docs/decisions/0060-never-hold-a-ci-runner-to-wait-for-our-own-jobs-and-wait-in-the-merge-queues-ticks-instead.md).
 
 What exists today:
@@ -48,16 +48,21 @@ What exists today:
 
 `wantsLabel(pr, repo, config)` is true when the PR is queued (`isQueued`), isn't the release PR (`isRelease`), comes
 from this repository, isn't a draft, is approved, has no unresolved threads, doesn't conflict (`mergeable` isn't
-`CONFLICTING`), & its checks aren't finished without passing (`checks.state` is `SUCCESS`, `PENDING` or `MISSING`). It
-looks only at the PR's own fields, so a PR in the lane qualifies the same way as one waiting: a passed PR that gets a
-new review thread loses its label, as it needs someone & will otherwise time out.
+`CONFLICTING`), & its checks aren't finished without passing (`checks.state` is `SUCCESS` or `PENDING`). It looks only
+at the PR's own fields, so a PR in the lane qualifies the same way as one waiting: a passed PR that gets a new review
+thread loses its label, as it needs someone & will otherwise time out.
 
 In a tick, a PR whose auto-merge `decide` is turning off in the same tick (a failure or a release timeout) is treated as
 not queued, so its label goes in the same tick.
 
 The rule is the maintainer's: a labelled PR "is going to be merged without any further intervention, assuming all its
-tests pass", so anything a person must do takes the label off. Checks that are running, `MISSING` (the run hasn't been
-listed yet) & an `UNKNOWN` mergeable need nobody, so they keep it.
+tests pass", so anything a person must do takes the label off. Checks that are running & an `UNKNOWN` mergeable need
+nobody, so they keep it. Checks that are `MISSING` take it off: "Pull Request Checks" only runs on `opened`,
+`synchronize`, `reopened` & `ready_for_review`, so a PR retargeted onto `master` (eg: a stacked PR whose base merged)
+never gets a run until someone pushes or re-runs, & a PR the `approve` job approved has a run on its head already.
+
+- Alternative: keep the label while checks are `MISSING`, as a run that hasn't been listed yet. Rejected, as an approved
+  PR without a run is almost always the retargeted case, which needs someone.
 
 - Alternative: keep the label on a PR that isn't approved while its checks are still running, as the `approve` job at
   the end of "Pull Request Checks" may approve it with nobody acting. Rejected: the maintainer chose "waiting for
@@ -76,7 +81,7 @@ listed yet) & an `UNKNOWN` mergeable need nobody, so they keep it.
 `decide` emits the label actions, & both writers run it:
 
 1. **The tick reconciles every PR.** `gather` also lists every issue & PR that carries the label, open or closed (one
-   paged `GET /repos/{owner}/{repo}/issues?labels=queued&state=all` call, keeping only PRs), as the snapshot's
+   paged `GET /repos/{owner}/{repo}/issues?labels=will-merge&state=all` call, keeping only PRs), as the snapshot's
    `labelled`. After every other action, `decide` emits a `label` action for each open PR into `master` that
    `wantsLabel` & isn't labelled, & an `unlabel` action for each labelled PR that isn't wanted, including PRs that are
    no longer open (merged or closed) or no longer target `master`. That list stays small, as the queue keeps clearing
@@ -122,11 +127,11 @@ No trigger is added, so the "Merge queue events" Actions policy is unchanged. It
 
 ### Name, colour & creation
 
-The label is `queued`, colour `0e8a16` (green), described "On its way to merging through the merge queue. Set & cleared
-by the queue". A constant in `scripts/merge-queue.ts` beside `noticeboardLabel`, not a config key, as nothing needs it
-changed. `apply` creates the label before the first `label` action of a run, ignoring "already exists", as GitHub's add
-labels endpoint would otherwise create a missing label in its default colour. The `merge-queue` label isn't reused
-because it means "the noticeboard issue", & `readNoticeboard` looks for issues with it.
+The label is `will-merge`, colour `0e8a16` (green), described "On its way to merging through the merge queue. Set &
+cleared by the queue". A constant in `scripts/merge-queue.ts` beside `noticeboardLabel`, not a config key, as nothing
+needs it changed. `apply` creates the label before the first `label` action of a run, ignoring "already exists", as
+GitHub's add labels endpoint would otherwise create a missing label in its default colour. The `merge-queue` label isn't
+reused because it means "the noticeboard issue", & `readNoticeboard` looks for issues with it.
 
 ### Permissions
 
@@ -165,4 +170,4 @@ here contradicts ADR-0057, or ADR-0060 (the `labels` job waits for nothing: it r
 ## Migration Plan
 
 Merge it. The first tick creates the label & labels every qualifying PR. To roll back, revert the change & delete the
-`queued` label.
+`will-merge` label.

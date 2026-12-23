@@ -10,9 +10,9 @@ queued.
 
 ## What Changes
 
-- The merge queue puts a `queued` label on every queued pull request (open, into `master`, with auto-merge enabled by an
-  allowed login) that is on its way to merging by itself: being tested, passed, waiting its turn, or waiting only for
-  its checks or for GitHub to settle whether it conflicts.
+- The merge queue puts a `will-merge` label on every queued pull request (open, into `master`, with auto-merge enabled
+  by an allowed login) that is on its way to merging by itself: being tested, passed, waiting its turn, or waiting only
+  for its checks to finish or for GitHub to settle whether it conflicts.
 - A queued pull request that needs someone to act doesn't carry the label: a draft, one waiting for approval, one with
   unresolved review threads, one that conflicts with `master`, & one whose checks finished without passing.
 - The queue removes the label whenever a pull request stops qualifying, for any reason: auto-merge turned off by hand, a
@@ -46,7 +46,7 @@ None.
   new trigger, so the "Merge queue events" Actions policy is unchanged.
 - `taskfiles/queue.yaml`: a `queue:labels` task.
 - `docs/merge-queue.md`: documents the label.
-- The repository gets a new `queued` label, created by the queue the first time it needs it.
+- The repository gets a new `will-merge` label, created by the queue the first time it needs it.
 
 ## Assumptions
 
@@ -56,10 +56,11 @@ None.
 - Checks that finished without passing (failed, cancelled, timed out, failed to start or waiting for approval to run)
   also leave a pull request unlabelled, by the same rule: someone has to re-run them or push a fix. That includes a run
   that `pr-checks.yaml` cancelled because GitHub couldn't settle whether the pull request can merge. The maintainer
-  didn't name this case, so it was decided unattended, by that rule, & the PR asks the maintainer to confirm it.
+  confirmed this.
 - Checks still running, & GitHub not yet having settled whether a pull request conflicts, need nobody, so those pull
   requests keep the label.
 - The release pull request isn't part of the queue, even with auto-merge enabled, because the queue never tests it & the
   noticeboard doesn't list it.
-- The label is named `queued`. The noticeboard's `merge-queue` label already means "the noticeboard issue", so it isn't
-  reused.
+- The label is named `will-merge`, the maintainer's choice. Not `queued`: in the queue's docs & code "queued" means any
+  pull request with auto-merge enabled by an allowed login, & many of those don't carry the label. Not the noticeboard's
+  `merge-queue` label, which means "the noticeboard issue".
