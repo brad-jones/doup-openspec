@@ -166,12 +166,14 @@ func noteSection(note doupplugin.EcosystemReleaseNote, open bool) string {
 // noNotes is the body of a version no plugin found release notes for.
 const noNotes = "_No release notes were found for this version._"
 
-// noteBody is a note's body, trimmed, or noNotes when it has none.
+// noteBody is a note's body, neutralised to be posted, or noNotes when it has none or nothing of it shows.
 func noteBody(note doupplugin.EcosystemReleaseNote) string {
-	if !hasBody(note) {
-		return noNotes
+	if hasBody(note) {
+		if body := Neutralize(strings.TrimSpace(*note.Body)); body != "" {
+			return body
+		}
 	}
-	return strings.TrimSpace(*note.Body)
+	return noNotes
 }
 
 // hasBody is whether a note holds any notes: a null or blank body holds none.

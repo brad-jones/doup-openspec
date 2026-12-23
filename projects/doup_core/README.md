@@ -27,6 +27,7 @@ It is a port of the Rust version's [`core`](https://github.com/brad-jones/doup/t
 | `src/fill_notes.go`    | Filling in release notes from an ecosystem's notes plugins.                      |
 | `src/content.go`       | Titles, commit messages, bodies & close comments.                                |
 | `src/release_notes.go` | Lenient versions & the notes worth showing.                                      |
+| `src/neutralize.go`    | Release notes as HTML that mentions no one & links back to nothing.              |
 | `src/fingerprint.go`   | `HostRevision`, building & comparing fingerprints.                               |
 | `src/local.go`         | `UpdateLocal`.                                                                   |
 | `src/plugins.go`       | `PluginLoader` & friends, & the `doup_host` backed loader.                       |
@@ -229,6 +230,14 @@ merged, so doup won't propose it again."_ `Action.Describe()` is a one line summ
   shows only those up to its version, newest first, in collapsible sections (the newest open). Versions are read
   leniently (`v1.3` is `1.3.0`), & notes that can't be read are kept, after the rest. Notes that can't be fetched never
   fail a pull request: the body says so.
+- **Neutralised release notes**: a note's body is rendered to HTML & defused as a tree
+  ([ADR-0059](../../docs/decisions/0059-render-release-notes-to-html-and-defuse-the-html-tree-before-posting-them.md)),
+  so posting it notifies no one & links back to no upstream repository. Text outside `<pre>` & `<code>` gets a zero
+  width space in every `@user`, `#123` & `GH-123`, & GitHub issue, pull request & discussion addresses go via
+  `redirect.github.com` (one in text becomes a link there, as GitHub takes it in text as a reference on any host). Code
+  & other link addresses are left as written. Comments, & elements whose content isn't markup, are dropped. Each note is
+  one `<div>` on one line, so nothing it leaves open runs on into the rest of the body, which stays markdown.
+  `NeutralizeReleaseNotes` exposes it, for the end to end test that checks it against GitHub's own renderer.
 - **Notes plugins**: notes the ecosystem returned without a body (null or blank) are filled in, once per dependency,
   from the ecosystem's notes plugins
   ([ADR-0047](../../docs/decisions/0047-notes-plugins-fill-in-missing-release-notes-through-the-host.md)):
@@ -573,6 +582,8 @@ locked or its container can't start, a warning says so & it is skipped, rather t
 task test:unit        # src/: reconciliation, content, fingerprints, release notes, events, & locking against an
                       # in-memory registry on loopback
 task test:integration # tests/: the whole pipeline, & local mode, against git remotes on disk, with fake plugins
+task test:e2e         # tests/e2e/: neutralised release notes, checked with GitHub's markdown API (honours
+                      # GITHUB_TOKEN, if set, against the rate limit)
 ```
 
 `tests/` needs `git` only, no Docker. Its fake plugins resolve plugins as the host would, edit the worktree they were
