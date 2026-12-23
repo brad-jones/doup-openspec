@@ -31,7 +31,7 @@ turn that limit off. A missing limit SHALL get its default in the merged view.
 #### Scenario: Unknown key rejected
 
 - **WHEN** `pull_requests` has `max_hourly: 2`
-- **THEN** loading fails with a schema error at `/pull_requests`
+- **THEN** loading fails with a schema error at `/pull_requests/max_hourly`
 
 #### Scenario: Set from the env
 

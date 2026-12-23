@@ -94,8 +94,9 @@ When the limits leave room for only some of the updates that would be created, `
 ### Requirement: A deferred update waits for a later run
 
 An update held back by a limit SHALL be skipped as deferred, its reason naming the setting of the limit it reached, that
-limit's value, & what the limit counts once the run's new pull requests are added. Its branch SHALL be kept, & it SHALL
-be decided afresh, & created if there is room, by a later run.
+limit's value, what the limit counts once the run's new pull requests are added, & that raising the setting lets more
+through. When both limits are full, the reason SHALL name `max_open`. Its branch SHALL be kept, & it SHALL be decided
+afresh, & created if there is room, by a later run.
 
 #### Scenario: Deferred reason
 
@@ -116,6 +117,20 @@ be decided afresh, & created if there is room, by a later run.
 - **GIVEN** `max_open: 5` & 7 open doup pull requests that stay open
 - **WHEN** a new update is reconciled
 - **THEN** its reason says 7 doup pull requests are open & `pull_requests.max_open` allows 5
+
+#### Scenario: Hourly reason
+
+- **GIVEN** `max_open: 0`, `max_new_per_hour: 2` & 2 doup pull requests created this UTC hour
+- **WHEN** a new update is reconciled
+- **THEN** it is skipped, its reason saying 2 doup pull requests were opened this hour &
+  `pull_requests.max_new_per_hour` allows 2, so it waits for a later run
+
+#### Scenario: Both full
+
+- **GIVEN** `max_open: 10` with 10 open doup pull requests that stay open, & `max_new_per_hour: 2` with 2 created this
+  hour
+- **WHEN** a new update is reconciled
+- **THEN** its reason names `pull_requests.max_open`
 
 #### Scenario: Branch kept
 

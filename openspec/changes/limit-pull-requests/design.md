@@ -80,11 +80,13 @@ this is how:
   the current UTC hour (`now().UTC().Truncate(time.Hour)`), `now` read once per repo when observing starts. `now` is an
   unexported `func() time.Time` on the run, set to `time.Now` by `newRun`, which unit tests in `src/` replace to check
   the `since` sent to a fake platform (the core's public `Options` gain no clock). It stores the count in
-  `RepoState.NewThisHour`, & the repo config's limits in `RepoState.Limits`, so `reconcile` stays pure. The call is
-  skipped when `max_new_per_hour` is `0`, as nothing reads it, which saves a call per repo by default. It is skipped for
-  `doup rebase` too (`p.target != nil`), which never creates a pull request, so a rebase neither pays for the call nor
-  fails on it. A failure fails the repo as an observe error, as the other listings do, since an undercount would break
-  the limit.
+  `RepoState.NewThisHour`, & the repo config's limits in `RepoState.Limits`, so `reconcile` stays pure. `Limits` is a
+  core type of two plain `int`s (`MaxOpen`, `MaxNewPerHour`), `0` meaning off, filled from the config's accessors, so a
+  zero `RepoState` (as reconcile's existing tests build) has no limits & decides as today. The call is skipped when
+  `max_new_per_hour` is `0`, as nothing reads it, which saves a call per repo by default. It is skipped for `doup
+  rebase` too (`p.target != nil`), which never creates a pull request, so a rebase neither pays for the call nor fails
+  on it. A failure fails the repo as an observe error, as the other listings do, since an undercount would break the
+  limit.
 - The GitHub plugin lists `state=all`, `sort=created`, `direction=desc`, 100 a page, keeping pull requests whose head
   branch is in the repository & starts with the prefix, & stops at the first one created before `since`. A busy repo is
   then one page, not its whole history. It parses `since` first & fails with "invalid input" when it isn't RFC 3339.
@@ -148,6 +150,10 @@ Every open pull request from a `doup/` branch counts, including foreign, protect
 being closed. See the proposal's Assumptions for why. A pull request doup is rebuilding stays open, so it counts.
 
 ## Risks / Trade-offs
+
+- [A create that fails, eg: nothing changed, still used one of the run's slots] → The updates it held back wait for the
+  next run rather than taking its place in this one. Reconcile decides before execution, & a failed create is reported
+  as failed, so this only delays them by a run.
 
 - [Over the limit for a moment: the creates run before the closes they made room for] → Seconds at most; if a close
   fails, the repo is over its limit by the failed closes until a later run closes them. The limit is then simply full, &
