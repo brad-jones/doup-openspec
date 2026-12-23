@@ -24,7 +24,7 @@ action, never a failed one.
 
 ### Requirement: The hour's new pull requests are observed when an hourly limit is set
 
-When the repo's `pull_requests.max_new_per_hour` is above `0` & the run can open pull requests (it isn't a rebase),
+When the repo's `pull_requests.max_new_per_hour` is above `0` & the run isn't a rebase (a dry run lists them too),
 observing SHALL also list the pull requests from `doup/` branches created since the start of the current UTC hour,
 whatever their state. Otherwise they SHALL NOT be listed.
 

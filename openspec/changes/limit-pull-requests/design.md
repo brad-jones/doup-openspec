@@ -53,7 +53,8 @@ view it holds. `PullRequestLimits` gets an `IsZero()` (both limits nil), as `dou
 asks, so `omitzero` leaves an untouched `pull_requests` out when saving. The schema gives `pull_requests`
 `additionalProperties: false`, & each limit a `nonNegativeInteger`: an integer `0` or more, or a string of digits, as
 the `DOUP_REPO_*` env vars are strings, the same way the bot schema's `positiveInteger` does. The defaults are in the
-schema's `default` too, for editors.
+schema's `default` too, for editors. The defaults are the exported constants `DefaultMaxOpen` (`10`) &
+`DefaultMaxNewPerHour` (`0`), which the accessors & `hydrate` use; no defaults constructor is needed.
 
 Names: `max_open` & `max_new_per_hour` read as what they bound, & sit under `pull_requests`, which leaves room for other
 pull request settings. Renovate's `prConcurrentLimit` & `prHourlyLimit` were considered, but doup's config is snake_case
@@ -118,13 +119,14 @@ room    = max(room, 0)
 
 The would-be creates are ordered `next` before `latest`, then by their dependency's order (already the walk's order, so
 a stable sort on kind is enough). The first `room` stay creates; the rest become `ActionSkip` with `SkipReason{Kind:
-SkipDeferred, Limit: ..., Value: ..., Count: ...}`. `Limit` is the limit that left no room (`max_open` when both did, as
-merging pull requests is what frees it), `Value` its value, & `Count` what it counts once this run's creates are added:
-`open + creates` for `max_open`, `new_hour + creates` for `max_new_per_hour`. So with 8 open, `max_open: 10` & 5
-would-be creates, 2 are created & the 3 deferred say 10 are open; when already over the limit (7 open, `max_open: 5`),
-they say 7. Their branch stays in `used`, so an existing branch of a deferred update is kept for the later run to
-rebuild with its lease. `linkPairs` runs after this, so a created update whose pair was deferred links to nothing, & is
-rebuilt to add the link once the pair is created, as today.
+SkipDeferred, Limit: ..., Value: ..., Count: ...}`. `Limit` is a typed `DeferLimit` (`DeferMaxOpen` or
+`DeferMaxNewPerHour`, re-exported from `lib.go` with `SkipDeferred`, & rendering as the setting's name), the limit that
+left no room (`max_open` when both did, as merging pull requests is what frees it), `Value` its value, & `Count` what it
+counts once this run's creates are added: `open + creates` for `max_open`, `new_hour + creates` for `max_new_per_hour`.
+So with 8 open, `max_open: 10` & 5 would-be creates, 2 are created & the 3 deferred say 10 are open; when already over
+the limit (7 open, `max_open: 5`), they say 7. Their branch stays in `used`, so an existing branch of a deferred update
+is kept for the later run to rebuild with its lease. `linkPairs` runs after this, so a created update whose pair was
+deferred links to nothing, & is rebuilt to add the link once the pair is created, as today.
 
 The closes are decided before the room is counted, which needs the close pass to move ahead of the limit pass but after
 the update pass; the actions' order in the result (updates, closes, deletes) doesn't change.

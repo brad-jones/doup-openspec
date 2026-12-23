@@ -14,6 +14,13 @@ GitHub's pull requests newest first & stop reading at the first one created befo
 - **WHEN** `listNewPrs` is called
 - **THEN** those of the 3 from branches under the prefix are returned, & only the first page is read
 
+#### Scenario: The hour spans pages
+
+- **GIVEN** 150 pull requests created after the given time, then 100 older ones
+- **WHEN** `listNewPrs` is called
+- **THEN** those of the 150 from branches under the prefix are returned, from the first two pages, & the third page
+  isn't read
+
 #### Scenario: Merged & closed
 
 - **GIVEN** a pull request from `doup/cargo/serde` created after the given time & since merged, & one from

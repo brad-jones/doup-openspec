@@ -9,11 +9,12 @@
       at `/pull_requests/max_hourly`, `"5"` & `0` are accepted.
 - [ ] 1.2 In `projects/doup_config/src/repo.go`, add `PullRequests PullRequestLimits` (`json:"pull_requests,omitzero"`)
       to `DoupRepoConfigFile`, with `*int` limits filled in with their defaults by `hydrate` in the merged view only,
-      `MaxOpen()` / `MaxNewPerHour()` accessors returning the default for a nil, & an `IsZero()`; re-export the type & a
-      `DefaultPullRequestLimits()` from `lib.go`. Verify with unit tests for the spec's "Pull request limits" scenarios:
-      defaults filled in, one limit set, turned off (`0` kept), & `DOUP_REPO_PULL_REQUESTS__MAX_OPEN=5` applied to every
-      repo; & a round trip: a config without `pull_requests`, loaded, changed & saved, still has no `pull_requests` &
-      its literal view's limits are nil, while one with `max_open: 0` keeps it.
+      `MaxOpen()` / `MaxNewPerHour()` accessors returning the default for a nil, & an `IsZero()`; re-export the type &
+      the `DefaultMaxOpen` & `DefaultMaxNewPerHour` constants from `lib.go`. Verify with unit tests for the spec's "Pull
+      request limits" scenarios: defaults filled in, one limit set, turned off (`0` kept), &
+      `DOUP_REPO_PULL_REQUESTS__MAX_OPEN=5` applied to every repo; & a round trip: a config without `pull_requests`,
+      loaded, changed & saved, still has no `pull_requests` & its literal view's limits are nil, while one with
+      `max_open: 0` keeps it.
 - [ ] 1.3 Document `pull_requests` in `projects/doup_config/README.md` beside the repo config's other settings, & verify
       `pixi run -- task lint` passes for the module.
 
@@ -36,8 +37,8 @@
       input" error when it isn't RFC 3339), list `state=all`, `sort=created`, `direction=desc`, a page at a time, keep
       pull requests from the repository's own branches under the prefix created at or after `since`, & stop at the first
       one created before it. Verify with unit tests in `pulls_test.go` for the spec's "List new pull requests" scenarios
-      (stops after the first page, merged & closed returned, forks left out, exactly at `since` kept) & an invalid
-      `since`.
+      (stops after the first page, the hour spanning pages read up to the first older one, merged & closed returned,
+      forks left out, exactly at `since` kept) & an invalid `since`.
 - [ ] 3.2 Document `listNewPrs` in `projects/doup_plugins/platform/github/README.md`, & add it to the plugin's e2e live
       test beside `listOpenPrs` (`tests/e2e/live_test.go`). Verify `pixi run -- task plugins:compile:plugin
       PLUGIN=platform/github` builds, & the e2e test compiles (`go vet ./...` in `tests`).
@@ -68,8 +69,8 @@
       updates creates one pull request & reports two skips with the deferred reason, & the run is successful (the spec's
       "Deferred updates" scenario); & a dry run reports the same plan.
 - [ ] 4.5 Describe the limits & deferred updates in `projects/doup_core/README.md`'s "How a repo is updated" (its
-      Observe step) & "Reconciliation" (its action table) sections, & verify `pixi run -- task lint` & `pixi run -- task
-      test:unit` pass.
+      Observe step) & "Reconciliation" (its action table) sections, & the rebase section's "Observe is unchanged" (a
+      rebase now skips the hour's listing), & verify `pixi run -- task lint` & `pixi run -- task test:unit` pass.
 
 ## 5. Integration
 
