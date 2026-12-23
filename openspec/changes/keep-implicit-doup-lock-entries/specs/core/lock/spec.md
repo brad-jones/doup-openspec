@@ -6,7 +6,7 @@
 
 Entries that none of the plugins locked uses any more (the repo config's, & the implicit `doup` ecosystem of a release,
 see the doup-ecosystem capability) SHALL be removed from the lock, except the implicit `doup` ecosystem's exact-tag
-entries, which a build of doup that isn't a release keeps.
+entries, which a build of doup that isn't a release keeps while no ecosystem the repo config lists is named `doup`.
 
 #### Scenario: Plugin removed
 

@@ -5,9 +5,10 @@
 - [ ] 1.1 In `projects/doup_core/src/doup_ecosystem.go`, add a helper that, for a version that isn't a release & listed
       plugins none of which is named `doup`, returns a `doup:<tag>` reference for each entry of the official
       `ecosystem-doup` image in the lock that has no requirement (& nothing otherwise). In `planLock`
-      (`projects/doup_core/src/lock.go`), add those references to the kept references (`refs`) only, after the plugins
-      are locked, so `removedEntries` & `Retain` keep them & they are never resolved or reported (design D1, D2). Verify
-      with `pixi run -- go build ./...` & `CGO_ENABLED=0` in `projects/doup_core`.
+      (`projects/doup_core/src/lock.go`), add those references to the kept references (`refs`) only, after the
+      resolution loop & before `removedEntries` is computed, so `removedEntries` & `Retain` keep them & they are never
+      resolved or reported (design D1, D2). Verify with `pixi run -- go build ./...` & `CGO_ENABLED=0` in
+      `projects/doup_core`.
 - [ ] 1.2 Unit tests in `projects/doup_core/src/doup_ecosystem_test.go` for the "A development build keeps the implicit
       ecosystem's lock entries" scenarios: `Lock` with `0.0.0-dev` & an existing `ecosystem-doup` `0.1.6` entry keeps it
       & reports nothing removed; `UpgradeAll` keeps it without asking the registry about `ecosystem-doup` & reports no
@@ -34,8 +35,9 @@
 
 - [ ] 3.1 Update `projects/doup_core/README.md` (around the implicit `doup` ecosystem's locking) & the matching
       paragraph of `projects/doup_cli/README.md` to say a development build keeps its lock entries, untouched, & add the
-      same exception to the core README's "Entries no plugin uses are removed." bullet. Verify by reading both & with
-      `pixi run -- dprint check`.
+      same exception wherever a README says entries no plugin uses are removed: the core README's locking bullet & its
+      "Upgrading" section's re-resolve bullet, & the CLI README's `doup lock --upgrade` paragraph. Verify by reading
+      both & with `pixi run -- dprint check`.
 - [ ] 3.2 Run the repo's checks: `pixi run -- task lint` & `pixi run -- task test:unit`, & `pixi run -- task
       test:integration`, & fix anything they find.
 

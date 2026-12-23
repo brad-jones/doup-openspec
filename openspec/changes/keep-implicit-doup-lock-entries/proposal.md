@@ -3,7 +3,7 @@
 ## Why
 
 A development build of doup (eg: `go run ./projects/doup_cli/cmd`, version `0.0.0-dev`) adds no implicit `doup`
-ecosystem, so `doup lock`, `doup lock --upgrade`, `doup add`, `doup remove` & `doup upgrade` see that plugin's
+ecosystem, so `doup lock`, `doup lock --upgrade`, `doup add`, `doup remove` & `doup self-update` see that plugin's
 `ecosystem-doup` entry in `doup.lock` as unused & remove it. Every later run of a released doup then warns that `doup`
 isn't locked & skips it, so doup stops keeping its own pins current
 ([#103](https://github.com/brad-jones/doup-openspec/issues/103)). It has been hand repaired twice already (374463a,
@@ -32,6 +32,7 @@ None.
   "It is locked like any other plugin" & "A repo's own doup ecosystem wins" gain a scenario for each command that locks
   (set up, add, remove, lock, lock with an upgrade), with their text unchanged.
 - `core/lock`: unused entries are removed, except the implicit `doup` ecosystem's in a build that isn't a release.
+- `core/upgrade`: upgrading removes unused entries as locking defines, so it gets the same exception.
 
 ## Impact
 

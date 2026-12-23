@@ -47,7 +47,7 @@ reported neither as a locked plugin nor as removed. It SHALL still lock no entry
 
 - **GIVEN** doup `0.0.0-dev`, a `doup.lock` with an entry for `ecosystem-doup` at `0.1.6`, & a listed range a newer
   release is outside of
-- **WHEN** `doup upgrade --latest` is run
+- **WHEN** `doup self-update --latest` upgrades the plugins
 - **THEN** the range is raised in the repo config, & the `ecosystem-doup` entry is unchanged
 
 #### Scenario: A range entry in a development build
