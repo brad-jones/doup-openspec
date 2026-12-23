@@ -34,7 +34,8 @@ saying where it looked, & write nothing.
 
 Upgrading SHALL re-resolve every image plugin of the repo config, the platform's included, as locking's upgrade of every
 plugin does: a range to its highest matching tag, an exact tag to its digest now. Plugins pinned to a digest & scripts
-SHALL be left out, & SHALL NOT reach any registry. Entries no plugin uses SHALL be removed from the lock.
+SHALL be left out, & SHALL NOT reach any registry. Entries no plugin uses SHALL be removed from the lock, as locking's
+"Unused entries are removed" defines.
 
 #### Scenario: Upgrade within range
 
