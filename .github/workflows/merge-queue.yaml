@@ -1,0 +1,150 @@
+# The merge queue, see docs/merge-queue.md &
+# docs/decisions/0057-merge-through-an-actions-native-queue-that-gates-github-auto-merge-with-a-status-from-our-github-app.md.
+# Enabling auto-merge on a PR queues it. Each run is a tick: `plan` works out from GitHub's current state what to do
+# (posting every open PR's `queue` status, rewriting the noticeboard issue & picking the next ready PR), `test` runs the
+# full checks on that PR rebased onto master, & `report` passes or fails it. The `queue` status, posted by the
+# brad-jones[bot] App, is required by the ruleset, so GitHub's auto-merge merges a PR once the queue has passed it.
+#
+# Ticks never overlap & at most one waits, so a burst of events collapses into one tick. A tick decides from what it
+# finds, not from the event that started it, & the schedule catches anything missed. merge-queue-events.yaml dispatches
+# a tick on PR events. This never runs on a PR event itself, so its long test never shows among a PR's checks.
+name: Merge Queue
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+  schedule:
+    - cron: "*/15 * * * *"
+
+concurrency:
+  group: merge-queue
+  cancel-in-progress: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CI: true
+
+jobs:
+  # Only master's copy of the queue may post statuses, so a dispatch from another branch does nothing.
+  plan:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    # Includes waiting up to 30 seconds per queued PR for GitHub to settle whether it can merge.
+    timeout-minutes: 15
+    permissions:
+      # To read & dispatch runs.
+      actions: write
+      contents: read
+    outputs:
+      test: ${{ steps.plan.outputs.test }}
+      pr: ${{ steps.plan.outputs.pr }}
+      head: ${{ steps.plan.outputs.head }}
+      base: ${{ steps.plan.outputs.base }}
+    steps:
+      - name: ⬇️ Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
+        with:
+          pixi-version: v0.87.0
+          activate-environment: true
+
+      # The `queue` status only counts when the App posts it. Contents write is for turning auto-merge off: nothing here
+      # pushes, & no PR code is checked out.
+      - name: 🔑 Authenticate as GitHub App
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app-token
+        with:
+          client-id: ${{ secrets.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          # To read each PR's `pr-gate` check run.
+          permission-checks: read
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+          permission-statuses: write
+
+      - name: 🚦 Plan the tick
+        id: plan
+        run: task queue:plan
+        env:
+          QUEUE_APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+
+  # The full checks on the PR rebased onto the master `plan` saw. It is master's copy of checks.yaml, so a PR can't
+  # change what the queue checks, & it gets read-only permissions & only the one secret its tests need. A job that calls
+  # a reusable workflow can't set a timeout: checks.yaml's own jobs have them.
+  test:
+    name: "Test #${{ needs.plan.outputs.pr }}"
+    needs: [plan]
+    if: needs.plan.outputs.test == 'true'
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/checks.yaml
+    with:
+      head-sha: ${{ needs.plan.outputs.head }}
+      base-sha: ${{ needs.plan.outputs.base }}
+      tier: full
+    secrets:
+      DOUP_TEST_SSH_KEY: ${{ secrets.DOUP_TEST_SSH_KEY }}
+
+  # Passes or fails the PR, from a fresh look at GitHub, & dispatches the next tick. A cancelled tick reports nothing:
+  # the next one finds a lane whose run has ended & tests the PR again.
+  report:
+    needs: [plan, test]
+    if: ${{ !cancelled() && needs.plan.outputs.test == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: ⬇️ Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
+        with:
+          pixi-version: v0.87.0
+          activate-environment: true
+
+      - name: 🔑 Authenticate as GitHub App
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app-token
+        with:
+          client-id: ${{ secrets.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          # To read each PR's `pr-gate` check run.
+          permission-checks: read
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+          permission-statuses: write
+
+      - name: 📣 Report the result
+        run: task queue:report RESULT="$RESULT" TREE="$TREE" CONFLICT="$CONFLICT"
+        env:
+          RESULT: ${{ needs.test.result }}
+          TREE: ${{ needs.test.outputs.tree }}
+          CONFLICT: ${{ needs.test.outputs.conflict }}
+          QUEUE_APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}

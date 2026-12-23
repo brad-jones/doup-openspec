@@ -3,8 +3,9 @@
 # The rebase happens inside each runner (.github/actions/checkout-rebased): nothing is pushed, & the PR's branch, its
 # approvals & its review threads are left alone. It is the one definition of a PR's checks & tests, for:
 #
-# - `workflow_call`: pr-checks.yaml calls it on every PR push, with the PR's head (& the merge queue will, with its own
-#   base). The base defaults to the default branch's tip as the run starts.
+# - `workflow_call`: pr-checks.yaml calls it in the fast tier on every PR push, with the PR's head, & merge-queue.yaml
+#   in the full tier, with the head & the master it tests on. The base defaults to the default branch's tip as the run
+#   starts. It outputs the `tree` it checked.
 # - `workflow_dispatch`: a maintainer runs it for an open PR from the Actions tab (or `gh workflow run checks.yaml -f
 #   pr-number=<n>`), eg to try the slow tests before queueing a risky PR. It checks the PR rebased onto the default
 #   branch as it is now, & reports in its own run, not on the PR (so it must be run from the default branch). PRs from
@@ -39,6 +40,13 @@ on:
       DOUP_TEST_SSH_KEY:
         description: The key for the end to end SSH tests.
         required: false
+    outputs:
+      tree:
+        description: The tree that was checked, ie the head rebased onto the base. The merge queue records it.
+        value: ${{ jobs.checks.outputs.tree }}
+      conflict:
+        description: "`true` when the head conflicts with the base, so the merge queue says to rebase."
+        value: ${{ jobs.checks.outputs.conflict }}
   workflow_dispatch:
     inputs:
       pr-number:
@@ -52,11 +60,12 @@ on:
         default: full
 
 # Nothing here publishes anything. A newer dispatch for a PR supersedes an older one. A call is grouped by its caller's
-# run & head alone, as the caller's own concurrency group already cancels its superseded runs.
+# run & head alone, as the caller's own concurrency group already cancels its superseded runs. A call is told apart by
+# its head, not by the event, as a caller started by `workflow_dispatch` (eg: a merge queue tick) shares its event.
 concurrency:
   group: >-
-    checks-${{ github.event_name == 'workflow_dispatch' && format('pr-{0}', inputs.pr-number) ||
-    format('run-{0}-{1}', github.run_id, inputs.head-sha) }}
+    checks-${{ inputs.head-sha && format('run-{0}-{1}', github.run_id, inputs.head-sha) ||
+    format('pr-{0}', inputs.pr-number) }}
   cancel-in-progress: true
 
 permissions: {}
@@ -158,6 +167,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    outputs:
+      tree: ${{ steps.tree.outputs.tree }}
+      conflict: ${{ steps.checkout.outputs.conflict == 'true' }}
     steps:
       # This workflow's own commit, only for the action below, which replaces it with the rebased tree. Not a sparse
       # checkout: that makes a blobless clone, & every later fetch in the workspace would then be blobless too.
@@ -169,10 +181,19 @@ jobs:
 
       # Fails, & so runs no lint or test, when the PR conflicts with the base.
       - name: 🔀 Git Checkout, rebased onto the base
+        id: checkout
         uses: ./.github/actions/checkout-rebased
         with:
           head: ${{ needs.resolve.outputs.head }}
           base: ${{ needs.resolve.outputs.base }}
+
+      # What merging the PR onto the base would leave, which the merge queue compares with master's tree once it merges.
+      - name: 🌳 Record the tree
+        id: tree
+        run: |
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "Checking tree $tree."
 
       - name: ✨ Install pixi
         uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4

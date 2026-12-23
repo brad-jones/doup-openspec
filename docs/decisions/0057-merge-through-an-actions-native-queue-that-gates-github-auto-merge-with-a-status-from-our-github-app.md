@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 decision-makers: Brad Jones
 tags:
@@ -99,3 +99,7 @@ Proposed by the OpenSpec change `add-merge-queue`, modelled on
 once two pull requests have merged through the queue one after the other, each tested on the `master` of its time. The
 end to end tests run only in the queue, see
 [ADR-0058](0058-run-fast-checks-on-every-pull-request-push-and-the-end-to-end-matrix-only-in-the-merge-queue.md).
+
+Accepted on 2026-12-23, when `add-merge-queue` was implemented. At the maintainer's request it was accepted with the
+change rather than after its rollout, so the checks that need the queue running on `master` (two PRs merging one after
+the other, each tested on the `master` of its time) come after acceptance, & anything they find is fixed as a bug.

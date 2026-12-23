@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# https://taskfile.dev
+version: 3
+
+# The merge queue's steps, run by .github/workflows/merge-queue.yaml & merge-queue-events.yaml, see docs/merge-queue.md.
+
+tasks:
+  plan:
+    desc: Starts a merge queue tick, updating every PR's `queue` status & the noticeboard, & picking the next PR to test.
+    summary: |
+      Resolves the lane (a pass that no longer counts, a merge, a release timeout), then posts each open PR's `queue` status, rewrites the
+      noticeboard, & when the lane is empty starts testing the lowest numbered ready PR. Writes test, pr, head & base to $GITHUB_OUTPUT. Needs
+      QUEUE_APP_TOKEN (the App's token, for statuses, auto-merge & the noticeboard) & GITHUB_TOKEN (to read & dispatch runs), or a gh login for
+      both. The repository is GITHUB_REPOSITORY, or the current directory's. Set DRY_RUN=true to only print what it would do. See
+      scripts/merge-queue.ts.
+    deps: [":init:bun"]
+    vars:
+      DRY_RUN: '{{.DRY_RUN | default "false"}}'
+    cmds:
+      - bun scripts/merge-queue.ts plan {{if eq .DRY_RUN "true"}}--dry-run{{end}}
+
+  report:
+    desc: Ends a merge queue tick that tested a PR, passing or failing it unless what it was tested on has changed.
+    summary: |
+      RESULT is how the test job ended (success, failure, cancelled or skipped), TREE the tree it tested (checks.yaml's `tree` output), & CONFLICT
+      `true` when the PR's rebase onto master conflicted (checks.yaml's `conflict` output). A pass
+      only counts if the PR's head, master & its auto-merge are as they were when the test started. A failure turns the PR's auto-merge off.
+      Dispatches the next tick when another PR is ready. Needs the same tokens as `queue:plan`. Set DRY_RUN=true to only print what it would do.
+      See scripts/merge-queue.ts.
+    deps: [":init:bun"]
+    requires:
+      vars: [RESULT]
+    vars:
+      DRY_RUN: '{{.DRY_RUN | default "false"}}'
+      TREE: '{{.TREE | default ""}}'
+      CONFLICT: '{{.CONFLICT | default "false"}}'
+    cmds:
+      - >-
+        bun scripts/merge-queue.ts report --result {{.RESULT}} --tree "{{.TREE}}"
+        {{if eq .CONFLICT "true"}}--conflict{{end}}
+        {{if eq .DRY_RUN "true"}}--dry-run{{end}}
+
+  unqueue:
+    desc: Takes pull request PR_NUMBER out of the merge queue after a push, & wakes the queue.
+    summary: |
+      Turns the PR's auto-merge off (so it needs a maintainer to queue it again), cancels its test if the queue is testing it, & dispatches a
+      tick, which updates its `queue` status. Needs the same tokens as `queue:plan`. Set DRY_RUN=true to only print what it would do. See
+      scripts/merge-queue.ts.
+    deps: [":init:bun"]
+    requires:
+      vars: [PR_NUMBER]
+    vars:
+      DRY_RUN: '{{.DRY_RUN | default "false"}}'
+    cmds:
+      - bun scripts/merge-queue.ts unqueue --pr {{.PR_NUMBER}} {{if eq .DRY_RUN "true"}}--dry-run{{end}}

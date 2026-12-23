@@ -1,0 +1,11 @@
+# The merge queue's settings, read from master by every tick of .github/workflows/merge-queue.yaml. See
+# docs/merge-queue.md.
+
+# Logins whose "Enable auto-merge" queues a PR. Add brad-jones[bot] to queue dependency PRs.
+allowed-enablers: [brad-jones]
+
+# PRs tested together. Only 1 is supported for now, see docs/merge-queue.md.
+depth: 1
+
+# How long a passed PR has to merge before it is failed & unqueued.
+release-timeout-minutes: 10

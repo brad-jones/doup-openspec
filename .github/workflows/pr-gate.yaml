@@ -37,5 +37,8 @@ jobs:
           allow-empty: true
           # In seconds. The default (10 minutes) is shorter than pr-checks.yaml's integration tests may take.
           timeout: 3600
+          # merge-queue-events.yaml's jobs run on PR events, but are never what a PR waits for.
           ignored: |
             copilot-pull-request-reviewer
+            merge-queue-unqueue
+            merge-queue-wake

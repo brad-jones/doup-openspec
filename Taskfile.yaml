@@ -16,6 +16,7 @@ includes:
   test: { taskfile: taskfiles/test.yaml, dir: . }
   release: { taskfile: taskfiles/release.yaml, dir: . }
   review: { taskfile: taskfiles/review.yaml, dir: . }
+  queue: { taskfile: taskfiles/queue.yaml, dir: . }
   run: { taskfile: taskfiles/run.yaml, dir: . }
   action: projects/doup_action/Taskfile.yaml
   bindgen: projects/doup_bindgen/Taskfile.yaml
