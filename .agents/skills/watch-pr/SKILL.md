@@ -50,6 +50,7 @@ Stop the loop and report to the user, as soon as any of these is true:
 - You are going in circles, ie: a reviewer asks for something you already fixed (or already answered), or CI fails again
   on the same thing you already tried to fix. A conflict again after a rebase, because the base moved again, is not
   going in circles: rebase again.
+- GitHub couldn't settle whether the PR can merge (the `review` job's gate or the `approve` job ended undetermined).
 - A rebase has conflicts you can't resolve with confidence (see
   [If the PR conflicts with its base](#if-the-pr-conflicts-with-its-base)).
 - CI is green, but the PR is not approved & nothing is left for you to fix (see step 4), eg: no reviewer returned.
@@ -115,8 +116,9 @@ happy.
 2. If the `conflict-watch` job failed, or the `review` job failed at its "Check the PR can merge" step saying the PR
    conflicts with its base, the code isn't broken: the base moved. The rest of the run is cancelled, so the cancelled
    checks aren't failures either. Rebase (see [If the PR conflicts with its base](#if-the-pr-conflicts-with-its-base)).
-   If that step instead failed as undetermined (GitHub couldn't say whether it can merge), nothing is wrong with the
-   code either: tell the user, as a re-run of the job or the next push tries again.
+   If that step instead failed as undetermined (GitHub couldn't say whether it can merge), the rest of the run is
+   cancelled too & nothing is wrong with the code either: stop & tell the user, as a re-run of the job or the next push
+   tries again.
 3. If only the `review` or `approve` job failed, it is not a problem with the code (eg: a reviewer ran out of credits,
    or the script hit an API error). Don't try to fix it, it is not yours to fix. Carry on to step 4 once the other
    checks are done, & tell the user about it when you report.

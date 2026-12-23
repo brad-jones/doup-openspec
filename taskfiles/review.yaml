@@ -59,9 +59,10 @@ tasks:
     desc: Approves pull request PR_NUMBER once every reviewer that returned is happy & no review thread is open.
     summary: |
       Waits for Claude, Copilot & Codex (see scripts/auto-approve.ts for how long, & when a reviewer is taken to be absent), then approves only if
-      every one that returned is happy & no review thread is unresolved, & the PR can still merge into its base: it ends `conflicting` without
-      approving when the PR conflicts, & `undetermined` when GitHub can't settle that in time. Needs GITHUB_TOKEN (or a gh login) & GITHUB_RUN_ID, the workflow run whose
-      `review` job asked for the reviews (without it every review counts). The repository is GITHUB_REPOSITORY, or the current directory's.
+      every one that returned is happy, no review thread is unresolved & the PR can still merge into its base: it ends `conflicting` without
+      approving when the PR conflicts, & `undetermined` when GitHub can't settle that in time. Needs GITHUB_TOKEN (or a gh login) & GITHUB_RUN_ID,
+      the workflow run whose `review` job asked for the reviews (without it every review counts). The repository is GITHUB_REPOSITORY, or the
+      current directory's.
       Set DRY_RUN=true to only say what would happen, & START_GRACE (seconds, default 120) to change how long Copilot's run or Codex's 👀
       reaction has to appear before that reviewer is taken to be absent.
     deps: [":init:bun"]

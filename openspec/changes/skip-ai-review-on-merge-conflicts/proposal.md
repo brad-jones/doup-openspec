@@ -28,14 +28,13 @@ moved. They can't merge as they stand, & resolving the conflict changes the diff
 
 ### New Capabilities
 
-- `ci/pull-request-checks`: what every pull request run checks & in what order, starting with the conflict watch that
-  guards the run & the mergeable check that gates the paid AI reviews.
 - `agent-skills/watch-pr`: how the `watch-pr` agent skill shepherds a PR through CI & review, starting with how it
   reacts to a PR that conflicts with its base.
 
 ### Modified Capabilities
 
-None.
+- `ci/pull-request-checks`: adds the conflict watch that guards the whole run, the mergeable check that gates the paid
+  AI reviews, & the check before approving.
 
 ## Impact
 

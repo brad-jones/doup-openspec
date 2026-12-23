@@ -272,7 +272,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
 
-      - name: 🛑 Cancel run on conflict
+      # On a conflict, & when GitHub couldn't settle the answer, so `approve` doesn't run after a failed review.
+      - name: 🛑 Cancel run unless the PR can merge
         if: failure() && steps.gate.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
