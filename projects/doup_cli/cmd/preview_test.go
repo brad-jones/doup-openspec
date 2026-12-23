@@ -244,8 +244,8 @@ func TestTheExecuteScenarioPlaysAsRecords(t *testing.T) {
 
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.Equal(t, 16, strings.Count(r.stderr, "INFO  action started "), "each update, the close & the delete")
-	assert.Equal(t, 3*14, strings.Count(r.stderr, " tool finished "), "each tool")
+	assert.Equal(t, 1, strings.Count(r.stderr, " tool finished "), "only the tool that didn't exit with code 0")
 	assert.Equal(t, 1, strings.Count(r.stderr, "WARN  tool finished "))
-	assert.Contains(t, r.stderr, `command="go mod tidy" exit_code=1 took_ms=`)
+	assert.Contains(t, r.stderr, `command="go mod tidy" dir=/workspace exit_code=1 took_ms=`)
 	assert.NotContains(t, r.stderr, "go: downloading", "no record per output line")
 }

@@ -32,7 +32,7 @@
 
 ## 3. Plain progress records a tool only when it fails
 
-- [ ] 3.1 In `projects/doup_cli/cmd/progress_plain.go`, keep `Dir` in `plainTool` from `ToolStarted`; in `toolFinished`,
+- [x] 3.1 In `projects/doup_cli/cmd/progress_plain.go`, keep `Dir` in `plainTool` from `ToolStarted`; in `toolFinished`,
       forget the tool & write no record when `ExitCode` is 0; otherwise write the warn record with `dir` after
       `command`. Update the comment on `toolFinished`. Leave `progress_live.go` alone. Verify with
       `cmd/progress_test.go`: a tool exiting 0 writes nothing; one exiting 1 writes `tool finished` at warn with repo,
@@ -40,7 +40,7 @@
       `error` & no exit code; & in JSON the failing record names its event & `dir`. With task 1.1's host test, this
       covers `cli/progress` "Successful tool when verbose": plain progress writes nothing for the tool, & the host's
       debug `tool finished` record is the one record `-vv` shows.
-- [ ] 3.2 In `projects/doup_cli/cmd/preview_scenarios.go`, give every emitted `ToolStarted` the `Dir` `/workspace`, the
+- [x] 3.2 In `projects/doup_cli/cmd/preview_scenarios.go`, give every emitted `ToolStarted` the `Dir` `/workspace`, the
       dir the failing tool's scripted error already names (`go mod tidy in /workspace: ...`), so a failure's record &
       its error name the same place. In `cmd/preview_test.go`'s `TestTheExecuteScenarioPlaysAsRecords`, replace the
       `3*14` count of `tool finished` records with exactly 1, the `WARN  tool finished` one, & replace the `command="go
@@ -49,10 +49,10 @@
       test:unit` runs them) & by playing `pixi run -- task run:preview-progress -- execute --progress plain --speed 0`:
       only the failing tool has a `tool finished` record, at warn with its `dir` (`cli/progress-preview` "Execute
       plain").
-- [ ] 3.3 Check live progress is unchanged: `cmd/progress_live_test.go`'s golden frames pass without being regenerated,
+- [x] 3.3 Check live progress is unchanged: `cmd/progress_live_test.go`'s golden frames pass without being regenerated,
       & `pixi run -- task run:preview-progress -- execute --progress tty` still shows each tool's command & latest line
       under its action (`cli/progress` "Live progress unchanged").
-- [ ] 3.4 In `projects/doup_cli/README.md`'s "Plain" progress section, say a tool gets a `WARN` `tool finished` record
+- [x] 3.4 In `projects/doup_cli/README.md`'s "Plain" progress section, say a tool gets a `WARN` `tool finished` record
       only when it didn't exit with code 0, with its image, command, `dir`, exit code (when it has one) & `took_ms`, &
       add "a tool that exits with code 0 (its end is logged at debug, with its dir)" to the list of what plain progress
       has no record for. Verify with `pixi run -- task lint:docs` & by reading the section against `cli/progress`.
