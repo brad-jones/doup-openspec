@@ -51,8 +51,9 @@ which narrows
 - A doup pull request that fails its queue test because `checks.yaml`'s rebase conflicted while GitHub said it could
   merge. It fails & leaves the queue as any pull request does. doup's pull requests are one commit, so GitHub's merge
   check & the rebase agree in practice.
-- Queueing doup's pull requests automatically (adding `brad-jones[bot]` to `allowed-enablers`). That stays the
-  maintainer's call, see docs/merge-queue.md.
+- Queueing doup's pull requests automatically (adding `brad-jones[bot]` to `allowed-enablers` & having `update.yaml`
+  enable auto-merge on what it opens). That is the planned next step, & a later change: this one is built so that it
+  needs no further exemption, see ADR-0062.
 - Keeping the `will-merge` label on a doup pull request while it is rebuilt. A conflict still clears the label, & the
   rebuilt pull request regains it once approved & checked, without being queued again (see the delta spec).
 
@@ -167,8 +168,9 @@ exemption must be revisited.
 
 Alternatives considered:
 
-- _Re-enable auto-merge after the push, as the App._ The queue only honours `allowed-enablers`, so the App would have to
-  be added, letting it queue any PR. It would also race the `unqueue` job the push starts. Rejected.
+- _Re-enable auto-merge after the push, as the App._ It races the `unqueue` job the push starts: the App could only turn
+  auto-merge back on after that job has turned it off, on every rebuild. It also needs the App in `allowed-enablers`,
+  which is planned anyway, but doesn't remove the race. Rejected.
 - _Only exempt the pushes of a rebuild the queue asked for._ `unqueue` would have to match the push against the
   noticeboard's state. The scheduled update's rebuilds come from the same App, with the same doup, & are the same kind
   of change, & would still unqueue every queued doup PR that is behind `master` each day. Rejected (ADR-0062).

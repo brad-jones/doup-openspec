@@ -60,9 +60,10 @@ Its shape:
   with no person seeing its new head. We accept that: queueing a doup pull request accepts doup's rebuilds of it. A
   maintainer who wants to see a rebuild first turns its auto-merge off.
 
-We rejected "turn auto-merge back on as the App", because the queue only honours auto-merge enabled by
-`allowed-enablers`, so the App would have to be added there, which would let it queue any pull request, not only doup's.
-It would also race the push's own unqueueing.
+We rejected "turn auto-merge back on as the App", because it races the push's own unqueueing: the App could only turn
+auto-merge back on once the `unqueue` job the push starts has turned it off, & every rebuild would go through that round
+trip. It would also need the App in `allowed-enablers`. That is planned anyway (see below), but it doesn't remove the
+race, so even then exempting doup's pushes is the simpler way to keep a rebuilt pull request queued.
 
 We rejected "only the queue's rebuild is exempt", because the scheduled update's rebuilds come from the same App & doup,
 & make the same kind of change. Telling them apart means matching each push against the queue's saved state, & the
@@ -75,6 +76,8 @@ update a day & a maintainer's click.
 
 - Good, because a queue of dependency updates drains on its own once queued: each conflict is rebuilt within minutes, &
   stays queued.
+- Good, because it is what the App queueing its own pull requests needs later: the App queues a pull request once, when
+  it opens it, & doup's rebuilds keep it queued, with nothing to turn auto-merge back on.
 - Good, because doup's existing rules (leases, foreign branches, pair links) apply to the rebuild, as it is the update
   pipeline.
 - Bad, because a rebuild may bring a newer version of the same dependency on the same track than the one queued, as the
@@ -92,8 +95,12 @@ App, conflicting) & when it isn't, & that only the App's push to its own doup pu
 
 ## More Information
 
-Accepted on 2026-12-23 as part of the OpenSpec change `rebase-conflicted-doup-prs`, which implements it. It narrows
-ADR-0057's "a push turns auto-merge off" rule for doup's own pushes, & relies on `doup rebase` & on addressing a doup
-pull request by its URL
+Accepted on 2026-12-23 as part of the OpenSpec change `rebase-conflicted-doup-prs`, which implements it. The planned
+next step is for the App to queue its own dependency update pull requests, by adding `brad-jones[bot]` to
+`allowed-enablers` & having `update.yaml` enable auto-merge on the pull requests it opens, so they merge with nobody
+acting. This decision is designed for that: a later change needs no new exemption, & every doup pull request is then
+queued & so rebuilt on a conflict. Adding the App gives nobody new power, as anyone who can mint its token can already
+post a passing `queue` status. It narrows ADR-0057's "a push turns auto-merge off" rule for doup's own pushes, & relies
+on `doup rebase` & on addressing a doup pull request by its URL
 ([ADR-0061](0061-address-a-doup-pull-request-by-its-url-matched-to-a-bot-repo-and-to-the-platforms-own-url.md), added
 with `doup rebase` by the OpenSpec change `add-rebase-command`).
