@@ -10,8 +10,9 @@
 # "Merge queue events" policy, which allows exactly the triggers below. Add any new trigger to it too, see
 # docs/merge-queue.md.
 #
-# Approvals by pr-checks.yaml's `approve` job are made with the default token, which starts no workflow, but pr-gate
-# only finishes after `approve`, so "Pull Request Gate" completing is the "this PR may now be ready" signal.
+# Approvals by pr-checks.yaml's `approve` job are made with the default token, which starts no workflow, but `approve`
+# is the last job of "Pull Request Checks", so that run completing is the "this PR may now be ready" signal. The queue
+# (scripts/merge-queue.ts) reads the same workflow's runs, by its file name, as each PR's checks.
 name: Merge Queue Events
 
 # One run per PR & event at a time. A newer push's unqueue does all an older one would, & so does a newer wake.
@@ -39,7 +40,7 @@ on:
       - master
   # arbitre ignore=dangerous-triggers
   workflow_run:
-    workflows: ["Pull Request Gate"]
+    workflows: ["Pull Request Checks"]
     types: [completed]
 
 permissions: {}

@@ -12,9 +12,7 @@ import { log, parseRepo } from "./codex-resolve";
 export type Mergeable = "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
 export type MergeableRead = { mergeable: Mergeable; base: string };
 
-export type Job = { id: number; name: string; status: string };
-
-// Everything the pollers touch, so they can be tested without a network or a real clock.
+// Everything the poller touches, so it can be tested without a network or a real clock.
 export type Deps = {
   now: () => number;
   sleep: (ms: number) => Promise<void>;
@@ -23,7 +21,6 @@ export type Deps = {
 };
 
 export type SettleResult = { result: "mergeable" | "conflicting" | "undetermined"; base: string };
-export type WatchResult = { result: "conflicting" | "finished"; base: string };
 
 // API errors & rate limits are retried, waiting twice as long after each one in a row, up to this long.
 const maxBackoffMs = 5 * 60_000;
@@ -55,46 +52,6 @@ export async function settle(deps: Deps, opts: { intervalMs: number; limitMs: nu
   }
 }
 
-// True when every job of the run but the watch itself has finished.
-export function othersFinished(jobs: Job[], self: string): boolean {
-  const others = jobs.filter((_) => _.name !== self);
-  return others.length > 0 && others.every((_) => _.status === "completed");
-}
-
-// Polls for the whole run, until GitHub says `CONFLICTING` or every other job has finished. `MERGEABLE` & `UNKNOWN`
-// both mean "keep watching", as a mergeable PR conflicts as soon as its base moves under it. GitHub only creates a job
-// once the jobs it needs have finished, so for a moment between them every job there is has finished. So the run only
-// counts as finished once two polls in a row find every other job finished, & the same jobs.
-export async function watch(
-  deps: Deps & { readJobs: () => Promise<Job[]> },
-  opts: { intervalMs: number; self: string },
-): Promise<WatchResult> {
-  const say = deps.log ?? (() => {});
-  let base = "";
-  let errors = 0;
-  let finishedJobs: string | undefined;
-  for (;;) {
-    let wait = opts.intervalMs;
-    try {
-      const read = await deps.readMergeable();
-      base = read.base;
-      if (read.mergeable === "CONFLICTING") return { result: "conflicting", base };
-      const jobs = await deps.readJobs();
-      errors = 0;
-      const done = othersFinished(jobs, opts.self);
-      const ids = jobs.map((_) => _.id).sort((a, b) => a - b).join(",");
-      say(`mergeable: ${read.mergeable}, ${jobs.filter((_) => _.status !== "completed").length} job(s) running`);
-      if (done && finishedJobs === ids) return { result: "finished", base };
-      finishedJobs = done ? ids : undefined;
-    } catch (e) {
-      finishedJobs = undefined;
-      wait = backoff(opts.intervalMs, ++errors);
-      say(`Couldn't read the PR or the run, retrying in ${wait / 1000}s: ${describe(e)}`);
-    }
-    await deps.sleep(wait);
-  }
-}
-
 type Ctx = { octokit: Octokit; owner: string; repo: string; pr: number };
 
 export async function connect(opts: { repo?: string; pr: number }): Promise<Ctx> {
@@ -119,17 +76,6 @@ export async function readMergeable(ctx: Ctx): Promise<MergeableRead> {
   return { mergeable: pr.mergeable, base: pr.baseRefName };
 }
 
-async function readJobs(ctx: Ctx, runId: number): Promise<Job[]> {
-  const jobs = await ctx.octokit.paginate(ctx.octokit.rest.actions.listJobsForWorkflowRun, {
-    owner: ctx.owner,
-    repo: ctx.repo,
-    run_id: runId,
-    filter: "latest",
-    per_page: 100,
-  });
-  return jobs.map((_) => ({ id: _.id, name: _.name, status: _.status }));
-}
-
 const realDeps = (ctx: Ctx): Deps => ({
   now: Date.now,
   sleep: Bun.sleep,
@@ -150,9 +96,7 @@ async function report(pr: number, base: string, result: string) {
     if (summary) await appendFile(summary, `### ${title}\n\n${message}\n`);
     throw new Error(message.replaceAll("`", ""));
   }
-  const ok = result === "finished"
-    ? `#${pr} stayed free of conflicts with \`${onto}\` for the whole run.`
-    : `#${pr} can merge into \`${onto}\`.`;
+  const ok = `#${pr} can merge into \`${onto}\`.`;
   log(ok.replaceAll("`", ""));
   if (summary) await appendFile(summary, `### No merge conflict\n\n${ok}\n`);
 }
@@ -171,35 +115,6 @@ if (import.meta.main) {
     description: "Checks whether a pull request can merge into its base, without acting on GitHub's `UNKNOWN`.",
   })
     .extend(help(), schema())
-    .command("watch", {
-      description:
-        "Watches a PR for the whole of a workflow run. Fails as soon as it conflicts, & passes once every other job of the run has finished.",
-    }, (cmd) =>
-      cmd
-        .flags({
-          ...sharedFlags,
-          "run-id": {
-            type: "number",
-            required: true,
-            env: { name: "GITHUB_RUN_ID" },
-            description: "The workflow run to watch until its other jobs have finished.",
-          },
-          job: {
-            type: "string",
-            default: "conflict-watch",
-            description: "The name of the job the watch runs in, which is left out of the run's jobs.",
-          },
-          interval: { type: "number", default: 30, description: "Seconds between polls." },
-        })
-        .action(async ({ flags }) => {
-          const ctx = await connect(flags);
-          const runId = flags["run-id"];
-          const { result, base } = await watch(
-            { ...realDeps(ctx), readJobs: () => readJobs(ctx, runId) },
-            { intervalMs: flags.interval * 1000, self: flags.job },
-          );
-          await report(flags.pr, base, result);
-        }))
     .command("gate", {
       description:
         "Waits for GitHub to settle whether a PR can merge. Passes on mergeable, & fails on a conflict or when the timeout runs out.",

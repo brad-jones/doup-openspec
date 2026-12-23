@@ -36,7 +36,8 @@ jobs:
   plan:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    # Includes waiting up to 30 seconds per queued PR for GitHub to settle whether it can merge.
+    # Includes waiting up to 30 seconds (for all of them at once) for GitHub to settle whether each queued PR, & each PR
+    # whose checks are still going, can merge.
     timeout-minutes: 15
     permissions:
       # To read & dispatch runs.
@@ -68,8 +69,6 @@ jobs:
         with:
           client-id: ${{ secrets.GH_APP_CLIENT_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
-          # To read each PR's `pr-gate` check run.
-          permission-checks: read
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
@@ -131,8 +130,6 @@ jobs:
         with:
           client-id: ${{ secrets.GH_APP_CLIENT_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
-          # To read each PR's `pr-gate` check run.
-          permission-checks: read
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write

@@ -93,8 +93,8 @@ export type PullRequest = {
   autoMerge: { enabledBy: string } | null;
   reviewDecision: string | null;
   unresolvedThreads: number;
-  // The `pr-gate` check run's conclusion on the head (eg: SUCCESS), PENDING while it runs, or MISSING.
-  prGate: string;
+  // Its "Pull Request Checks" runs on the head, see `checksState`.
+  checks: Checks;
   mergeable: Mergeable;
   mergeStateStatus: string;
   // The App's latest `queue` status on the head.
@@ -139,6 +139,44 @@ export type Decision = { state: State; actions: Action[]; notes: string[] };
 export const releaseBranch = "release/next";
 export const statusContext = "queue";
 
+// --- A pull request's own checks -----------------------------------------------------------------------------------
+
+// The workflow whose runs are a PR's checks. merge-queue-events.yaml wakes the queue when it completes, by its name.
+export const prChecksWorkflow = "pr-checks.yaml";
+
+// A run as the REST API lists it.
+export type WorkflowRun = { id: number; status: string | null; conclusion: string | null; updated_at: string };
+
+// MISSING (no run yet), PENDING (a run is still going, `runIds` are those runs), or the uppercased conclusion of the run
+// that finished last, eg: SUCCESS.
+export type Checks = { state: string; runIds: number[] };
+
+// One push can start two runs on the same head, & the concurrency group cancels one of them, but not always the older
+// one. So any run still going means the checks are running, & once all have finished the one that finished last counts.
+// A re-run reuses its run, whose `updated_at` moves to when the re-run ended, so the re-run's result counts.
+export function checksState(runs: WorkflowRun[]): Checks {
+  if (runs.length === 0) return { state: "MISSING", runIds: [] };
+  const going = runs.filter((_) => _.status !== "completed");
+  if (going.length > 0) return { state: "PENDING", runIds: going.map((_) => _.id) };
+  const last = runs.reduce((a, b) => (Date.parse(b.updated_at) > Date.parse(a.updated_at) ? b : a));
+  return { state: (last.conclusion ?? "unknown").toUpperCase(), runIds: [] };
+}
+
+const checksWords: Record<string, string> = {
+  FAILURE: "failed",
+  CANCELLED: "cancelled",
+  TIMED_OUT: "timed out",
+  STARTUP_FAILURE: "failed to start",
+  ACTION_REQUIRED: "need approval",
+};
+
+// What a PR whose checks haven't passed waits for, or null once they have.
+export function checksDescription(state: string): string | null {
+  if (state === "SUCCESS") return null;
+  if (state === "MISSING" || state === "PENDING") return "waiting for checks";
+  return `waiting: checks ${checksWords[state] ?? state.toLowerCase().replaceAll("_", " ")}`;
+}
+
 // --- Status helpers -------------------------------------------------------------------------------------------------
 
 // GitHub caps a status's description at 140 characters.
@@ -171,6 +209,11 @@ export function placeDescription(place: number, ahead: number | undefined): stri
   return place === 1 || ahead === undefined ? "next in the queue" : `${ordinal(place)} in the queue, behind #${ahead}`;
 }
 
+// Whose `UNKNOWN` mergeable is worth settling: a queued PR, which may be tested, & one whose checks are still going,
+// which a conflict cancels. The release PR is neither tested nor cancelled.
+export const needsSettling = (pr: PullRequest, repo: string, config: Config) =>
+  pr.mergeable === "UNKNOWN" && !isRelease(pr, repo) && (isQueued(pr, config) || pr.checks.state === "PENDING");
+
 // --- Who may be tested ----------------------------------------------------------------------------------------------
 
 export const isRelease = (pr: PullRequest, repo: string) => pr.headRef === releaseBranch && pr.headRepository === repo;
@@ -182,6 +225,8 @@ export const isQueued = (pr: PullRequest, config: Config) =>
 // What a PR waits for, as its `queue` status, or null when it is ready to be tested.
 export function waitingFor(pr: PullRequest, repo: string, branch: string, config: Config): QueueStatus | null {
   if (pr.headRepository !== repo) return status("failure", "pull requests from forks aren't accepted");
+  // Before anything about auto-merge, so a PR whose checks the queue cancelled says why, queued or not.
+  if (pr.mergeable === "CONFLICTING") return status("pending", `conflicts with ${branch}, rebase`);
   if (!pr.autoMerge) return status("pending", "waiting: auto-merge not enabled");
   if (!isQueued(pr, config)) {
     return status("pending", `waiting: auto-merge enabled by @${pr.autoMerge.enabledBy}, not allowed`);
@@ -194,11 +239,8 @@ export function waitingFor(pr: PullRequest, repo: string, branch: string, config
       `waiting: ${pr.unresolvedThreads} unresolved thread${pr.unresolvedThreads > 1 ? "s" : ""}`,
     );
   }
-  if (pr.prGate !== "SUCCESS") {
-    const done = pr.prGate !== "PENDING" && pr.prGate !== "MISSING";
-    return status("pending", done ? `waiting: pr-gate ${pr.prGate.toLowerCase()}` : "waiting: pr-gate");
-  }
-  if (pr.mergeable === "CONFLICTING") return status("pending", `conflicts with ${branch}, rebase`);
+  const checks = checksDescription(pr.checks.state);
+  if (checks) return status("pending", checks);
   if (pr.mergeable !== "MERGEABLE") return status("pending", "waiting: GitHub is checking for conflicts");
   return null;
 }
@@ -354,7 +396,17 @@ export function decide(s: Snapshot): Decision {
     if (!sameStatus(pr.queueStatus, want)) actions.push({ type: "status", pr: pr.number, sha: pr.head, status: want });
   }
 
-  // 5. The noticeboard shows the lane, the queue in order & the recent outcomes, & saves the state.
+  // 5. A PR whose checks are still going but that now conflicts with master can't merge as it is, so its checks &
+  // reviews stop. Its status, posted above, says why: a run cancelled from outside carries no message. Only PR runs are
+  // cancelled here, never the queue's own test, which fails on its own when its rebase conflicts.
+  for (const pr of s.prs) {
+    if (isRelease(pr, s.repo) || pr.checks.state !== "PENDING" || pr.mergeable !== "CONFLICTING") continue;
+    for (const runId of pr.checks.runIds) {
+      actions.push({ type: "cancel-run", runId, reason: `#${pr.number} conflicts with ${s.defaultBranch}` });
+    }
+  }
+
+  // 6. The noticeboard shows the lane, the queue in order & the recent outcomes, & saves the state.
   const state: State = { version: 1, lane, history: history.slice(0, historyLength) };
   const queued = candidates.filter((_) => !inLane.has(_.number) && isQueued(_, s.config));
   const queue: QueueEntry[] = [
@@ -379,7 +431,7 @@ export function decide(s: Snapshot): Decision {
     actions.unshift({ type: "noticeboard", body });
   }
 
-  // 6. `report` ends a tick that tested something, so it wakes the next one when there is more to test.
+  // 7. `report` ends a tick that tested something, so it wakes the next one when there is more to test.
   if (s.mode === "report" && !lane && ready.length > 0) {
     actions.push({ type: "dispatch", reason: `#${ready[0]!.number} is ready to be tested` });
   }
@@ -526,11 +578,6 @@ const prsQuery = `
           headRepository { nameWithOwner }
           autoMergeRequest { enabledBy { __typename login } }
           reviewThreads(first: 100) { nodes { isResolved } }
-          commits(last: 1) {
-            nodes { commit { statusCheckRollup { contexts(first: 100) {
-              nodes { __typename ... on CheckRun { name status conclusion } }
-            } } } }
-          }
         }
       }
     }
@@ -548,22 +595,35 @@ type PrNode = {
   headRepository: { nameWithOwner: string } | null;
   autoMergeRequest: { enabledBy: { __typename: string; login: string } | null } | null;
   reviewThreads: { nodes: { isResolved: boolean }[] };
-  commits: {
-    nodes: {
-      commit: {
-        statusCheckRollup: {
-          contexts: { nodes: { __typename: string; name?: string; status?: string; conclusion?: string | null }[] };
-        } | null;
-      };
-    }[];
-  };
 };
 
-// Every `pr-gate` run on the head has to have passed. A re-run replaces its check run in the rollup.
-export function prGateConclusion(runs: { status?: string; conclusion?: string | null }[]): string {
-  if (runs.length === 0) return "MISSING";
-  if (runs.some((_) => _.status !== "COMPLETED")) return "PENDING";
-  return runs.find((_) => _.conclusion !== "SUCCESS")?.conclusion ?? "SUCCESS";
+// Every PR's "Pull Request Checks" runs, by head. Read with the run's own token, which `plan` & `report` give
+// `actions: write`, as the App's token has no actions permission. One page of the newest runs covers most heads, & a
+// head with none on it is asked for on its own, so a quiet PR is never mistaken for one without checks.
+async function readChecksRuns(ctx: Ctx, heads: string[]): Promise<Map<string, WorkflowRun[]>> {
+  const actions = new Octokit({ auth: ctx.actionsToken });
+  const query = {
+    owner: ctx.owner,
+    repo: ctx.name,
+    workflow_id: prChecksWorkflow,
+    event: "pull_request",
+    per_page: 100,
+  };
+  const byHead = new Map<string, WorkflowRun[]>();
+  const add = (runs: (WorkflowRun & { head_sha: string })[]) => {
+    for (const r of runs) {
+      const list = byHead.get(r.head_sha) ?? [];
+      if (!list.some((_) => _.id === r.id)) {
+        list.push({ id: r.id, status: r.status, conclusion: r.conclusion, updated_at: r.updated_at });
+      }
+      byHead.set(r.head_sha, list);
+    }
+  };
+  add((await actions.rest.actions.listWorkflowRuns(query)).data.workflow_runs);
+  for (const head of heads.filter((_) => !byHead.has(_))) {
+    add((await actions.rest.actions.listWorkflowRuns({ ...query, head_sha: head })).data.workflow_runs);
+  }
+  return byHead;
 }
 
 async function readQueueStatus(ctx: Ctx, sha: string): Promise<QueueStatus | null> {
@@ -598,9 +658,9 @@ async function readPullRequests(ctx: Ctx, branch: string, master: string, config
     cursor = data.repository.pullRequests.pageInfo.endCursor;
   }
 
+  const runs = await readChecksRuns(ctx, nodes.map((_) => _.headRefOid));
   const prs: PullRequest[] = [];
   for (const n of nodes) {
-    const checks = n.commits.nodes[0]?.commit.statusCheckRollup?.contexts.nodes ?? [];
     const pr: PullRequest = {
       id: n.id,
       number: n.number,
@@ -611,28 +671,11 @@ async function readPullRequests(ctx: Ctx, branch: string, master: string, config
       autoMerge: n.autoMergeRequest ? { enabledBy: restLogin(n.autoMergeRequest.enabledBy) } : null,
       reviewDecision: n.reviewDecision,
       unresolvedThreads: n.reviewThreads.nodes.filter((_) => !_.isResolved).length,
-      prGate: prGateConclusion(checks.filter((_) => _.__typename === "CheckRun" && _.name === "pr-gate")),
+      checks: checksState(runs.get(n.headRefOid) ?? []),
       mergeable: n.mergeable,
       mergeStateStatus: n.mergeStateStatus,
       queueStatus: await readQueueStatus(ctx, n.headRefOid),
     };
-    // Never acted on: an `UNKNOWN` mergeable of a queued PR is asked again until GitHub settles it, for a while.
-    if (pr.mergeable === "UNKNOWN" && isQueued(pr, config)) {
-      const settled = await settle(
-        {
-          now: Date.now,
-          sleep: Bun.sleep,
-          readMergeable: () => readMergeable({ octokit: ctx.app, owner: ctx.owner, repo: ctx.name, pr: pr.number }),
-          log,
-        },
-        { intervalMs: 5_000, limitMs: 30_000 },
-      );
-      pr.mergeable = settled.result === "mergeable"
-        ? "MERGEABLE"
-        : settled.result === "conflicting"
-        ? "CONFLICTING"
-        : "UNKNOWN";
-    }
     if (isRelease(pr, ctx.repo)) {
       const { data } = await ctx.app.rest.repos.compareCommitsWithBasehead({
         owner: ctx.owner,
@@ -644,6 +687,27 @@ async function readPullRequests(ctx: Ctx, branch: string, master: string, config
     }
     prs.push(pr);
   }
+
+  // Never acted on: an `UNKNOWN` mergeable is asked again until GitHub settles it, for a while, for every PR whose answer
+  // matters, all at once, as right after master moves every PR reads `UNKNOWN`.
+  await Promise.all(
+    prs.filter((_) => needsSettling(_, ctx.repo, config)).map(async (pr) => {
+      const settled = await settle(
+        {
+          now: Date.now,
+          sleep: Bun.sleep,
+          readMergeable: () => readMergeable({ octokit: ctx.app, owner: ctx.owner, repo: ctx.name, pr: pr.number }),
+          log: (line: string) => log(`#${pr.number}: ${line}`),
+        },
+        { intervalMs: 5_000, limitMs: 30_000 },
+      );
+      pr.mergeable = settled.result === "mergeable"
+        ? "MERGEABLE"
+        : settled.result === "conflicting"
+        ? "CONFLICTING"
+        : "UNKNOWN";
+    }),
+  );
   return prs;
 }
 

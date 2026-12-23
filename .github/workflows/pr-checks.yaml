@@ -3,12 +3,15 @@
 # starts (a docs-only PR is only linted, see scripts/pr-scope.ts). The end to end matrix runs in the merge queue
 # (merge-queue.yaml), before the PR merges, see docs/merge-queue.md &
 # docs/decisions/0058-run-fast-checks-on-every-pull-request-push-and-the-end-to-end-matrix-only-in-the-merge-queue.md.
-# pr-gate.yaml waits for every check run this makes (eg: `ci / checks`), & is the one PR check to require. Its
-# `review` job asks the AI reviewers to look at the PR, & its `approve` job approves the PR once they are happy. Draft
-# PRs aren't checked until they're marked ready for review.
-# A PR that conflicts with its base can't merge as it is, so its reviews would be wasted. Its `conflict-watch` job
-# watches for a conflict for the whole run & cancels the run on one, `review` first waits for GitHub to settle that the
-# PR can merge, & `approve` checks once more before approving (see scripts/pr-mergeable.ts).
+# Its `review` job asks the AI reviewers to look at the PR, & its `approve` job approves the PR once they are happy.
+# Draft PRs aren't checked until they're marked ready for review.
+# The merge queue counts a PR's checks as passed from this workflow's runs on its head: scripts/merge-queue.ts reads
+# them by this file's name, & merge-queue-events.yaml wakes the queue when a run of "Pull Request Checks" completes, by
+# the name below. Rename either & update both. No job here waits for other jobs or checks to finish, see
+# docs/decisions/0060-never-hold-a-ci-runner-to-wait-for-our-own-jobs-and-wait-in-the-merge-queues-ticks-instead.md.
+# A PR that conflicts with its base can't merge as it is, so its reviews would be wasted. `review` first waits for
+# GitHub to settle that the PR can merge, & `approve` checks once more before approving (see scripts/pr-mergeable.ts).
+# When master moves during a run & the PR now conflicts, the merge queue's next tick cancels the run.
 name: Pull Request Checks
 
 on:
@@ -68,51 +71,7 @@ jobs:
       head-sha: ${{ github.event.pull_request.head.sha }}
       tier: fast
 
-  # GitHub never starts a run for a PR that already conflicts, but master can move at any moment of a run & make it
-  # conflict. So this polls GitHub's `mergeable` for the whole run: a mergeable answer only holds until master next
-  # moves, so it doesn't end the watch, which passes once every other job of the run has finished. On a conflict it
-  # fails, saying to rebase, & cancels the rest of the run. No job may `need` this one: it waits for every other job to
-  # finish, so a job that needed it would wait forever. It can only stop a run, & the gate in `review` lets reviews in.
-  conflict-watch:
-    needs: [needs-to-run]
-    if: needs.needs-to-run.outputs.run == 'true'
-    runs-on: ubuntu-latest
-    # Longer than the run's longest chain of jobs, ci's resolve (10) & checks (30), review (30) & approve (30), with room
-    # for the runners to queue.
-    timeout-minutes: 150
-    permissions:
-      contents: read
-      pull-requests: read
-      # To read this run's jobs, & to cancel the run on a conflict.
-      actions: write
-    steps:
-      - name: ⬇️ Git Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: ✨ Install pixi
-        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
-        with:
-          pixi-version: v0.87.0
-          activate-environment: true
-
-      - name: 🔀 Watch for merge conflicts
-        id: watch
-        run: task review:conflict-watch PR_NUMBER=${{ github.event.pull_request.number }} RUN_ID=${{ github.run_id }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-
-      # Stops the tests & reviews of a PR that can't merge as it is. This job keeps the failure & its reason.
-      - name: 🛑 Cancel run on conflict
-        if: failure() && steps.watch.outcome == 'failure'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "${{ github.run_id }}"
-
-  # Only once `ci` passed, which it also does for a docs-only PR. Never needs `conflict-watch`, which outlasts it.
+  # Only once `ci` passed, which it also does for a docs-only PR.
   review:
     needs: [needs-to-run, ci]
     if: needs.needs-to-run.outputs.run == 'true'
@@ -139,8 +98,8 @@ jobs:
           pixi-version: v0.87.0
           activate-environment: true
 
-      # No reviewer is asked until GitHub settles that the PR can merge right now, as `conflict-watch` only polls every
-      # 30 seconds. It fails on a conflict, or when GitHub can't settle the answer within 5 minutes.
+      # No reviewer is asked until GitHub settles that the PR can merge right now, as master may have moved since the run
+      # started. It fails on a conflict, or when GitHub can't settle the answer within 5 minutes.
       - name: 🔀 Check the PR can merge
         id: gate
         run: task review:conflict-gate PR_NUMBER=${{ github.event.pull_request.number }}
