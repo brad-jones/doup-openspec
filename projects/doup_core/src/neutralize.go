@@ -68,6 +68,7 @@ func Neutralize(body string) string {
 	for _, n := range nodes {
 		root.AppendChild(n)
 	}
+	prune(root)
 	defuse(root, false, false)
 	if !shows(root) {
 		return ""
@@ -89,7 +90,32 @@ var dropped = map[atom.Atom]bool{
 	atom.Noframes: true, atom.Noscript: true, atom.Textarea: true, atom.Title: true, atom.Template: true,
 }
 
-// defuse defuses the element n & everything in it. code is whether n is in a <pre> or <code> element, whose text
+// prune drops comments & dropped elements from n & everything in it, then joins the text left on either side of each
+// into one node. Rendered, text nodes side by side are one text, so a mark split by what was dropped (eg:
+// `@<!-- -->user`) would otherwise be missed by defuse, which reads one node at a time, yet be live once posted.
+func prune(n *xhtml.Node) {
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		switch {
+		case c.Type == xhtml.CommentNode, c.Type == xhtml.ElementNode && dropped[c.DataAtom]:
+			n.RemoveChild(c)
+		case c.Type == xhtml.ElementNode:
+			prune(c)
+		}
+		c = next
+	}
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		if prev := c.PrevSibling; c.Type == xhtml.TextNode && prev != nil && prev.Type == xhtml.TextNode {
+			prev.Data += c.Data
+			n.RemoveChild(c)
+		}
+		c = next
+	}
+}
+
+// defuse defuses the element n & everything in it, once prune has. code is whether n is in a <pre> or <code> element,
+// whose text
 // GitHub acts on nothing in, & link whether it is in an <a> element.
 func defuse(n *xhtml.Node, code, link bool) {
 	for i := range n.Attr {
@@ -100,8 +126,6 @@ func defuse(n *xhtml.Node, code, link bool) {
 	for c := n.FirstChild; c != nil; {
 		next := c.NextSibling
 		switch {
-		case c.Type == xhtml.CommentNode, c.Type == xhtml.ElementNode && dropped[c.DataAtom]:
-			n.RemoveChild(c)
 		case c.Type == xhtml.ElementNode:
 			defuse(c, code, link)
 		case c.Type == xhtml.TextNode && !code:

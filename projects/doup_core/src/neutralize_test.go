@@ -80,6 +80,10 @@ var neutralizeCases = []neutralizeCase{
 			"https://example.com/github.com/o/r/issues/3/%zz",
 		},
 	},
+	// What is dropped can't join the text either side of it into a mark that wasn't defused.
+	{in: "Thanks @<!-- x -->someone, Fixes #<!-- -->1 & GH-<!-- -->2"},
+	{in: "@<script>x</script>someone <code>@<!-- -->x</code>", code: []string{"@x"}},
+	{in: "see github.com/o/r/<!-- -->issues/1 & <em>@</em><!-- -->a"},
 	{in: "```sh\necho '~~~'\n```\n@a", code: []string{"echo '~~~'"}},
 	{in: "```sh\nnpm i @a\n\n\nnpm i @b", code: []string{"npm i @a\n\n\nnpm i @b"}},
 	{in: "<pre>\nx @a\n\ny @b", code: []string{"x @a\n\ny @b"}},
