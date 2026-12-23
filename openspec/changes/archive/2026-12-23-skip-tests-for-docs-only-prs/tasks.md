@@ -27,7 +27,7 @@
 - [x] 3.2 Make `checks` run `task lint:docs` & skip its Go cache & test steps when `scope == 'docs'`; skip `test` when
       `scope == 'docs'`; & change `review`'s `if` to run when `checks` succeeded & `test` succeeded or was skipped.
       Update the header comment. Verify with `pixi run -- task lint`.
-- [ ] 3.3 Verify on real PRs: a docs-only PR (eg: #92 once marked ready, or a throwaway README edit) runs `checks` with
+- [x] 3.3 Verify on real PRs: a docs-only PR (eg: #92 once marked ready, or a throwaway README edit) runs `checks` with
       only the docs lint, skips every `Test` leg, & is still reviewed, approved & passed by `pr-gate`; a PR touching a
       Go file runs everything as before; a PR touching only `projects/doup_openrpc/SPEC.md` runs everything.
 
