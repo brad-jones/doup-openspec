@@ -6,7 +6,7 @@
 
 A queued pull request SHALL carry the `queued` label while it needs nobody to act for it to merge, once its tests pass:
 while it is being tested, has passed, waits its turn, or waits only for its checks to finish or for GitHub to settle
-whether it conflicts. No other pull request SHALL carry it.
+whether it conflicts. The queue SHALL remove it from any other pull request the next time it runs.
 
 #### Scenario: Queued & ready
 
@@ -90,6 +90,12 @@ it turns its auto-merge off, so it is labelled again only once it is queued agai
 
 - **GIVEN** a queued pull request without the label, waiting for approval
 - **WHEN** it is approved
+- **THEN** it carries the `queued` label
+
+#### Scenario: Checks re-run & pass
+
+- **GIVEN** a queued, approved pull request without the label, as its checks failed
+- **WHEN** its checks are re-run & pass, without a push
 - **THEN** it carries the `queued` label
 
 #### Scenario: Fixed by a push

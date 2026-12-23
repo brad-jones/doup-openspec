@@ -7,8 +7,9 @@
       threads, not conflicting, & checks `SUCCESS`, `PENDING` or `MISSING`. Unit test it in
       `scripts/merge-queue.test.ts` for a ready PR, checks running, checks missing, an `UNKNOWN` mergeable, & each
       reason it is false: no auto-merge, auto-merge by a login that isn't allowed, the release PR, a fork, a draft, not
-      approved, an unresolved thread, a conflict, & checks failed, cancelled & timed out. Verify with `pixi run -- bun
-      test scripts/merge-queue.test.ts`
+      approved, an unresolved thread, a conflict, & checks failed, cancelled, timed out, failed to start
+      (`STARTUP_FAILURE`) & waiting for approval to run (`ACTION_REQUIRED`). Verify with `pixi run -- bun test
+      scripts/merge-queue.test.ts`
 - [ ] 1.2 Add `labelled: number[]` (the PRs carrying the label, open or closed) to `Snapshot`, & `label` & `unlabel`
       actions to `Action`. In `decide`, after every other action, emit `label` for each open PR that `wantsLabel` &
       isn't labelled, & `unlabel` for each labelled PR that isn't wanted, treating a PR whose auto-merge the same

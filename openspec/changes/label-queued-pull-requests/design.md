@@ -59,6 +59,11 @@ The rule is the maintainer's: a labelled PR "is going to be merged without any f
 tests pass", so anything a person must do takes the label off. Checks that are running, `MISSING` (the run hasn't been
 listed yet) & an `UNKNOWN` mergeable need nobody, so they keep it.
 
+- Alternative: keep the label on a PR that isn't approved while its checks are still running, as the `approve` job at
+  the end of "Pull Request Checks" may approve it with nobody acting. Rejected: the maintainer chose "waiting for
+  approval" as losing the label when told that `approve` often approves automatically. It is also not certain: when an
+  AI reviewer isn't happy, `approve` doesn't approve, & a person has to act. So a fresh PR queued while its checks run
+  shows the label once `approve` has approved, within about a minute of the run ending.
 - Alternative: label every queued PR, ready or not. Rejected by the maintainer: a conflicting PR needs attention, & a
   label on it would say it doesn't.
 - Alternative: derive it from `waitingFor`'s status (labelled when ready or in the lane). Rejected, as `waitingFor` also
