@@ -189,7 +189,8 @@ func (e *PullRequestNotFoundError) Error() string {
 }
 
 // PullRequestUndecidedError fails a rebase's repo when doup can't tell whether its pull request is still wanted, as the
-// plugin of its branch couldn't be loaded & was skipped.
+// plugin of its branch couldn't be loaded & was skipped. A failed lookup of its dependency, the other reason it is left
+// alone, is already a DependencyError in the report, which makes the repo unsuccessful without this error.
 type PullRequestUndecidedError struct {
 	// URL is the pull request's URL, its password redacted.
 	URL string
