@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	doupjsonrpc "github.com/brad-jones/doup-openspec/projects/doup_jsonrpc"
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
@@ -206,6 +207,15 @@ func (p *PlatformContainer) ListClosedPrs(ctx context.Context, headBranches []st
 	}
 	var prs []doupplugin.PullRequest
 	return prs, p.c.call(ctx, "listClosedPrs", doupplugin.ListClosedPrsParams{HeadBranches: headBranches}, &prs)
+}
+
+// ListNewPrs returns every pull request, whatever its state, whose head branch starts with prefix & that was created
+// at or after since, which is sent in UTC as RFC 3339.
+func (p *PlatformContainer) ListNewPrs(ctx context.Context, prefix string, since time.Time,
+) ([]doupplugin.PullRequest, error) {
+	var prs []doupplugin.PullRequest
+	params := doupplugin.ListNewPrsParams{HeadBranchPrefix: prefix, Since: since.UTC().Format(time.RFC3339)}
+	return prs, p.c.call(ctx, "listNewPrs", params, &prs)
 }
 
 // InspectBranches returns the default branch & every branch starting with prefix. It is optional: see IsUnsupported.

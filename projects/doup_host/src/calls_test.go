@@ -345,6 +345,22 @@ func TestPlatformCalls(t *testing.T) {
 	assert.Empty(t, closed)
 }
 
+// ListNewPrs sends its since in UTC, as RFC 3339.
+func TestListNewPrsSendsSinceInUTC(t *testing.T) {
+	c, fake := testContainer(t, rolePlatform, nil)
+	var sent doupplugin.ListNewPrsParams
+	fake.on("listNewPrs", func(_ context.Context, raw json.RawMessage) (any, error) {
+		return []any{}, json.Unmarshal(raw, &sent)
+	})
+	since := time.Date(2026, 12, 24, 20, 0, 0, 0, time.FixedZone("AEST", 10*60*60))
+	prs, err := (&PlatformContainer{c}).ListNewPrs(t.Context(), "doup/", since)
+	require.NoError(t, err)
+	assert.Empty(t, prs)
+	assert.Equal(t, 1, fake.calls("listNewPrs"))
+	assert.Equal(t, "doup/", sent.HeadBranchPrefix)
+	assert.Equal(t, "2026-12-24T10:00:00Z", sent.Since)
+}
+
 // host.version & host.log reach the host from a plugin.
 func TestImports(t *testing.T) {
 	_, fake := testContainer(t, rolePlatform, nil)

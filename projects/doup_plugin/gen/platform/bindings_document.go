@@ -499,6 +499,105 @@ const DocumentJSON = `{
       ]
     },
     {
+      "name": "listNewPrs",
+      "summary": "Lists pull requests created since a time, by head branch prefix.",
+      "description": "Returns every pull request, open, closed or merged, whose head branch\nstarts with ` + "`" + `headBranchPrefix` + "`" + ` & that was created at or after ` + "`" + `since` + "`" + `.\ndoup counts them to keep within a repo's limit on new pull requests per\nhour, so it must not leave out a merged or closed one. A ` + "`" + `since` + "`" + ` that\nisn't an RFC 3339 time fails with ` + "`" + `InvalidInput` + "`" + `.\n",
+      "tags": [
+        {
+          "$ref": "#/components/tags/Plugin"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "headBranchPrefix",
+          "description": "The prefix, eg: ` + "`" + `doup/` + "`" + `.",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "since",
+          "description": "The earliest creation time to return, in RFC 3339 form, eg: ` + "`" + `2026-12-24T10:00:00Z` + "`" + `.",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "pullRequests",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/PullRequest"
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidConfig"
+        },
+        {
+          "$ref": "#/components/errors/InvalidInput"
+        },
+        {
+          "$ref": "#/components/errors/InvalidWorkspace"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Http"
+        },
+        {
+          "$ref": "#/components/errors/InvalidResponse"
+        },
+        {
+          "$ref": "#/components/errors/Io"
+        },
+        {
+          "$ref": "#/components/errors/Container"
+        },
+        {
+          "$ref": "#/components/errors/Unsupported"
+        },
+        {
+          "$ref": "#/components/errors/Other"
+        }
+      ],
+      "examples": [
+        {
+          "name": "listNewPrsExample",
+          "description": "Lists the pull requests doup created this hour, one since merged.",
+          "params": [
+            {
+              "name": "headBranchPrefix",
+              "value": "doup/"
+            },
+            {
+              "name": "since",
+              "value": "2026-12-24T10:00:00Z"
+            }
+          ],
+          "result": {
+            "name": "pullRequests",
+            "value": [
+              {
+                "number": 14,
+                "url": "https://github.com/acme/app/pull/14",
+                "headBranch": "doup/cargo/tokio",
+                "baseBranch": "main",
+                "version": "1.40.0",
+                "fingerprint": "abc123"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "inspectBranches",
       "summary": "Inspects branches by prefix. Optional.",
       "description": "Optional: a plugin that doesn't implement it fails with ` + "`" + `Unsupported` + "`" + `, &\nthe host inspects the branches with git instead, which is far slower.\n\nReturns the default branch & its tip, & every branch whose name starts\nwith ` + "`" + `headBranchPrefix` + "`" + `, with its tip & how it compares to the default\nbranch. doup uses this to decide whether a branch is safe to rebuild or\ndelete, so it must be accurate, see ` + "`" + `BranchComparison` + "`" + `. A branch deleted\nwhile it is being inspected may be left out.\n",

@@ -46,13 +46,14 @@ A plugin is configured by env vars, one per entry of its `with`, its key upper-c
 
 ## Pull requests
 
-| Method          | What it does on GitHub                                                                                     |
-| --------------- | ---------------------------------------------------------------------------------------------------------- |
-| `createPr`      | Opens a pull request from a branch of the repository itself into the base branch.                          |
-| `updatePr`      | Replaces the title, body & base branch. The head branch never changes.                                     |
-| `closePr`       | Posts the comment, unless it is blank, then closes the pull request without merging it.                    |
-| `listOpenPrs`   | Every open pull request whose head branch starts with the prefix, through every page.                      |
-| `listClosedPrs` | Every pull request **closed without being merged** whose head branch is exactly one of the branches given. |
+| Method          | What it does on GitHub                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------------------- |
+| `createPr`      | Opens a pull request from a branch of the repository itself into the base branch.                           |
+| `updatePr`      | Replaces the title, body & base branch. The head branch never changes.                                      |
+| `closePr`       | Posts the comment, unless it is blank, then closes the pull request without merging it.                     |
+| `listOpenPrs`   | Every open pull request whose head branch starts with the prefix, through every page.                       |
+| `listClosedPrs` | Every pull request **closed without being merged** whose head branch is exactly one of the branches given.  |
+| `listNewPrs`    | Every pull request, open, closed or merged, whose head branch starts with the prefix, created since a time. |
 
 - **Version & fingerprint** are kept in two hidden comments at the very top of the body, eg: `<!-- doup:version=1.4.0
   -->` & `<!-- doup:fingerprint=abc123 -->`. GitHub doesn't render them, & they survive a person editing the title or
@@ -70,6 +71,9 @@ A plugin is configured by env vars, one per entry of its `with`, its key upper-c
 - **Merged pull requests** are left out of `listClosedPrs`: a closed, unmerged pull request means someone declined that
   update, while a merged one says nothing the dependency's version doesn't. A branch given twice is looked up once, & no
   branches return `[]` without asking GitHub.
+- **New pull requests** are read newest first, a page at a time, & `listNewPrs` stops at the first one created before
+  `since`, so a busy repository costs a page or two, not its whole history. `since` must be an RFC 3339 time, eg:
+  `2026-12-24T10:00:00Z`, or the call fails with `InvalidInput` before asking GitHub.
 
 ### Errors
 

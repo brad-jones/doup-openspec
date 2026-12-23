@@ -425,6 +425,10 @@ func (p *platform) ListClosedPrs(context.Context, doupplugin.ListClosedPrsParams
 	return []doupplugin.PullRequest{}, nil
 }
 
+func (p *platform) ListNewPrs(context.Context, doupplugin.ListNewPrsParams) ([]doupplugin.PullRequest, error) {
+	return []doupplugin.PullRequest{}, nil
+}
+
 // InspectBranches is unsupported when INSPECT is `unsupported`.
 func (p *platform) InspectBranches(context.Context, doupplugin.InspectBranchesParams,
 ) (doupplugin.RemoteBranches, error) {
@@ -439,7 +443,8 @@ func serveMalformed(answer string) {
 	var methods []doupjsonrpc.Method
 	for _, name := range []string{
 		"discoverDeps", "lookupVersions", "fetchReleaseNotes", "applyUpdates",
-		"createPr", "updatePr", "closePr", "listOpenPrs", "listClosedPrs", "inspectBranches",
+		"createPr", "updatePr", "closePr", "listOpenPrs", "listClosedPrs", "listNewPrs",
+		"inspectBranches",
 	} {
 		methods = append(methods, doupjsonrpc.Method{
 			Name: name, Kind: doupjsonrpc.Request, ParamStructure: doupjsonrpc.ByName,

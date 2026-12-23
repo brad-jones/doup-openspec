@@ -20,12 +20,12 @@
 
 ## 2. The platform interface's `listNewPrs`
 
-- [ ] 2.1 Add `listNewPrs` to `projects/doup_plugin/platform.openrpc.yaml` (params `headBranchPrefix` & `since`, an RFC
+- [x] 2.1 Add `listNewPrs` to `projects/doup_plugin/platform.openrpc.yaml` (params `headBranchPrefix` & `since`, an RFC
       3339 string; result `PullRequest[]`; the shared plugin errors; an example), document it in
       `projects/doup_plugin/README.md`, run `pixi run -- task plugin:generate`, & re-export `ListNewPrsParams` from
       `lib.go`. Verify the bindings regenerate with no further diff on a second run, & `projects/doup_plugin/tests`
       (documents, freshness & round trip, with a `listNewPrs` round trip added) pass.
-- [ ] 2.2 In `projects/doup_host/src/calls.go`, add `PlatformContainer.ListNewPrs(ctx, prefix, since time.Time)`,
+- [x] 2.2 In `projects/doup_host/src/calls.go`, add `PlatformContainer.ListNewPrs(ctx, prefix, since time.Time)`,
       sending `since` in UTC as `time.RFC3339`, with a unit test in `calls_test.go` of the method name & params sent.
       Implement `listNewPrs` in the e2e fixture plugin (`projects/doup_host/tests/e2e/fixture/main.go`) & list it among
       its methods. Verify with `pixi run -- task test:unit` for `doup_host` & `CGO_ENABLED=0 go build ./...` of the
@@ -33,13 +33,13 @@
 
 ## 3. The GitHub platform plugin lists new pull requests
 
-- [ ] 3.1 In `projects/doup_plugins/platform/github/cmd/pulls.go`, implement `ListNewPrs`: parse `since` (an "invalid
+- [x] 3.1 In `projects/doup_plugins/platform/github/cmd/pulls.go`, implement `ListNewPrs`: parse `since` (an "invalid
       input" error when it isn't RFC 3339), list `state=all`, `sort=created`, `direction=desc`, a page at a time, keep
       pull requests from the repository's own branches under the prefix created at or after `since`, & stop at the first
       one created before it. Verify with unit tests in `pulls_test.go` for the spec's "List new pull requests" scenarios
       (stops after the first page, the hour spanning pages read up to the first older one, merged & closed returned,
       forks left out, exactly at `since` kept) & an invalid `since`.
-- [ ] 3.2 Document `listNewPrs` in `projects/doup_plugins/platform/github/README.md`, & add it to the plugin's e2e live
+- [x] 3.2 Document `listNewPrs` in `projects/doup_plugins/platform/github/README.md`, & add it to the plugin's e2e live
       test beside `listOpenPrs` (`tests/e2e/live_test.go`). Verify `pixi run -- task plugins:compile:plugin
       PLUGIN=platform/github` builds, & the e2e test compiles (`go vet ./...` in `tests`).
 
