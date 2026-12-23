@@ -73,6 +73,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0056](0056-check-pull-requests-rebased-onto-a-base-inside-the-runner-through-one-reusable-workflow.md)              | Check pull requests rebased onto a base inside the runner, through one reusable workflow                                            | proposed               |
 | [0057](0057-merge-through-an-actions-native-queue-that-gates-github-auto-merge-with-a-status-from-our-github-app.md) | Merge through an Actions-native queue that gates GitHub auto-merge with a status from our GitHub App                                | proposed               |
 | [0058](0058-run-fast-checks-on-every-pull-request-push-and-the-end-to-end-matrix-only-in-the-merge-queue.md)         | Run fast checks on every pull request push & the end to end matrix only in the merge queue                                          | proposed               |
+| [0059](0059-render-release-notes-to-html-and-defuse-the-html-tree-before-posting-them.md)                            | Render release notes to HTML & defuse the HTML tree before posting them                                                             | accepted               |
 
 ## Open Questions
 
