@@ -4,8 +4,9 @@
 
 ### Requirement: Unused entries are removed
 
-Entries no plugin of the repo config uses any more SHALL be removed from the lock, except the implicit `doup`
-ecosystem's entries that a build of doup that isn't a release keeps (see the doup-ecosystem capability).
+Entries that none of the plugins locked uses any more (the repo config's, & the implicit `doup` ecosystem of a release,
+see the doup-ecosystem capability) SHALL be removed from the lock, except the implicit `doup` ecosystem's exact-tag
+entries, which a build of doup that isn't a release keeps.
 
 #### Scenario: Plugin removed
 

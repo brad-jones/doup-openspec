@@ -28,7 +28,9 @@ edits `doup.lock` with `Insert` & `Remove`, never pruning), or to the lock file 
 When the version isn't a release & no listed plugin is named `doup`, `planLock` adds a reference for each entry of the
 official `ecosystem-doup` image that has no requirement (`doup:<tag>`) to the references it keeps (`refs`), so both
 `removedEntries` & `Retain` keep them. They are not added to the plugins it locks, so they are never resolved (not even
-by `UpgradeAll`) & aren't in the report's plugins.
+by `UpgradeAll`) & aren't in the report's plugins. An `ecosystem-doup` entry with a requirement is never the implicit
+plugin's (its `use` is always an exact tag), so it is still pruned when nothing listed uses it, eg: a hand-written
+`^0.1` entry like 374463a's.
 
 Alternatives rejected:
 

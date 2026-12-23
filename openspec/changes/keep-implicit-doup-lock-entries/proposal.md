@@ -28,8 +28,9 @@ None.
 
 ### Modified Capabilities
 
-- `core/doup-ecosystem`: a development build keeps the implicit ecosystem's lock entries; every command that locks
-  (init, add, remove, lock, upgrade) keeps or locks it, with scenarios for each.
+- `core/doup-ecosystem`: a development build keeps the implicit ecosystem's exact-tag lock entries (a new requirement);
+  "It is locked like any other plugin" & "A repo's own doup ecosystem wins" gain a scenario for each command that locks
+  (set up, add, remove, lock, lock with an upgrade), with their text unchanged.
 - `core/lock`: unused entries are removed, except the implicit `doup` ecosystem's in a build that isn't a release.
 
 ## Impact
@@ -47,8 +48,10 @@ None.
 Made unattended by `openspec-factory`, for review:
 
 - The issue's reproduction (an `ecosystem-doup` entry reported `removed`, with no `doup` line beside it) comes from a
-  development build: a release always reports the implicit plugin as kept, added or upgraded. Release builds already
-  keep the entry, so this change only alters development builds, & adds the scenarios & tests the issue asks for.
+  doup that adds no implicit plugin: a development build, or a release before 0.1.6, which predates the implicit
+  ecosystem. A release from 0.1.6 on always reports the implicit plugin as kept, added or upgraded. Upgrading doup fixes
+  the old release case; this change fixes the development build, which `go run`, `task run:*` & the CLI Taskfile's
+  default `VERSION` all are, & adds the scenarios & tests the issue asks for.
 - `doup add doup` lists the `doup` ecosystem in the config, as adding any other plugin does, rather than reporting the
   implicit one as present: asking to add it is how a user takes it over to configure it.
 - A development build can't `doup lock --upgrade doup`: it has no plugin named `doup`, so that fails as for any unknown
