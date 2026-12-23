@@ -3,6 +3,19 @@
 version: 3
 
 tasks:
+  scope:
+    desc: Works out whether pull request PR_NUMBER is docs-only (`docs`) or changes code (`code`).
+    summary: |
+      A docs-only pull request is linted but runs no tests, see scripts/pr-scope.ts for what counts as docs & the
+      Markdown that tests read, which counts as code. Needs GITHUB_TOKEN (or a gh login). The repository is
+      GITHUB_REPOSITORY, or the current directory's. Writes `scope` to GITHUB_OUTPUT when that is set.
+    silent: true
+    deps: [":init:bun"]
+    requires:
+      vars: [PR_NUMBER]
+    cmds:
+      - bun scripts/pr-scope.ts --pr {{.PR_NUMBER}}
+
   default:
     desc: Run all tests for the project.
     cmds:

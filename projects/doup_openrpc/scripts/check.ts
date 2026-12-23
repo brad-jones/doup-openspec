@@ -184,6 +184,8 @@ export async function checkDoupOpenrpc(dir: string = projectDir): Promise<void> 
   await mustPass("testdata/unchecked");
 
   // 5. Complete documents embedded in the docs must pass, so the docs can't drift from the meta-schema.
+  //    (SPEC.md & README.md count as code in scripts/pr-scope.ts, so a PR changing them is tested. Add any other
+  //    Markdown read here to its exception list.)
   for (const md of ["SPEC.md", "README.md"]) {
     const file = Bun.file(join(dir, md));
     if (!(await file.exists())) continue;

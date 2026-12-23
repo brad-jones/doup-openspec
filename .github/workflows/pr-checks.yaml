@@ -2,6 +2,7 @@
 # ci-cd's `checks` & `test` jobs & keep their ids, so a PR restores the Go caches master's runs saved. pr-gate.yaml
 # waits for all of them, & is the one check to require. Its `review` job asks the AI reviewers to look at the PR, & its
 # `approve` job approves the PR once they are happy. Draft PRs aren't checked until they're marked ready for review.
+# A docs-only PR (see scripts/pr-scope.ts) is only linted for its commit messages & formatting, & runs no tests.
 name: Pull Request Checks
 
 on:
@@ -31,8 +32,12 @@ jobs:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       run: ${{ steps.decide.outputs.run }}
+      scope: ${{ steps.scope.outputs.scope }}
     steps:
       # The release PR (opened by ci-cd.yaml's release-prepare job) was already built & tested on master.
       - name: 🚦 Decide whether to run
@@ -45,6 +50,29 @@ jobs:
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: ⬇️ Git Checkout
+        if: steps.decide.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: ✨ Install pixi
+        if: steps.decide.outputs.run == 'true'
+        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
+        with:
+          pixi-version: v0.87.0
+          activate-environment: true
+
+      # `docs` when every file the PR changes is documentation, else `code`.
+      - name: 🔎 Work out the PR's scope
+        id: scope
+        if: steps.decide.outputs.run == 'true'
+        run: task test:scope PR_NUMBER=${{ github.event.pull_request.number }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
 
   checks:
     needs: [needs-to-run]
@@ -69,11 +97,13 @@ jobs:
 
       - name: 📁 Locate the Go caches
         id: go
+        if: needs.needs-to-run.outputs.scope == 'code'
         run: |
           echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
           echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
 
       - name: 💾 Cache Go builds & modules
+        if: needs.needs-to-run.outputs.scope == 'code'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -83,13 +113,14 @@ jobs:
           restore-keys: |
             go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
 
-      # Only the PR's own commits are checked by convco.
+      # Only the PR's own commits are checked by convco. A docs-only PR is only linted for its commits & formatting.
       - name: 👮 Lint Code Base
-        run: task lint
+        run: task ${{ needs.needs-to-run.outputs.scope == 'docs' && 'lint:docs' || 'lint' }}
         env:
           COMMIT_RANGE: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
 
       - name: 🧪 Run Unit & Integration Tests
+        if: needs.needs-to-run.outputs.scope == 'code'
         run: task test:unit test:integration
 
   # The rows of ci-cd's test matrix that have a pixi env, see
@@ -97,7 +128,7 @@ jobs:
   # containers, so the others skip the Docker tests. There are no archives to smoke test, as nothing is built for a PR.
   test:
     needs: [needs-to-run]
-    if: needs.needs-to-run.outputs.run == 'true'
+    if: needs.needs-to-run.outputs.run == 'true' && needs.needs-to-run.outputs.scope == 'code'
     name: Test ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -157,9 +188,12 @@ jobs:
           # Lifts GitHub's rate limit for the self-update network tests, as runners share IPs.
           GITHUB_TOKEN: ${{ github.token }}
 
+  # `test` is skipped for a docs-only PR, which would skip this too, so run it when `test` passed or was skipped.
   review:
     needs: [needs-to-run, checks, test]
-    if: needs.needs-to-run.outputs.run == 'true'
+    if: >-
+      !cancelled() && needs.needs-to-run.outputs.run == 'true' && needs.checks.result == 'success' &&
+      (needs.test.result == 'success' || needs.test.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
