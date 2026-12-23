@@ -54,7 +54,13 @@ SHALL run everything the fast tier does, plus the end to end tests on every supp
 #### Scenario: Pull request push
 
 - **WHEN** a pull request is pushed
-- **THEN** its checks run in the full tier
+- **THEN** its checks run in the fast tier, & no end to end test runs for that push
+
+#### Scenario: Merge queue
+
+- **WHEN** the merge queue tests a pull request
+- **THEN** its checks run in the full tier, so no pull request that changes code merges without its end to end tests
+  passing on the `master` it merges into
 
 ### Requirement: Commit messages are linted for the pull request's own commits
 
