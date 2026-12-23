@@ -63,6 +63,14 @@ var neutralizeCases = []neutralizeCase{
 	},
 	{in: "[d](https://e.com/?user=@a),@b", hrefs: []string{"https://e.com/?user=@a"}},
 	{in: "[docs](https://example.com/?user=@a#123)", hrefs: []string{"https://example.com/?user=@a#123"}},
+	{
+		in:    "[docs](https://example.com/github.com/o/r/issues/1) <a href=\"//www.github.com/o/r/pull/2\">x</a>",
+		hrefs: []string{"https://example.com/github.com/o/r/issues/1", "//redirect.github.com/o/r/pull/2"},
+	},
+	{
+		in:    "[w](https://github.com/o/r/wiki/issues/1) [i](HTTPS://GitHub.com/o/r/issues/3?x=1)",
+		hrefs: []string{"https://github.com/o/r/wiki/issues/1", "https://redirect.github.com/o/r/issues/3?x=1"},
+	},
 	{in: "```sh\necho '~~~'\n```\n@a", code: []string{"echo '~~~'"}},
 	{in: "```sh\nnpm i @a\n\n\nnpm i @b", code: []string{"npm i @a\n\n\nnpm i @b"}},
 	{in: "<pre>\nx @a\n\ny @b", code: []string{"x @a\n\ny @b"}},
@@ -77,13 +85,12 @@ var neutralizeCases = []neutralizeCase{
 	{in: "| a | b |\n| - | - |\n| @a | `@b` |", code: []string{"@b"}},
 }
 
-// liveMarks are what GitHub would act on in html, a body: marks in text outside <pre> & <code>, & GitHub issue or pull
-// request addresses anywhere.
+// liveMarks are what GitHub would act on in html, a body: marks in text outside <pre> & <code>, issue addresses in text
+// outside links, & attributes that are the address of an issue on GitHub's own host.
 func liveMarks(t *testing.T, body string) (live []string) {
 	mark := regexp.MustCompile(`@[A-Za-z0-9]|#[0-9]|(?i:\bgh)-[0-9]`)
-	issue := regexp.MustCompile(
-		`(?i)(^|[^a-z0-9.-])(https?://)?(www\.)?github\.com/[^/]+/[^/]+/(issues|pulls?|discussions)/`,
-	)
+	// An attribute links back when it is on GitHub's host, whatever else its address holds.
+	issue := regexp.MustCompile(`(?i)^\s*((https?:)?//)?(www\.)?github\.com/[^/]+/[^/]+/(issues|pulls?|discussions)/`)
 	nodes, err := xhtml.ParseFragment(
 		strings.NewReader(body),
 		&xhtml.Node{Type: xhtml.ElementNode, Data: "body", DataAtom: atom.Body},

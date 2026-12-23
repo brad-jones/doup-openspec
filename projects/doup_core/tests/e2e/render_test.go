@@ -26,6 +26,7 @@ var hostileNotes = []string{
 	"```sh\nnpm i @octocat/pkg\n\n\nthen #1\n",
 	"- Fix `@octocat\n- Thanks @octocat for `x`",
 	"<pre>\nunclosed @octocat",
+	"[elsewhere](https://example.com/github.com/octocat/Hello-World/issues/1)",
 	"<plaintext>@octocat",
 	"Thanks @octocat",
 }
@@ -78,4 +79,6 @@ func TestGitHubActsOnNothingInNeutralizedNotes(t *testing.T) {
 	assert.Equal(t, len(hostileNotes), strings.Count(sections, "<details"), "no note runs on into the next")
 	assert.Regexp(t, `class="user-mention`, last, "nor into what is posted after the notes")
 	assert.Contains(t, html.UnescapeString(rendered), "npm i @octocat/pkg\n\n\nthen #1", "code is left as written")
+	assert.Contains(t, rendered, `href="https://example.com/github.com/octocat/Hello-World/issues/1"`,
+		"an address on another host is left as written")
 }

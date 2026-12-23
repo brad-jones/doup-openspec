@@ -3,6 +3,7 @@ package src
 import (
 	"bytes"
 	"html"
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -28,11 +29,14 @@ var (
 	// markPattern is a mark GitHub acts on in text: an @ before a user or team, & a # or GH- before an issue number.
 	// A zero width space goes before its last character.
 	markPattern = regexp.MustCompile(`@[A-Za-z0-9]|#[0-9]|(?i:\bgh)-[0-9]`)
-	// issueURLPattern is the address of a GitHub issue, pull request or discussion, which would be linked back from
-	// wherever it is posted. Its groups are what comes before it, its scheme & its path.
+	// issueURLPattern is the address of a GitHub issue, pull request or discussion in text, which would be linked back
+	// from wherever it is posted. Its groups are what comes before it, its scheme & its path. It is broad on purpose, as
+	// GitHub finds such addresses in text even within another address.
 	issueURLPattern = regexp.MustCompile(
 		`(?i)(^|[^a-z0-9.-])(https?://)?(?:www\.)?github\.com(/[^/\s"'<>]+/[^/\s"'<>]+/(?:issues|pulls?|discussions)/[0-9]+(?:[/#?][^\s"'<>]*[^\s"'<>.,;:!?)])?)`,
 	)
+	// issuePathPattern is the path of a GitHub issue, pull request or discussion.
+	issuePathPattern = regexp.MustCompile(`(?i)^/[^/]+/[^/]+/(?:issues|pulls?|discussions)/[0-9]+(?:[/#?]|$)`)
 )
 
 // Neutralize makes release notes copied from upstream safe to post: no @mention notifies a user, & no issue or pull
@@ -84,7 +88,7 @@ var dropped = map[atom.Atom]bool{
 // GitHub acts on nothing in, & link whether it is in an <a> element.
 func defuse(n *xhtml.Node, code, link bool) {
 	for i := range n.Attr {
-		n.Attr[i].Val = redirectIssueURLs(n.Attr[i].Val)
+		n.Attr[i].Val = redirectIssueURL(n.Attr[i].Val)
 	}
 	code = code || n.DataAtom == atom.Pre || n.DataAtom == atom.Code
 	link = link || n.DataAtom == atom.A
@@ -153,9 +157,19 @@ func breakMarks(text string) string {
 	})
 }
 
-// redirectIssueURLs sends every GitHub issue, pull request & discussion address in s via redirect.github.com.
-func redirectIssueURLs(s string) string {
-	return issueURLPattern.ReplaceAllString(s, "${1}${2}redirect.github.com${3}")
+// redirectIssueURL is value, an attribute's, sent via redirect.github.com when it is the address of a GitHub issue,
+// pull request or discussion. Any other value, including an address on another host that holds `github.com/`, is kept.
+func redirectIssueURL(value string) string {
+	u, err := url.Parse(strings.TrimSpace(value))
+	if err != nil || (u.Scheme != "" && !strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https")) {
+		return value
+	}
+	host := strings.ToLower(u.Hostname())
+	if (host != "github.com" && host != "www.github.com") || !issuePathPattern.MatchString(u.EscapedPath()) {
+		return value
+	}
+	u.Host = "redirect.github.com"
+	return u.String()
 }
 
 // defusedText is body as preformatted text with every mark broken, should it not be rendered.
