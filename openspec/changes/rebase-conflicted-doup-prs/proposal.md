@@ -53,7 +53,7 @@ None.
 - `.github/workflows/update.yaml`: a `pull-requests` input & a `rebase` job, running doup's action once per pull
   request.
 - `.github/workflows/merge-queue-events.yaml` & `taskfiles/queue.yaml`: `unqueue` is told who pushed.
-- `docs/merge-queue.md`, a new ADR, & a pointer to it in ADR-0057.
+- `docs/merge-queue.md`, `docs/releasing.md`'s note on bumping the action, a new ADR, & a pointer to it in ADR-0057.
 - No new secrets or App permissions. The tick already has `actions: write`, which dispatching a run needs, & the
   `rebase` job asks the App for the same token as the `update` job.
 

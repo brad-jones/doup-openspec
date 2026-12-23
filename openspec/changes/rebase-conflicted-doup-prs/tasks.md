@@ -18,8 +18,9 @@
       update" & "A rebuild is asked for once per head & master" scenarios: rebuilt after the PR ahead merged; two at
       once in one action; not a doup branch; a doup branch opened by `brad-jones`; not queued; a fork's `doup/` branch;
       the release PR; a doup PR `report` fails because its rebase conflicted (failed & unqueued, not rebuilt); an empty
-      `appLogin`; busy -> no action & nothing recorded; asked & idle -> no action; master moved after a failed ask ->
-      asked again; stale entries pruned.
+      `appLogin`; busy -> no action & nothing recorded; an ask younger than `rebaseStartMinutes` for one PR blocks a new
+      `rebase` action for another; asked & idle -> no action; master moved after a failed ask -> asked again; stale
+      entries pruned.
 - [ ] 1.3 In step 4 of `decide`, keep the design's order (release PR, `decided`, lane, rebuilding, `waitingFor`) & give
       a PR due a rebuild that isn't asked for yet, or whose ask is recorded while `updateBusy` is true or was made less
       than `rebaseStartMinutes` (2) ago, the status `pending: conflicts with <branch>, doup is rebuilding it`, linking
@@ -56,18 +57,21 @@
 - [ ] 3.1 Add the `pull-requests` `workflow_dispatch` input (string, default empty, described as a JSON array of PR
       numbers to rebuild with `doup rebase`), a `run-name` that says `Rebase #<n> …` when it is set, an `if` on the
       `update` job so it only runs without it, & the `rebase` job of the design (matrix over
-      `fromJSON(inputs.pull-requests || '[0]')`, `fail-fast: false`, `max-parallel: 3`, a step that checks the number is
-      a positive integer, the same App token step as `update`, & the same pinned action with `args: rebase <url>` &
-      `version: 0.2.0`, with the comment to drop it at the next bump). Update the header & the concurrency comment (the
-      queue only dispatches when no run is going or waiting). Verify with `pixi run -- task lint` (actionlint &
-      arbitre).
+      `fromJSON(inputs.pull-requests || '[0]')`, `fail-fast: false`, `max-parallel: 3`, `timeout-minutes: 60` as
+      `update` has, a step that checks the number is a positive integer, the same App token step as `update`, & the same
+      pinned action with `args: rebase <url>` & `version: 0.2.0`, with the comment to drop it at the next bump). Update
+      the header & the concurrency comment (the queue only dispatches when no run is going or waiting). Verify with
+      `pixi run -- task lint` (actionlint & arbitre).
 
 ## 4. Docs & ADRs
 
 - [ ] 4.1 Update `docs/merge-queue.md`: a "doup's pull requests" section (what is rebuilt, when, the shared group, one
       ask per head & `master`, doup 0.2.0); the "A push to a queued PR" bullet with the doup exception; the status
       table's `conflicts with master, doup is rebuilding it` row; & the App section (the `rebase` job mints the same
-      token as `update`, & `merge-queue.yaml` dispatches `update.yaml`). Verify with `pixi run -- task lint:docs`.
+      token as `update`, & `merge-queue.yaml` dispatches `update.yaml`); & in Break glass, how to stop a rebuild for one
+      PR (turn its auto-merge off) & all of them (disable the Update Dependencies workflow). In `docs/releasing.md`'s
+      step that bumps the action's pin, say to bump both of `update.yaml`'s `uses:` & drop the `rebase` job's `version`
+      input. Verify with `pixi run -- task lint:docs`.
 - [ ] 4.2 ADR-0062 (accepted), its row in `docs/decisions/README.md` & the pointer in ADR-0057's More Information were
       written with the plan. Check, with the `adr` skill if anything needs changing, that ADR-0062's shape &
       Confirmation match what was built (the tests it names exist, & `update.yaml`'s `rebase` job is in the `update`

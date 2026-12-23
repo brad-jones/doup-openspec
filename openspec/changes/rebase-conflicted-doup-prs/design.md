@@ -92,8 +92,9 @@ that day's update. Instead:
 - `gather` reads the newest page of `update.yaml`'s runs (with the run's own token) & sets `Snapshot.updateBusy` when
   any is `queued`, `in_progress`, `waiting`, `requested` or `pending`. A failed read counts as busy, so the queue errs
   towards not dispatching.
-- `decide` dispatches one `rebase` action, listing every PR due a rebuild (lowest number first), only when `updateBusy`
-  is false. Otherwise it dispatches nothing & the next tick looks again.
+- `decide` dispatches one `rebase` action, listing every PR due a rebuild (lowest number first), only when the group is
+  idle: `updateBusy` is false & no ask in `state.rebases` is younger than `rebaseStartMinutes` (see below), as a run
+  just dispatched may not be listed yet. Otherwise it dispatches nothing & the next tick looks again.
 
 The legs of one run are separate branches, so they can run side by side. `max-parallel: 3` leaves most of the 20 job
 slots to the checks the rebuilt pull requests start.
@@ -136,11 +137,12 @@ Alternatives considered:
 In step 4 of `decide`, a PR's status comes from the first of: the release PR's rule, a status `decided` while resolving
 the lane (eg: a failure), the lane's own (testing or passed), then **rebuilding**, then its `waitingFor` reason. A PR
 due a rebuild that either isn't asked for yet, or whose ask is recorded while `updateBusy` is true or was made less than
-`rebaseStartMinutes` (2) ago, is rebuilding, & gets `pending: conflicts with master, doup is rebuilding it`. The minutes
-cover the seconds between `gh workflow run` returning & the new run showing in `update.yaml`'s list, so a tick woken in
-that gap doesn't say the rebuild is over. A PR whose older ask is recorded while the group is idle has had its rebuild &
-still conflicts, so it gets the usual `conflicts with master, rebase`, & a person can see the rebuild didn't help. The
-noticeboard's queue table shows the same description.
+`rebaseStartMinutes` (2, an exported constant like `historyLength`, not a config key) ago, is rebuilding, & gets
+`pending: conflicts with master, doup is rebuilding it`. The minutes cover the seconds between `gh workflow run`
+returning & the new run showing in `update.yaml`'s list, so a tick woken in that gap doesn't say the rebuild is over. A
+PR whose older ask is recorded while the group is idle has had its rebuild & still conflicts, so it gets the usual
+`conflicts with master, rebase`, & a person can see the rebuild didn't help. The noticeboard's queue table shows the
+same description.
 
 ### doup's own pushes leave auto-merge on
 
@@ -155,6 +157,12 @@ wants the last push approved, & then a queue test on the latest `master`. That a
 once the AI reviewers are happy, so a rebuilt doup PR can merge with no person seeing its new head. This is accepted:
 the maintainer queued the dependency update, & the new head is doup's rebuild of it, with nothing a person or agent
 wrote. See ADR-0062. `merge-queue-events.yaml`'s comment on why `unqueue` turns auto-merge off says so.
+
+`unqueue` runs one at a time per PR, & a newer push's run cancels an older one still going (`cancel-in-progress`). So an
+exempt doup push could cancel the `unqueue` of a person's push to the same PR just before it. That can't let a person's
+commit through: doup never pushes over a commit it didn't make (a rebase leaves a branch someone else pushed to alone, &
+leases fail a stale push), so a doup push after a person's push doesn't happen. If doup's rules are ever loosened, this
+exemption must be revisited.
 
 Alternatives considered:
 

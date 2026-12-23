@@ -238,7 +238,8 @@ request or `master` moves.
 
 #### Scenario: The rebuild fails
 
-- **GIVEN** a rebuild of #42 that failed, & left #42 & `master` as they were
+- **GIVEN** a rebuild of #42 that failed, & left #42 & `master` as they were, & no dependency update or rebuild is
+  running
 - **WHEN** the queue looks for work again
 - **THEN** it doesn't rebuild #42 again, & #42's queue status says it conflicts with `master` & must be rebased
 
