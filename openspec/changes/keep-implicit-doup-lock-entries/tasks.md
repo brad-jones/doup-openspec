@@ -8,14 +8,15 @@
       (`projects/doup_core/src/lock.go`), add those references to the kept references (`refs`) only, after the plugins
       are locked, so `removedEntries` & `Retain` keep them & they are never resolved or reported (design D1, D2). Verify
       with `pixi run -- go build ./...` & `CGO_ENABLED=0` in `projects/doup_core`.
-- [ ] 1.2 Unit tests in `projects/doup_core/src/doup_ecosystem_test.go` for the "A development build keeps its lock
-      entries" scenarios: `Lock` with `0.0.0-dev` & an existing `ecosystem-doup` `0.1.6` entry keeps it & reports
-      nothing removed; `UpgradeAll` keeps it without asking the registry about `ecosystem-doup` & reports no `doup`
-      plugin; `Add` & `Remove` keep it; `Remove` of `doup` reports it not present & changes neither file; `PlanUpgrade`
-      with `Latest` then `Apply` keeps it; an `ecosystem-doup` entry with the requirement `^0.1` is removed & reported
-      removed; a listed `doup@^0.2`, & a listed `id: doup`, each remove the `0.1.6` entry. Also the core/lock "Implicit
-      doup ecosystem in a development build" scenario. Verify with `pixi run -- go test ./projects/doup_core/src/ -run
-      Doup`.
+- [ ] 1.2 Unit tests in `projects/doup_core/src/doup_ecosystem_test.go` for the "A development build keeps the implicit
+      ecosystem's lock entries" scenarios: `Lock` with `0.0.0-dev` & an existing `ecosystem-doup` `0.1.6` entry keeps it
+      & reports nothing removed; `UpgradeAll` keeps it without asking the registry about `ecosystem-doup` & reports no
+      `doup` plugin; `Add` & `Remove` keep it; `Remove` of `doup` reports it not present & changes neither file;
+      `PlanUpgrade` with `Latest` then `Apply` keeps it; an `ecosystem-doup` entry with the requirement `^0.1` is
+      removed & reported removed; a listed `doup@^0.2`, & a listed `id: doup`, each remove the `0.1.6` entry; entries at
+      `0.1.5` & `0.1.6` are both kept; `Lock` with `Upgrade: ["doup"]` fails with an `*UnknownPluginError` & leaves the
+      lock unchanged (design D4). Also the core/lock "Implicit doup ecosystem in a development build" scenario. Verify
+      with `pixi run -- go test ./projects/doup_core/src/ -run Doup`.
 
 ## 2. Every command handles it alike in a release
 
@@ -32,8 +33,9 @@
 ## 3. Docs & checks
 
 - [ ] 3.1 Update `projects/doup_core/README.md` (around the implicit `doup` ecosystem's locking) & the matching
-      paragraph of `projects/doup_cli/README.md` to say a development build keeps its lock entries, untouched. Verify by
-      reading both & with `pixi run -- dprint check`.
+      paragraph of `projects/doup_cli/README.md` to say a development build keeps its lock entries, untouched, & add the
+      same exception to the core README's "Entries no plugin uses are removed." bullet. Verify by reading both & with
+      `pixi run -- dprint check`.
 - [ ] 3.2 Run the repo's checks: `pixi run -- task lint` & `pixi run -- task test:unit`, & `pixi run -- task
       test:integration`, & fix anything they find.
 

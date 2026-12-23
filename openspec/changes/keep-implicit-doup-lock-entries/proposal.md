@@ -16,9 +16,9 @@ isn't locked & skips it, so doup stops keeping its own pins current
   kept ones (not even with `--upgrade`), & reports them neither as locked plugins nor as removed.
 - This only applies while no ecosystem the repo config lists is named `doup`. A listed `doup` wins, in every build, &
   the implicit plugin's entries are then unused like any other.
-- The behavior a release already has is written down for each command, & tested with an existing entry: `doup init`
-  locks the implicit plugin, `doup add` & `doup remove` keep its entry, `doup add doup` lists it so the listed one wins,
-  & `doup lock --upgrade` re-resolves it at doup's own version rather than removing it.
+- The behavior a release already has is written down for each command, & tested (with an existing entry wherever the
+  command keeps one): `doup init` locks the implicit plugin, `doup add` & `doup remove` keep its entry, `doup add doup`
+  lists it so the listed one wins, & `doup lock --upgrade` re-resolves it at doup's own version rather than removing it.
 
 ## Capabilities
 

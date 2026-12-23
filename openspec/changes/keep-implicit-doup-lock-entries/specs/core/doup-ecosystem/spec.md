@@ -2,7 +2,7 @@
 
 ## ADDED Requirements
 
-### Requirement: A development build keeps its lock entries
+### Requirement: A development build keeps the implicit ecosystem's lock entries
 
 When doup isn't a release & no ecosystem the repo config lists is named `doup`, by its `use` or its `id`, every command
 that locks (lock, lock with an upgrade, add, remove & upgrade) SHALL leave each entry of `doup.lock` for the implicit
@@ -14,6 +14,12 @@ reported neither as a locked plugin nor as removed. It SHALL still lock no entry
 - **GIVEN** doup `0.0.0-dev` & a `doup.lock` with an entry for `ecosystem-doup` at `0.1.6`
 - **WHEN** `doup lock` is run
 - **THEN** that entry is still in `doup.lock`, unchanged, & isn't reported as removed
+
+#### Scenario: Several entries kept by a development build
+
+- **GIVEN** doup `0.0.0-dev` & a `doup.lock` with entries for `ecosystem-doup` at `0.1.5` & at `0.1.6`
+- **WHEN** `doup lock` is run
+- **THEN** both entries are still in `doup.lock`, & nothing is reported removed
 
 #### Scenario: Upgraded by a development build
 
