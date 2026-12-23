@@ -51,7 +51,7 @@ SHALL run everything the fast tier does, plus the end to end tests on every supp
 - **THEN** lint, unit & integration tests run, & the end to end tests run on every platform the pull request checks
   cover
 
-#### Scenario: Pull request push today
+#### Scenario: Pull request push
 
 - **WHEN** a pull request is pushed
 - **THEN** its checks run in the full tier
