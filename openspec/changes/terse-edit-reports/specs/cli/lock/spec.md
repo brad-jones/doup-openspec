@@ -6,7 +6,7 @@
 
 Once locking succeeds, `doup lock` SHALL write a report to standard output, one line each for:
 
-- every plugin added or upgraded, in config order, with its name, image, tag & digest;
+- every plugin added or upgraded, in config order, saying which, with its name, image, tag & digest;
 - every removed entry;
 - & last, the lock file's path, saying whether it was written or already up to date.
 

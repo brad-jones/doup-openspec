@@ -33,13 +33,16 @@ None.
 - `cli/add`: the report's lock part lists only changed entries, & the config's & the lock's "written" lines become one
   last line.
 - `cli/remove`: the same as `cli/add`.
+- `cli/self-update`: wording only. Its report no longer says it lists plugins "as `doup lock` reports them", since it
+  still lists kept plugins, whose rows carry the "outside its range" note. Its behavior is unchanged.
 
 ## Impact
 
 - `projects/doup_cli/cmd/lock.go`, `add.go` & `remove.go`: how the reports are written. `doup_core`'s reports (& so the
   `core/*` specs) are unchanged: locking still reports kept plugins, the CLI just doesn't print them.
 - `projects/doup_cli/cmd/*_test.go` & `projects/doup_cli/tests/e2e/{add,lock,remove}_test.go`: the expected output.
-- `projects/doup_cli/README.md`: the lock, add & remove report sections & their examples.
+- `projects/doup_cli/README.md`: the lock, add & remove report sections & their examples, & one sentence of the
+  self-update report section.
 - No dependencies, config, lock file or plugin interface changes.
 
 ## Assumptions

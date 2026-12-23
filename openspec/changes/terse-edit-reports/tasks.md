@@ -14,8 +14,9 @@
       the `lockedLine` regex. Verify it compiles with `pixi run -- go vet ./projects/doup_cli/tests/...`.
 - [ ] 1.3 Update the `### Lock report` section of `projects/doup_cli/README.md`: kept entries aren't listed, & the
       example has no `kept` row. In its `### Self-update report` section, reword the sentence saying upgraded plugins
-      are listed "as `doup lock` reports it" so it no longer implies self-update hides kept plugins too. Verify with
-      `pixi run -- dprint check projects/doup_cli/README.md`.
+      are listed "as `doup lock` reports it" so it no longer implies self-update hides kept plugins too. Reword
+      `writeUpgradeEntries`' doc comment in `cmd/self_update.go` the same way (it lists every locked plugin, kept ones
+      included), without changing its code. Verify with `pixi run -- dprint check projects/doup_cli/README.md`.
 
 ## 2. Add & remove reports
 
