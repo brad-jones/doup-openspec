@@ -96,6 +96,7 @@ type (
 	ClosePrParams         = platform.ClosePrParams
 	ListOpenPrsParams     = platform.ListOpenPrsParams
 	ListClosedPrsParams   = platform.ListClosedPrsParams
+	ListNewPrsParams      = platform.ListNewPrsParams
 	InspectBranchesParams = platform.InspectBranchesParams
 
 	PlatformPluginErrorData = platform.PluginErrorData

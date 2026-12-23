@@ -46,6 +46,14 @@ type ListClosedPrsParams struct {
 	HeadBranches []string `json:"headBranches"`
 }
 
+// ListNewPrsParams are the params of listNewPrs.
+type ListNewPrsParams struct {
+	// The prefix, eg: `doup/`.
+	HeadBranchPrefix string `json:"headBranchPrefix"`
+	// The earliest creation time to return, in RFC 3339 form, eg: `2026-12-24T10:00:00Z`.
+	Since string `json:"since"`
+}
+
 // InspectBranchesParams are the params of inspectBranches.
 type InspectBranchesParams struct {
 	// The prefix, eg: `doup/`.
@@ -89,6 +97,14 @@ type Exports interface {
 	// Returns every pull request closed without being merged whose head branch
 	// is exactly one of `headBranches`. A merged pull request isn't returned.
 	ListClosedPrs(ctx context.Context, params ListClosedPrsParams) ([]PullRequest, error)
+	// Lists pull requests created since a time, by head branch prefix.
+	//
+	// Returns every pull request, open, closed or merged, whose head branch
+	// starts with `headBranchPrefix` & that was created at or after `since`.
+	// doup counts them to keep within a repo's limit on new pull requests per
+	// hour, so it must not leave out a merged or closed one. A `since` that
+	// isn't an RFC 3339 time fails with `InvalidInput`.
+	ListNewPrs(ctx context.Context, params ListNewPrsParams) ([]PullRequest, error)
 	// Inspects branches by prefix. Optional.
 	//
 	// Optional: a plugin that doesn't implement it fails with `Unsupported`, &
@@ -213,6 +229,20 @@ func exportsTable(impl Exports) *doupjsonrpc.Table {
 						return nil, err
 					}
 					return impl.ListClosedPrs(ctx, params)
+				},
+			},
+			{
+				Name:           "listNewPrs",
+				Kind:           doupjsonrpc.Request,
+				ParamStructure: doupjsonrpc.ByName,
+				Params:         []string{"headBranchPrefix", "since"},
+				Required:       []string{"headBranchPrefix", "since"},
+				Call: func(ctx context.Context, raw json.RawMessage) (any, error) {
+					var params ListNewPrsParams
+					if err := doupjsonrpc.DecodeParams(raw, &params); err != nil {
+						return nil, err
+					}
+					return impl.ListNewPrs(ctx, params)
 				},
 			},
 			{

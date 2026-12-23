@@ -269,6 +269,9 @@ ecosystems:
     with:
       any: plugin specific config
     network: false # no network at all
+pull_requests: # optional, as is every limit in it, 0 turns a limit off
+  max_open: 10 # the most doup pull requests open at once (default 10)
+  max_new_per_hour: 2 # the most new doup pull requests in each UTC clock hour (default 0, off)
 ```
 
 Exactly one `platform` and at least one ecosystem must be given. Each plugin is a `DoupRepoPlugin`:
@@ -290,6 +293,11 @@ Exactly one `platform` and at least one ecosystem must be given. Each plugin is 
 - The top-level `with` is shared by every plugin & follows the same rules: in the resolved view it is merged into the
   `with` of the platform & every ecosystem, key by key, a plugin's own key winning. eg: a shared `{retries: 1, draft:
   true}` & a plugin's `{retries: 3}` give the plugin `{retries: 3, draft: true}`.
+- `pull_requests` limits how many new pull requests doup opens (a `PullRequestLimits`). Each limit is a whole number, 0
+  or more, & 0 turns it off. A limit left out is nil in the literal view, so saving never writes a default into the
+  file, & is filled in with its default (`DefaultMaxOpen`, 10, & `DefaultMaxNewPerHour`, 0) in the resolved view. Read
+  them with `MaxOpen()` & `MaxNewPerHour()`, which give the default for a nil in either view. doup_core applies them,
+  see its README.
 - `DoupRepoConfigFile.Plugins()` gives the platform followed by every ecosystem, in config order, & `LockPath()` where
   its lock file lives (`doup.lock` next to the file, empty when there is none).
 
@@ -489,8 +497,9 @@ with:
   `EnvVarNotAllowedError`. The bot config, & a repo config in local mode, may reference any var.
 - Because the literal view must still match the schema, references only work where the schema allows them: any free form
   string (every `with` value, `user`, `pass`, `key_path`, the path of an `origin`, a secret's `value` & `hosts`) & an
-  SSH `key`. A plugin's `use` & `id`, `concurrency`, `proxy` settings, secret names & the scheme of an `origin` (which
-  picks the kind of auth) must be written literally; use their `DOUP_*` env vars to set them from the env instead.
+  SSH `key`. A plugin's `use` & `id`, `concurrency`, `pull_requests`, `proxy` settings, secret names & the scheme of an
+  `origin` (which picks the kind of auth) must be written literally; use their `DOUP_*` env vars to set them from the
+  env instead.
 
 ## Errors
 

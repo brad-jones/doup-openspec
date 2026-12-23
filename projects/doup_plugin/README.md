@@ -61,6 +61,7 @@ The container is started without any workspace.
 | export    | `closePr`         | `number: integer`, `comment: string \| null`        | `PullRequest`    |
 | export    | `listOpenPrs`     | `headBranchPrefix: string`                          | `PullRequest[]`  |
 | export    | `listClosedPrs`   | `headBranches: string[]`                            | `PullRequest[]`  |
+| export    | `listNewPrs`      | `headBranchPrefix: string`, `since: string`         | `PullRequest[]`  |
 | export    | `inspectBranches` | `headBranchPrefix: string`, optional                | `RemoteBranches` |
 | import    | `host.version`    | none                                                | `string`         |
 | import    | `host.log`        | `level`, `message`, `attributes?`                   | (a notification) |

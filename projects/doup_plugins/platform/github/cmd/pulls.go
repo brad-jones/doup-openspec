@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
 	"github.com/google/go-github/v93/github"
@@ -143,9 +144,40 @@ func (p *plugin) ListClosedPrs(ctx context.Context, params doupplugin.ListClosed
 	return prs, nil
 }
 
+// ListNewPrs lists the repository's pull requests newest first, of every state, stopping at the first one created
+// before since, so a busy repository is read a page or two deep rather than in full.
+func (p *plugin) ListNewPrs(ctx context.Context, params doupplugin.ListNewPrsParams,
+) ([]doupplugin.PullRequest, error) {
+	if err := p.ready(); err != nil {
+		return nil, err
+	}
+	since, err := time.Parse(time.RFC3339, params.Since)
+	if err != nil {
+		return nil, invalidInput(fmt.Sprintf("since %q must be an RFC 3339 time, eg: 2026-12-24T10:00:00Z", params.Since))
+	}
+	opts := &github.PullRequestListOptions{State: "all", Sort: "created", Direction: "desc"}
+	prs, err := p.listPrsUntil(ctx, opts,
+		func(pr *github.PullRequest) bool {
+			return strings.HasPrefix(pr.GetHead().GetRef(), params.HeadBranchPrefix)
+		},
+		func(pr *github.PullRequest) bool { return pr.GetCreatedAt().Before(since) })
+	if err != nil {
+		return nil, p.failer.githubError("failed to list the new pull requests", err)
+	}
+	return prs, nil
+}
+
 // listPrs lists every page of the repository's pull requests matching opts, keeping those keep accepts whose head
 // branch is in the repository itself, ie: not a fork's.
 func (p *plugin) listPrs(ctx context.Context, opts *github.PullRequestListOptions, keep func(*github.PullRequest) bool,
+) ([]doupplugin.PullRequest, error) {
+	return p.listPrsUntil(ctx, opts, keep, func(*github.PullRequest) bool { return false })
+}
+
+// listPrsUntil is listPrs, except that it stops, reading no further page, at the first pull request stop accepts,
+// which isn't kept.
+func (p *plugin) listPrsUntil(ctx context.Context, opts *github.PullRequestListOptions,
+	keep, stop func(*github.PullRequest) bool,
 ) ([]doupplugin.PullRequest, error) {
 	opts.PerPage = pageSize
 	prs := []doupplugin.PullRequest{}
@@ -157,6 +189,9 @@ func (p *plugin) listPrs(ctx context.Context, opts *github.PullRequestListOption
 			return nil, err
 		}
 		for _, pr := range page {
+			if stop(pr) {
+				return prs, nil
+			}
 			if p.ownBranch(pr) && keep(pr) {
 				prs = append(prs, toPullRequest(pr))
 			}

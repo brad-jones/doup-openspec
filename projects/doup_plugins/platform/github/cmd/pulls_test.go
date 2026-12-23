@@ -5,9 +5,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
@@ -137,5 +140,105 @@ func TestPullRequestNumbersMustBePositive(t *testing.T) {
 	_, err := p.UpdatePr(t.Context(), doupplugin.UpdatePrParams{Number: 0, Content: validContent()})
 	require.ErrorIs(t, err, doupplugin.ErrInvalidInput)
 	_, err = p.ClosePr(t.Context(), doupplugin.ClosePrParams{Number: -1})
+	require.ErrorIs(t, err, doupplugin.ErrInvalidInput)
+}
+
+// ghNewPr is ghPr created at createdAt.
+func ghNewPr(number int, head string, createdAt time.Time) map[string]any {
+	pr := ghPr(number, head, "acme/app", false)
+	pr["created_at"] = createdAt.Format(time.RFC3339)
+	return pr
+}
+
+// newPrsServer serves pages of pull requests newest first, a Link to the next page on all but the last, counting the
+// pages read & checking the listing's query.
+func newPrsServer(t *testing.T, pages [][]any, read *atomic.Int32) http.Handler {
+	t.Helper()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		assert.Equal(t, "all", q.Get("state"))
+		assert.Equal(t, "created", q.Get("sort"))
+		assert.Equal(t, "desc", q.Get("direction"))
+		page := 1
+		if q.Get("page") != "" {
+			page, _ = strconv.Atoi(q.Get("page"))
+		}
+		read.Add(1)
+		if page < len(pages) {
+			w.Header().Set("Link", fmt.Sprintf(`<http://%s%s?page=%d&per_page=100>; rel="next"`, r.Host, r.URL.Path, page+1))
+		}
+		_ = json.NewEncoder(w).Encode(pages[page-1])
+	})
+}
+
+// The "List new pull requests" scenarios.
+func TestListNewPrs(t *testing.T) {
+	since := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
+	numbers := func(prs []doupplugin.PullRequest) []int64 {
+		out := []int64{}
+		for _, pr := range prs {
+			out = append(out, pr.Number)
+		}
+		return out
+	}
+	call := func(t *testing.T, pages [][]any) ([]doupplugin.PullRequest, int32) {
+		t.Helper()
+		var read atomic.Int32
+		p, _ := testPlugin(t, newPrsServer(t, pages, &read), nil)
+		prs, err := p.ListNewPrs(t.Context(), doupplugin.ListNewPrsParams{
+			HeadBranchPrefix: "doup/", Since: since.Format(time.RFC3339),
+		})
+		require.NoError(t, err)
+		return prs, read.Load()
+	}
+
+	t.Run("Stops at older pull requests", func(t *testing.T) {
+		page := []any{
+			ghNewPr(250, "doup/a", since.Add(30*time.Minute)),
+			ghNewPr(249, "feature/x", since.Add(20*time.Minute)),
+			ghNewPr(248, "doup/b", since.Add(10*time.Minute)),
+		}
+		for n := 247; n > 147; n-- {
+			page = append(page, ghNewPr(n, "doup/old", since.Add(-time.Duration(250-n)*time.Minute)))
+		}
+		prs, read := call(t, [][]any{page[:100], page[100:]})
+		assert.Equal(t, []int64{250, 248}, numbers(prs))
+		assert.Equal(t, int32(1), read, "the second page isn't read")
+	})
+
+	t.Run("The hour spans pages", func(t *testing.T) {
+		var all []any
+		for n := 250; n > 100; n-- {
+			all = append(all, ghNewPr(n, "doup/new", since.Add(time.Duration(n)*time.Second)))
+		}
+		for n := 100; n > 0; n-- {
+			all = append(all, ghNewPr(n, "doup/old", since.Add(-time.Duration(101-n)*time.Minute)))
+		}
+		prs, read := call(t, [][]any{all[:100], all[100:200], all[200:]})
+		assert.Len(t, prs, 150)
+		assert.Equal(t, int64(250), prs[0].Number)
+		assert.Equal(t, int64(101), prs[149].Number)
+		assert.Equal(t, int32(2), read, "the third page isn't read")
+	})
+
+	t.Run("Merged, closed, forks & exactly at since", func(t *testing.T) {
+		merged := ghNewPr(5, "doup/cargo/serde", since.Add(time.Minute))
+		merged["merged_at"], merged["state"] = since.Add(2*time.Minute).Format(time.RFC3339), "closed"
+		closed := ghNewPr(4, "doup/cargo/tokio", since.Add(time.Second))
+		closed["state"] = "closed"
+		fork := ghPr(3, "doup/cargo/x", "fork/app", false)
+		fork["created_at"] = since.Add(time.Second).Format(time.RFC3339)
+		exactly := ghNewPr(2, "doup/cargo/y", since)
+		older := ghNewPr(1, "doup/cargo/z", since.Add(-time.Second))
+		prs, _ := call(t, [][]any{{merged, closed, fork, exactly, older}})
+		assert.Equal(t, []int64{5, 4, 2}, numbers(prs))
+	})
+}
+
+func TestListNewPrsRejectsAnInvalidSince(t *testing.T) {
+	p, _ := testPlugin(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("no request should reach GitHub")
+	}), nil)
+	_, err := p.ListNewPrs(t.Context(), doupplugin.ListNewPrsParams{HeadBranchPrefix: "doup/", Since: "10:00"})
 	require.ErrorIs(t, err, doupplugin.ErrInvalidInput)
 }

@@ -124,6 +124,11 @@ func (p platformPlugin) ListClosedPrs(_ context.Context, params doupplugin.ListC
 	return answer[[]doupplugin.PullRequest](p.r, "listClosedPrs", params)
 }
 
+func (p platformPlugin) ListNewPrs(_ context.Context, params doupplugin.ListNewPrsParams,
+) ([]doupplugin.PullRequest, error) {
+	return answer[[]doupplugin.PullRequest](p.r, "listNewPrs", params)
+}
+
 func (p platformPlugin) InspectBranches(_ context.Context, params doupplugin.InspectBranchesParams,
 ) (doupplugin.RemoteBranches, error) {
 	return answer[doupplugin.RemoteBranches](p.r, "inspectBranches", params)
@@ -333,6 +338,9 @@ func TestPlatformExamplesRoundTrip(t *testing.T) {
 		},
 		"listClosedPrs": func(ctx context.Context, params map[string]any) (any, error) {
 			return p.client.ListClosedPrs(ctx, decode[doupplugin.ListClosedPrsParams](t, params))
+		},
+		"listNewPrs": func(ctx context.Context, params map[string]any) (any, error) {
+			return p.client.ListNewPrs(ctx, decode[doupplugin.ListNewPrsParams](t, params))
 		},
 		"inspectBranches": func(ctx context.Context, params map[string]any) (any, error) {
 			return p.client.InspectBranches(ctx, decode[doupplugin.InspectBranchesParams](t, params))

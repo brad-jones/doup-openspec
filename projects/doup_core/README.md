@@ -115,7 +115,10 @@ Every repo goes through the same stages, in order:
 6. **Observe**, concurrently: the `doup/` branches (tip, authors & whether behind), the open pull requests from them, &
    the pull requests closed without merging on the branches of every available update. Branches are inspected by the
    platform when it implements the optional `inspectBranches`, otherwise with git, each fetched into a throwaway repo. A
-   platform whose inspection fails for any other reason fails the repo. The default branch is learnt here.
+   platform whose inspection fails for any other reason fails the repo. The default branch is learnt here. When the repo
+   config's `pull_requests.max_new_per_hour` is set, the pull requests from `doup/` branches created since the start of
+   the current UTC hour are listed too (`listNewPrs`, whatever their state), & counted for the hourly limit; failing to
+   list them fails the repo, as an undercount would break the limit.
 7. **Reconcile**: decide the actions, see [below](#reconciliation). This stage is pure.
 8. **Execute**, unless it's a dry run: build & push every update, opening or updating its pull request, then close pull
    requests, then delete branches.
@@ -197,10 +200,11 @@ fix a doup pull request that a merge ahead of it left conflicting. See
   trailing `/`, the scheme, user info, port, query & fragment. None is a `*PullRequestNotFoundError`.
 - Every ecosystem discovers as usual, but only the dependencies with an update (`next` or `latest`) on the pull
   request's branch have their versions looked up.
-- Observe is unchanged, & the dependency is reconciled as a whole, so its pair links as an update's would. Then only the
-  actions on the pull request's branch are kept: it's rebuilt when an update would rebuild it, skipped when it is up to
-  date or foreign, closed & its branch deleted when no update claims it. Others are dropped, as the narrowed state makes
-  every other pull request & branch look unwanted.
+- Observe is an update's, except that a rebase never lists the hour's new pull requests, as it never creates one. The
+  dependency is reconciled as a whole, so its pair links as an update's would. Then only the actions on the pull
+  request's branch are kept: it's rebuilt when an update would rebuild it, skipped when it is up to date or foreign,
+  closed & its branch deleted when no update claims it. Others are dropped, as the narrowed state makes every other pull
+  request & branch look unwanted.
 - It is reconciled as the only open pull request on its branch, so another open pull request from the same branch (eg:
   into another base branch) is never the one rebuilt or closed, & the branch isn't deleted while that one uses it.
 - A rebase never creates: if the pull request closed or merged after it was found, the repo fails with a
@@ -231,7 +235,16 @@ Then, for each update, in this order:
 | Open, at this version, fingerprint differs              | update: doup changed, saying what            |
 | Open, at this version, branch behind the default branch | update: rebuild on the latest default branch |
 | Open, at this version, up to date                       | skip                                         |
-| None open (closed at other versions only, or none)      | create                                       |
+| None open (closed at other versions only, or none)      | create, within the limits (see below)        |
+
+**Limits.** The repo config's `pull_requests` caps how many pull requests are created (`Limits` in the `RepoState`, 0
+for off): at most `max_open` (default 10) minus the open pull requests from `doup/` branches that stay open (every one,
+foreign & protected ones included, less those being closed), & at most `max_new_per_hour` (default off) minus those
+created this UTC hour. `next` updates get the room before `latest` ones, each in dependency order. The rest are skips
+with a `SkipDeferred` reason, naming the limit that left no room (`DeferMaxOpen` when both did), its value & its count
+once the run's creates are added, eg: _"doup has 10 open pull requests, & `pull_requests.max_open` allows 10, so this
+update waits for a later run. Merge or close some of them, or raise the limit."_ A deferred update keeps its branch & is
+decided afresh by a later run. Updates of open pull requests, closes & deletes are never limited.
 
 A branch is **foreign** when anyone other than doup authored one of its own commits, or it can't be compared with the
 default branch. Foreign branches are never deleted: deleting one is how a maintainer lets doup propose its update again.

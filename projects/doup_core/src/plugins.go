@@ -3,6 +3,7 @@ package src
 import (
 	"context"
 	"errors"
+	"time"
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
 	douphost "github.com/brad-jones/doup-openspec/projects/doup_host"
@@ -83,6 +84,7 @@ type PlatformContainer interface {
 	ClosePr(ctx context.Context, number int64, comment *string) (doupplugin.PullRequest, error)
 	ListOpenPrs(ctx context.Context, headBranchPrefix string) ([]doupplugin.PullRequest, error)
 	ListClosedPrs(ctx context.Context, headBranches []string) ([]doupplugin.PullRequest, error)
+	ListNewPrs(ctx context.Context, headBranchPrefix string, since time.Time) ([]doupplugin.PullRequest, error)
 	InspectBranches(ctx context.Context, headBranchPrefix string) (doupplugin.RemoteBranches, error)
 	Close(ctx context.Context) error
 }

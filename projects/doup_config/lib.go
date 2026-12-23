@@ -11,8 +11,11 @@ const (
 	ViewResolved = src.ViewResolved
 
 	RepoEnvPrefixBase = src.RepoEnvPrefixBase
-	LockFileName      = src.LockFileName
-	LockFileVersion   = src.LockFileVersion
+
+	DefaultMaxOpen       = src.DefaultMaxOpen
+	DefaultMaxNewPerHour = src.DefaultMaxNewPerHour
+	LockFileName         = src.LockFileName
+	LockFileVersion      = src.LockFileVersion
 
 	OfficialNamespace = src.OfficialNamespace
 
@@ -70,6 +73,7 @@ type (
 
 	DoupRepoConfigFile = src.DoupRepoConfigFile
 	DoupRepoPlugin     = src.DoupRepoPlugin
+	PullRequestLimits  = src.PullRequestLimits
 
 	PluginRole     = src.PluginRole
 	PluginRef      = src.PluginRef

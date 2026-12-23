@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"sync"
+	"time"
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
 	doupgit "github.com/brad-jones/doup-openspec/projects/doup_git"
@@ -58,6 +59,8 @@ type run struct {
 	loader      PluginLoader
 	// apply bounds how many updates are applied at once across every repo.
 	apply semaphore
+	// now is the time, time.Now except in tests.
+	now func() time.Time
 }
 
 func newRun(opts Options) *run {
@@ -77,7 +80,7 @@ func newRun(opts Options) *run {
 	return &run{
 		opts: opts, bot: bot, limits: limits, logger: discardLogger(opts.Logger), events: events,
 		tasks: newTasks(events, safe), safe: safe, openRuntime: doupsandbox.OpenDocker,
-		apply: newSemaphore(limits.ApplyUpdates),
+		apply: newSemaphore(limits.ApplyUpdates), now: time.Now,
 	}
 }
 

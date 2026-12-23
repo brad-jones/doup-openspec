@@ -37,6 +37,8 @@ func TestLive(t *testing.T) {
 		t.Skip("set DOUP_TEST_GITHUB_TOKEN to run against a real, throwaway repository")
 	}
 	apiURL := os.Getenv("DOUP_TEST_GITHUB_API_URL")
+	// Allows for the clocks of this machine & GitHub's differing a little.
+	started := time.Now().Add(-time.Minute)
 	live := newLiveRepo(t, token, apiURL)
 
 	// The branches every check below inspects or opens pull requests from.
@@ -95,6 +97,13 @@ func TestLive(t *testing.T) {
 		closed, err := plugin.ListClosedPrs(ctx, doupplugin.ListClosedPrsParams{HeadBranches: []string{declined, merged}})
 		require.NoError(t, err)
 		assert.Equal(t, []int64{int64(declinedPR)}, numbers(closed), "merged pull requests are left out")
+
+		recent, err := plugin.ListNewPrs(ctx, doupplugin.ListNewPrsParams{
+			HeadBranchPrefix: live.prefix, Since: started.UTC().Format(time.RFC3339),
+		})
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []int64{created.Number, int64(declinedPR), int64(mergedPR)}, numbers(recent),
+			"open, closed & merged pull requests are all new")
 
 		_, err = plugin.ClosePr(ctx, doupplugin.ClosePrParams{Number: created.Number})
 		require.NoError(t, err)

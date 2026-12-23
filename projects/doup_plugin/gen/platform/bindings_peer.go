@@ -77,6 +77,19 @@ func (c *ExportsClient) ListClosedPrs(ctx context.Context, params ListClosedPrsP
 	return result, err
 }
 
+// Lists pull requests created since a time, by head branch prefix.
+//
+// Returns every pull request, open, closed or merged, whose head branch
+// starts with `headBranchPrefix` & that was created at or after `since`.
+// doup counts them to keep within a repo's limit on new pull requests per
+// hour, so it must not leave out a merged or closed one. A `since` that
+// isn't an RFC 3339 time fails with `InvalidInput`.
+func (c *ExportsClient) ListNewPrs(ctx context.Context, params ListNewPrsParams) ([]PullRequest, error) {
+	var result []PullRequest
+	err := c.conn.Call(ctx, "listNewPrs", params, &result)
+	return result, err
+}
+
 // Inspects branches by prefix. Optional.
 //
 // Optional: a plugin that doesn't implement it fails with `Unsupported`, &

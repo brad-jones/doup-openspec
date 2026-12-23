@@ -68,6 +68,8 @@ type world struct {
 	closeErr error
 	// updateErr fails updating a pull request.
 	updateErr error
+	// listNewErr fails listing the pull requests created this hour.
+	listNewErr error
 	// beforeCreate runs before a pull request is created.
 	beforeCreate func(branch string)
 
@@ -479,6 +481,24 @@ func (c *fakePlatformContainer) ListOpenPrs(_ context.Context, prefix string) ([
 	out := []doupplugin.PullRequest{}
 	for _, pr := range c.w.prs[c.remote] {
 		if pr.Open && strings.HasPrefix(pr.HeadBranch, prefix) {
+			out = append(out, pr.PullRequest)
+		}
+	}
+	return out, nil
+}
+
+// ListNewPrs returns every pull request under the prefix, whatever its state, ignoring since: the fake's pull requests
+// have no creation time, so every one counts as created this hour.
+func (c *fakePlatformContainer) ListNewPrs(_ context.Context, prefix string, _ time.Time,
+) ([]doupplugin.PullRequest, error) {
+	c.w.mu.Lock()
+	defer c.w.mu.Unlock()
+	if c.w.listNewErr != nil {
+		return nil, c.w.listNewErr
+	}
+	out := []doupplugin.PullRequest{}
+	for _, pr := range c.w.prs[c.remote] {
+		if strings.HasPrefix(pr.HeadBranch, prefix) {
 			out = append(out, pr.PullRequest)
 		}
 	}
