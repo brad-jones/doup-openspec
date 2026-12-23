@@ -271,7 +271,13 @@ func TestRemovingAnUnlistedDoupChangesNothing(t *testing.T) {
 	for _, version := range []string{devBuild, "0.2.0"} {
 		t.Run(version, func(t *testing.T) {
 			r := officialRegistry(t)
-			dir := devRepo(t, r, "go", "bun")
+			// The lock has the entry the scenario's doup locks: 0.1.6 from an older release, or 0.2.0 from this one.
+			var dir string
+			if IsRelease(version) {
+				dir, _ = releaseRepo(t, r, "go", "bun")
+			} else {
+				dir = devRepo(t, r, "go", "bun")
+			}
 			before := files(t, dir)
 
 			report, err := Remove(t.Context(), RemoveOptions{StartDir: dir, Plugins: []string{"doup"}, Version: version})
