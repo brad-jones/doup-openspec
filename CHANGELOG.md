@@ -5,7 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-### [v0.1.6](https://github.com/brad-jones/doup-openspec/compare/v0.1.5...1e0abaf0251ec3c3b1ace4c06b4641b06ab7e9e8) (2026-12-22)
+### [v0.1.7](https://github.com/brad-jones/doup-openspec/compare/v0.1.6...3b95f9b003c7db8ddc4e0e9a594014c549281bdd) (2026-12-23)
+
+#### Added
+
+* **scripts:** comment why codex-resolve left a thread open ([606a32b](https://github.com/brad-jones/doup-openspec/commit/606a32bff4391b907ab1f1474db8beebf933e2f7))
+
+#### Fixed
+
+* **core:** neutralise mentions & references in release notes as HTML (#96) ([d23bf68](https://github.com/brad-jones/doup-openspec/commit/d23bf68d75d3c0b300bec835b467ec63dd58d301)), closes [#96](https://github.com/brad-jones/doup-openspec/issues/96)
+* lock the doup plugin as an exact tag ([2d113df](https://github.com/brad-jones/doup-openspec/commit/2d113dfdb3f905856ed26719ba0844986decbeaf))
+
+#### Changed
+
+* merge pull requests through an actions-native merge queue (#99) ([3b95f9b](https://github.com/brad-jones/doup-openspec/commit/3b95f9b003c7db8ddc4e0e9a594014c549281bdd)), closes [#99](https://github.com/brad-jones/doup-openspec/issues/99)
+* check pull requests rebased onto master through a reusable workflow (#98) ([5a9cb6a](https://github.com/brad-jones/doup-openspec/commit/5a9cb6a2dbdf274fa2312fe1ebc4c5aae36e5ae5)), closes [#98](https://github.com/brad-jones/doup-openspec/issues/98)
+* skip ai reviews for pull requests that conflict with their base (#97) ([ef5fdb0](https://github.com/brad-jones/doup-openspec/commit/ef5fdb08bc79bdf3ac8d3784053185441d4bdeb1)), closes [#97](https://github.com/brad-jones/doup-openspec/issues/97)
+* **openspec:** archive skip-tests-for-docs-only-prs ([15c5610](https://github.com/brad-jones/doup-openspec/commit/15c56108f4753b49408ea7c7de1e3b98506cd931))
+* skip tests for docs-only pull requests ([e5046fb](https://github.com/brad-jones/doup-openspec/commit/e5046fb19091c00b6155c7e71a78190a79df2652))
+* **openspec:** carry the docs-only rule into checks.yaml & the queue ([3fa878f](https://github.com/brad-jones/doup-openspec/commit/3fa878f32cf94d2ca733002ba39fbcb6f71fc143))
+* **openspec:** propose skip-tests-for-docs-only-prs ([209ae2d](https://github.com/brad-jones/doup-openspec/commit/209ae2d89236af84b60d499ab327ec4e7b788373))
+* **openspec:** watch for conflicts for the whole PR run ([062aa5a](https://github.com/brad-jones/doup-openspec/commit/062aa5af5598cae92ab121c958773782fc338e24)), closes [#86](https://github.com/brad-jones/doup-openspec/issues/86)
+* **openspec:** propose add-merge-queue ([7e17b83](https://github.com/brad-jones/doup-openspec/commit/7e17b837dee0ad44a2b5b69a1753f720a9891436)), closes [#88](https://github.com/brad-jones/doup-openspec/issues/88)
+* **openspec:** propose add-rebased-checks-workflow ([1bd08b4](https://github.com/brad-jones/doup-openspec/commit/1bd08b481cebed0059aa3c7cdbd389a7cfcc0ed3)), closes [#88](https://github.com/brad-jones/doup-openspec/issues/88)
+* **openspec:** propose skip-ai-review-on-merge-conflicts ([c347c3a](https://github.com/brad-jones/doup-openspec/commit/c347c3a9e95c2a3fc1d95b2b88cd173109b82c45)), closes [#86](https://github.com/brad-jones/doup-openspec/issues/86)
+* **adr:** propose ADRs for rebased PR checks & a merge queue ([1d0ea86](https://github.com/brad-jones/doup-openspec/commit/1d0ea8652fc1d1a3c6710e5edb8afb1b32d7705f)), closes [#86](https://github.com/brad-jones/doup-openspec/issues/86) [#88](https://github.com/brad-jones/doup-openspec/issues/88)
+* skip pull request checks & the gate on draft PRs ([4d82fa0](https://github.com/brad-jones/doup-openspec/commit/4d82fa04590257d3d1f3ab332c4a85ccb833e07e))
+* **doup:** update github.com/charmbracelet/x/ansi from v0.12.1 to v0.12.2 ([5e91f73](https://github.com/brad-jones/doup-openspec/commit/5e91f73f8dba26141a6267ad7730ac0f41875ed5))
+* **doup:** update ai from 7.1.16 to 7.1.17 ([dbe9361](https://github.com/brad-jones/doup-openspec/commit/dbe9361fcb2d16f3fad4ed8249628139c758a6a7))
+* lock the doup plugin ([374463a](https://github.com/brad-jones/doup-openspec/commit/374463a0ee9a74c7e083d3223f80ce348cb7ff42))
+* drop display_report from the Claude review step ([38bf653](https://github.com/brad-jones/doup-openspec/commit/38bf6530a388742dccb4a8593bc64e6bda138225))
+* allow the brad-jones bot to trigger the Claude review ([85d8026](https://github.com/brad-jones/doup-openspec/commit/85d80260644e0957f54960d4433b95378f782288))
+* bump the doup action in the update workflow to v0.1.6 ([9b8c91f](https://github.com/brad-jones/doup-openspec/commit/9b8c91f7af63e546075572600b01ee970033c38d))
+* enable the javascript ecosystem in doup.yaml ([9c0a6e3](https://github.com/brad-jones/doup-openspec/commit/9c0a6e3952b2e5c47b76a592af4a7825359ed80f))
+
+### [v0.1.6](https://github.com/brad-jones/doup-openspec/compare/v0.1.5...v0.1.6) (2026-12-22)
 
 #### Added
 
