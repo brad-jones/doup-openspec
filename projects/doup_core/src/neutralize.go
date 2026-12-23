@@ -116,8 +116,7 @@ func prune(n *xhtml.Node) {
 }
 
 // defuse defuses the element n & everything in it, once prune has. code is whether n is in a <pre> or <code> element,
-// whose text
-// GitHub acts on nothing in, & link whether it is in an <a> element.
+// whose text GitHub acts on nothing in, & link whether it is in an <a> element.
 func defuse(n *xhtml.Node, code, link bool) {
 	for i := range n.Attr {
 		n.Attr[i].Val = redirectIssueURL(n.Attr[i].Val)
