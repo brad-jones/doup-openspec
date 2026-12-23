@@ -108,3 +108,7 @@ the other, each tested on the `master` of its time) come after acceptance, & any
 On 2026-12-23 the `pr-gate` check was dropped from the ruleset & from the queue, which reads each pull request's own
 checks instead, see
 [ADR-0060](0060-never-hold-a-ci-runner-to-wait-for-our-own-jobs-and-wait-in-the-merge-queues-ticks-instead.md).
+
+On 2026-12-23 doup's own pushes to its own pull requests stopped turning auto-merge off, & the queue started having doup
+rebuild its queued pull requests that conflict, see
+[ADR-0062](0062-let-doup-rebuild-its-own-queued-pull-requests-and-keep-them-queued-through-its-own-pushes.md).
