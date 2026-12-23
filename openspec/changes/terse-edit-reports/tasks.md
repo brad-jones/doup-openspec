@@ -47,7 +47,9 @@
 
 ## 3. Checks
 
-- [ ] 3.1 Run `pixi run -- task lint` & `pixi run -- task test:unit test:integration`, & fix what they find.
-- [ ] 3.2 Run the CLI's end to end tests (`pixi run -- task test:e2e`, or the `doup_cli` e2e package alone if the full
+- [x] 3.1 Run `pixi run -- task lint` & `pixi run -- task test:unit test:integration`, & fix what they find.
+- [x] 3.2 Run the CLI's end to end tests (`pixi run -- task test:e2e`, or the `doup_cli` e2e package alone if the full
       run is too slow), & fix what they find. Where an e2e test needs something unavailable (eg: registry access),
-      record which tests ran & which couldn't.
+      record which tests ran & which couldn't. Ran: the whole `doup_cli` e2e package (`go test -count=1 ./e2e/` in
+      `projects/doup_cli/tests`), passing against ghcr.io. Not run: the other projects' e2e tests, which this change
+      doesn't touch.
