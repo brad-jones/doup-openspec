@@ -16,8 +16,9 @@
       `PlanUpgrade` with `Latest` then `Apply` keeps it; an `ecosystem-doup` entry with the requirement `^0.1` is
       removed & reported removed; a listed `doup@^0.2`, & a listed `id: doup`, each remove the `0.1.6` entry; entries at
       `0.1.5` & `0.1.6` are both kept; `Lock` with `Upgrade: ["doup"]` fails with an `*UnknownPluginError` & leaves the
-      lock unchanged (design D4). Also the core/lock "Implicit doup ecosystem in a development build" scenario. Verify
-      with `pixi run -- go test ./projects/doup_core/src/ -run Doup`.
+      lock unchanged (design D4, scenario "Upgrading doup by name in a development build"). Also the core/lock "Implicit
+      doup ecosystem in a development build" scenario. Verify with `pixi run -- go test ./projects/doup_core/src/ -run
+      Doup`.
 
 ## 2. Every command handles it alike in a release
 
@@ -35,12 +36,13 @@
 
 - [ ] 3.1 Update `projects/doup_core/README.md` (around the implicit `doup` ecosystem's locking) & the matching
       paragraph of `projects/doup_cli/README.md` to say a development build keeps its lock entries, untouched, & add the
-      same exception wherever a README says entries no plugin uses are removed: the core README's locking bullet & its
-      "Upgrading" section's re-resolve bullet, & the CLI README's `doup lock --upgrade` paragraph. Verify by reading
-      both & with `pixi run -- dprint check`.
+      same exception to every statement in either README that unused entries are removed or pruned (find them all with
+      `grep -niE "unused entr|no plugin uses|prun" projects/doup_core/README.md projects/doup_cli/README.md`, eg: the
+      lock, add, remove & upgrade sections). Verify by re-running that grep & reading each hit, & with `pixi run --
+      dprint check`.
 - [ ] 3.2 Run the repo's checks: `pixi run -- task lint` & `pixi run -- task test:unit`, & `pixi run -- task
       test:integration`, & fix anything they find.
 
 ## Workflow follow-up
 
-- Verify, sync the delta specs into `core/doup-ecosystem` & `core/lock`, & archive the change.
+- Verify, sync the delta specs into `core/doup-ecosystem`, `core/lock` & `core/upgrade`, & archive the change.

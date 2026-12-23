@@ -43,6 +43,12 @@ reported neither as a locked plugin nor as removed. It SHALL still lock no entry
 - **WHEN** `doup` is removed
 - **THEN** `doup` is reported as not present, & neither `doup.yaml` nor `doup.lock` is changed
 
+#### Scenario: Upgrading doup by name in a development build
+
+- **GIVEN** doup `0.0.0-dev` & a `doup.lock` with an entry for `ecosystem-doup` at `0.1.6`
+- **WHEN** `doup lock --upgrade doup` is run
+- **THEN** it fails naming `doup`, nothing is resolved, & `doup.lock` is unchanged
+
 #### Scenario: Raised by a development build
 
 - **GIVEN** doup `0.0.0-dev`, a `doup.lock` with an entry for `ecosystem-doup` at `0.1.6`, & a listed range a newer
