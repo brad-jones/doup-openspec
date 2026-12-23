@@ -18,7 +18,7 @@ require (
 	github.com/tidwall/gjson v1.22.1
 	github.com/tidwall/sjson v1.2.12
 	go.yaml.in/yaml/v3 v3.0.6
-	golang.org/x/crypto/x509roots/fallback v0.0.0-20261216131220-24b868333c62
+	golang.org/x/crypto/x509roots/fallback v0.0.0-20261222204925-9fdfd382df7f
 )
 
 require (
