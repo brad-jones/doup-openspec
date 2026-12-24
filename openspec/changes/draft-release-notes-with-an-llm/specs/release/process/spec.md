@@ -55,10 +55,11 @@ exception to being built at release time: it is only tagged, see the artifacts s
 
 ### Requirement: Release notes are drafted for users
 
-The release's notes & its `CHANGELOG.md` entry SHALL be a draft written for doup's users from the changes since the last
-release: the commits, their pull requests & the OpenSpec changes they archive. They SHALL group changes by impact on
-users under Keep a Changelog's categories, leave out changes that don't affect users & `release` commits, & SHALL NOT
-list the commits one by one. Only the notes MAY add a summary, highlights, breaking changes & new contributors.
+When a draft can be written, the release's notes & its `CHANGELOG.md` entry SHALL be a draft written for doup's users
+from the changes since the last release: the commits, their pull requests & the OpenSpec changes they archive. They
+SHALL group changes by impact on users under Keep a Changelog's categories, leave out changes that don't affect users &
+`release` commits, & SHALL NOT list the commits one by one. Only the notes MAY add a summary, highlights, breaking
+changes & new contributors.
 
 #### Scenario: Internal changes left out
 

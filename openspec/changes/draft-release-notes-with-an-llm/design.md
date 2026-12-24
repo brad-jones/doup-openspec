@@ -64,7 +64,9 @@ publish (communique refuses `--github-release` with `HEAD`). Without `--changelo
 the local task changes no tracked file. The script parses the draft with a zod schema (`release_body`, `changelog`,
 `previous_ref`) & reads the coverage report's Markdown, which communique renders with a link per commit. `previous_ref`
 must be `v<last>`, the last release `convco version` reports: otherwise the draft covers a different range than the
-version & the entry's compare link, & it is treated as a failure (so falls back).
+version & the entry's compare link, & it is treated as a failure (so falls back). With no earlier release (`convco
+version` is `0.0.0`), communique starts from the root commit, so the check accepts any `previous_ref`, & the notes & the
+entry get no compare links.
 
 Rejected: a Bun script of our own with the AI SDK, as `codex-resolve` is. It would need the read-only repo tools, the
 coverage tracking & the link checking communique already has, & a prompt we'd have to maintain. The owner asked for
@@ -160,10 +162,10 @@ keep, & which writes a second LLM response. The draft already holds the entry.
 Any failure of `draftReleaseNotes` (no key or token, communique exits non zero, a draft that doesn't parse, an empty
 body, a `previous_ref` other than `v<last>`, notes too long for the body, an entry heading outside the categories, or a
 timeout of 20 minutes, after which the child is killed) is caught in `prepareRelease`. It then uses convco as today:
-`releaseNotes(convco changelog -m 1)` for the notes, & that text as the entry's body. The review section holds a `>
-[!WARNING]` saying the draft failed & the error message instead of the coverage report. The step logs a warning
-(`::warning::`) & succeeds, so the PR is still refreshed with the new artifacts. The `release-prepare` job's
-`timeout-minutes` goes from 10 to 30, to fit a draft & the rest of the job.
+`releaseNotes(convco changelog --no-wrap -m 1 -u <version>)` for the notes, exactly as today, & that text as the entry's
+body. The review section holds a `> [!WARNING]` saying the draft failed & the error message instead of the coverage
+report. The step logs a warning (`::warning::`) & succeeds, so the PR is still refreshed with the new artifacts. The
+`release-prepare` job's `timeout-minutes` goes from 10 to 30, to fit a draft & the rest of the job.
 
 The logic is a pure `buildRelease(...)` in `release-prepare.ts`: given the draft (or the error drafting threw), convco's
 fallback notes, master's `CHANGELOG.md`, the version, the last release, the repo, the run's artifacts, the run id & the
@@ -200,8 +202,9 @@ with the error rather than falling back, as there it is the draft that's wanted.
 - [Hand edits are lost when a later push refreshes the PR] → Unchanged from today, where convco's notes overwrite the
   body too. `docs/releasing.md` says to edit just before merging.
 - [Text in commits & PR bodies steering the model (prompt injection)] → The model's tools only read the repo & GitHub, &
-  it only writes text that a human reviews before it is published. Its GitHub token is the job's read only one. The API
-  key is only given to `release-prepare`, which runs on pushes to master, never on pull requests.
+  it only writes text that a human reviews before it is published. Its GitHub token is the job's read only one. This
+  change gives the API key only to `release-prepare`, which runs on pushes to master, never on pull requests
+  (`codex-resolve` already has it on pull requests, under ADR-0050).
 - [The draft takes longer than the job allows, or OpenCode is down] → The 20 minute timeout & the fallback; the release
   PR still gets the new artifacts.
 - [A communique upgrade changes its draft format] → It's pinned by `pixi.lock`, the draft is parsed with zod, & a parse
