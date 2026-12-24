@@ -79,8 +79,8 @@
 - [x] 6.2 Update `projects/doup_core/README.md`'s descriptions of `LockReport` (its plugins' `Use` & `ID`, & `Removed`
       as `LockRemoved{Name, Image, Requirement, Tag, Digest}`), `RemoveReport` (each removed plugin's `Entry`) &
       `UpgradeReport`'s `Removed`. Verify by reading them against `lib.go`, & with `pixi run -- dprint check`.
-- [ ] 6.3 Run `pixi run -- task lint`, `pixi run -- task test:unit` & `pixi run -- task test:integration`; all pass.
-- [ ] 6.4 Run the `doup_cli` e2e tests for add, lock & remove (`go test -count=1 -run 'Add|Lock|Remove' ./e2e/` in
+- [x] 6.3 Run `pixi run -- task lint`, `pixi run -- task test:unit` & `pixi run -- task test:integration`; all pass.
+- [x] 6.4 Run the `doup_cli` e2e tests for add, lock & remove (`go test -count=1 -run 'Add|Lock|Remove' ./e2e/` in
       `projects/doup_cli/tests`); they pass against ghcr.io.
 
 ## Workflow follow-up
