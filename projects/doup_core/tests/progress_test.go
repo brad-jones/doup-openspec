@@ -129,6 +129,7 @@ func TestEventsOfOneUpdate(t *testing.T) {
 	}, steps)
 	assert.Equal(t, doupcore.ToolStarted{
 		Repo: repo, Action: planned.ID, Tool: 1, Image: "fake:1", Command: "fake apply serde@1.4.0",
+		Dir: "/workspace",
 	}, all[19])
 	assert.Equal(t, doupcore.ActionOutput{
 		Repo: repo, ID: planned.ID, Source: doupcore.OutputTool, Line: "applying serde",

@@ -308,14 +308,15 @@ reported before the action's end. A close or a deletion SHALL report no steps.
 
 ### Requirement: Tools are reported with their outcome
 
-Each tool a plugin runs while applying an update SHALL be reported starting, with its image & command, & finishing, with
-its exit code or, when it couldn't be run or was killed, why. Both SHALL identify the update's repo & action, & come
-while the update is applying.
+Each tool a plugin runs while applying an update SHALL be reported starting, with its image, command & working dir, &
+finishing, with its exit code or, when it couldn't be run or was killed, why. Both SHALL identify the update's repo &
+action, & come while the update is applying.
 
 #### Scenario: Two tools
 
 - **WHEN** a plugin runs `go get` then `go mod tidy` while applying an update
-- **THEN** the observer is told of each tool's start & finish, with its image, command & exit code, in that order
+- **THEN** the observer is told of each tool's start & finish, with its image, command, working dir & exit code, in that
+  order
 
 #### Scenario: Tool exits non-zero
 

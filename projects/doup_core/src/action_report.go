@@ -32,12 +32,13 @@ func newActionReport(events *observer, safe *safeText, repo RepoID, id ActionID)
 	return &actionReport{events: events, safe: safe, repo: repo, id: id, now: time.Now}
 }
 
-func (a *actionReport) ToolStarted(image, command string) ToolObserver {
+func (a *actionReport) ToolStarted(image, command, dir string) ToolObserver {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.tools++
 	a.events.emit(ToolStarted{
 		Repo: a.repo, Action: a.id, Tool: a.tools, Image: a.safe.mask(image), Command: a.safe.mask(command),
+		Dir: a.safe.mask(dir),
 	})
 	return &toolReport{a: a, tool: a.tools}
 }

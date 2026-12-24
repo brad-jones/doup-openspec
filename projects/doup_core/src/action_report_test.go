@@ -34,7 +34,7 @@ func outputLines(events []Event) []string {
 func TestActionOutputThrottled(t *testing.T) {
 	var at time.Duration
 	r, events := reportOf(&doupconfig.DoupBotConfigFile{}, &at)
-	tool := r.ToolStarted("img", "cmd")
+	tool := r.ToolStarted("img", "cmd", "/workspace")
 	for _, step := range []struct {
 		at   time.Duration
 		line string
@@ -83,7 +83,7 @@ func TestActionOutputSafe(t *testing.T) {
 	r, events := reportOf(&doupconfig.DoupBotConfigFile{Secrets: doupconfig.BotSecrets{
 		"token": {Value: "ghp_secret"},
 	}}, &at)
-	tool := r.ToolStarted("img", "tool --token ghp_secret")
+	tool := r.ToolStarted("img", "tool --token ghp_secret", "/workspace/ghp_secret")
 	tool.Output(doupsandbox.Stdout, "printed ghp_secret")
 	at = time.Second
 	tool.Output(doupsandbox.Stdout, strings.Repeat("é", 600))
@@ -91,6 +91,7 @@ func TestActionOutputSafe(t *testing.T) {
 	tool.Finished(&code, "the tool img couldn't ghp_secret")
 
 	assert.Equal(t, "tool --token <redacted>", (*events)[0].(ToolStarted).Command)
+	assert.Equal(t, "/workspace/<redacted>", (*events)[0].(ToolStarted).Dir, "the dir is masked too")
 	lines := outputLines(*events)
 	assert.Equal(t, "printed <redacted>", lines[0])
 	assert.Equal(t, strings.Repeat("é", maxOutputLine), lines[1], "cut to 500 runes")

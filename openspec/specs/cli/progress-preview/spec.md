@@ -111,5 +111,5 @@ exit non-zero, failing its update.
 #### Scenario: Execute plain
 
 - **WHEN** `doup preview-progress execute --progress plain` is played
-- **THEN** each update gets an `action started` record, each tool a `tool finished` record, & the failing tool's record
-  is at warn
+- **THEN** each update gets an `action started` record, the failing tool a `tool finished` record at warn naming its
+  dir, & no tool that exits with code 0 a `tool finished` record

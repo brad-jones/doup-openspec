@@ -265,13 +265,13 @@ returning.
   image. The plugin gets its output unchanged.
 - **Reporting**: each line the tool writes is cleaned of terminal control sequences (what a terminal would show last of
   it, so `\r` progress keeps its last state), masked, & logged at debug as `tool output`, with `tool started` & `tool
-  finished` (exit code & `took_ms`) around it, tagged with the plugin, image, command, stream & the workspace's
-  `LogAttrs`
+  finished` (exit code & `took_ms`) around it, tagged with the plugin, image, command, `dir` (the working dir it runs in
+  inside its container, `/workspace` unless the request gives one), stream & the workspace's `LogAttrs`
   ([ADR-0044](../../docs/decisions/0044-stream-tool-output-to-the-hosts-logs-and-to-progress-as-an-actions-latest-line.md)).
-  When the container's `Workspace.Observer` is set, it is told of the run's start (`ToolStarted`, returning a
-  `ToolObserver`), each line that isn't blank (`Output`) & its end (`Finished`, with the exit code, or nil & the same
-  reason the plugin gets), never concurrently for one run, & of the plugin's `host.log` messages (`PluginLogged`). No
-  span holds a line.
+  When the container's `Workspace.Observer` is set, it is told of the run's start (`ToolStarted`, with its image,
+  command & dir, returning a `ToolObserver`), each line that isn't blank (`Output`) & its end (`Finished`, with the exit
+  code, or nil & the same reason the plugin gets), never concurrently for one run, & of the plugin's `host.log` messages
+  (`PluginLogged`). No span holds a line.
 
 The handler only ever answers with the interface's errors, so no host error text reaches a plugin.
 

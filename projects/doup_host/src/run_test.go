@@ -151,8 +151,8 @@ func (o *observed) all() []string {
 	return append([]string{}, o.events...)
 }
 
-func (o *observed) ToolStarted(image, command string) ToolObserver {
-	o.add("started " + image + " | " + command)
+func (o *observed) ToolStarted(image, command, dir string) ToolObserver {
+	o.add("started " + image + " | " + command + " | " + dir)
 	return observedTool{o}
 }
 
@@ -218,7 +218,7 @@ func TestToolOutputReported(t *testing.T) {
 		"the plugin gets its output unchanged & unmasked")
 
 	assert.Equal(t, []string{
-		`started golang:1.27 | go mod tidy -e "<redacted> arg"`,
+		`started golang:1.27 | go mod tidy -e "<redacted> arg" | /workspace`,
 		"stdout token <redacted>",
 		"stderr fetching 100%",
 		"finished 0",
@@ -236,8 +236,8 @@ func TestToolOutputReported(t *testing.T) {
 	assert.Equal(t, []string{"tool started", "tool output", "tool output", "tool finished"}, messages)
 	require.Len(t, lines, 2)
 	assert.Equal(t, map[string]any{
-		"plugin": "fake", "image": "golang:1.27", "command": `go mod tidy -e "<redacted> arg"`, "repo": "r",
-		"action": "a", "stream": "stdout", "line": "token <redacted>",
+		"plugin": "fake", "image": "golang:1.27", "command": `go mod tidy -e "<redacted> arg"`, "dir": "/workspace",
+		"repo": "r", "action": "a", "stream": "stdout", "line": "token <redacted>",
 	}, lines[0])
 
 	for _, span := range recorder.Ended() {
@@ -261,7 +261,7 @@ func TestToolFinishedReported(t *testing.T) {
 		})
 		_, err := runThroughPlugin(t, c, fake, map[string]any{"image": "busybox", "command": []string{"false"}})
 		require.ErrorIs(t, err, doupplugin.ErrRunExited)
-		assert.Equal(t, []string{"started busybox | false", "stderr boom", "finished 1"}, o.all())
+		assert.Equal(t, []string{"started busybox | false | /workspace", "stderr boom", "finished 1"}, o.all())
 	})
 
 	t.Run("pull", func(t *testing.T) {
@@ -270,7 +270,11 @@ func TestToolFinishedReported(t *testing.T) {
 		})
 		_, err := runThroughPlugin(t, c, fake, map[string]any{"image": "nope", "command": []string{"true"}})
 		require.ErrorIs(t, err, doupplugin.ErrRunFailed)
-		assert.Equal(t, []string{"started nope | true", "finished: the image nope couldn't be pulled"}, o.all())
+		assert.Equal(
+			t,
+			[]string{"started nope | true | /workspace", "finished: the image nope couldn't be pulled"},
+			o.all(),
+		)
 	})
 
 	t.Run("killed", func(t *testing.T) {
@@ -291,9 +295,53 @@ func TestToolFinishedReported(t *testing.T) {
 		})
 		require.NoError(t, (&EcosystemContainer{c}).ApplyUpdates(t.Context(), dep, "2.0.0"))
 		assert.Equal(t, []string{
-			"started busybox | sleep 60", "finished: the tool busybox was killed as its update ended",
+			"started busybox | sleep 60 | /workspace", "finished: the tool busybox was killed as its update ended",
 		}, o.all(), "the tool's end is told before ApplyUpdates returns")
 	})
+}
+
+// Scenario: Working dir & Secret in working dir, & Tool end names its dir & Default dir.
+func TestToolWorkingDirReported(t *testing.T) {
+	for _, tc := range []struct {
+		name, given, ran, reported string
+	}{
+		{name: "given", given: "/workspace/lib", ran: "/workspace/lib", reported: "/workspace/lib"},
+		{name: "default", ran: "/workspace", reported: "/workspace"},
+		{name: "secret", given: "/workspace/s3cret", ran: "/workspace/s3cret", reported: "/workspace/<redacted>"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var ran string
+			c, fake, o, logs := observedContainer(t,
+				func(_ context.Context, spec doupsandbox.Spec) (*doupsandbox.Result, error) {
+					ran = spec.WorkingDir
+					spec.Output(doupsandbox.Stdout, "ok")
+					return &doupsandbox.Result{}, nil
+				})
+			request := map[string]any{"image": "golang:1.27", "command": []string{"go", "mod", "tidy"}}
+			if tc.given != "" {
+				request["workingDir"] = tc.given
+			}
+			_, err := runThroughPlugin(t, c, fake, request)
+			require.NoError(t, err)
+
+			assert.Equal(t, tc.ran, ran, "the tool runs in the dir as given")
+			assert.Equal(t, "started golang:1.27 | go mod tidy | "+tc.reported, o.all()[0])
+			records := logs.all()
+			require.Len(t, records, 3)
+			for _, r := range records {
+				assert.Equal(t, slog.LevelDebug, r.level, r.message)
+				assert.Equal(t, tc.reported, r.attrs["dir"], r.message)
+			}
+			finished := records[2]
+			assert.Equal(t, "tool finished", finished.message)
+			assert.Contains(t, finished.attrs, "took_ms")
+			delete(finished.attrs, "took_ms")
+			assert.Equal(t, map[string]any{
+				"plugin": "fake", "image": "golang:1.27", "command": "go mod tidy", "dir": tc.reported,
+				"repo": "r", "action": "a", "exit_code": int64(0),
+			}, finished.attrs)
+		})
+	}
 }
 
 func TestCommandText(t *testing.T) {

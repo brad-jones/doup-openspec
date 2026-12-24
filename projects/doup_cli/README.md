@@ -187,8 +187,9 @@ doup 0.0.0-dev: updating 2 repos
 stderr is one stream of records. With `--log-format json`, each is a JSON object with an `event` attribute naming the
 event (eg: `update_available`), so it can be told from a log record. Durations are `took_ms` & sizes `bytes`. Failures
 are `ERROR` records, & a branch that couldn't be compared or a tool that didn't exit with code 0 a `WARN`. An action
-gets a record when it starts being carried out, & each tool its plugin runs one when it finishes, with its image,
-command, exit code & `took_ms`.
+gets a record when it starts being carried out, & a tool its plugin runs gets a `WARN` `tool finished` record only when
+it didn't exit with code 0, with its image, command, `dir` (the working dir it ran in, inside its container), exit code
+(when it has one) & `took_ms`.
 
 ```text
 2026-12-18T14:19:40.781+11:00 INFO  run started version=0.0.0-dev repos=1 dry_run=false local=true
@@ -203,8 +204,8 @@ command, exit code & `took_ms`.
 
 Plain progress has no record for a branch starting to be inspected, for a task's updates or parts, for a repo's own
 tasks (looking up versions, which has its stage's record), or for an action's steps, a tool starting or its output lines
-(logged at debug). A pull gets a record when it starts & one when it finishes, with only a safe reason when it fails:
-never the runtime's raw diagnostic.
+(logged at debug), or a tool that exits with code 0 (its end is logged at debug, with its dir). A pull gets a record
+when it starts & one when it finishes, with only a safe reason when it fails: never the runtime's raw diagnostic.
 
 Either way, every repo is named by its origin, its password redacted, & progress is silenced, along with logs, by `-q`,
 `-qq` & `DOUP_LOG=error|off`. Progress records follow those rules, not the log level, so they show by default though

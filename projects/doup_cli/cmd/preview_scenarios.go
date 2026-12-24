@@ -653,7 +653,9 @@ func (t *timeline) executeTwoAtOnce(id doupcore.RepoID, start int, actions []dou
 func (t *timeline) tool(id doupcore.RepoID, action doupcore.ActionID, tool int, command string, ms, took int,
 	lines []string, exit int,
 ) int {
-	t.emit(ms, doupcore.ToolStarted{Repo: id, Action: action, Tool: tool, Image: previewToolImage, Command: command})
+	t.emit(ms, doupcore.ToolStarted{
+		Repo: id, Action: action, Tool: tool, Image: previewToolImage, Command: command, Dir: "/workspace",
+	})
 	for n, line := range lines {
 		t.emit(ms+took*(n+1)/(len(lines)+1), doupcore.ActionOutput{
 			Repo: id, ID: action, Source: doupcore.OutputTool, Line: line,

@@ -284,28 +284,33 @@ func TestADeniedPullIsShownSafelyInTheProgressAndTheReport(t *testing.T) {
 	assert.Contains(t, r.stdout, "access denied")
 }
 
-// actionWithTools are an update started, applying with two tools: one writing 50 lines & exiting 1, one whose image
-// can't be pulled.
+// actionWithTools are an update started, applying with three tools: one writing 50 lines & exiting 0, one writing 50
+// lines & exiting 1, & one whose image can't be pulled.
 func actionWithTools() []doupcore.Event {
 	events := []doupcore.Event{
 		doupcore.ActionPlanned{Repo: testRepo, ID: 0, Action: createSync},
 		doupcore.ActionStarted{Repo: testRepo, ID: 0, Action: createSync},
 		doupcore.ActionStep{Repo: testRepo, ID: 0, Step: doupcore.StepApply},
-		doupcore.ToolStarted{Repo: testRepo, Action: 0, Tool: 1, Image: "golang:1.27", Command: "go mod tidy"},
 	}
-	for i := range 50 {
-		events = append(events, doupcore.ActionOutput{
-			Repo: testRepo, ID: 0, Source: doupcore.OutputTool, Line: fmt.Sprintf("line %d", i),
+	for tool, exit := range []int{0, 1} {
+		events = append(events, doupcore.ToolStarted{
+			Repo: testRepo, Action: 0, Tool: tool + 1, Image: "golang:1.27", Command: "go mod tidy",
+			Dir: "/workspace/projects/app",
 		})
+		for i := range 50 {
+			events = append(events, doupcore.ActionOutput{
+				Repo: testRepo, ID: 0, Source: doupcore.OutputTool, Line: fmt.Sprintf("line %d", i),
+			})
+		}
+		events = append(events, doupcore.ToolFinished{Repo: testRepo, Action: 0, Tool: tool + 1, ExitCode: new(exit)})
 	}
 	return append(events,
-		doupcore.ToolFinished{Repo: testRepo, Action: 0, Tool: 1, ExitCode: new(1)},
-		doupcore.ToolStarted{Repo: testRepo, Action: 0, Tool: 2, Image: "nope", Command: "true"},
-		doupcore.ToolFinished{Repo: testRepo, Action: 0, Tool: 2, Err: errors.New("the image nope couldn't be pulled")},
+		doupcore.ToolStarted{Repo: testRepo, Action: 0, Tool: 3, Image: "nope", Command: "true", Dir: "/workspace"},
+		doupcore.ToolFinished{Repo: testRepo, Action: 0, Tool: 3, Err: errors.New("the image nope couldn't be pulled")},
 	)
 }
 
-// Scenarios: "Tool finished", "Action started" & "Tool output".
+// Scenarios: "Tool finished", "Tool couldn't be run", "Action started" & "Tool output".
 func TestPlainRecordsOfActionsAndTools(t *testing.T) {
 	r := runDoup(t, nil, emit(&doupcore.UpdateReport{}, actionWithTools()...), "update", "--local")
 	require.Equal(t, 0, r.code, r.stderr)
@@ -314,11 +319,12 @@ func TestPlainRecordsOfActionsAndTools(t *testing.T) {
 	assert.Equal(t, strings.Join([]string{
 		"INFO  action planned repo=" + origin + " " + action,
 		"INFO  action started repo=" + origin + " " + action,
-		"WARN  tool finished repo=" + origin + " " + action + ` image=golang:1.27 command="go mod tidy" exit_code=1 ` +
-			"took_ms=N",
-		"WARN  tool finished repo=" + origin + " " + action + " image=nope command=true took_ms=N " +
+		"WARN  tool finished repo=" + origin + " " + action + ` image=golang:1.27 command="go mod tidy" ` +
+			"dir=/workspace/projects/app exit_code=1 took_ms=N",
+		"WARN  tool finished repo=" + origin + " " + action + " image=nope command=true dir=/workspace took_ms=N " +
 			`error="the image nope couldn't be pulled"`,
-	}, "\n")+"\n", untimed(r.stderr), "one record per tool, none for its start, steps or lines")
+	}, "\n")+"\n", untimed(r.stderr),
+		"one record per tool that didn't exit with code 0, & none for a tool's start, steps or lines")
 
 	r = runDoup(t, nil, emit(&doupcore.UpdateReport{}, actionWithTools()...), "update", "--local",
 		"--log-format", "json")
@@ -335,6 +341,7 @@ func TestPlainRecordsOfActionsAndTools(t *testing.T) {
 	assert.Equal(t, "tool_finished", tool["event"])
 	assert.Equal(t, "WARN", tool["level"])
 	assert.Equal(t, "go mod tidy", tool["command"])
+	assert.Equal(t, "/workspace/projects/app", tool["dir"])
 	assert.InDelta(t, 1, tool["exit_code"], 0)
 	assert.IsType(t, float64(0), tool["took_ms"])
 	assert.NotContains(t, records[3], "exit_code")

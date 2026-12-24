@@ -38,8 +38,8 @@ type plainToolKey struct {
 }
 
 type plainTool struct {
-	image, command string
-	started        time.Time
+	image, command, dir string
+	started             time.Time
 }
 
 type plainPull struct {
@@ -110,7 +110,7 @@ func (p *plainProgress) observe(event doupcore.Event) {
 			"action", e.Action.Describe())
 	case doupcore.ToolStarted:
 		key := plainToolKey{plainActionKey{e.Repo.Index, e.Action}, e.Tool}
-		p.tools[key] = &plainTool{image: e.Image, command: e.Command, started: p.now()}
+		p.tools[key] = &plainTool{image: e.Image, command: e.Command, dir: e.Dir, started: p.now()}
 	case doupcore.ToolFinished:
 		p.toolFinished(e)
 	case doupcore.ActionFinished:
@@ -190,7 +190,8 @@ func (p *plainProgress) taskFinished(e doupcore.TaskFinished) {
 	p.record(slog.LevelInfo, "pull_finished", "pull finished", args...)
 }
 
-// toolFinished records a tool's end, at warn unless it exited with code 0. Its start, steps & output lines have none.
+// toolFinished records the end of a tool that didn't exit with code 0, at warn, naming the dir it ran in. A tool that
+// did has no record, nor has any tool's start, steps or output lines: the host logs those at debug.
 func (p *plainProgress) toolFinished(e doupcore.ToolFinished) {
 	action := plainActionKey{e.Repo.Index, e.Action}
 	key := plainToolKey{action, e.Tool}
@@ -199,7 +200,13 @@ func (p *plainProgress) toolFinished(e doupcore.ToolFinished) {
 		return
 	}
 	delete(p.tools, key)
-	args := []any{"repo", e.Repo.Origin, "action", p.actions[action], "image", tool.image, "command", tool.command}
+	if e.ExitCode != nil && *e.ExitCode == 0 {
+		return
+	}
+	args := []any{
+		"repo", e.Repo.Origin, "action", p.actions[action], "image", tool.image, "command", tool.command,
+		"dir", tool.dir,
+	}
 	if e.ExitCode != nil {
 		args = append(args, "exit_code", *e.ExitCode)
 	}
@@ -207,11 +214,7 @@ func (p *plainProgress) toolFinished(e doupcore.ToolFinished) {
 	if e.Err != nil {
 		args = append(args, "error", e.Err)
 	}
-	level := slog.LevelInfo
-	if e.ExitCode == nil || *e.ExitCode != 0 {
-		level = slog.LevelWarn
-	}
-	p.record(level, "tool_finished", "tool finished", args...)
+	p.record(slog.LevelWarn, "tool_finished", "tool finished", args...)
 }
 
 // record writes one record, naming its event for JSON readers, so they can tell progress from logs.
