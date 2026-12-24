@@ -35,17 +35,17 @@
 
 ## 3. Matching rules & planning grouped updates
 
-- [ ] 3.1 Add `projects/doup_core/src/rules.go` with the rule matcher (whole-name `*`/`?` globs, last match wins) &
+- [x] 3.1 Add `projects/doup_core/src/rules.go` with the rule matcher (whole-name `*`/`?` globs, last match wins) &
       `groupOf(rules, plugin, dep, kind)`, & carry the merged config's rules into `RepoState.Rules` from `observe`.
       Verify with unit tests in `rules_test.go` for every scenario of core/grouping's "A rule matches updates by
       ecosystem, name & kind", "Name patterns are whole-name globs" & "The last matching rule wins".
-- [ ] 3.2 Extend `PlannedUpdate` with `Group` & `Members` (design: "A grouped update is a `PlannedUpdate` with
+- [x] 3.2 Extend `PlannedUpdate` with `Group` & `Members` (design: "A grouped update is a `PlannedUpdate` with
       members"), with `IsGroup()`, `Plugins()` & a grouped `describe()`, & add `planUpdates(deps, rules)`, which forms
       grouped updates (members in dependency order, groups by name then kind) with their `GroupBranch`, their
       `group-<hash>` version & their `Other`. Verify with unit tests for core/grouping's "A group has an update per
       kind", "A grouped update's updates are in dependency order", "A group's branches are named for the group" & "A
       grouped update's version covers every update in it" scenarios.
-- [ ] 3.3 Build `observe`'s closed pull request candidates from the dependencies & the merged config's rules, with
+- [x] 3.3 Build `observe`'s closed pull request candidates from the dependencies & the merged config's rules, with
       `planUpdates`' grouping step, so every grouped & ungrouped update's branch is listed. Verify with a unit test in
       `observe_test.go` for core/update's "Closed grouped pull request" scenario.
 

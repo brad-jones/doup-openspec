@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -98,7 +99,16 @@ const (
 	ChangeEcosystemWith
 )
 
-func (c DoupChange) String() string {
+func (c DoupChange) String() string { return c.describe(false) }
+
+// describe is the change as words, for a grouped pull request's several ecosystem plugins when group is set.
+func (c DoupChange) describe(group bool) string {
+	switch {
+	case group && c == ChangeEcosystem:
+		return "an ecosystem plugin changed"
+	case group && c == ChangeEcosystemWith:
+		return "an ecosystem plugin's config changed"
+	}
 	switch c {
 	case ChangeHost:
 		return "doup itself changed"
@@ -201,4 +211,34 @@ func shortHash(data []byte) string {
 func isHex(s string) bool {
 	_, err := hex.DecodeString(s[:len(s)&^1])
 	return err == nil
+}
+
+// groupFingerprint is the fingerprint of a grouped pull request whose updates are of the ecosystem plugins named by
+// plugins: the host & platform parts of the repo's fingerprints (every plugin's are the same), & as its ecosystem &
+// ecosystem-with parts a short hash of each plugin's name & part, plugins sorted by name. So a change to any of the
+// plugins' images or `with` changes it, & the rendered shape is a single plugin's.
+func groupFingerprint(fingerprints map[string]Fingerprint, plugins []string) Fingerprint {
+	plugins = slices.Sorted(slices.Values(plugins))
+	plugins = slices.Compact(plugins)
+	var group Fingerprint
+	var ecosystem, with strings.Builder
+	for i, plugin := range plugins {
+		f := fingerprints[plugin]
+		if i == 0 {
+			group = Fingerprint{Host: f.Host, Platform: f.Platform, PlatformWith: f.PlatformWith}
+		}
+		fmt.Fprintf(&ecosystem, "%s=%s\x00", plugin, f.Ecosystem)
+		fmt.Fprintf(&with, "%s=%s\x00", plugin, f.EcosystemWith)
+	}
+	group.Ecosystem = shortHash([]byte(ecosystem.String()))
+	group.EcosystemWith = shortHash([]byte(with.String()))
+	return group
+}
+
+// fingerprintOf is the current fingerprint of u's pull request: its plugin's, or a grouped update's combined one.
+func fingerprintOf(fingerprints map[string]Fingerprint, u *PlannedUpdate) Fingerprint {
+	if u.IsGroup() {
+		return groupFingerprint(fingerprints, u.Plugins())
+	}
+	return fingerprints[u.Plugin]
 }

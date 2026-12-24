@@ -2,6 +2,7 @@ package src
 
 import (
 	"fmt"
+	"slices"
 
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
 )
@@ -23,7 +24,8 @@ func (k UpdateKind) String() string {
 	return "next"
 }
 
-// PlannedUpdate is one update of a dependency to one version, on a branch & pull request of its own.
+// PlannedUpdate is one update of a dependency to one version, on a branch & pull request of its own, or a grouped
+// update: every update of one kind a group's dependency rules put in it, proposed together (see IsGroup).
 type PlannedUpdate struct {
 	// Plugin is the name of the ecosystem plugin that found the dependency.
 	Plugin string
@@ -40,6 +42,34 @@ type PlannedUpdate struct {
 	// OtherPR is the dependency's other update's open pull request, linked from the body. Nil when it has none, or
 	// it isn't known yet.
 	OtherPR *doupplugin.PullRequest
+
+	// Group is the name of the group a grouped update is of, empty for a single update. A grouped update leaves Plugin
+	// & Dependency empty; its To is the group's version (`group-<hash>` of its members), its Other the version of the
+	// group's update of the other kind, & its Branch the group's.
+	Group string
+	// Members are a grouped update's updates, in dependency order, each a single update whose Branch, Other & OtherPR
+	// are left empty as it never stands alone.
+	Members []PlannedUpdate
+
+	// pairGroup is, for a single update whose dependency's other update is grouped, the group it is in, so its body
+	// links to that group's pull request, see pairBranch.
+	pairGroup string
+}
+
+// IsGroup is whether u is a grouped update.
+func (u *PlannedUpdate) IsGroup() bool { return u.Group != "" }
+
+// Plugins are the names of the ecosystem plugins of u's updates, sorted & without duplicates.
+func (u *PlannedUpdate) Plugins() []string {
+	if !u.IsGroup() {
+		return []string{u.Plugin}
+	}
+	plugins := make([]string, 0, len(u.Members))
+	for _, m := range u.Members {
+		plugins = append(plugins, m.Plugin)
+	}
+	slices.Sort(plugins)
+	return slices.Compact(plugins)
 }
 
 // From is the dependency's current version.
@@ -120,5 +150,12 @@ func (a *Action) Describe() string {
 }
 
 func (u *PlannedUpdate) describe() string {
+	if u.IsGroup() {
+		updates := "updates"
+		if len(u.Members) == 1 {
+			updates = "update"
+		}
+		return fmt.Sprintf("group %s (%s, %d %s)", u.Group, u.Kind, len(u.Members), updates)
+	}
 	return fmt.Sprintf("%s %s %s -> %s (%s)", u.Plugin, u.Dependency.Name, u.From(), u.To, u.Kind)
 }

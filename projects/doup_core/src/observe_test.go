@@ -3,6 +3,7 @@ package src
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -20,6 +21,10 @@ type fakePlatform struct {
 	newCalls int
 	prefix   string
 	since    time.Time
+	// closed are the closed pull requests listClosedPrs answers with, of the branches asked for, & closedAsked those
+	// branches.
+	closed      []doupplugin.PullRequest
+	closedAsked []string
 }
 
 func (*fakePlatform) CreatePr(context.Context, string, doupplugin.PullRequestContent) (doupplugin.PullRequest, error) {
@@ -38,8 +43,15 @@ func (*fakePlatform) ListOpenPrs(context.Context, string) ([]doupplugin.PullRequ
 	return []doupplugin.PullRequest{}, nil
 }
 
-func (*fakePlatform) ListClosedPrs(context.Context, []string) ([]doupplugin.PullRequest, error) {
-	return []doupplugin.PullRequest{}, nil
+func (f *fakePlatform) ListClosedPrs(_ context.Context, branches []string) ([]doupplugin.PullRequest, error) {
+	f.closedAsked = branches
+	prs := []doupplugin.PullRequest{}
+	for _, pr := range f.closed {
+		if slices.Contains(branches, pr.HeadBranch) {
+			prs = append(prs, pr)
+		}
+	}
+	return prs, nil
 }
 
 func (f *fakePlatform) ListNewPrs(_ context.Context, prefix string, since time.Time) ([]doupplugin.PullRequest, error) {
@@ -103,4 +115,28 @@ func TestObserveFailsWhenThisHoursPullRequestsCantBeListed(t *testing.T) {
 	boom := errors.New("boom")
 	p := observingRepo(&fakePlatform{newErr: boom}, doupconfig.PullRequestLimits{MaxNewPerHourLimit: intPtr(2)})
 	require.ErrorIs(t, p.observe(t.Context()), boom)
+}
+
+// The "Closed grouped pull request" scenario: the closed pull requests of a group's branches are listed too.
+func TestObserveListsTheClosedPullRequestsOfGroups(t *testing.T) {
+	types := DependencyState{
+		Plugin: "bun", Dependency: doupplugin.Dependency{Name: "@types/node", CurrentVersion: "1.0.0"},
+		Versions: &doupplugin.Versions{Next: "1.1.0"},
+	}
+	zod := DependencyState{
+		Plugin: "bun", Dependency: doupplugin.Dependency{Name: "zod", CurrentVersion: "3.0.0"},
+		Versions: &doupplugin.Versions{Next: "3.1.0"},
+	}
+	groupBranch := groupBranchOf("types", Next)
+	pc := &fakePlatform{closed: []doupplugin.PullRequest{{Number: 4, HeadBranch: groupBranch, Version: "group-x"}}}
+	p := observingRepo(pc, doupconfig.PullRequestLimits{})
+	p.config.merged.DependencyRules = []doupconfig.DependencyRule{
+		{Match: &doupconfig.DependencyMatch{Names: []string{"@types/*"}}, Group: "types"},
+	}
+	p.dependencies = []DependencyState{types, zod}
+	require.NoError(t, p.observe(t.Context()))
+	assert.ElementsMatch(t, []string{groupBranch, nextBranch(zod)}, pc.closedAsked)
+	require.Len(t, p.state.ClosedPRs, 1)
+	assert.Equal(t, int64(4), p.state.ClosedPRs[0].Number)
+	assert.Equal(t, p.config.merged.DependencyRules, p.state.Rules)
 }
