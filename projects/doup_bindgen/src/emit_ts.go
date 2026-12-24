@@ -113,7 +113,7 @@ func (tsTarget) emit(m *Model, opts emitOptions) ([]file, error) {
 		return nil, err
 	}
 	// A template literal, so the document reads as written.
-	v.Document = "`" + strings.NewReplacer(`\\`, `\\\\`, "`", "\\`", "${", "\\${").Replace(indented.String()) + "`"
+	v.Document = "`" + strings.NewReplacer(`\`, `\\`, "`", "\\`", "${", "\\${").Replace(indented.String()) + "`"
 
 	var buf bytes.Buffer
 	if err := tsTemplates.ExecuteTemplate(&buf, "bindings.ts.tmpl", v); err != nil {

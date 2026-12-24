@@ -221,6 +221,15 @@ export class Conn {
   }
 
   async #onRequest(method: string, params: unknown): Promise<unknown> {
+    try {
+      return await this.#request(method, params);
+    } catch (err) {
+      // Anything but an error response would be answered with vscode-jsonrpc's own "Request X failed" message.
+      throw toResponseError(err);
+    }
+  }
+
+  async #request(method: string, params: unknown): Promise<unknown> {
     if (method === "rpc.discover" && this.#table.document !== undefined) {
       return JSON.parse(this.#table.document);
     }

@@ -39,9 +39,9 @@
       freshness test, & `bun test` files driving the generated `types` & `calls` bindings over `@doup/jsonrpc`; verify
       with `task test:unit`, `task test:integration`, `tsc --noEmit -p tests/gen-ts` & `dprint check` reporting nothing
       on `tests/gen-ts/`.
-- [ ] 2.4 Add an e2e test running a Go peer against a TypeScript component under `bun run`, round tripping calls both
+- [x] 2.4 Add an e2e test running a Go peer against a TypeScript component under `bun run`, round tripping calls both
       ways with `_meta`; verify with `task test:e2e` for `doup_bindgen`.
-- [ ] 2.5 Document the target in `projects/doup_bindgen/README.md` (usage, file, type mapping, runtime); verify by
+- [x] 2.5 Document the target in `projects/doup_bindgen/README.md` (usage, file, type mapping, runtime); verify by
       reading it against `bindings/generator` & `bindings/types`.
 
 ## 3. TypeScript SDK (`@doup/plugin`)

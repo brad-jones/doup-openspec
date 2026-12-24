@@ -89,7 +89,14 @@ func startPlugin(t *testing.T, h plugin.Imports) *fixturePlugin {
 	t.Helper()
 	bin, err := buildFixturePlugin()
 	require.NoError(t, err)
-	p := &fixturePlugin{cmd: exec.Command(bin), stderr: &strings.Builder{}}
+	return startProcess(t, h, exec.Command(bin))
+}
+
+// startProcess starts cmd as the plugin, & the host's peer side over its stdin & stdout.
+func startProcess(t *testing.T, h plugin.Imports, cmd *exec.Cmd) *fixturePlugin {
+	t.Helper()
+	p := &fixturePlugin{cmd: cmd, stderr: &strings.Builder{}}
+	var err error
 	p.stdin, err = p.cmd.StdinPipe()
 	require.NoError(t, err)
 	stdout, err := p.cmd.StdoutPipe()

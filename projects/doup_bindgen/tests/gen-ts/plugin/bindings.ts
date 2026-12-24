@@ -86,7 +86,7 @@ export const documentJSON = `{
   "info": {
     "title": "Example Ecosystem Plugin",
     "version": "0.1.0",
-    "description": "The JSON-RPC interface of an example ecosystem plugin, which discovers the\ndependencies of a workspace. The plugin runs in its own container & is\ncalled by the doup host. It may call back into the host's \`host.*\` methods.\n",
+    "description": "The JSON-RPC interface of an example ecosystem plugin, which discovers the\\ndependencies of a workspace. The plugin runs in its own container & is\\ncalled by the doup host. It may call back into the host's \`host.*\` methods.\\n",
     "license": {
       "name": "MIT",
       "url": "https://opensource.org/license/mit"

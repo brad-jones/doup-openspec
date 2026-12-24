@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from "bun:test";
 import * as rpc from "@doup/jsonrpc";
-import { ErrNotFound, ErrReadFile2000, newComponent, newPeer } from "./calls/bindings.ts";
+import { documentJSON, ErrNotFound, ErrReadFile2000, newComponent, newPeer } from "./calls/bindings.ts";
 import type { Exports, ExportsClient, Imports, ImportsClient } from "./calls/bindings.ts";
 import { pair, sleep } from "./testing.ts";
 
@@ -100,7 +100,9 @@ describe("calls between generated sides", () => {
 
   test("rpc.discover returns the document", async () => {
     const { exports } = connected();
-    expect(((await exports.discover()) as { info: { title: string } }).info.title).toBe("Calls");
+    const doc = await exports.discover();
+    expect((doc as { info: { title: string } }).info.title).toBe("Calls");
+    expect(doc).toEqual(JSON.parse(documentJSON));
   });
 
   test("calls made while handling one carry its trace context", async () => {

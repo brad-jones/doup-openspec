@@ -182,6 +182,13 @@ func TestTypeScriptCollidingMethods(t *testing.T) {
 	assert.Equal(t, "hostLog", collision.Identifier)
 }
 
+func TestTypeScriptDocumentIsATemplateLiteral(t *testing.T) {
+	src, err := emitTS(t, header+"x-note: \"a \\\\ b, `c` & ${d}\"\nexports: []\n")
+	require.NoError(t, err)
+	// The JSON's own backslash escape is doubled, & the backtick & ${ are escaped, so the literal is the JSON again.
+	assert.Contains(t, src, "\"x-note\": \"a \\\\\\\\ b, \\`c\\` & \\${d}\"")
+}
+
 func TestTypeScriptStrings(t *testing.T) {
 	assert.Equal(t, `"a<b>&c"`, tsString("a<b>&c"))
 	assert.Equal(t, `"line\nbreak \"quoted\""`, tsString("line\nbreak \"quoted\""))
