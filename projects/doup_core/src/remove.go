@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
@@ -99,6 +101,24 @@ func (e *LastEcosystemError) Error() string {
 	return fmt.Sprintf("removing the plugins would leave %s without an ecosystem, it needs at least one", e.ConfigPath)
 }
 
+// RuleNamesEcosystemError is returned by Remove for an ecosystem a dependency rule names in its `match.ecosystems`, as
+// the config would then name an ecosystem it no longer has & fail to load.
+type RuleNamesEcosystemError struct {
+	// Ecosystem is the ecosystem's name.
+	Ecosystem string
+	// Rules are the indexes in `dependency_rules` of every rule that names it.
+	Rules []int
+}
+
+func (e *RuleNamesEcosystemError) Error() string {
+	rules := make([]string, len(e.Rules))
+	for i, rule := range e.Rules {
+		rules[i] = strconv.Itoa(rule)
+	}
+	return fmt.Sprintf("cannot remove ecosystem %q: dependency rule %s names it in `match.ecosystems`, change the "+
+		"rule first", e.Ecosystem, strings.Join(rules, ", "))
+}
+
 const platformReason = "it is the platform, only ecosystem plugins can be removed"
 
 // Remove removes ecosystem plugins from the repo config found from opts.StartDir, like `cargo remove`, then locks the
@@ -138,6 +158,13 @@ func Remove(ctx context.Context, opts RemoveOptions) (report *RemoveReport, err 
 	}
 	if len(removed) == len(config.Ecosystems) {
 		return nil, &LastEcosystemError{ConfigPath: report.ConfigPath}
+	}
+	for i := range config.Ecosystems {
+		if removed[i] {
+			if err := namedByRules(config, config.Ecosystems[i].Name()); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	// The lock as it is now, to find the entry each removed plugin's `use` matched.
@@ -215,6 +242,20 @@ func setRemovedEntries(report *RemoveReport, refs map[int]doupconfig.PluginRef, 
 			plugin.Entry = entries[plugin.Use]
 		}
 	}
+}
+
+// namedByRules fails when any of config's dependency rules names the ecosystem in its `match.ecosystems`.
+func namedByRules(config *doupconfig.DoupRepoConfigFile, ecosystem string) error {
+	var rules []int
+	for i, rule := range config.DependencyRules {
+		if rule.Match != nil && slices.Contains(rule.Match.Ecosystems, ecosystem) {
+			rules = append(rules, i)
+		}
+	}
+	if len(rules) > 0 {
+		return &RuleNamesEcosystemError{Ecosystem: ecosystem, Rules: rules}
+	}
+	return nil
 }
 
 // removable matches a plugin asked for against config's ecosystems, giving the index of the one it matches (-1 when it

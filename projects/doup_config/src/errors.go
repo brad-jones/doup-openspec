@@ -3,6 +3,7 @@ package src
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -196,6 +197,20 @@ func (e *DuplicatePluginNameError) Error() string {
 		msg += ", give each repeated plugin a distinct `id`"
 	}
 	return msg
+}
+
+// UnknownRuleEcosystemError is returned when a dependency rule's `match.ecosystems` names an ecosystem the repo config
+// has no plugin for.
+type UnknownRuleEcosystemError struct {
+	// Rule is the rule's index in `dependency_rules`.
+	Rule int
+	// Name is the ecosystem it names.
+	Name string
+}
+
+func (e *UnknownRuleEcosystemError) Error() string {
+	return fmt.Sprintf("dependency rule %d (at %q) names the ecosystem %q, but no ecosystem plugin of the config is "+
+		"named that", e.Rule, "/dependency_rules/"+strconv.Itoa(e.Rule)+"/match/ecosystems", e.Name)
 }
 
 // UnsupportedLockVersionError is returned for a lock file written in a format this doup doesn't know.

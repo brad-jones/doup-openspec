@@ -2,14 +2,14 @@
 
 ## 1. The repo config's dependency rules
 
-- [ ] 1.1 In `projects/doup_config/src/schemas/repo.schema.json`, add an optional `dependency_rules` array of rules
+- [x] 1.1 In `projects/doup_config/src/schemas/repo.schema.json`, add an optional `dependency_rules` array of rules
       (`additionalProperties: false`), each with a required `group` (pattern `^[a-z][a-z0-9-]*$`) & an optional `match`
       (`additionalProperties: false`) of `ecosystems`, `names` (non-empty strings) & `kinds` (enum `next`, `latest`),
       each a list with `minItems: 1`, all described. Verify with schema tests for the spec's "Dependency rules" & "Group
       names are safe in branch names" scenarios: an unknown kind fails at `/dependency_rules/0/match/kinds/0`, `names:
       []` at `/dependency_rules/0/match/names`, a rule without `group` at `/dependency_rules/0`, `group_name` at
       `/dependency_rules/0/group_name`, `Golang_X` at `/dependency_rules/0/group`.
-- [ ] 1.2 In `projects/doup_config/src/repo.go`, add `DependencyRules []DependencyRule` to `DoupRepoConfigFile` with the
+- [x] 1.2 In `projects/doup_config/src/repo.go`, add `DependencyRules []DependencyRule` to `DoupRepoConfigFile` with the
       `DependencyRule` & `DependencyMatch` types (design: "`dependency_rules` in the repo config"), export
       `ImplicitEcosystemName` (`"doup"`), & check in `hydrate` that every `match.ecosystems` name is an ecosystem
       plugin's name or `ImplicitEcosystemName`, failing with an `UnknownRuleEcosystemError` naming the rule index & the
@@ -17,10 +17,10 @@
       ecosystems of the config" scenarios (unknown, named by id, `doup`), the env override
       `DOUP_REPO_DEPENDENCY_RULES__0__GROUP=all`, & a round trip: a config without rules saves without
       `dependency_rules`, & one with rules keeps them in order.
-- [ ] 1.3 Make core's `doupEcosystemName` use `doupconfig.ImplicitEcosystemName`, document `dependency_rules` in
+- [x] 1.3 Make core's `doupEcosystemName` use `doupconfig.ImplicitEcosystemName`, document `dependency_rules` in
       `projects/doup_config/README.md` beside the other repo config settings, & verify `pixi run -- task lint` passes.
 
-- [ ] 1.4 In `projects/doup_core/src/remove.go`, fail removing an ecosystem any rule's `match.ecosystems` names, with a
+- [x] 1.4 In `projects/doup_core/src/remove.go`, fail removing an ecosystem any rule's `match.ecosystems` names, with a
       `RuleNamesEcosystemError` naming the ecosystem & each rule's index, before anything is written, re-exported from
       `projects/doup_core/lib.go`. Verify with unit tests in `remove_test.go` for core/remove's "Named by a rule" & "Not
       named by any rule" scenarios.

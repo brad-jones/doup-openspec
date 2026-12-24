@@ -43,7 +43,35 @@ type DoupRepoConfigFile struct {
 	// PullRequests limits how many new pull requests doup opens, see PullRequestLimits.
 	PullRequests PullRequestLimits `json:"pull_requests,omitzero"`
 
+	// DependencyRules pick dependency updates & say how doup treats them, in order, see DependencyRule.
+	DependencyRules []DependencyRule `json:"dependency_rules,omitempty"`
+
 	source string
+}
+
+// ImplicitEcosystemName is the name of the ecosystem plugin doup adds to every repo itself, which a dependency rule may
+// name in its `match.ecosystems` though the config doesn't list it.
+const ImplicitEcosystemName = "doup"
+
+// DependencyRule picks dependency updates & says what doup does with them. Every rule matching an update applies, in
+// order, so for each effect the last matching rule wins. For now its only effect is Group.
+type DependencyRule struct {
+	// Match picks the updates the rule applies to, nil for every update.
+	Match *DependencyMatch `json:"match,omitzero"`
+	// Group puts the picked updates in the group of this name, proposed in one pull request per kind of update.
+	Group string `json:"group"`
+}
+
+// DependencyMatch picks updates: one must match every criterion given, & a criterion matches when any of its items
+// does. A criterion left out (nil) matches every update.
+type DependencyMatch struct {
+	// Ecosystems are names of ecosystem plugins (see DoupRepoPlugin.Name), or ImplicitEcosystemName.
+	Ecosystems []string `json:"ecosystems,omitempty"`
+	// Names are whole-name patterns of dependency names: `*` matches any run of characters, `/` included, & `?` any
+	// one character.
+	Names []string `json:"names,omitempty"`
+	// Kinds are `next` &/or `latest`.
+	Kinds []string `json:"kinds,omitempty"`
 }
 
 func (*DoupRepoConfigFile) kind() *fileKind { return repoKind }
@@ -130,7 +158,30 @@ func (c *DoupRepoConfigFile) hydrate(baseDir string, view View) error {
 			}
 		}
 	}
-	return c.checkPluginNames()
+	if err := c.checkPluginNames(); err != nil {
+		return err
+	}
+	return c.checkRuleEcosystems()
+}
+
+// checkRuleEcosystems checks every ecosystem a dependency rule names is one of the config's ecosystem plugins, or the
+// ecosystem doup adds itself.
+func (c *DoupRepoConfigFile) checkRuleEcosystems() error {
+	known := map[string]bool{ImplicitEcosystemName: true}
+	for i := range c.Ecosystems {
+		known[c.Ecosystems[i].Name()] = true
+	}
+	for i, rule := range c.DependencyRules {
+		if rule.Match == nil {
+			continue
+		}
+		for _, name := range rule.Match.Ecosystems {
+			if !known[name] {
+				return &UnknownRuleEcosystemError{Rule: i, Name: name}
+			}
+		}
+	}
+	return nil
 }
 
 // checkPluginNames checks no two plugins have the same name, whether it comes from an `id` or is derived from `use`.

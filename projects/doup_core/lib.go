@@ -373,8 +373,9 @@ type (
 	// RemoveStatus is what removing did with a plugin.
 	RemoveStatus = src.RemoveStatus
 
-	UnremovablePluginError = src.UnremovablePluginError
-	LastEcosystemError     = src.LastEcosystemError
+	UnremovablePluginError  = src.UnremovablePluginError
+	LastEcosystemError      = src.LastEcosystemError
+	RuleNamesEcosystemError = src.RuleNamesEcosystemError
 )
 
 const (
