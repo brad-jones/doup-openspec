@@ -38,12 +38,13 @@ merge the release PR --> context --> release --> images, tag & GitHub release
 
 ## Release notes
 
-The release PR's notes & `CHANGELOG.md` entry are a draft written for doup's users, not a list of commits
-([ADR-0066](decisions/0066-draft-release-notes-with-communique-on-opencode-in-the-release-pr.md)).
-`scripts/release-notes.ts` runs [communique](https://github.com/jdx/communique) (installed by pixi) on the commits since
-the last release. The model reads the commits, their pull requests & the OpenSpec changes they archive, & groups what
-users get under Keep a Changelog's categories, leaving out CI, tests, refactors & dependency updates that change nothing
-for users.
+The release PR's notes are a draft written for doup's users, not a list of commits
+([ADR-0066](decisions/0066-draft-release-notes-with-communique-on-opencode-in-the-release-pr.md)), & the release's
+`CHANGELOG.md` entry is the same text
+([ADR-0067](decisions/0067-use-the-release-notes-as-the-releases-changelog-entry.md)). `scripts/release-notes.ts` runs
+[communique](https://github.com/jdx/communique) (installed by pixi) on the commits since the last release. The model
+reads the commits, their pull requests & the OpenSpec changes they archive, & groups what users get under Keep a
+Changelog's categories, leaving out CI, tests, refactors & dependency updates that change nothing for users.
 
 - **The model & prompt** are in [`communique.toml`](../communique.toml): the project context, the style guide, &
   `[defaults]`, which send every request to OpenCode's OpenAI compatible endpoint with the `OPENCODE_API_KEY` secret. To
@@ -54,13 +55,15 @@ for users.
   summary has it whole. It sits between `<!-- doup-release-review:start -->` & `<!-- doup-release-review:end -->`, & is
   stripped from the published notes like the artifacts section.
 - **When no draft can be written**, eg: OpenCode is down, the key is missing, communique times out after 20 minutes, or
-  the draft breaks a rule (an entry section that isn't a Keep a Changelog category, a hidden `doup-release` comment),
-  the PR is still opened or updated, with convco's commit list as its notes & entry, as before drafting. A warning in
-  place of the coverage report, & in the job's log, says why. Rewrite the notes for users before merging, or run the
-  workflow again.
-- **The `CHANGELOG.md` entry** is a shorter version of the notes, from the same draft, inserted above the earlier
-  releases' entries, which stay as they are. Review it in the PR's diff. Editing the description doesn't change it: to
-  change it, commit to `release/next` just before merging, as the next refresh rebuilds the branch from master.
+  the draft breaks a rule (a section named after a commit type, a hidden `doup-release` comment), the PR is still opened
+  or updated, with convco's commit list as its notes & entry, as before drafting. A warning in place of the coverage
+  report, & in the job's log, says why. Rewrite the notes for users before merging, or run the workflow again.
+- **The `CHANGELOG.md` entry** is the notes under the version's heading, their headings one level down, inserted above
+  the earlier releases' entries, which stay as they are. Editing the description updates it:
+  [`release-changelog.yaml`](../.github/workflows/release-changelog.yaml) runs `task release:sync-changelog`, which
+  commits the edited notes to `release/next`, keeping the entry's heading. Edit the description, not the file, as the
+  next edit of the description overwrites the entry. Wait for that commit before merging, as a merge that beats it keeps
+  the older entry. Like any push, it turns auto-merge off, so enable it afterwards.
 - **Every refresh drafts again.** Each passing push to master with something to release regenerates the notes & replaces
   the PR's description, hand edits included, so edit just before merging.
 
@@ -77,10 +80,10 @@ fall back to the commit list. It needs `GITHUB_TOKEN` or a `gh` login too. `MODE
 ## Cutting a release
 
 1. Open the `release: v<version>` pull request & check its artifacts table.
-2. Check the notes in its description, & the `CHANGELOG.md` entry in its diff, against the coverage report. Edit the
-   notes if you like: the edited notes become the GitHub release's notes. Leave the coverage section, the artifacts
-   section & the marker comment below them as they are, with their hidden `<!-- doup-release... -->` comments.
-3. Merge it.
+2. Check the notes in its description against the coverage report. Edit them if you like: the edited notes become the
+   GitHub release's notes & the `CHANGELOG.md` entry. Leave the coverage section, the artifacts section & the marker
+   comment below them as they are, with their hidden `<!-- doup-release... -->` comments.
+3. Merge it, after the `Release Changelog` run of your last edit has finished.
 
 The merge's run skips straight to the `release` job. It downloads the artifacts of the run named by the marker, & checks
 the PR proposes this version, which isn't tagged yet, & that `doup --version` & the image binaries agree, & that `doup`

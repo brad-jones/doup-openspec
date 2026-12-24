@@ -1,6 +1,6 @@
-# Drafts the release PR's notes & CHANGELOG.md entry, see docs/releasing.md & ADR-0066. scripts/release-notes.ts runs
-# `communique generate HEAD` in draft mode with these settings. Change the model here, or for one run with
-# `task release:notes MODEL=<model>`.
+# Drafts the release PR's notes, which are also the release's CHANGELOG.md entry, see docs/releasing.md, ADR-0066 &
+# ADR-0067. scripts/release-notes.ts runs `communique generate HEAD` in draft mode with these settings. Change the model
+# here, or for one run with `task release:notes MODEL=<model>`.
 
 context = """
 doup is a dependency updater bot, like Dependabot & Renovate, built on plugins. Each plugin is an OCI container that
@@ -42,11 +42,10 @@ In `release_body`, group changes only under these Keep a Changelog categories, a
 its type or a `BREAKING CHANGE:` footer, which before 1.0 only bumps the minor version) MUST be in `## Breaking Changes`,
 saying what users must change.
 
-In `changelog`, use only the six categories above as headings, nothing else: no Highlights, Breaking Changes or New
-Contributors section. Put a breaking change under `Changed` or `Removed`, starting its bullet with `**Breaking:**`.
+`release_body` is also the release's `CHANGELOG.md` entry. The `changelog` field isn't used, so don't spend effort on
+it: make it exactly `## Changed` with the single bullet `- See the release notes.`
 
-When nothing in the release changes what users get, say so in one sentence in `release_body`, & make `changelog`
-exactly `## Changed` with the single bullet `- No user-facing changes.`
+When nothing in the release changes what users get, say so in one sentence in `release_body`.
 
 ## Credits
 

@@ -33,6 +33,14 @@ tasks:
     cmds:
       - bun scripts/release-prepare.ts --run-id {{.RUN_ID}} --body-file {{.BODY_FILE}} {{.VERSION}}
 
+  sync-changelog:
+    desc: Commits release PR PR_NUMBER's edited notes to its CHANGELOG.md entry. Run in CI when its description is edited.
+    deps: [":init:bun"]
+    requires:
+      vars: [PR_NUMBER]
+    cmds:
+      - bun scripts/release-changelog.ts {{.PR_NUMBER}}
+
   verify:
     desc: Checks the downloaded artifacts of release PR PR_NUMBER are VERSION, & that VERSION isn't released yet.
     deps: [":init:bun"]

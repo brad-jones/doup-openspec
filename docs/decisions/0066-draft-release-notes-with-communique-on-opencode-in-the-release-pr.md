@@ -106,3 +106,6 @@ change's pull request merges. It refines one detail of
 the release PR no longer commits a `CHANGELOG.md` regenerated from the whole history, but master's with the release's
 entry inserted. The rest of ADR-0035 stands. Prior art: jdx's mise, pitchfork & mr-boxington repos generate their
 release notes with communique after tagging (issue #42 describes how).
+
+[ADR-0067](0067-use-the-release-notes-as-the-releases-changelog-entry.md) refines one detail of this ADR: the
+`CHANGELOG.md` entry is the release notes themselves, not a shorter text of only the Keep a Changelog categories.

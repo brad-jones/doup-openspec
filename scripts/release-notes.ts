@@ -15,15 +15,12 @@ const root = path.join(import.meta.dir, "..");
 // Long enough for a big release on a slow model, short enough to leave the release-prepare job time to fall back.
 export const draftTimeoutMs = 20 * 60 * 1000;
 
-// The Keep a Changelog categories, the only sections a CHANGELOG.md entry may have.
-export const categories = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"];
-
-// The fields of communique's `--draft` JSON we use. It holds more, eg: the release title & the coverage as data.
+// The fields of communique's `--draft` JSON we use. It holds more, eg: the release title, the coverage as data & a
+// `changelog` entry, a shorter take on the notes, which CHANGELOG.md doesn't use: it holds the notes themselves.
 export const draftSchema = z.object({
   repo: z.string(),
   previous_ref: z.string(),
   release_body: z.string(),
-  changelog: z.string(),
 });
 export type Draft = z.infer<typeof draftSchema>;
 
@@ -156,13 +153,24 @@ export function headings(text: string): string[] {
   return found;
 }
 
-// Sets every Markdown heading of an entry's body to `###`, under the entry's `##` version heading.
-export function setHeadingLevels(text: string): string {
-  return outsideFences(text, (line) => line.replace(/^#{1,6}\s+/, "### "));
+// Moves an entry body's Markdown headings under the entry's `##` version heading: the shallowest becomes `###`, & the
+// ones below it keep their place under it.
+export function nestHeadings(text: string): string {
+  const levels: number[] = [];
+  outsideFences(text, (line) => {
+    const hashes = line.match(/^(#{1,6})\s/)?.[1];
+    if (hashes) levels.push(hashes.length);
+    return line;
+  });
+  if (!levels.length) return text;
+  const shift = 3 - Math.min(...levels);
+  return outsideFences(
+    text,
+    (line) => line.replace(/^(#{1,6})(?=\s)/, (hashes) => "#".repeat(Math.min(hashes.length + shift, 6))),
+  );
 }
 
-// Section names that list commits by their type rather than by what users get, which neither the notes nor the entry
-// may have.
+// Section names that list commits by their type rather than by what users get, which the notes may not have.
 const commitTypeSections =
   /^(feat|feats|features?|fix|fixes|bug ?fix(es)?|build|chores?|ci|docs|documentation|style|refactors?|refactoring|perf|performance( improvements)?|tests?|reverts?|miscellaneous|misc|other changes)$/i;
 
@@ -185,21 +193,15 @@ function rewriteCompareLinks(text: string, o: FinishOptions): string {
   return text.replace(from, `$1v${o.version}`);
 }
 
-export type Finished = { notes: string; entry: string };
-
-// Turns communique's draft into the notes & the CHANGELOG.md entry's body CI uses, or throws when the draft must fall
-// back to the commit list.
-export function finishDraft(draft: Draft, o: FinishOptions): Finished {
+// Turns communique's draft into the release notes CI uses, both as the PR body's notes & as the CHANGELOG.md entry's
+// body, or throws when the draft must fall back to the commit list.
+export function finishDraft(draft: Draft, o: FinishOptions): string {
   const body = draft.release_body.trim();
-  const changelog = draft.changelog.trim();
   if (!body) throw new Error("The draft has no release notes.");
-  if (!/^\s*[-*+] \S/m.test(changelog)) throw new Error("The draft's changelog entry has no items.");
 
   // The PR body's hidden markers name the run whose artifacts are released & where its sections are. One written by the
   // model, which a reviewer wouldn't see, could swap the artifacts or cut real notes.
-  if (/<!--\s*doup-release/i.test(body) || /<!--\s*doup-release/i.test(changelog)) {
-    throw new Error("The draft holds a doup-release marker comment.");
-  }
+  if (/<!--\s*doup-release/i.test(body)) throw new Error("The draft holds a doup-release marker comment.");
 
   // The model can't know the release's tag, so its Full Changelog link is replaced with one that's right once tagged.
   const url = compareUrl(o);
@@ -214,21 +216,14 @@ export function finishDraft(draft: Draft, o: FinishOptions): Finished {
       throw new Error(`The draft's notes have a "${name}" section, named after a commit type.`);
     }
   }
-
-  // The entry is committed as it is, so its sections are checked rather than trusted to the prompt.
-  const entry = setHeadingLevels(rewriteCompareLinks(changelog, o));
-  for (const name of headings(entry)) {
-    if (!categories.includes(name)) throw new Error(`The draft's changelog entry has a "${name}" section.`);
-  }
-
-  return { notes, entry };
+  return notes;
 }
 
 // A release's CHANGELOG.md entry: its version heading, linked to its comparison when there's an earlier release, & body.
 export function changelogEntry(o: FinishOptions & { date: string; body: string }): string {
   const url = compareUrl(o);
   const title = url ? `[v${o.version}](${url})` : `v${o.version}`;
-  return `## ${title} (${o.date})\n\n${setHeadingLevels(o.body.trim())}\n`;
+  return `## ${title} (${o.date})\n\n${nestHeadings(o.body.trim())}\n`;
 }
 
 // Today's date in UTC, as the entry's heading has it.
@@ -240,10 +235,10 @@ export async function printReleaseNotes(o: { version?: string; repo?: string; mo
   const version = o.version || (await $`convco version --bump`.cwd(root).text()).trim();
   const { draft, coverage } = await draftReleaseNotes({ last, model: o.model });
   const repo = o.repo || draft.repo;
-  const finished = finishDraft(draft, { version, last, repo });
-  const entry = changelogEntry({ version, last, repo, date: utcDate(), body: finished.entry });
+  const notes = finishDraft(draft, { version, last, repo });
+  const entry = changelogEntry({ version, last, repo, date: utcDate(), body: notes });
 
-  console.log(`# Release notes of v${version}\n\n${finished.notes}\n`);
+  console.log(`# Release notes of v${version}\n\n${notes}\n`);
   console.log(`# CHANGELOG.md entry\n\n${entry}`);
   console.log(`# Coverage\n\n${coverage || "(communique wrote no coverage report)"}`);
 }

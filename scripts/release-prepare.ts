@@ -92,14 +92,26 @@ export function formatReview(o: { coverage: string; budget: number; runUrl: stri
   return [reviewStart, "---", "", content, "", reviewEnd].join("\n");
 }
 
+// An entry's heading, as changelogEntry & convco write it: `## [v1.2.3](<compare link>) (<date>)`, or without the link.
+// The whole line is matched, as a section of the notes may start with a version too, eg: `### v2.0.0 configuration`.
+const isVersion = (line: string) =>
+  /^#{2,3} (\[v\d+\.\d+\.\d+[^\]\s]*\]\([^)\s]*\)|v\d+\.\d+\.\d+\S*) \(\d{4}-\d{2}-\d{2}\)\s*$/.test(line);
+
+function isThisVersion(version: string): (line: string) => boolean {
+  const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`^#{2,3} \\[?v${escaped}[\\]\\s(]`);
+  return (line) => isVersion(line) && pattern.test(line);
+}
+
+// The heading line of the version's entry, if the changelog has one.
+export function findChangelogEntry(changelog: string, version: string): string | undefined {
+  return changelog.split("\n").find(isThisVersion(version));
+}
+
 // Puts a release's entry above the entries of earlier releases, replacing an entry of the same version (a rerun).
 export function insertChangelogEntry(changelog: string, entry: string, version: string): string {
-  const isVersion = (line: string) => /^#{2,3} \[?v\d/.test(line);
-  const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const isThisVersion = (line: string) => new RegExp(`^#{2,3} \\[?v${escaped}[\\]\\s(]`).test(line);
-
   let lines = changelog.split("\n");
-  const existing = lines.findIndex(isThisVersion);
+  const existing = lines.findIndex(isThisVersion(version));
   if (existing >= 0) {
     const next = lines.findIndex((line, i) => i > existing && isVersion(line));
     lines = [...lines.slice(0, existing), ...(next >= 0 ? lines.slice(next) : [])];
@@ -195,12 +207,12 @@ export function buildRelease(i: BuildInput): Built {
   const fixed = artifacts.length + marker.length + 8;
 
   let fallback = "error" in i.drafted ? message(i.drafted.error) : undefined;
-  let finished: { notes: string; entry: string; coverage: string } | undefined;
+  let finished: { notes: string; coverage: string } | undefined;
   if ("draft" in i.drafted) {
     try {
-      const { notes, entry } = finishDraft(i.drafted.draft.draft, o);
+      const notes = finishDraft(i.drafted.draft.draft, o);
       if (notes.length + fixed + 1_000 > bodyLimit) throw new Error("The drafted notes are too long for the PR body.");
-      finished = { notes, entry, coverage: i.drafted.draft.coverage };
+      finished = { notes, coverage: i.drafted.draft.coverage };
     } catch (err) {
       fallback = message(err);
     }
@@ -215,7 +227,7 @@ export function buildRelease(i: BuildInput): Built {
     return {
       changelog: insertChangelogEntry(
         i.changelog,
-        changelogEntry({ ...o, date: i.date, body: finished.entry }),
+        changelogEntry({ ...o, date: i.date, body: finished.notes }),
         i.version,
       ),
       body: `${finished.notes}\n\n${review}\n\n${artifacts}\n\n${marker}\n`,

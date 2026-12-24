@@ -119,8 +119,9 @@ only `master`, & add `environment:` to every job that mints the token.
 The release PR (`release/next`, opened by `ci-cd.yaml`'s `release-prepare` job) is never tested by the queue, as it was
 built & tested on `master` already. Its `queue` status is `success` whenever it was built from the current `master` (its
 merge base with `master` is `master`'s tip). It is merged by hand, or by auto-merge. Like any PR's, its auto-merge is
-turned off whenever it is pushed to, which `release-prepare` does on every push to `master`, so enable auto-merge on it
-once it is built from the `master` you want to release.
+turned off whenever it is pushed to, which `release-prepare` does on every push to `master`, & an edit of its notes does
+to [update `CHANGELOG.md`](releasing.md#release-notes), so enable auto-merge on it once it is built from the `master`
+you want to release, with the notes you want.
 
 ### doup's pull requests
 
