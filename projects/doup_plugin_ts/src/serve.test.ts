@@ -150,6 +150,15 @@ describe("a class-based plugin", () => {
   });
 });
 
+describe("a frozen plugin", () => {
+  test("serves, & still has its optional methods filled in", async () => {
+    const { exports } = hostFor(Object.freeze({ ...basePlugin }));
+    expect(await exports.discoverDeps()).toEqual([dependency]);
+    const err = await exports.resolveSources({ dependency, versions: ["1.0.1"] }).catch((e: unknown) => e);
+    expect(ecosystem.ErrUnsupported.is(err)).toBe(true);
+  });
+});
+
 describe("errors", () => {
   test("a declared kind reaches the host with its message & causes", async () => {
     const { exports } = hostFor({

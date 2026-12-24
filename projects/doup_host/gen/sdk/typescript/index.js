@@ -7719,11 +7719,11 @@ function serve2(role, options) {
       throw unsupported(`the ${role.name} plugin doesn't implement ${name}`);
     };
   }
-  const exports = new Proxy(plugin, {
-    get(target, prop) {
-      const value = Reflect.get(target, prop, target);
+  const exports = new Proxy({}, {
+    get(_facade, prop) {
+      const value = Reflect.get(plugin, prop, plugin);
       if (typeof value === "function")
-        return value.bind(target);
+        return value.bind(plugin);
       if (typeof prop === "string" && Object.hasOwn(defaults, prop))
         return defaults[prop];
       return value;

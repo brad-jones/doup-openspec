@@ -84,7 +84,8 @@ function serve<Plugin extends object, Exports, Imports extends { hostLog(params:
   });
 
   // The optional methods a plugin leaves out fail as "unsupported", which the host reads as not implemented. The
-  // plugin is wrapped, never copied, so a class instance keeps its prototype's methods & is their `this`.
+  // plugin is wrapped, never copied, so a class instance keeps its prototype's methods & is their `this`. The proxy's
+  // target is an empty facade, not the plugin, so a frozen plugin's properties don't bind what the proxy may return.
   const plugin = role.plugin as Record<string | symbol, unknown>;
   const defaults: Record<string, () => never> = {};
   for (const name of role.optional) {
@@ -92,14 +93,17 @@ function serve<Plugin extends object, Exports, Imports extends { hostLog(params:
       throw unsupported(`the ${role.name} plugin doesn't implement ${name}`);
     };
   }
-  const exports = new Proxy(plugin, {
-    get(target, prop) {
-      const value = Reflect.get(target, prop, target);
-      if (typeof value === "function") return (value as (...args: unknown[]) => unknown).bind(target);
-      if (typeof prop === "string" && Object.hasOwn(defaults, prop)) return defaults[prop];
-      return value;
+  const exports = new Proxy<Record<string | symbol, unknown>>(
+    {},
+    {
+      get(_facade, prop) {
+        const value = Reflect.get(plugin, prop, plugin);
+        if (typeof value === "function") return (value as (...args: unknown[]) => unknown).bind(plugin);
+        if (typeof prop === "string" && Object.hasOwn(defaults, prop)) return defaults[prop];
+        return value;
+      },
     },
-  });
+  );
 
   let conn: rpc.Conn;
   try {
