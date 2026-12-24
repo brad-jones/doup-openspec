@@ -53,6 +53,7 @@ image), & publishing `@doup/plugin` to a registry so editors can type check scri
 - `config/bot-config`: adds script runtime images.
 - `core/add`: a TypeScript script can be added. Python scripts are still rejected.
 - `cli/add`: `doup add ./x.ts` adds a script plugin rather than failing.
+- `core/pull-requests`: a fingerprint records a plugin's digest, which for a script is its content's.
 
 ## Impact
 

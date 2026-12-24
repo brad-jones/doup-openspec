@@ -93,6 +93,16 @@ collide with a document's, & references its version guard `rpc.GeneratedCodeVers
   `noUncheckedIndexedAccess`) covers its own sources & generated files, & `task lint` runs `tsc --noEmit -p` on each of
   `projects/doup_jsonrpc_ts`, `projects/doup_plugin_ts` & `projects/doup_bindgen/tests/gen-ts`.
 
+- Decoding a record drops members its type doesn't declare, as Go's `encoding/json` does, so the two targets round trip
+  the same values.
+- `newComponent` & `newPeer` check, at run time, that the handlers object has a function for every method of the side it
+  handles, throwing an error naming the first missing one before anything is read, as `bindings/calls` asks of untyped
+  callers too. `serve*` fills the optional methods first (D4).
+- The version guard is a type & a run-time check: the module declares `const generatedCodeVersion: 1 =
+  rpc.GeneratedCodeVersion1`, which fails `tsc` against a runtime without it, & calls `rpc.requireVersion(1)` at load,
+  which throws against a runtime that doesn't support it, as a namespace import of a missing export is only `undefined`
+  at run time.
+
 Rejected: one file per concern as Go does (TypeScript has no package to join them, so imports between them would add
 noise); validating with the document's JSON Schema at run time (needs a validator library in every script, & its errors
 don't match the model's subset); emitting a check function per type (more generated code for the same behavior).
@@ -187,12 +197,15 @@ through unchanged.
   repo's own `bunfig.toml` or `node_modules` in `/workspace` never applies.
 - `Files`: the script at `/doup/plugin/<File>` (`0644`), the SDK files (D5), & the proxy CA as today.
 - `Env`: the config & proxy env vars as today (Bun honours `HTTPS_PROXY` & `NODE_EXTRA_CA_CERTS`), then
-  `BUN_INSTALL_CACHE_DIR=/tmp/doup-bun-cache` & `DO_NOT_TRACK=1`, as the container runs as the workspace's owner, whose
-  home may not be writable.
+  `BUN_INSTALL_CACHE_DIR=/tmp/doup-bun-cache` & `DO_NOT_TRACK=1`, as an ecosystem container runs as the workspace's
+  owner, whose home may not be writable. A platform or notes script container has no workspace & so runs as the runtime
+  image's default user, as an image plugin's does.
 
-Everything after start (connection, imports, crash, close) is the image path's. `Ecosystem.Notes` of a script returns
-`*UnknownNotesPluginError` without reading labels. Writing the script as a file, not mounting it, means what runs is
-what was hashed, & needs no Docker Desktop file sharing.
+`LoadEcosystem` & `LoadPlatform` fill a script spec's `Image` with that runtime image as it is loaded, so the spans,
+logs & `PluginSpec.LogValue` that record `spec.Image` show the image the script runs in, & the script's file name is
+logged beside it. Everything after start (connection, imports, crash, close) is the image path's. `Ecosystem.Notes` of a
+script returns `*UnknownNotesPluginError` without reading labels. Writing the script as a file, not mounting it, means
+what runs is what was hashed, & needs no Docker Desktop file sharing.
 
 Rejected: mounting the script's file (an edit between hashing & running would change the plugin under the fingerprint);
 the plugin's tool cache dir as Bun's install cache (sharing it between a plugin's containers is an optimisation the
@@ -210,14 +223,22 @@ one key per runtime (`bun`, `uv`), which leaks the runtime into config.
 
 ### D8. `doup add` accepts TypeScript scripts
 
-In `doup_core/src/add.go`, `addable` parses a requested `./` or `../` path as a script & rejects Python, & `Add`, which
-has the config, resolves it relative to the start dir (it must exist, be a regular file inside the repo, & be
-TypeScript), rewrites it relative to the config's dir with `./` or `../` & `/` separators, & adds it as an ecosystem
-without locking. `Add` & `pinUnversioned` dereference `ref.Image` today, so a script takes its own path through both. It
-is present when an ecosystem resolves to the same file. When another ecosystem already has its name it is rejected,
-saying to add it by hand with an `id`, as a plugin named like the platform is: reporting `./tools/go.ts` as present
-because `go@^0.1` exists would add nothing while seeming to succeed. A Python script is rejected as not supported yet.
-The CLI's help drops "Script plugins aren't supported yet" & gains an example.
+A script argument is read from the config's dir, exactly as a `use` is & as `doup remove` reads one, not from the
+current dir or `--dir`: then `add` & `remove` agree on what `./x.ts` means, & the path needs no rewriting. Rejected:
+reading it from the start dir, which matches the shell's view but would make `doup remove ./apm.ts` miss what `doup add
+./apm.ts` added from a subdirectory.
+
+`doup_config` exports `ResolveScript(configDir, use string) (string, error)` from `lib.go`, built on its private
+`scriptResolver`: the absolute, symlink-resolved path, or the same errors loading gives (missing, not a regular file,
+outside the repository, unsupported extension). In `doup_core/src/add.go`, `addable` parses a requested `./` or `../`
+path as a script & rejects Python, & `Add`, which has the config, calls `ResolveScript` & adds an ecosystem whose `use`
+is the path as typed, cleaned (`path.Clean`, `./` kept) so its name is the typed file's, without locking. `Add` &
+`pinUnversioned` dereference `ref.Image` today, so a script takes its own path through both. It is present when an
+ecosystem's hydrated `Script.Path` is the same file. When another ecosystem, or another plugin asked for in the same
+request, already has its name, it is rejected; so is an image named like an existing script ecosystem. Each error says
+to add it by hand with an `id`, as a plugin named like the platform is: reporting `./tools/go.ts` as present because
+`go@^0.1` exists would add nothing while seeming to succeed. A Python script is rejected as not supported yet. The CLI's
+help drops "Script plugins aren't supported yet" & gains an example.
 
 ### D9. Tests across the languages
 
@@ -236,6 +257,10 @@ The CLI's help drops "Script plugins aren't supported yet" & gains an example.
   stays on Bun's major version.
 - [`--install=fallback` & versioned imports are Bun behaviors that could change] → The host's e2e tests exercise both, &
   a bot admin can pin a Bun that works.
+- [Bun's own install output, written natively during module resolution before any JavaScript runs, could reach stdout,
+  where the SDK's guard can't stop it] → The throwaway check & Bun's docs show it on stderr. The `yaml@2` end to end
+  test asserts the protocol stream holds only frames, so a Bun that changes this fails it, & a bot admin can pin a Bun
+  that doesn't. The fallback, should it be needed, is the host dropping non-frame bytes before the first frame.
 - [Each container installs a script's packages again] → Through the proxy's response cache, so only the first install
   reaches the registry. Persisting Bun's cache is a later optimisation.
 - [A plugin with `network: false`, or an `allow` list without the package registry, can't install packages] → By design:

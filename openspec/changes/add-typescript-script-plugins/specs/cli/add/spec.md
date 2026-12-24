@@ -3,9 +3,9 @@
 ### Requirement: Add adds the given plugins
 
 `doup add PLUGIN...` SHALL add each `PLUGIN` to the repo config found at, or above, the current directory, & lock it
-into the `doup.lock` beside it, as adding defines. `--dir DIR` SHALL start the search from `DIR` instead, & a script
-`PLUGIN` SHALL then be read relative to `DIR`. With no repo config, it SHALL fail saying where it looked, & write
-nothing.
+into the `doup.lock` beside it, as adding defines. `--dir DIR` SHALL start the search from `DIR` instead. A script
+`PLUGIN` SHALL be read from the repo config's dir, as `doup remove` reads one, not from the current dir or `DIR`. With
+no repo config, it SHALL fail saying where it looked, & write nothing.
 
 #### Scenario: Add an official plugin
 
@@ -23,7 +23,7 @@ nothing.
 #### Scenario: Script with a given directory
 
 - **GIVEN** a repo at `../app` with `doup.yaml` at its root & `tools/apm.ts`
-- **WHEN** `doup add ./apm.ts --dir ../app/tools` is run
+- **WHEN** `doup add ./tools/apm.ts --dir ../app/tools` is run
 - **THEN** `../app/doup.yaml` gains an ecosystem with `use: ./tools/apm.ts`
 
 #### Scenario: Given directory

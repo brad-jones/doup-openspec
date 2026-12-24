@@ -25,7 +25,9 @@
       protocol support, `validField`, the single `bindings.ts` file, identifiers & collisions, types, descriptors,
       handler interfaces, method tables, clients, `newComponent` & `newPeer`, the header & the document JSON, with its
       own, the globals' & `rpc` reserved, JSDoc comments & `@deprecated` tags, per D2; verify with Go unit tests in
-      `src/emit_ts_test.go`, including a component named `Exports` failing as a collision & a deprecated method's tag.
+      `src/emit_ts_test.go`, including a component named `Exports` failing as a collision, a deprecated method's tag,
+      the version guard & unknown record members being dropped, & the missing-handler check in `newComponent` &
+      `newPeer`.
 - [ ] 2.2 Reject `--package` with a non-`go` target as a usage error (exit 2) & list both targets in errors & usage;
       verify with unit tests & `tests/e2e/cli_test.go`.
 - [ ] 2.3 Generate TypeScript fixtures (`types`, `calls`, `plugin`) into `tests/gen-ts/` from the `generate` task (& add
@@ -74,9 +76,9 @@
       `UnsupportedPluginError` saying it isn't supported yet, `ResolveUnlocked` passing scripts through, & re-export
       what `lib.go` needs; verify with unit tests in `src/resolve_test.go`.
 - [ ] 5.3 Start script containers (D6): runtime image from the bot config, Bun entrypoint & command, working dir, the
-      script & SDK files, the env, & `Notes` of a script ecosystem failing as unknown without reading labels; verify
-      with unit tests of the container spec & `src/notes_test.go`, & a test that the embedded bundle exports the three
-      `serve*` functions.
+      script & SDK files, the env, the spec's `Image` filled with the runtime image as it is loaded, & `Notes` of a
+      script ecosystem failing as unknown without reading labels; verify with unit tests of the container spec &
+      `src/notes_test.go`, & a test that the embedded bundle exports the three `serve*` functions.
 - [ ] 5.4 Add docker e2e tests in `tests/e2e/`: a script ecosystem using only `@doup/plugin` with `network: false`, the
       bundle's freshness (rebuilt into a temp dir & compared), a script importing `yaml@2` through the proxy & its CA,
       with only protocol messages on stdout, one whose install is refused crashing with the reason, a platform script,
@@ -86,12 +88,17 @@
 
 ## 6. `doup add` for scripts
 
-- [ ] 6.1 Let `addable` parse scripts & `Add` & `pinUnversioned` handle them (today they dereference `ref.Image`): add
-      TypeScript scripts relative to the start dir, present when the same file, rejected when another ecosystem has its
-      name, & rejecting Python as not supported yet, per D8; verify with unit tests in
-      `projects/doup_core/src/add_test.go` covering the `core/add` scenarios.
-- [ ] 6.2 Update `doup add`'s help & `projects/doup_cli/README.md`, & add CLI tests adding a script, with & without
-      `--dir`; verify with `projects/doup_cli/cmd/add_test.go`.
+- [ ] 6.1 Export `ResolveScript(configDir, use)` from `doup_config`'s `lib.go`, built on `scriptResolver`, per D8;
+      verify with unit tests in `projects/doup_config/src/repo_test.go` (inside, outside, symlinked out, missing, wrong
+      extension).
+- [ ] 6.2 Let `addable` parse scripts & `Add` & `pinUnversioned` handle them (today they dereference `ref.Image`): add
+      TypeScript scripts read from the config's dir with `ResolveScript`, present when the same file, rejected when
+      another ecosystem or plugin in the request has its name, or when an image is named like a script ecosystem, &
+      rejecting Python as not supported yet, per D8; verify with unit tests in `projects/doup_core/src/add_test.go`
+      covering the `core/add` scenarios.
+- [ ] 6.3 Update `doup add`'s help & `projects/doup_cli/README.md` (a script path is read from the config's dir, as
+      `doup remove` reads it), & add CLI tests adding a script, with & without `--dir`; verify with
+      `projects/doup_cli/cmd/add_test.go`.
 
 ## 7. Integration
 

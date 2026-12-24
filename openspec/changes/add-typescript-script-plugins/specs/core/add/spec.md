@@ -2,10 +2,10 @@
 
 ### Requirement: A TypeScript script is added by its path
 
-A plugin to add that starts with `./` or `../` SHALL be a script, read relative to the dir adding starts from. It SHALL
-be added as an ecosystem whose `use` is its path relative to the repo config's dir, starting with `./` or `../` & with
-`/` separators. It SHALL be a TypeScript script that config would accept (see `config/plugin-references`). It SHALL
-never be locked or reach a registry.
+A plugin to add that starts with `./` or `../` SHALL be a script, read from the repo config's dir as a `use` is (& as
+removing reads one), whatever dir adding starts from. It SHALL be added as an ecosystem whose `use` is the path as
+given, cleaned of `.` & `..` parts that don't leave the config's dir & with `/` separators. It SHALL be a TypeScript
+script that config would accept (see `config/plugin-references`). It SHALL never be locked or reach a registry.
 
 #### Scenario: From the repo's root
 
@@ -16,13 +16,38 @@ never be locked or reach a registry.
 #### Scenario: From a subdirectory
 
 - **GIVEN** a repo with `doup.yaml` at its root & `tools/apm.ts`
-- **WHEN** `./apm.ts` is added starting from `tools/`
+- **WHEN** `./tools/apm.ts` is added starting from `tools/`
 - **THEN** `doup.yaml` gains an ecosystem with `use: ./tools/apm.ts`
 
 #### Scenario: Missing script
 
 - **WHEN** `./.doup/missing.ts` is added & that file doesn't exist
 - **THEN** it fails with an error naming the path, & nothing is written
+
+### Requirement: A script's name must be its own
+
+Adding SHALL reject, before any registry is reached & without writing anything, a script whose name is that of an
+ecosystem with another `use` or of another plugin asked for in the same request, & a plugin whose name is that of a
+script ecosystem other than that same script, saying the name is taken & that it must be added by hand with an `id`.
+
+#### Scenario: Script named like another ecosystem
+
+- **GIVEN** an ecosystem with `use: go@^0.1`
+- **WHEN** `./tools/go.ts` is added
+- **THEN** it fails saying `go` is already the name of an ecosystem & to add it by hand with an `id`, & nothing is
+  written
+
+#### Scenario: Image named like a script ecosystem
+
+- **GIVEN** an ecosystem with `use: ./tools/go.ts`
+- **WHEN** `go` is added
+- **THEN** it fails saying `go` is already the name of an ecosystem & to add it by hand with an `id`, & nothing is
+  written
+
+#### Scenario: Script & image of one name in one request
+
+- **WHEN** `go` & `./tools/go.ts` are added together to a config with neither
+- **THEN** it fails saying `go` is asked for twice & to add one by hand with an `id`, & nothing is written
 
 ## MODIFIED Requirements
 
@@ -31,7 +56,8 @@ never be locked or reach a registry.
 A plugin SHALL be present, & left as it is whatever its `use`, when an ecosystem of the repo config, or a plugin added
 earlier in the same request, has the same name (see the repo-config capability), the same image or the same script file.
 Its existing `use` SHALL be reported. A present plugin SHALL NOT reach any registry. A script whose name is another
-ecosystem's, which isn't the same file, SHALL NOT be present: it SHALL be rejected (see below).
+ecosystem's, which isn't the same file, & an image whose name is a script ecosystem's, SHALL NOT be present: they SHALL
+be rejected (see "A script's name must be its own").
 
 #### Scenario: Same name
 
@@ -61,8 +87,6 @@ ecosystem's, which isn't the same file, SHALL NOT be present: it SHALL be reject
 Adding SHALL reject, before any registry is reached & without writing anything:
 
 - a Python script plugin, saying Python script plugins are not supported yet;
-- a script whose name is that of an ecosystem with another `use`, saying so & that it must be added by hand with an
-  `id`;
 - an official platform plugin, saying only ecosystem plugins can be added;
 - a plugin that isn't present but whose name is the platform's, saying so & that it must be added by hand with an `id`.
 
@@ -70,13 +94,6 @@ Adding SHALL reject, before any registry is reached & without writing anything:
 
 - **WHEN** `./.doup/ecosystems/custom.py` is added
 - **THEN** it fails saying Python script plugins are not supported yet, & nothing is written
-
-#### Scenario: Script named like another ecosystem
-
-- **GIVEN** an ecosystem with `use: go@^0.1`
-- **WHEN** `./tools/go.ts` is added
-- **THEN** it fails saying `go` is already the name of an ecosystem & to add it by hand with an `id`, & nothing is
-  written
 
 #### Scenario: Official platform plugin
 
