@@ -161,7 +161,13 @@ function walk(type: TypeDesc, value: unknown, path: string, mode: Mode): unknown
       const obj = object(value, path, "a map");
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(obj)) {
-        out[k] = walk(type.elem, v, `${path}[${JSON.stringify(k)}]`, mode);
+        // Defined, not assigned, so a key such as `__proto__` is an entry like any other, not the object's prototype.
+        Object.defineProperty(out, k, {
+          value: walk(type.elem, v, `${path}[${JSON.stringify(k)}]`, mode),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       }
       return out;
     }

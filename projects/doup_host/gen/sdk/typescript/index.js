@@ -4065,7 +4065,12 @@ function walk(type, value, path, mode) {
       const obj = object(value, path, "a map");
       const out = {};
       for (const [k, v] of Object.entries(obj)) {
-        out[k] = walk(type.elem, v, `${path}[${JSON.stringify(k)}]`, mode);
+        Object.defineProperty(out, k, {
+          value: walk(type.elem, v, `${path}[${JSON.stringify(k)}]`, mode),
+          enumerable: true,
+          writable: true,
+          configurable: true
+        });
       }
       return out;
     }

@@ -79,6 +79,16 @@ describe("lists, maps, enums, any & null", () => {
     expect(failure(() => decode(map(integer), { a: "x" })).path).toBe('$["a"]');
   });
 
+  test("a map keeps special keys such as __proto__ as entries", () => {
+    const value = JSON.parse('{"__proto__": {"polluted": true}, "a": {"b": 1}}');
+    for (const mode of [decode, encode]) {
+      const out = mode(map(any), value) as Record<string, unknown>;
+      expect(Object.keys(out)).toEqual(["__proto__", "a"]);
+      expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+      expect(JSON.parse(JSON.stringify(out))).toEqual(value);
+    }
+  });
+
   test("an enum only takes its values", () => {
     const Level = enumOf("Level", ["debug", "info"]);
     expect(decode(Level, "info")).toBe("info");
