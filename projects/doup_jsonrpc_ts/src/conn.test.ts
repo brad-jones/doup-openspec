@@ -201,6 +201,20 @@ describe("dispatch", () => {
   });
 });
 
+describe("params named like Object.prototype's", () => {
+  test("an optional param named constructor is absent when not given", async () => {
+    const m: MethodDesc = {
+      name: "m",
+      kind: "request",
+      paramStructure: "by-name",
+      params: [{ name: "constructor", type: string, required: false }],
+      result: string,
+    };
+    const { b } = sides({ m: h(m, (p) => String(Object.hasOwn(p, "constructor"))) });
+    expect(await b.call(m, {})).toBe("false");
+  });
+});
+
 describe("_meta", () => {
   test("it reaches the handler & is removed from the params", async () => {
     let seen: unknown;

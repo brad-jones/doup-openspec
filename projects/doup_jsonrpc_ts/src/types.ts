@@ -191,14 +191,14 @@ function walkRecord(type: RecordDesc, value: unknown, path: string, mode: Mode):
   const out: Record<string, unknown> = {};
   const tag = type.impliedTag;
   if (tag) {
-    const got = obj[tag.name];
+    const got = own(obj, tag.name);
     if (mode === "decode" && got !== undefined && got !== tag.value) {
       throw new CheckError(`${path}.${tag.name}`, `${describe(got)} isn't ${JSON.stringify(tag.value)}`);
     }
     if (mode === "encode") out[tag.name] = tag.value;
   }
   for (const f of type.fields) {
-    const v = obj[f.name];
+    const v = own(obj, f.name);
     const at = `${path}.${f.name}`;
     if (v === undefined || (v === null && !f.required)) {
       if (f.required) throw new CheckError(at, `the required member ${f.name} is missing`);
@@ -211,7 +211,7 @@ function walkRecord(type: RecordDesc, value: unknown, path: string, mode: Mode):
 
 function walkUnion(type: UnionDesc, value: unknown, path: string, mode: Mode): Record<string, unknown> {
   const obj = object(value, path, `a ${type.name}`);
-  const tag = obj[type.tag];
+  const tag = own(obj, type.tag);
   const at = `${path}.${type.tag}`;
   if (typeof tag !== "string") {
     throw new CheckError(
@@ -230,6 +230,11 @@ function walkUnion(type: UnionDesc, value: unknown, path: string, mode: Mode): R
   }
   const out = walk(variant, obj, path, mode) as Record<string, unknown>;
   return { [type.tag]: tag, ...out };
+}
+
+/** A member of obj, only when obj has it itself, so eg: `toString` isn't read from Object.prototype. */
+export function own(obj: Record<string, unknown>, name: string): unknown {
+  return Object.hasOwn(obj, name) ? obj[name] : undefined;
 }
 
 function object(value: unknown, path: string, what: string): Record<string, unknown> {

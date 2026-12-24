@@ -14,7 +14,7 @@ import {
 } from "./errors.ts";
 import { FrameReader, FrameWriter } from "./framing.ts";
 import type { Stream } from "./framing.ts";
-import { CheckError, decode, encode } from "./types.ts";
+import { CheckError, decode, encode, own } from "./types.ts";
 import type { TypeDesc } from "./types.ts";
 
 /** The version of generated code this runtime supports, which generated code references (ADR-0021). */
@@ -235,7 +235,7 @@ export class Conn {
     const params = given as Record<string, unknown> | undefined;
     const values: Record<string, unknown> = {};
     for (const p of desc.params) {
-      const v = params?.[p.name];
+      const v = params === undefined ? undefined : own(params, p.name);
       if (v === undefined || v === null && !p.required) {
         if (p.required) throw new CheckError(`${desc.name}.${p.name}`, `the required param ${p.name} is missing`);
         continue;
@@ -397,7 +397,7 @@ function decodeParams(desc: MethodDesc, params: unknown): { params: Record<strin
   }
   const out: Record<string, unknown> = {};
   for (const p of desc.params) {
-    const v = obj[p.name];
+    const v = own(obj, p.name);
     if (v === undefined || (v === null && !p.required)) {
       if (p.required) throw invalidParams(`${desc.name} requires the param ${JSON.stringify(p.name)}`);
       continue;

@@ -4103,7 +4103,7 @@ function walkRecord(type, value, path, mode) {
   const out = {};
   const tag = type.impliedTag;
   if (tag) {
-    const got = obj[tag.name];
+    const got = own(obj, tag.name);
     if (mode === "decode" && got !== undefined && got !== tag.value) {
       throw new CheckError(`${path}.${tag.name}`, `${describe(got)} isn't ${JSON.stringify(tag.value)}`);
     }
@@ -4111,7 +4111,7 @@ function walkRecord(type, value, path, mode) {
       out[tag.name] = tag.value;
   }
   for (const f of type.fields) {
-    const v = obj[f.name];
+    const v = own(obj, f.name);
     const at = `${path}.${f.name}`;
     if (v === undefined || v === null && !f.required) {
       if (f.required)
@@ -4124,7 +4124,7 @@ function walkRecord(type, value, path, mode) {
 }
 function walkUnion(type, value, path, mode) {
   const obj = object(value, path, `a ${type.name}`);
-  const tag = obj[type.tag];
+  const tag = own(obj, type.tag);
   const at = `${path}.${type.tag}`;
   if (typeof tag !== "string") {
     throw new CheckError(at, `the tag ${type.tag} of a ${type.name} is ${tag === undefined ? "missing" : "not a string"}`);
@@ -4135,6 +4135,9 @@ function walkUnion(type, value, path, mode) {
   }
   const out = walk(variant, obj, path, mode);
   return { [type.tag]: tag, ...out };
+}
+function own(obj, name) {
+  return Object.hasOwn(obj, name) ? obj[name] : undefined;
 }
 function object(value, path, what) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -4290,7 +4293,7 @@ class Conn {
     const params = given;
     const values = {};
     for (const p of desc.params) {
-      const v = params?.[p.name];
+      const v = params === undefined ? undefined : own(params, p.name);
       if (v === undefined || v === null && !p.required) {
         if (p.required)
           throw new CheckError(`${desc.name}.${p.name}`, `the required param ${p.name} is missing`);
@@ -4448,7 +4451,7 @@ function decodeParams(desc, params) {
   }
   const out = {};
   for (const p of desc.params) {
-    const v = obj[p.name];
+    const v = own(obj, p.name);
     if (v === undefined || v === null && !p.required) {
       if (p.required)
         throw invalidParams(`${desc.name} requires the param ${JSON.stringify(p.name)}`);

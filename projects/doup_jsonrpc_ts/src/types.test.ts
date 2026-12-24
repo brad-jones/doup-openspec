@@ -141,6 +141,13 @@ describe("records", () => {
     expect(err.message).toContain("required member occurrences is missing");
   });
 
+  test("members named like Object.prototype's are read from the value only", () => {
+    const R = record("R", [field("toString", string, false), field("constructor", string, false)]);
+    expect(decode(R, {})).toEqual({});
+    expect(encode(R, {})).toEqual({});
+    expect(decode(R, { toString: "a" })).toEqual({ toString: "a" });
+  });
+
   test("unknown members are dropped", () => {
     expect(decode(record("R", [field("a", string, true)]), { a: "x", b: 1 })).toEqual({ a: "x" });
   });
