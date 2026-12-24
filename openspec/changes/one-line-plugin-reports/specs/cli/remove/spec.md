@@ -1,0 +1,74 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Dry run
+
+`doup remove --dry-run` SHALL remove as a dry run: it checks & resolves everything & writes the same report as a real
+run, but each change's line starts `●` & `Would remove` or `Would add` in place of `✔ Removed` or `✔ Added`, & when the
+config would be edited the report ends with `Dry run: nothing written`.
+
+#### Scenario: Dry run
+
+- **WHEN** `doup remove bun --dry-run` is run
+- **THEN** standard output is `● Would remove bun` & `Dry run: nothing written`, & neither `doup.yaml` nor `doup.lock`
+  is changed
+
+### Requirement: A report is written at the end
+
+Once removing succeeds, `doup remove` SHALL write a report to standard output: a line per plugin asked for, in the order
+asked, then a line, as `doup lock` writes it, per lock entry added or removed other than a removed plugin's own. Kept
+entries SHALL get no line, & the report SHALL NOT name the files written, nor say whether they were. Logs & errors SHALL
+never be written to standard output.
+
+#### Scenario: Removed & not present
+
+- **GIVEN** a config with ecosystems `go@^0.1` & `bun@^0.1`, both locked
+- **WHEN** `doup remove bun npm` is run
+- **THEN** standard output is `✔ Removed bun`, then `○ Skipped npm, not present`, & nothing else
+
+#### Scenario: Nothing present
+
+- **GIVEN** a config with ecosystems `go@^0.1` & `bun@^0.1`
+- **WHEN** `doup remove npm` is run
+- **THEN** standard output is `○ Skipped npm, not present` & nothing else, & neither file is written
+
+#### Scenario: Another plugin locked too
+
+- **GIVEN** a config with ecosystems `go@^0.1`, not locked yet, & `bun@^0.1`, locked
+- **WHEN** `doup remove bun` is run
+- **THEN** standard output is `✔ Removed bun`, then a `✔ Added go@^0.1 (…)` line for the lock entry `go` gained
+
+#### Scenario: Quiet
+
+- **WHEN** `doup remove bun -qq` is run
+- **THEN** no log is written, & the report is still written to standard output
+
+## ADDED Requirements
+
+### Requirement: Each plugin asked for gets one line
+
+A removed plugin's line SHALL be `✔ Removed` & its name, & its own lock entries SHALL get no line of their own. A plugin
+not present's line SHALL be `○ Skipped`, its name as asked & `, not present`.
+
+#### Scenario: Removed
+
+- **GIVEN** a config with ecosystem `javascript@^0.1.6`, locked
+- **WHEN** `doup remove javascript` is run
+- **THEN** standard output has the line `✔ Removed javascript` & no line for its lock entry
+
+#### Scenario: Several plugins
+
+- **GIVEN** a config with ecosystems `github`, `javascript`, `go` & `cargo`
+- **WHEN** `doup remove javascript go cargo` is run
+- **THEN** standard output is `✔ Removed javascript`, `✔ Removed go` & `✔ Removed cargo`, in that order
+
+### Requirement: The files written are logged
+
+When `doup remove` writes the repo config or the lock file, it SHALL log at `debug` that it wrote each, with its path.
+
+#### Scenario: Verbose
+
+- **WHEN** `doup remove bun -vv` is run
+- **THEN** standard error has a debug record for `doup.yaml` & one for `doup.lock`, each with its path, & standard
+  output names neither
