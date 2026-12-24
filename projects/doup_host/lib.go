@@ -20,6 +20,8 @@ type (
 	Options = src.Options
 	// PluginSpec is everything the host needs to load a plugin, see Resolve.
 	PluginSpec = src.PluginSpec
+	// ScriptSpec is a script plugin's script, read when it was resolved.
+	ScriptSpec = src.ScriptSpec
 	// Workspace is the dir an ecosystem container works on.
 	Workspace = src.Workspace
 	// ContainerObserver is told of a container's tool runs & plugin messages, see Workspace.Observer.
@@ -94,14 +96,17 @@ const (
 	NotesLabelPrefix = src.NotesLabelPrefix
 	// ToolTimeout bounds a tool's run, its pull included.
 	ToolTimeout = src.ToolTimeout
+	// ScriptDir is where a script plugin's container holds its script, & runs it from.
+	ScriptDir = src.ScriptDir
 )
 
 // New makes a host. Nothing is started until a plugin is loaded.
 func New(ctx context.Context, opts Options) (*Host, error) { return src.New(ctx, opts) }
 
 // Resolve turns a repo config's plugin into the image its containers run, pinned by digest: as is when its `use` is
-// pinned, otherwise by its lock file entry. A plugin that isn't locked is a *NotLockedError, a script plugin an
-// *UnsupportedPluginError.
+// pinned, otherwise by its lock file entry. A plugin that isn't locked is a *NotLockedError. A TypeScript script plugin
+// is read & identified by its content, & runs in the bot config's TypeScript runtime image once loaded, & a Python one
+// is an *UnsupportedPluginError.
 func Resolve(plugin *doupconfig.DoupRepoPlugin, lock *doupconfig.DoupLockFile) (PluginSpec, error) {
 	return src.Resolve(plugin, lock)
 }

@@ -37,6 +37,7 @@
     ".github/instructions/**",
     ".github/lsp.json",
     "projects/doup_plugins/**/gen/**",
+    "projects/doup_host/gen/**",
     "projects/doup_plugins/**/wit/deps/**"
   ],
   "plugins": [

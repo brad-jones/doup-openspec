@@ -2,8 +2,13 @@ package src
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
 )
@@ -23,25 +28,44 @@ type PluginSpec struct {
 	With map[string]any
 	// Network is where it may reach, nil for the default: every public destination.
 	Network *doupconfig.PluginNetwork
+	// Script is set for a script plugin, whose containers run it in its language's runtime image: Image is then empty
+	// until the plugin is loaded, when it becomes that image, & Digest identifies the script's content.
+	Script *ScriptSpec
+}
+
+// ScriptSpec is a script plugin's script, read when it was resolved, so its containers run exactly what its Digest
+// identifies, whatever happens to the file later.
+type ScriptSpec struct {
+	// File is the script's file name, eg: `tools.ts`, as it is written into its containers.
+	File string
+	// Source is the script's content.
+	Source []byte
+	// Language is the script's language, which picks its runtime.
+	Language doupconfig.ScriptLanguage
 }
 
 // LogValue leaves With out, as a plugin's config is never logged.
 func (s PluginSpec) LogValue() slog.Value {
-	return slog.GroupValue(slog.String("name", s.Name), slog.String("image", s.Image),
-		slog.String("digest", s.Digest), slog.String("with", "<redacted>"))
+	attrs := []slog.Attr{
+		slog.String("name", s.Name), slog.String("image", s.Image), slog.String("digest", s.Digest),
+		slog.String("with", "<redacted>"),
+	}
+	if s.Script != nil {
+		attrs = append(attrs, slog.String("script", s.Script.File))
+	}
+	return slog.GroupValue(attrs...)
 }
 
 // Resolve turns a repo config's plugin into the image its containers run, pinned by digest. A plugin pinned to a digest
 // runs as is. Any other image runs the digest its lock file entry records, & fails with a *NotLockedError without one
-// (or without a lock file). A script plugin fails with an *UnsupportedPluginError.
+// (or without a lock file). A TypeScript script plugin is read, & identified by its content's SHA-256, & a Python one
+// fails with an *UnsupportedPluginError.
 func Resolve(plugin *doupconfig.DoupRepoPlugin, lock *doupconfig.DoupLockFile) (PluginSpec, error) {
 	ref := plugin.Reference()
 	name := plugin.Name()
 	switch {
 	case ref.Script != nil:
-		return PluginSpec{}, &UnsupportedPluginError{
-			Plugin: name, Use: plugin.Use, Reason: "script plugins are not supported yet",
-		}
+		return resolveScript(plugin, ref.Script)
 	case ref.Image == nil:
 		return PluginSpec{}, &UnsupportedPluginError{Plugin: name, Use: plugin.Use, Reason: "it isn't a valid reference"}
 	}
@@ -61,6 +85,29 @@ func Resolve(plugin *doupconfig.DoupRepoPlugin, lock *doupconfig.DoupLockFile) (
 	return PluginSpec{
 		Name: name, Image: ref.Image.Repository + "@" + digest, Digest: digest, With: plugin.With,
 		Network: plugin.Network,
+	}, nil
+}
+
+// resolveScript reads a script plugin's script, which loading its config resolved to an absolute path.
+func resolveScript(plugin *doupconfig.DoupRepoPlugin, script *doupconfig.ScriptRef) (PluginSpec, error) {
+	name := plugin.Name()
+	if script.Language != doupconfig.LanguageTypeScript {
+		return PluginSpec{}, &UnsupportedPluginError{
+			Plugin: name, Use: plugin.Use, Reason: "Python script plugins are not supported yet",
+		}
+	}
+	if !filepath.IsAbs(script.Path) {
+		return PluginSpec{}, fmt.Errorf("doup host: the script %q of plugin %q isn't resolved, load its config first",
+			script.Path, name)
+	}
+	source, err := os.ReadFile(script.Path)
+	if err != nil {
+		return PluginSpec{}, fmt.Errorf("doup host: reading the script %q of plugin %q: %w", script.Path, name, err)
+	}
+	sum := sha256.Sum256(source)
+	return PluginSpec{
+		Name: name, Digest: "sha256:" + hex.EncodeToString(sum[:]), With: plugin.With, Network: plugin.Network,
+		Script: &ScriptSpec{File: filepath.Base(script.Path), Source: source, Language: script.Language},
 	}, nil
 }
 

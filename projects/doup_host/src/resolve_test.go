@@ -2,9 +2,13 @@ package src
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -53,13 +57,90 @@ func TestResolveNotLocked(t *testing.T) {
 	}
 }
 
-// Scenario: Script plugin.
-func TestResolveScriptPlugin(t *testing.T) {
-	_, err := Resolve(&doupconfig.DoupRepoPlugin{Use: "./.doup/ecosystems/apm.ts"}, nil)
+// scriptPlugin loads a repo config in a temp repo whose only ecosystem is the script use, with files written beside it,
+// so the plugin's script path is resolved as loading a config resolves it.
+func scriptPlugin(t *testing.T, use string, files map[string]string) *doupconfig.DoupRepoPlugin {
+	t.Helper()
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, ".git"), 0o755))
+	files["doup.yaml"] = "platform: { use: github@^0.1 }\necosystems:\n  - use: " + use + "\n"
+	for name, content := range files {
+		path := filepath.Join(dir, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+	}
+	loaded, err := doupconfig.Load[doupconfig.DoupRepoConfigFile](
+		doupconfig.WithStartDir(dir),
+		doupconfig.WithEnviron(nil),
+	)
+	require.NoError(t, err)
+	return &loaded.Merged.Ecosystems[0]
+}
+
+// Scenario: Ecosystem script, & a script is identified by its content.
+func TestResolveTypeScriptScript(t *testing.T) {
+	source := "console.log('hi');\n"
+	plugin := scriptPlugin(t, "./.doup/ecosystems/tools.ts", map[string]string{".doup/ecosystems/tools.ts": source})
+	spec, err := Resolve(plugin, nil)
+	require.NoError(t, err, "a script is never locked")
+	sum := sha256.Sum256([]byte(source))
+	assert.Equal(t, "sha256:"+hex.EncodeToString(sum[:]), spec.Digest)
+	assert.Equal(t, "tools", spec.Name)
+	assert.Empty(t, spec.Image, "the runtime image is picked as the plugin is loaded")
+	require.NotNil(t, spec.Script)
+	assert.Equal(t, "tools.ts", spec.Script.File)
+	assert.Equal(t, []byte(source), spec.Script.Source)
+	assert.Equal(t, doupconfig.LanguageTypeScript, spec.Script.Language)
+
+	// Moved but unchanged, the digest is the same.
+	moved := scriptPlugin(t, "./elsewhere/tools.mjs", map[string]string{"elsewhere/tools.mjs": source})
+	movedSpec, err := Resolve(moved, nil)
+	require.NoError(t, err)
+	assert.Equal(t, spec.Digest, movedSpec.Digest)
+}
+
+// Scenario: Edited script.
+func TestResolveScriptDigestFollowsContent(t *testing.T) {
+	a, err := Resolve(scriptPlugin(t, "./a.ts", map[string]string{"a.ts": "a"}), nil)
+	require.NoError(t, err)
+	b, err := Resolve(scriptPlugin(t, "./a.ts", map[string]string{"a.ts": "b"}), nil)
+	require.NoError(t, err)
+	assert.NotEqual(t, a.Digest, b.Digest)
+}
+
+// Scenario: Python script.
+func TestResolvePythonScript(t *testing.T) {
+	plugin := scriptPlugin(t, "./.doup/ecosystems/custom.py", map[string]string{".doup/ecosystems/custom.py": "x"})
+	_, err := Resolve(plugin, nil)
 	var unsupported *UnsupportedPluginError
 	require.ErrorAs(t, err, &unsupported)
-	assert.Equal(t, "apm", unsupported.Plugin)
-	assert.Contains(t, err.Error(), "apm")
+	assert.Equal(t, "custom", unsupported.Plugin)
+	assert.Contains(t, err.Error(), "Python script plugins are not supported yet")
+}
+
+func TestResolveRefusesUnresolvedScripts(t *testing.T) {
+	_, err := Resolve(&doupconfig.DoupRepoPlugin{Use: "./.doup/ecosystems/apm.ts"}, nil)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"./.doup/ecosystems/apm.ts"`)
+	assert.Contains(t, err.Error(), `"apm"`)
+	assert.Contains(t, err.Error(), "isn't resolved")
+}
+
+func TestResolveRefusesUnreadableScripts(t *testing.T) {
+	plugin := scriptPlugin(t, "./gone.ts", map[string]string{"gone.ts": "x"})
+	require.NoError(t, os.Remove(plugin.Reference().Script.Path))
+	_, err := Resolve(plugin, nil)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"gone"`)
+	assert.Contains(t, err.Error(), "gone.ts")
+}
+
+func TestResolveUnlockedPassesScriptsThrough(t *testing.T) {
+	plugin := scriptPlugin(t, "./a.ts", map[string]string{"a.ts": "a"})
+	spec, err := resolveUnlocked(context.Background(), plugin, nil,
+		func(context.Context, string) (string, bool, error) { panic("a script has no image to look up") })
+	require.NoError(t, err)
+	assert.NotNil(t, spec.Script)
 }
 
 func TestPluginSpecLogValueRedactsWith(t *testing.T) {
@@ -146,7 +227,7 @@ func TestResolveUnlockedPrefersTheLock(t *testing.T) {
 
 func TestResolveUnlockedKeepsOtherErrors(t *testing.T) {
 	images := &fakeLocalImages{}
-	_, err := resolveUnlocked(t.Context(), &doupconfig.DoupRepoPlugin{Use: "./.doup/ecosystems/apm.ts"}, nil,
+	_, err := resolveUnlocked(t.Context(), &doupconfig.DoupRepoPlugin{Use: "./.doup/ecosystems/apm.py"}, nil,
 		images.lookup)
 	var unsupported *UnsupportedPluginError
 	require.ErrorAs(t, err, &unsupported)

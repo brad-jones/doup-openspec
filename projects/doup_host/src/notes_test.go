@@ -264,3 +264,15 @@ func TestClosingTheHostClosesNotesPlugins(t *testing.T) {
 	_, err := n.get(t.Context(), "slow")
 	assert.ErrorIs(t, err, ErrClosed)
 }
+
+// Scenario: Notes asked of a script.
+func TestScriptEcosystemDeclaresNoNotes(t *testing.T) {
+	e := &Ecosystem{p: &plugin{spec: PluginSpec{Name: "apm", Script: &ScriptSpec{File: "apm.ts"}}}}
+	_, err := e.Notes(t.Context(), "github")
+	var unknown *UnknownNotesPluginError
+	require.ErrorAs(t, err, &unknown)
+	assert.Equal(t, "apm", unknown.Ecosystem)
+	assert.Equal(t, "github", unknown.Name)
+	assert.True(t, unknown.Script)
+	assert.Contains(t, err.Error(), "it is a script")
+}

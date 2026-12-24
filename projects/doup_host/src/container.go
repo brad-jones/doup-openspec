@@ -86,6 +86,9 @@ func (p *plugin) start(ctx context.Context, ws *Workspace) (_ *container, err er
 		}
 	}()
 
+	if p.spec.Script != nil {
+		spec = scriptContainer(spec, p.spec.Script)
+	}
 	if c.proc, err = p.net.sandbox.Start(ctx, spec); err != nil {
 		return nil, fmt.Errorf("doup host: starting plugin %q: %w", p.spec.Name, err)
 	}

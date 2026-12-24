@@ -15,6 +15,8 @@ includes:
   stamps: { taskfile: ../../taskfiles/stamps.yaml, internal: true, aliases: [":stamps"] }
   openrpc: { taskfile: ../doup_openrpc/Taskfile.yaml, internal: true, aliases: [":openrpc"] }
   plugin: { taskfile: ../doup_plugin/Taskfile.yaml, internal: true, aliases: [":plugin"] }
+  plugin_ts: { taskfile: ../doup_plugin_ts/Taskfile.yaml, internal: true, aliases: [":plugin_ts"] }
+  host: { taskfile: ../doup_host/Taskfile.yaml, internal: true, aliases: [":host"] }
   proxy: { taskfile: ../doup_proxy/Taskfile.yaml, internal: true, aliases: [":proxy"] }
 
 tasks:
@@ -29,6 +31,7 @@ tasks:
     deps: &deps
       - ":openrpc:generate"
       - ":plugin:generate"
+      - ":host:generate"
       - ":proxy:generate"
       - ":stamps:version"
       - ":stamps:proxy-digest"

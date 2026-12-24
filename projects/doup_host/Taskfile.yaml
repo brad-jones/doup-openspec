@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# https://taskfile.dev
+version: 3
+
+run: when_changed
+set: [pipefail]
+shopt: [globstar]
+
+# This file works on its own (`task generate` in this directory) & included by the root Taskfile as `host:`. It runs
+# from this directory either way, so its paths are relative to it. Tasks of other projects are named from the root, eg:
+# `:plugin_ts:generate`, which the includes below, aliased with a leading colon, only make resolve when this file is
+# the one Task started with: included by another Taskfile, the same name finds the task in that one.
+includes:
+  init: { taskfile: ../../taskfiles/init.yaml, internal: true, aliases: [":init"] }
+  openrpc: { taskfile: ../doup_openrpc/Taskfile.yaml, internal: true, aliases: [":openrpc"] }
+  plugin_ts: { taskfile: ../doup_plugin_ts/Taskfile.yaml, internal: true, aliases: [":plugin_ts"] }
+
+tasks:
+  generate:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Bundle the TypeScript plugin SDK, @doup/plugin, into gen/sdk/typescript/, which the host embeds.
+    summary: |
+      The bundle inlines @doup/jsonrpc & vscode-jsonrpc, & the host writes it into every TypeScript script plugin's
+      container, see ADR-0065 & scripts/bundle-sdk.ts.
+    deps: [":init:bun", ":plugin_ts:generate"]
+    sources:
+      - scripts/bundle-sdk.ts
+      - ../doup_plugin_ts/**/*.ts
+      - ../doup_plugin_ts/package.json
+      - ../doup_jsonrpc_ts/**/*.ts
+      - ../doup_jsonrpc_ts/package.json
+      - ../../bun.lock
+    generates:
+      - gen/sdk/typescript/*
+    cmds:
+      - bun scripts/bundle-sdk.ts

@@ -19,9 +19,15 @@ const NotesLabelPrefix = "dev.doup.notes."
 type UnknownNotesPluginError struct {
 	Ecosystem string
 	Name      string
+	// Script is set when the ecosystem is a script, which declares no notes plugins.
+	Script bool
 }
 
 func (e *UnknownNotesPluginError) Error() string {
+	if e.Script {
+		return fmt.Sprintf("ecosystem plugin %q declares no notes plugin %q, as it is a script, which declares none",
+			e.Ecosystem, e.Name)
+	}
 	return fmt.Sprintf("ecosystem plugin %q declares no notes plugin %q (no %s%s label on its image)",
 		e.Ecosystem, e.Name, NotesLabelPrefix, e.Name)
 }

@@ -64,6 +64,7 @@ func (h *Host) load(ctx context.Context, spec PluginSpec, r role) (*plugin, erro
 	if h.isClosed() {
 		return nil, ErrClosed
 	}
+	spec = h.scriptImage(spec)
 	n, err := h.openNetwork(ctx, spec)
 	if err != nil {
 		return nil, err
@@ -76,6 +77,15 @@ func (h *Host) load(ctx context.Context, spec PluginSpec, r role) (*plugin, erro
 	h.logger.Debug("loaded a plugin", slog.String("plugin", spec.Name), slog.String("role", string(r)),
 		slog.String("image", spec.Image), slog.String("sandbox", n.kind.String()))
 	return p, nil
+}
+
+// scriptImage gives a script plugin's spec its runtime image, which the bot admin picks, so its containers run it &
+// spans & logs name it. An image plugin's spec is returned as is.
+func (h *Host) scriptImage(spec PluginSpec) PluginSpec {
+	if spec.Script != nil && spec.Image == "" {
+		spec.Image = h.bot.TypeScriptImage()
+	}
+	return spec
 }
 
 // close closes the plugin's containers, its session & sandbox, & removes its tool cache.
@@ -177,6 +187,10 @@ func (e *Ecosystem) Start(ctx context.Context, ws Workspace) (*EcosystemContaine
 // & is named `<ecosystem>/<name>`. It is loaded & started on first use, apart from the caller's ctx, which only stops
 // the caller waiting, & its result, or failure, is shared by every later call until the ecosystem is closed.
 func (e *Ecosystem) Notes(ctx context.Context, name string) (*NotesContainer, error) {
+	if e.p.spec.Script != nil {
+		// A script has no image, so no labels to declare notes plugins with.
+		return nil, &UnknownNotesPluginError{Ecosystem: e.p.spec.Name, Name: name, Script: true}
+	}
 	return e.notes.get(ctx, name)
 }
 

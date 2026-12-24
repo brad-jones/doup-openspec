@@ -74,18 +74,18 @@
 
 ## 5. Host: running TypeScript scripts
 
-- [ ] 5.1 Add `projects/doup_host/Taskfile.yaml` with a `generate` task bundling `@doup/plugin` into
+- [x] 5.1 Add `projects/doup_host/Taskfile.yaml` with a `generate` task bundling `@doup/plugin` into
       `gen/sdk/typescript/index.js`, with `deps: [":init:bun", ":plugin_ts:generate"]` & the internal `:` includes in it
       & in `doup_cli`'s Taskfile, include it in the root `Taskfile.yaml` as `host`, make `doup_cli`'s build depend on
       `:host:generate`, & exclude `projects/doup_host/gen/**` from dprint & mark it generated in `.gitattributes` (D5),
       the task running `scripts/bundle-sdk.ts` (a Crust CLI taking the output dir), which writes `index.js`,
       `package.json` & the generated `sdk.go` that embeds them; verify with `task host:generate` producing no diff on a
       second run & `dprint check` passing.
-- [ ] 5.2 Resolve scripts (D6): `ScriptSpec` in `PluginSpec`, `Digest` from the content, Python as
+- [x] 5.2 Resolve scripts (D6): `ScriptSpec` in `PluginSpec`, `Digest` from the content, Python as
       `UnsupportedPluginError` saying it isn't supported yet, `ResolveUnlocked` passing scripts through, a non-absolute
       or unreadable script refused naming the plugin & path, & re-export what `lib.go` needs; verify with unit tests in
       `src/resolve_test.go`, one per refusal.
-- [ ] 5.3 Start script containers (D6): runtime image from the bot config, Bun entrypoint & command, working dir, the
+- [x] 5.3 Start script containers (D6): runtime image from the bot config, Bun entrypoint & command, working dir, the
       script & SDK files, the env, the spec's `Image` filled with the runtime image as it is loaded, & `Notes` of a
       script ecosystem failing as unknown without reading labels; verify with unit tests of the container spec &
       `src/notes_test.go`, & a test that the embedded bundle exports the three `serve*` functions.

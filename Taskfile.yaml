@@ -21,6 +21,7 @@ includes:
   action: projects/doup_action/Taskfile.yaml
   bindgen: projects/doup_bindgen/Taskfile.yaml
   cli: projects/doup_cli/Taskfile.yaml
+  host: projects/doup_host/Taskfile.yaml
   openrpc: projects/doup_openrpc/Taskfile.yaml
   plugin: projects/doup_plugin/Taskfile.yaml
   plugin_ts: projects/doup_plugin_ts/Taskfile.yaml
