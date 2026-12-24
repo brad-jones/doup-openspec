@@ -1,0 +1,224 @@
+# Design
+
+## Context
+
+See proposal.md for why, & the delta specs for the behavior. What exists today:
+
+- `doup_config` parses a script `use` into a `ScriptRef` (absolute, symlink-resolved path & a `typescript` or `python`
+  language) & checks it is a regular file inside the repository. `PluginRef.Name()` is the file name without its
+  extension. Scripts are never locked.
+- `doup_host.Resolve` (`projects/doup_host/src/resolve.go`) returns an `*UnsupportedPluginError` for every script. A
+  `PluginSpec` is an image pinned by digest, a name, `with` & network rules. `plugin.start` (`container.go`) runs
+  `spec.Image` with its default entrypoint, the config & proxy env vars & the proxy CA written as a file
+  (`doupsandbox.Spec.Files`), & a workspace mount for ecosystems. Notes plugins are found from the ecosystem image's
+  labels (`notes.go`).
+- `doup_core` uses `PluginSpec.Digest` as a plugin's identity in pull request fingerprints (`repo.go`).
+- `doup_bindgen` builds a target-neutral `Model` (`src/model.go`,
+  [ADR-0022](../../../docs/decisions/0022-map-json-schema-to-native-types-with-our-own-mapper.md)) that only the `go`
+  target emits, over the Go runtime `doup_jsonrpc`
+  ([ADR-0021](../../../docs/decisions/0021-generated-bindings-import-a-per-language-runtime-library.md)).
+  [ADR-0008](../../../docs/decisions/0008-generate-plugin-bindings-with-our-own-generator.md) names `vscode-jsonrpc` as
+  the TypeScript target's library, &
+  [ADR-0010](../../../docs/decisions/0010-script-plugins-declare-dependencies-inline.md) says scripts run in a runtime
+  image with inline dependencies.
+- The repo is a Bun workspace (`package.json`, `projects/doup_action`), with TypeScript tests run by `bun test` from
+  `task test:unit`. dprint formats TypeScript.
+- A throwaway check (not kept) confirmed the runtime approach in `docker.io/oven/bun:1-slim` (Bun 1.5): a script in
+  `/doup/plugin/` imported a package from `/doup/node_modules/` & the versioned imports `yaml@2` & `semver@^7`, as a
+  non-root uid, with `bun run --install=fallback`. Without `--install=fallback`, the `node_modules` dir turns
+  auto-install off & `yaml@2` fails to resolve.
+
+This change records
+[ADR-0064](../../../docs/decisions/0064-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md)
+& [ADR-0065](../../../docs/decisions/0065-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md).
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- A script plugin is one file that imports `@doup/plugin`, implements a role's methods & declares its other packages
+  inline, with no build step, `package.json` or published package.
+- A script plugin gets every guarantee an image plugin gets: sandbox, proxy session, secrets as placeholders, network
+  rules, crash & error handling. The host's code paths after start stay shared.
+- The TypeScript bindings meet `bindings/calls` & `bindings/types` as the Go bindings do, & interoperate with them.
+
+**Non-Goals:**
+
+- Python script plugins, a `python` target, & a `uv` runtime (the follow-up).
+- Publishing `@doup/plugin` or `@doup/jsonrpc` to npm, or type definitions for editors.
+- Script plugins of the notes role. Notes plugins are declared by an ecosystem image's labels, so a script can't be one,
+  though the SDK can serve the role.
+- Caching a script's installed packages between containers. The proxy's response cache already serves repeats.
+- The `http` transport in the TypeScript target, as in the Go one.
+
+## Decisions
+
+### D1. TypeScript first, Python next, in separate changes
+
+The issue's owner asked for TypeScript first. Python needs its own target, runtime, SDK & image, & is a clean follow-up
+on top of the pattern set here. A Python script fails with an "unsupported plugin" error saying Python script plugins
+are not supported yet (in the host & in `doup add`), rather than the generic message. Rejected: both in one change,
+which doubles the review surface without sharing more code than the host's script path.
+
+### D2. The bindings: one module, wire names, checked at run time ([ADR-0064](../../../docs/decisions/0064-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md))
+
+The `typescript` target writes one file, `bindings.ts`. It holds a header, the types, a `TypeDesc` (a plain data
+description of each named type), the handler interfaces `Exports` & `Imports`, a method table per side, the document's
+JSON, & `newComponent(stream, makeExports)` & `newPeer(stream, makeImports)`, mirroring Go's `NewComponent` & `NewPeer`.
+Each side's client class calls the other side's methods with typed params & results. The module imports only
+`@doup/jsonrpc` & references its version guard `GeneratedCodeVersion1` (ADR-0021).
+
+- Record members keep their wire names, so encoding is `JSON.stringify` of the checked value, with no renaming. Types &
+  interfaces use the `go` target's names (`goName`), methods its lower camel form, as `bindings/generator` says.
+- Types are erased at run time, so the runtime checks values against the descriptors as they are decoded (params &
+  results received) & encoded (params & results sent). A mismatched received request is `-32602`, a mismatched received
+  result fails the call, & a mismatched outgoing value fails before it is sent (`-32603` for a handler's result). The
+  checker is one interpreter in the runtime, unit tested once. It strips `null` from optional members, & writes a
+  record's implied tag (`Named.ImpliedTag`) when it encodes one.
+- Tagged unions are TypeScript discriminated unions: `({ tag: "v" } & VariantRecord) | ...`. A variant's own record has
+  no tag member, matching `bindings/types`, yet every union value holds its tag, as TypeScript code expects.
+- Output is written in one layout that `dprint` (the repo's formatter, deno style) leaves unchanged. A bindgen test runs
+  `dprint check` on generated fixtures, so a template change that breaks the layout fails.
+- `--package` with the `typescript` target is a usage error, as nothing in TypeScript uses it.
+
+Rejected: one file per concern as Go does (TypeScript has no package to join them, so imports between them would add
+noise); validating with the document's JSON Schema at run time (needs a validator library in every script, & its errors
+don't match the model's subset); emitting a check function per type (more generated code for the same behavior).
+
+### D3. The runtime `@doup/jsonrpc` wraps vscode-jsonrpc through its star handlers (ADR-0064)
+
+`projects/doup_jsonrpc_ts` (package `@doup/jsonrpc`) is the TypeScript counterpart of `doup_jsonrpc`. Per ADR-0008 it
+wraps `vscode-jsonrpc` (`createMessageConnection`), which matches responses to requests & writes Content-Length frames.
+It closes the library's gaps against `bindings/calls`:
+
+- **Reader**: its own `MessageReader` parses Content-Length frames. It answers non-JSON with `-32700`, a batch with one
+  `-32600` & a `null` id, & JSON that isn't a request, notification or response with `-32600`, all written directly, &
+  keeps the connection. Only valid messages reach vscode-jsonrpc.
+- **Dispatch**: one star request handler & one star notification handler route by the generated method table. They
+  answer an unknown method `-32601`, a request for a notification method `-32600`, & ignore a notification for a request
+  method, as the spec says. They take `_meta` out of by-name params before checking them, & run the handler inside an
+  `AsyncLocalStorage` context holding the call's `_meta` & an `AbortSignal`. A handler's error that isn't an `RpcError`
+  becomes `-32603` with the error's own message, not vscode-jsonrpc's "Request X failed with message: ..." prefix.
+- **Calls**: by-name params as an object (with `_meta` carrying the handled call's `traceparent` & `tracestate`, or the
+  caller's own), by-position as an array without `_meta`. An `AbortSignal` stops waiting with its reason, & a later
+  response is dropped by vscode-jsonrpc as unknown.
+- **End**: when the stream ends every waiting call fails saying the connection closed, every handler's signal fires, &
+  `conn.closed` resolves with why.
+
+Rejected: our own JSON-RPC implementation (contradicts ADR-0008 for little gain, as the gaps are closed at the edges);
+vscode-jsonrpc's typed `onRequest` registrations (they spread by-position params & cannot tell `-32600` cases apart).
+
+### D4. The SDK `@doup/plugin` is a Bun workspace project
+
+`projects/doup_plugin_ts` (package `@doup/plugin`) holds the generated bindings of `doup_plugin`'s three documents in
+`gen/{ecosystem,platform,notes}/bindings.ts`, generated by its own `Taskfile.yaml` (`plugin_ts:generate`), & the SDK in
+`src/`, exported from `index.ts`:
+
+- `serveEcosystem(exports)`, `servePlatform(exports)` & `serveNotes(exports)` check every exported method is implemented
+  (naming the first missing one & exiting non-zero), serve on `process.stdin` & `process.stdout`, & exit `0` once stdin
+  ends. Each handler gets `(params, ctx)`, `ctx.host` being the role's imports & `ctx.signal` the call's.
+- Before serving, `console.debug`, `log`, `info`, `warn` & `error` are replaced by functions that format their arguments
+  (`util.format`) & send `host.log` at the matching level, carrying the current call's trace context. This is both the
+  "standard logger" of `plugin-interface/shared` & what keeps stdout clean. `logger.<level>(message, attrs)` adds
+  structured attributes. A failure to send falls back to standard error (ADR-0012).
+- `PluginError` with `kind`, `message` & `causes`, & one constructor per kind (eg: `notFound(message, ...causes)`), turn
+  into the declared error's code & `data.causes`, the codes from
+  [ADR-0024](../../../docs/decisions/0024-define-the-plugin-interfaces-in-a-lightweight-doup-plugin-module.md).
+- The role's types are re-exported by role, prefixed as `doup_plugin`'s `lib.go` does where two roles share a name.
+
+The two TypeScript projects join the root `package.json`'s `workspaces`, depend on `vscode-jsonrpc` & `@types/bun` only,
+& their `bun test` suites run from `task test:unit`.
+
+### D5. The host supplies the SDK as a bundle ([ADR-0065](../../../docs/decisions/0065-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md))
+
+`doup_host` gets a `Taskfile.yaml` whose `generate` task bundles `@doup/plugin` (with `@doup/jsonrpc` & `vscode-jsonrpc`
+inlined) with `bun build --target=bun --format=esm` into `gen/sdk/typescript/index.js`, committed & embedded with
+`go:embed`. `doup_cli`'s build depends on `:host:generate`. Every script container gets
+`/doup/node_modules/@doup/plugin/package.json` & `index.js` written into it, so the SDK always matches the host & needs
+neither the network nor a registry. A host test checks the embedded bundle exports the three `serve*` functions.
+
+Rejected: publishing to npm (a release step & credentials, & a script could pin an SDK that doesn't match its host); an
+official runtime image with the SDK baked in (the owner wants bot admins to pick the image); importing the SDK by an
+absolute path (reads badly, & a later npm package for editors would need a different import).
+
+### D6. How a script container runs (ADR-0065)
+
+`Resolve` turns a TypeScript script into a `PluginSpec` with a new `Script *ScriptSpec` (`File`: the base name,
+`Source`: its bytes read at resolve time, `Language`) & `Digest` `sha256:<hex of Source>`, & no `Image`. A Python script
+is an `*UnsupportedPluginError` saying Python script plugins are not supported yet. `ResolveUnlocked` passes scripts
+through unchanged.
+
+`plugin.start` then builds the sandbox spec from the script instead of an image:
+
+- `Image`: the bot config's `script_runtimes.typescript`, or `DefaultTypeScriptRuntime` (`docker.io/oven/bun:1-slim`).
+  The sandbox pulls it when missing, as for tools.
+- `Entrypoint: [bun]`, `Command: [run, --install=fallback, --silent, /doup/plugin/<File>]`, `WorkingDir: /doup/plugin`,
+  so a repo's own `bunfig.toml` or `node_modules` in `/workspace` never applies.
+- `Files`: the script at `/doup/plugin/<File>` (`0644`), the SDK files (D5), & the proxy CA as today.
+- `Env`: the config & proxy env vars as today (Bun honours `HTTPS_PROXY` & `NODE_EXTRA_CA_CERTS`), then
+  `BUN_INSTALL_CACHE_DIR=/tmp/doup-bun-cache` & `DO_NOT_TRACK=1`, as the container runs as the workspace's owner, whose
+  home may not be writable.
+
+Everything after start (connection, imports, crash, close) is the image path's. `Ecosystem.Notes` of a script returns
+`*UnknownNotesPluginError` without reading labels. Writing the script as a file, not mounting it, means what runs is
+what was hashed, & needs no Docker Desktop file sharing.
+
+Rejected: mounting the script's file (an edit between hashing & running would change the plugin under the fingerprint);
+the plugin's tool cache dir as Bun's install cache (sharing it between a plugin's containers is an optimisation the
+proxy cache mostly gives already).
+
+### D7. `script_runtimes` in the bot config
+
+`DoupBotConfigFile` gets `ScriptRuntimes ScriptRuntimes` (`json:"script_runtimes,omitzero"`) with `TypeScript string`
+(`json:"typescript,omitzero"`) & an `IsZero`, & `TypeScriptImage()` returning the default when empty. The schema allows
+only `typescript`, a string. Load parses it as a plugin `use` is (`ParsePluginRef`) & requires an image with a `/` in
+its name, eg: `oven/bun`, & no range: a bare name would read as an official doup plugin's short name, so it is refused
+rather than guessed at. Failures name `script_runtimes.typescript`. Keying by language leaves room for `python`.
+Rejected: locking the runtime image in `doup.lock` (a repo concern, while the owner put the choice with the bot admin);
+one key per runtime (`bun`, `uv`), which leaks the runtime into config.
+
+### D8. `doup add` accepts TypeScript scripts
+
+`addable` (`doup_core/src/add.go`) treats a requested `./` or `../` path as a script relative to the start dir: it
+resolves it (must exist, be a regular file inside the repo, & be TypeScript), rewrites it relative to the config's dir
+with `./` or `../` & `/` separators, & adds it as an ecosystem without locking. It is present when an ecosystem has the
+same name or resolves to the same file. A Python script is rejected as not supported yet. The CLI's help drops "Script
+plugins aren't supported yet" & gains an example.
+
+### D9. Tests across the languages
+
+- `doup_jsonrpc_ts`: `bun test` units for every `bindings/calls` behavior over an in-memory duplex.
+- `doup_bindgen`: Go unit tests for the TypeScript emitter (names, layout, every model row), a freshness test for
+  committed TypeScript fixtures (`tests/gen-ts/`), & `bun test` files beside them driving the generated `types` &
+  `calls` fixtures over the runtime. An e2e test runs a Go peer against a TypeScript component (`bun run`) to prove the
+  two runtimes interoperate.
+- `doup_plugin_ts`: `bun test` of the SDK over an in-memory duplex with the generated peer.
+- `doup_host`: units for `Resolve` & the script container spec, & e2e tests (docker) running a script ecosystem (only
+  `@doup/plugin`, no network), one with `yaml@2` through the proxy, a crash on a refused install, & a platform script.
+
+## Risks / Trade-offs
+
+- [The default image is a tag, so it moves] → A bot admin pins it with a digest, as the owner asked. The tag `1-slim`
+  stays on Bun's major version.
+- [`--install=fallback` & versioned imports are Bun behaviors that could change] → The host's e2e tests exercise both, &
+  a bot admin can pin a Bun that works.
+- [Each container installs a script's packages again] → Through the proxy's response cache, so only the first install
+  reaches the registry. Persisting Bun's cache is a later optimisation.
+- [A plugin with `network: { allow: [] }` can't install packages] → By design: its scripts can only use the SDK. The
+  crash's standard error says why, & the authoring guide says so.
+- [Authors get no editor types for `@doup/plugin`] → The guide shows the SDK's surface. Publishing types is a follow-up.
+- [Run-time checks cost CPU on every message] → Plugin messages are small & few. The checks are what make the types
+  trustworthy at all.
+- [vscode-jsonrpc writes its own errors for some edge cases, eg: response without id] → Those are logged by the library
+  to standard error, which the host logs. The runtime's tests pin the behaviors the spec names.
+- [The bundle in `doup_host/gen` can go stale against `doup_plugin_ts`] → `cli:build` depends on `host:generate`, whose
+  `sources` include both TypeScript projects, & the bundle is deterministic for a given Bun.
+
+## Migration Plan
+
+Additive. Rolling back reverts the change: script plugins are refused again.
+
+## Open Questions
+
+- The npm scope for a later published `@doup/plugin`, if `@doup` can't be had. The import name is all a script depends
+  on, & the host provides it, so this can wait.

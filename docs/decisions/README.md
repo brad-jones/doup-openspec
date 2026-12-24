@@ -81,6 +81,8 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0064](0064-group-updates-in-the-host-applying-a-group-one-dependency-at-a-time.md)                                  | Group updates in the host, applying a group one dependency at a time                                                                | accepted               |
 | [0065](0065-match-dependencies-with-ordered-rules-the-last-match-winning.md)                                         | Match dependencies with ordered rules, the last match winning, with whole-name globs                                                | accepted               |
 | [0066](0066-draft-release-notes-with-communique-on-opencode-in-the-release-pr.md)                                    | Draft release notes with communique on OpenCode, in the release PR, falling back to convco's commit list                            | accepted               |
+| [0064](0064-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md)                       | Generate TypeScript bindings checked at run time, over a vscode-jsonrpc runtime                                                     | accepted               |
+| [0065](0065-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md)                                 | Run TypeScript script plugins with Bun, in an image the bot admin picks, with the SDK the host supplies                             | accepted               |
 
 ## Open Questions
 
