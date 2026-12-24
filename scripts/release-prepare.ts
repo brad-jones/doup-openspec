@@ -92,13 +92,15 @@ export function formatReview(o: { coverage: string; budget: number; runUrl: stri
   return [reviewStart, "---", "", content, "", reviewEnd].join("\n");
 }
 
-// An entry's heading, told apart by its whole version from a section of the notes, eg: `### v2 of the lock file`.
-const isVersion = (line: string) => /^#{2,3} \[?v\d+\.\d+\.\d+/.test(line);
+// An entry's heading, as changelogEntry & convco write it: `## [v1.2.3](<compare link>) (<date>)`, or without the link.
+// The whole line is matched, as a section of the notes may start with a version too, eg: `### v2.0.0 configuration`.
+const isVersion = (line: string) =>
+  /^#{2,3} (\[v\d+\.\d+\.\d+[^\]\s]*\]\([^)\s]*\)|v\d+\.\d+\.\d+\S*) \(\d{4}-\d{2}-\d{2}\)\s*$/.test(line);
 
 function isThisVersion(version: string): (line: string) => boolean {
   const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(`^#{2,3} \\[?v${escaped}[\\]\\s(]`);
-  return (line) => pattern.test(line);
+  return (line) => isVersion(line) && pattern.test(line);
 }
 
 // The heading line of the version's entry, if the changelog has one.

@@ -44,9 +44,12 @@ describe("syncChangelog", () => {
   });
 
   test("keeps the entry whole when a section of the notes is headed by a version", () => {
-    const body = drafted.body.replace("## Added", "## Highlights\n\n### v2 of the lock file\n\nNew.\n\n## Added");
-    const once = syncChangelog(drafted.changelog, body).changelog!;
-    expect(syncChangelog(once, body).changelog).toBe(once);
+    for (const title of ["v2 of the lock file", "v2.0.0 configuration", "v0.2.0 (the lock file)"]) {
+      const body = drafted.body.replace("## Added", `## ${title}\n\nNew.\n\n## Added`);
+      const once = syncChangelog(drafted.changelog, body).changelog!;
+      expect(once).toContain(`### ${title}`);
+      expect(syncChangelog(once, body).changelog).toBe(once);
+    }
   });
 
   test("has nothing to write when there is no entry of the description's version", () => {
