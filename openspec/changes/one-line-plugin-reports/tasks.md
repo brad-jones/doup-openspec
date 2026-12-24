@@ -72,11 +72,11 @@
 
 ## 6. Docs & checks
 
-- [ ] 6.1 Update the `doup lock`, `doup add` & `doup remove` sections of `projects/doup_cli/README.md`: their example
+- [x] 6.1 Update the `doup lock`, `doup add` & `doup remove` sections of `projects/doup_cli/README.md`: their example
       reports, the text describing their last line, & that the files written are logged at debug. In its self-update
       report section, describe its plugin lines on their own rather than "as `doup lock` reports" them. In its layout
       table, add `cmd/report_line.go` & update the `cmd/lock.go` row.
-- [ ] 6.2 Update `projects/doup_core/README.md`'s descriptions of `LockReport` (its plugins' `Use` & `ID`, & `Removed`
+- [x] 6.2 Update `projects/doup_core/README.md`'s descriptions of `LockReport` (its plugins' `Use` & `ID`, & `Removed`
       as `LockRemoved{Name, Image, Requirement, Tag, Digest}`), `RemoveReport` (each removed plugin's `Entry`) &
       `UpgradeReport`'s `Removed`. Verify by reading them against `lib.go`, & with `pixi run -- dprint check`.
 - [ ] 6.3 Run `pixi run -- task lint`, `pixi run -- task test:unit` & `pixi run -- task test:integration`; all pass.

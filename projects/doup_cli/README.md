@@ -346,18 +346,24 @@ enough for the official plugins on ghcr.io.
 
 ### Lock report
 
-Once every plugin is locked, the report goes to **stdout**: each plugin in config order with its image, tag & digest,
-each removed entry, & what became of the file:
+Once every plugin is locked, the report goes to **stdout**: a line per plugin in config order, then a line per removed
+entry. Each line is a mark, what happened, the plugin's `use` & its pin, `<image>:<tag>@<digest>` with the digest cut to
+12 hex digits (`doup.lock` holds it in full):
 
 ```text
-  kept      github  ghcr.io/brad-jones/doup-openspec/platform-github:0.1.1@sha256:5b10f7f79f135696436e526dbe094bd66e7f240ec6e9c990bdd016c6beafacb7
-  added     go      ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.1.1@sha256:9122a7bd9c3588e4db34ada72c8eea8f8d561b3642b48565cd666b6c5c2bb1ec
-  removed           ghcr.io/brad-jones/doup-openspec/ecosystem-bun@^0.1
-wrote /repo/doup.lock
+○ Kept github@^0.1 (ghcr.io/brad-jones/doup-openspec/platform-github:0.1.1@sha256:5b10f7f79f13)
+✔ Added go@^0.1 (ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.1.1@sha256:9122a7bd9c35)
+✔ Upgraded cargo@^0.1 (ghcr.io/brad-jones/doup-openspec/ecosystem-cargo:0.1.4@sha256:2c1f0a7e9b44)
+✔ Removed bun@^0.1 (ghcr.io/brad-jones/doup-openspec/ecosystem-bun:0.1.3@sha256:77ab03d1c5e2)
 ```
 
-The last line is `wrote <path>` when the lock changed, `<path> is up to date` when it didn't (& the file isn't touched),
-or `no plugins to lock` when the repo config has no image plugins to lock.
+`✔` marks a change & `○` an entry kept as it was. A plugin whose `id` isn't the name its `use` gives is followed by `as
+<id>`, eg: `○ Kept go@^0.1 as go-frontend (…)`. A removed entry is named as a `use` would name its image: an official
+plugin's short name, any other image's repository. With no image plugins to lock & nothing removed, the report is `No
+plugins to lock`.
+
+The report never names the lock file, nor says whether it was written: it is only written when it changed. With `-vv`, a
+debug log on stderr says `wrote doup.lock` with its path.
 
 ### Lock exit statuses
 
@@ -405,22 +411,21 @@ from the docker config, as for `doup lock`.
 
 ### Add report
 
-Once adding succeeds, the report goes to **stdout**: each plugin in the order given with its name & `use`, what became
-of the config, then the [lock report](#lock-report) of the edited config:
+Once adding succeeds, the report goes to **stdout**: a line per plugin in the order given, with the `use` written & its
+pin in the lock (in the [lock report](#lock-report)'s form), then a line, as `doup lock` writes it, for any other change
+to the lock, eg: an entry added for a plugin that wasn't locked yet, or an unused entry removed:
 
 ```text
-  added      go        go@^0.1.7
-  added      acme-foo  ghcr.io/acme/foo  (no version tags, using latest)
-  present    npm       npm@^2.0
-wrote /repo/doup.yaml
-  kept       github    ghcr.io/brad-jones/doup-openspec/platform-github:0.1.1@sha256:5b10f7f79f135696436e526dbe094bd66e7f240ec6e9c990bdd016c6beafacb7
-  added      go        ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.1.7@sha256:9122a7bd9c3588e4db34ada72c8eea8f8d561b3642b48565cd666b6c5c2bb1ec
-  added      acme-foo  ghcr.io/acme/foo:latest@sha256:77ab…
-wrote /repo/doup.lock
+✔ Added go@^0.1.7 (ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.1.7@sha256:9122a7bd9c35)
+✔ Added ghcr.io/acme/foo (ghcr.io/acme/foo:latest@sha256:77ab03d1c5e2), no version tags, using latest
+○ Skipped npm@^2.0, already present
+✔ Added github@^0.1 (ghcr.io/brad-jones/doup-openspec/platform-github:0.1.1@sha256:5b10f7f79f13)
 ```
 
-A present plugin shows the existing `use`. With `--dry-run` new plugins say `would add` & the report ends with `dry run:
-nothing written`. When every plugin is present, it ends with `<path> is unchanged` & has no lock section.
+A present plugin shows the existing `use`, & a plugin pinned to a digest has no pin, as it isn't locked. Entries kept as
+they were get no line. With `--dry-run` each change's line says `● Would add` (or `● Would remove`) & the report ends
+with `Dry run: nothing written`. The report never names the files written; with `-vv`, a debug log on stderr says `wrote
+doup.yaml` & `wrote doup.lock` with their paths.
 
 ### Add exit statuses
 
@@ -473,21 +478,20 @@ isn't locked yet.
 
 ### Remove report
 
-Once removing succeeds, the report goes to **stdout**: each plugin in the order given, removed with its name & `use` or
-not present with its name, what became of the config, then the [lock report](#lock-report) of the edited config:
+Once removing succeeds, the report goes to **stdout**: a line per plugin in the order given, removed with its name in
+the config, or not present as it was asked for, then a line, as [`doup lock`](#lock-report) writes it, for any other
+change to the lock, eg: an entry added for a plugin that wasn't locked yet, or another unused entry removed:
 
 ```text
-  removed       bun  bun@^0.1
-  not present   npm
-wrote /repo/doup.yaml
-  kept          github  ghcr.io/brad-jones/doup-openspec/platform-github:0.1.1@sha256:5b10f7f79f135696436e526dbe094bd66e7f240ec6e9c990bdd016c6beafacb7
-  kept          go      ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.1.7@sha256:9122a7bd9c3588e4db34ada72c8eea8f8d561b3642b48565cd666b6c5c2bb1ec
-  removed               ghcr.io/brad-jones/doup-openspec/ecosystem-bun@^0.1
-wrote /repo/doup.lock
+✔ Removed bun
+○ Skipped npm, not present
+✔ Removed javascript@^0.1 (ghcr.io/brad-jones/doup-openspec/ecosystem-javascript:0.1.6@sha256:3e8d41b07a2c)
 ```
 
-With `--dry-run` removed plugins say `would remove` & the report ends with `dry run: nothing written`. When no plugin is
-present, it ends with `<path> is unchanged` & has no lock section.
+A removed plugin's own lock entry gets no line of its own, & entries kept as they were get none. With `--dry-run` each
+change's line says `● Would remove` (or `● Would add`) & the report ends with `Dry run: nothing written`. The report
+never names the files written; with `-vv`, a debug log on stderr says `wrote doup.yaml` & `wrote doup.lock` with their
+paths.
 
 ### Remove exit statuses
 
@@ -606,11 +610,12 @@ verifies it & checks the plugins, hidden with `-q` like every progress line.
 ### Self-update report
 
 stdout has a line about doup, unless under `--continue`: `updated` (from its old to its new version at its path), `up to
-date`, `kept` (when the answer was no), `dev build` or `no archive`. Then each upgraded plugin as `doup lock` reports
-it, with the tag it was upgraded from, a `use … → …` line under a raised range, & a `… is outside …, --latest upgrades
-to it` line under a newer release outside its range, then the removed entries, & last `wrote <path>` or `<path> is up to
-date` for `doup.yaml` & `doup.lock`. Declining to write them says `left the plugins as they were`, & no repo config says
-`no repo config at or above <dir>, so no plugins to upgrade`.
+date`, `kept` (when the answer was no), `dev build` or `no archive`. Then a row per locked plugin, `kept`, `added` or
+`upgraded`, with its name & its image, tag & full digest, with the tag it was upgraded from, a `use … → …` line under a
+raised range, & a `… is outside …, --latest upgrades to it` line under a newer release outside its range, then the
+removed entries, & last `wrote <path>` or `<path> is up to date` for `doup.yaml` & `doup.lock`. Declining to write them
+says `left the plugins as they were`, & no repo config says `no repo config at or above <dir>, so no plugins to
+upgrade`.
 
 ```text
   updated     doup 0.1.2 → 0.2.0 at /home/me/.local/bin/doup
@@ -694,7 +699,8 @@ changes its exit status.
 | [`cmd/redact.go`](cmd/redact.go)                 | The redacting slog handler & the known secrets.                                           |
 | [`cmd/telemetry.go`](cmd/telemetry.go)           | Detecting OTLP config, choosing exporters & the providers.                                |
 | [`cmd/update.go`](cmd/update.go)                 | `doup update`: flags, loading the bot config, running, the exit status.                   |
-| [`cmd/lock.go`](cmd/lock.go)                     | `doup lock`: flags & names, running, the lock report.                                     |
+| [`cmd/lock.go`](cmd/lock.go)                     | `doup lock`: flags & names, running, the lock report, & logging the files written.        |
+| [`cmd/report_line.go`](cmd/report_line.go)       | The one line per change of the lock, add & remove reports: marks, verbs & short pins.     |
 | [`cmd/add.go`](cmd/add.go)                       | `doup add`: flags & plugins, running, the add report.                                     |
 | [`cmd/remove.go`](cmd/remove.go)                 | `doup remove`: flags & plugins, running, the remove report.                               |
 | [`cmd/cache.go`](cmd/cache.go)                   | `doup cache`: `info` & `clear`, their arguments, sizes & reports.                         |

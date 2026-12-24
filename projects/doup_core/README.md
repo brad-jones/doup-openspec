@@ -413,8 +413,11 @@ problems that fail nothing (eg: release notes), `error` for failures. A plugin's
   failure, eg: a `*PluginLockError` from a registry, leaves it as it was. Identical references are resolved once, up to
   4 at once.
 
-`LockReport` has the lock's `Path`, every locked plugin in config order (`Name`, `Image`, `Tag`, `Digest` & `Status`:
-kept, added or upgraded), the `Removed` entries (`<image>@<range>` or `<image>:<tag>`) & whether it was `Written`.
+`LockReport` has the lock's `Path`, every locked plugin in config order (`Name`, its `Use`, its `ID` only when that
+isn't the name its `use` gives, `Image`, `Tag`, `Digest` & `Status`: kept, added or upgraded), the `Removed` entries
+(each a `LockRemoved`: its `Name` as a `use` would name its image, ie: an official plugin's short name or any other
+image's repository, its `Image`, `Requirement`, `Tag` & `Digest`, & `Ref()`, `<image>@<range>` or `<image>:<tag>`) &
+whether it was `Written`.
 
 ## Adding
 
@@ -472,9 +475,11 @@ or present, & `NoVersionTags`), whether the config was `Written`, `DryRun`, & th
   alone fail, a `*ConfigWrittenError` says so, & `doup lock` finishes the job.
 - With no plugin present, nothing is resolved or written. `DryRun` resolves everything but writes nothing.
 
-`RemoveReport` has the config's `ConfigPath`, every plugin asked for in order (`Requested`, `Name`, `Use` & `Status`:
-removed or not present), whether the config was `Written`, `DryRun`, & the `Lock` report of the edited config (nil when
-nothing was removed, & not `Written` in a dry run).
+`RemoveReport` has the config's `ConfigPath`, every plugin asked for in order (`Requested`, `Name`, `Use`, `Entry` &
+`Status`: removed or not present), whether the config was `Written`, `DryRun`, & the `Lock` report of the edited config
+(nil when nothing was removed, & not `Written` in a dry run). A removed plugin's `Entry` is the `Ref()` of the lock
+entry its `use` matched, when locking the edited config removed it, so a report can tell it from other removed entries.
+It is empty for a script, a plugin pinned to a digest or not locked, & an entry another ecosystem still uses.
 
 ## Setting up a repo
 
@@ -569,8 +574,8 @@ writes:
 `UpgradeReport` has the `ConfigPath` & `LockPath`, every upgraded plugin in config order (`Name`, `Image`, `FromUse` &
 `Use`, which only differ when a range was raised, `FromTag`, the tag it was locked to before, if any, `Tag`, `Digest`,
 `Status`: kept, added or upgraded, a raised plugin that had an entry being upgraded, & `NewerRelease`), the `Removed`
-entries, whether `Apply` writes each file (`ConfigChanged`, `LockChanged`) & whether it wrote it (`ConfigWritten`,
-`LockWritten`).
+entries (as `LockReport`'s), whether `Apply` writes each file (`ConfigChanged`, `LockChanged`) & whether it wrote it
+(`ConfigWritten`, `LockWritten`).
 
 ## Caches
 
