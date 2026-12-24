@@ -217,13 +217,36 @@ fix a doup pull request that a merge ahead of it left conflicting. See
 ## Reconciliation
 
 `reconcile` takes what was observed & returns the actions, each with a reason. The same observations always give the
-same actions, in the same order: updates by plugin, dependency & kind, then closes by number, then deletes by branch.
+same actions, in the same order: grouped updates by group & kind, then the other updates by plugin, dependency & kind,
+then closes by number, then deletes by branch.
 
 Each dependency with new versions gets up to two updates, each on a branch (`doup/<plugin>/<next|latest>/<dep>-<hash>`,
 see `doupgit.UpdateBranch`) & pull request of its own:
 
 - `next`: the newest version within its declared constraints, unless it's the current version;
 - `latest`: the newest version of all, likely breaking, unless it's the current or `next` version.
+
+**Grouping.** The repo config's `dependency_rules` (`Rules` in the `RepoState`) put updates in groups
+([ADR-0064](../../docs/decisions/0064-group-updates-in-the-host-applying-a-group-one-dependency-at-a-time.md),
+[ADR-0065](../../docs/decisions/0065-match-dependencies-with-ordered-rules-the-last-match-winning.md)). An update takes
+the `group` of the last rule that matches it: every criterion its `match` gives must match (`ecosystems` the plugin's
+name, `names` the dependency's whole name as a glob where `*` is any run of characters, `/` included, & `?` any one,
+case-sensitively, & `kinds` its kind), & a criterion left out matches everything. Every update of one kind in a group
+becomes a member of one grouped update (a `PlannedUpdate` with `Group` & `Members`, members in dependency order), so a
+group has up to one `next` & one `latest` grouped update, even with a single member. A grouped update:
+
+- lives on `doup/group/<next|latest>/<group>-<hash>` (see `doupgit.GroupBranch`), which doesn't change as members do;
+- has as its version `group-<16 hex>`, a hash of every member's plugin, name, registry & version, so it changes when a
+  member joins, leaves or moves on. A pull request at another version is rebuilt (`UpdateGroupChanged`), & closing one
+  declines exactly that set of updates: doup proposes the group again once anything in it changes;
+- has a fingerprint combining every member plugin's image & `with` (see Fingerprints);
+- is decided exactly as an update is (the table below), counts as one pull request against the limits, & goes before the
+  other updates of its kind when the limits choose. A group's `next` & `latest` pull requests link to each other, & an
+  update left alone whose other kind is grouped links to that group's pull request.
+
+Declines are per branch, so they don't carry across a change of grouping: a version declined on a dependency's own
+branch is proposed again once a rule moves its update into a group, & a declined group's updates come back one by one
+once its rule is removed.
 
 Then, for each update, in this order:
 
@@ -252,20 +275,29 @@ default branch. Foreign branches are never deleted: deleting one is how a mainta
 Then cleanup:
 
 - every open pull request from a `doup/` branch no update claims is closed: its dependency is no longer used, is up to
-  date, or no longer needs that update;
+  date, or no longer needs that update, its update is now in a group (`CloseGrouped`, naming it), or it's a group's with
+  no updates of its kind left (`CloseGroupEmpty`) or that no rule makes any more (`CloseGroupGone`);
 - every `doup/` branch that isn't foreign, & that no update & no remaining open pull request uses, is deleted: the
   branch of a pull request being closed, of one closed without merging, or one merged (or otherwise unused).
 
-The branches of a dependency whose lookup failed are **protected**: nothing on them is closed or deleted.
+The branches of a dependency whose lookup failed are **protected**: nothing on them is closed or deleted. So are the
+branches of every group a rule would put either of its updates in, & of every group whose rules could match a skipped
+plugin (a rule without `ecosystems`, or naming it): such a grouped update is **held back**, skipped with a
+`SkipHeldBack` reason naming the dependency or the plugin, as it can't be built in full. A dependency's own pull request
+whose update moved into a held back group stays open, & so does one whose group failed to build this run (its close is
+not attempted), so an update is always proposed somewhere.
 
 Reasons are typed: `CreateReason`, `UpdateReason`, `SkipReason`, `CloseReason` & `DeleteReason`. Each renders, with
 `String()`, as sentences for maintainers, eg: _"Pull request #7, which proposed this version, was closed without being
-merged, so doup won't propose it again."_ `Action.Describe()` is a one line summary, eg: `create PR: cargo serde 1.2.3
--> 2.0.0 (latest)`.
+merged, so doup won't propose it again."_ A grouped update's carry `Group`, so they read right for a group.
+`Action.Describe()` is a one line summary, eg: `create PR: cargo serde 1.2.3 -> 2.0.0 (latest)`, or `create PR: group
+golang-x (next, 3 updates)`.
 
 ## Pull requests
 
-- **Title & commit message**: `chore(doup): update <name> from <current> to <version>`.
+- **Title & commit message**: `chore(doup): update <name> from <current> to <version>` (`Title` & `CommitMessage`). A
+  grouped update's title is `chore(doup): update group <group>`, with ` (latest)` for its `latest` one, & its commit
+  message adds a blank line & an `update <name> from <current> to <version>` line per member.
 - **Body**: a summary, a warning on a `latest` update that it may break, a note pointing at the dependency's other
   update, why it was rebuilt (when it was), a table of the dependency (plugin, registry, versions) & one of every
   manifest & lock file it occurs in, its release notes, & a footer on how doup manages it. Values a plugin gave are
@@ -290,8 +322,13 @@ merged, so doup won't propose it again."_ `Action.Describe()` is a one line summ
   empty note's URL & body, but never a note with a body, & blank ones & extras are ignored. Each call takes its own
   `concurrency.plugin_calls` slot. A version still without notes is shown as such, linking to the ecosystem's URL. An
   unsupported `ResolveSources` is logged at debug, & any other failure as a warning; none fails a pull request.
+- **Grouped body**: a summary naming the group & how many updates it holds, the `latest` warning, a note pointing at the
+  group's other grouped pull request, a table of every update & one of where each dependency is used, each dependency's
+  release notes under its own heading (each says so when its notes couldn't be fetched or none were found), & a footer
+  saying closing it declines this set of updates until one changes. Notes budgets are handed out smallest need first, at
+  most an equal share of what's left each, so a dependency needing less passes room on.
 - **Size**: a body is at most `MaxBodyLen` (60,000) bytes, below GitHub's 65,536 characters. Older notes become links,
-  then a count; a huge table of occurrences is cut down too.
+  then a count; a huge table of occurrences is cut down too, & so is a huge group's table of updates.
 - **Closing**: the close reason is posted as a comment.
 
 ### Fingerprints
@@ -306,6 +343,9 @@ hex>,ecosystem=<8 hex>,ecosystem-with=<8 hex>`:
 - `*-with` is a short hash of the plugin's `with` as written in the config file (the shared `with` merged in,
   `${env:...}` & `${secret:...}` unresolved, env overrides ignored, keys in any order), so rotating a secret never
   rebuilds anything.
+
+A grouped pull request's `ecosystem` & `ecosystem-with` are each a short hash of every member plugin's name & part,
+plugins sorted by name, so a change to any of them rebuilds it, saying an ecosystem plugin changed.
 
 Comparing is lenient: unknown parts are ignored & a missing part counts as changed. A fingerprint with none of the known
 parts (eg: an empty one) is "unrecorded", & rebuilt.
@@ -467,6 +507,8 @@ or present, & `NoVersionTags`), whether the config was `Written`, `DryRun`, & th
   image more than one ecosystem uses (ambiguous, naming each, so one can be removed by its name). The checks run in that
   order, so `github@^0.1` fails as versioned.
 - **The last ecosystem**: removing every ecosystem fails with a `*LastEcosystemError`, as a repo config needs one.
+- **Named by a rule**: removing an ecosystem a dependency rule names in its `match.ecosystems` fails with a
+  `*RuleNamesEcosystemError` naming it & each rule's index, as the config would no longer load. Change the rule first.
 - **Nothing is written unless everything resolves**: every plugin is checked first, so any rejection fails the whole
   request. Then the matched ecosystems are taken out & the whole edited config is locked in memory, keeping what's
   locked, resolving what isn't & pruning the removed plugins' entries. When every remaining plugin is locked, no

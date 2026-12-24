@@ -158,15 +158,17 @@ const (
 	Next   = src.Next
 	Latest = src.Latest
 
-	UpdateNewVersion  = src.UpdateNewVersion
-	UpdateDoupChanged = src.UpdateDoupChanged
-	UpdateBehind      = src.UpdateBehind
-	UpdatePairChanged = src.UpdatePairChanged
+	UpdateNewVersion   = src.UpdateNewVersion
+	UpdateDoupChanged  = src.UpdateDoupChanged
+	UpdateBehind       = src.UpdateBehind
+	UpdatePairChanged  = src.UpdatePairChanged
+	UpdateGroupChanged = src.UpdateGroupChanged
 
 	SkipForeign  = src.SkipForeign
 	SkipClosed   = src.SkipClosed
 	SkipUpToDate = src.SkipUpToDate
 	SkipDeferred = src.SkipDeferred
+	SkipHeldBack = src.SkipHeldBack
 
 	DeferMaxOpen       = src.DeferMaxOpen
 	DeferMaxNewPerHour = src.DeferMaxNewPerHour
@@ -174,6 +176,9 @@ const (
 	CloseNoLongerUsed = src.CloseNoLongerUsed
 	CloseUpToDate     = src.CloseUpToDate
 	CloseNotNeeded    = src.CloseNotNeeded
+	CloseGrouped      = src.CloseGrouped
+	CloseGroupEmpty   = src.CloseGroupEmpty
+	CloseGroupGone    = src.CloseGroupGone
 
 	DeleteClosing = src.DeleteClosing
 	DeleteClosed  = src.DeleteClosed

@@ -51,7 +51,7 @@
 
 ## 4. Reconciling grouped updates
 
-- [ ] 4.1 In `reconcile.go`, decide grouped updates first with the existing switch (foreign, declined, rebuild, create),
+- [x] 4.1 In `reconcile.go`, decide grouped updates first with the existing switch (foreign, declined, rebuild, create),
       using a new `groupFingerprint` (design: "A group's fingerprint combines its plugins") for the rebuild check, add
       the `UpdateGroupChanged` reason, give `CreateReason`, `UpdateReason` & `SkipReason` a `Group bool` with the
       design's group wording, & reword `ChangeEcosystem` & `ChangeEcosystemWith`'s sentences to fit groups. Verify with
@@ -61,23 +61,23 @@
       updates change" scenarios, the "Next update grouped" scenario & core/pull-requests' "One of a group's plugins
       changed", & `reason` tests rendering the grouped `CreateReason`, `UpdatePairChanged` & `SkipClosed`, & that the
       ungrouped `ChangeEcosystem` sentence is unchanged.
-- [ ] 4.2 Order grouped updates before dependency updates within each kind for the limits, & count a grouped update
+- [x] 4.2 Order grouped updates before dependency updates within each kind for the limits, & count a grouped update
       once. Verify with unit tests in `limits_test.go` for "Groups first" & "New group".
-- [ ] 4.3 Add `CloseGrouped`, `CloseGroupEmpty` & `CloseGroupGone`, picked as the design says, teach `known` about every
+- [x] 4.3 Add `CloseGrouped`, `CloseGroupEmpty` & `CloseGroupGone`, picked as the design says, teach `known` about every
       configured group's branches, & re-export the new reasons (& `UpdateGroupChanged`) from
       `projects/doup_core/lib.go`. Verify with unit tests for the spec's "Moved into a group", "Group with nothing to
       update" & "Group no longer made" scenarios, & that each reason renders as its spec says.
-- [ ] 4.4 Protect group branches for failed lookups & skipped plugins, & a dependency's own pull request whose update
+- [x] 4.4 Protect group branches for failed lookups & skipped plugins, & a dependency's own pull request whose update
       moved into a held back group, with the `SkipHeldBack` reason (design: "Failed lookups & skipped plugins hold a
       group back"), re-exported from `projects/doup_core/lib.go`. Verify with unit tests for "Lookup of a group's
       dependency failed", "doup's ecosystem skipped", "Plugin the rule can't match", "Moved into a held back group",
       "Reason" & "Skipped plugin's reason".
-- [ ] 4.5 Link a group's `next` & `latest` grouped updates, & a lone update to the group its other kind is in, in
+- [x] 4.5 Link a group's `next` & `latest` grouped updates, & a lone update to the group its other kind is in, in
       `reconcile`'s `linkPairs` through a `pairBranch` helper (design: "A lone update whose other kind is grouped links
       to the group"). Verify with unit tests for core/pull-requests' "A group's pull requests link to each other"
       scenarios ("Group's pair", "Group's other merged", "Lone update's group recreated") & "Latest alone, next
       grouped", as reconciled actions.
-- [ ] 4.6 Document grouping (rules, branches, versions, reasons, & that declines don't carry across a change of
+- [x] 4.6 Document grouping (rules, branches, versions, reasons, & that declines don't carry across a change of
       grouping) in `projects/doup_core/README.md`, & verify `pixi run -- task lint` passes for doup_core.
 
 ## 5. Building grouped pull requests
