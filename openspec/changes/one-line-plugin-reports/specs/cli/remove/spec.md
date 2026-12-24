@@ -24,7 +24,7 @@ never be written to standard output.
 #### Scenario: Removed & not present
 
 - **GIVEN** a development build of doup (so no `doup` ecosystem is locked), a config with ecosystems `go@^0.1` &
-  `bun@^0.1`, both locked
+  `bun@^0.1`, & every plugin, the platform included, locked
 - **WHEN** `doup remove bun npm` is run
 - **THEN** standard output is `✔ Removed bun`, then `○ Skipped npm, not present`, & nothing else
 

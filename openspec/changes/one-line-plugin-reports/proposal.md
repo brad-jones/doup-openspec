@@ -71,5 +71,8 @@ Made unattended by `openspec-factory`, for a human to confirm (the reasoning & r
   `remove.go` (`RemovedPlugin` gains `Entry`) & `upgrade.go` (passes the structured removed entries on).
 - Unit tests in `projects/doup_cli/cmd/` & `projects/doup_core/src/`, & the e2e tests in `projects/doup_cli/tests/e2e/`
   for `add`, `lock` & `remove`.
-- `projects/doup_cli/README.md`: the `doup lock`, `doup add` & `doup remove` report examples.
+- `projects/doup_cli/README.md`: the `doup lock`, `doup add` & `doup remove` report examples, & the self-update report's
+  wording.
+- `projects/doup_core/README.md` (the `LockReport`, `RemoveReport` & `UpgradeReport` docs) &
+  `projects/doup_core/tests/example_test.go` (`Example_lock` prints removed entries).
 - No dependency, config, lock file or plugin interface change.

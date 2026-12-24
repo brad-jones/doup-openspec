@@ -111,10 +111,13 @@ reads.
 `doup add bun` writes `✔ Added bun@^0.1.3 (…ecosystem-bun:0.1.3@sha256:…)`: the `use` written & the pin locked, which
 were two rows before. The pin comes from the lock report entry with the same name. `doup remove bun` writes `✔ Removed
 bun`, & hides the removed lock entry that the removed plugin's `use` referred to. Core reports it as
-`RemovedPlugin.Entry`, in the form `LockRemoved.Ref()` gives (`<image>@<range>` or `<image>:<tag>`), empty for a script
-or a plugin pinned to a digest, & the CLI hides the removed entry whose `Ref()` is equal. Matching on the image alone
-was rejected: removing by name or id is allowed when another ecosystem uses the same image (eg: `acme/go` at `^0.1` &
-`^0.2` under two ids), & a stale entry of that image is a separate edit that deserves its own line.
+`RemovedPlugin.Entry`: the `Ref()` (`<image>@<range>` or `<image>:<tag>`) of the removed `LockRemoved` that the plugin's
+`use` matched, by the lock's own matching (which ignores a range's whitespace), & empty for a script, a plugin pinned to
+a digest, or one whose entry wasn't in the lock. The CLI hides the removed entry whose `Ref()` is equal. Building
+`Entry` from the `use` text was rejected: a hand edited `doup.lock` with other spacing in a range would show the
+plugin's own entry as an extra line. Matching on the image alone was rejected: removing by name or id is allowed when
+another ecosystem uses the same image (eg: `acme/go` at `^0.1` & `^0.2` under two ids), & a stale entry of that image is
+a separate edit that deserves its own line.
 
 Any other lock change still gets a line, in `doup lock`'s form: an entry added for a plugin that wasn't locked yet, or
 an unused entry pruned (eg: the implicit `doup` ecosystem's pin moving to a new doup release). Those are real edits to
@@ -147,7 +150,8 @@ with `-vv`, & keeps it out of standard output.
 
 Two endings stay, as sentences, because without them the report would be empty or misleading:
 
-- `No plugins to lock`, when the config has nothing lockable & no entries were removed.
+- `No plugins to lock`, when the config has nothing lockable & no entries were removed. This is `doup lock`'s alone:
+  `doup add` & `doup remove` always have a line per plugin asked for, so they never write it.
 - `Dry run: nothing written`, after a dry run that would have edited the config.
 
 A config error after the config was written (`ConfigWrittenError`) is unchanged: it is an error on standard error.

@@ -23,7 +23,8 @@ to standard output.
 
 #### Scenario: Added & present
 
-- **GIVEN** a development build of doup (so no `doup` ecosystem is locked), a config with ecosystem `go@^0.1`, locked
+- **GIVEN** a development build of doup (so no `doup` ecosystem is locked), a config with ecosystem `go@^0.1` & every
+  plugin, the platform included, locked
 - **WHEN** `doup add bun go` is run
 - **THEN** standard output is a `✔ Added bun@^<highest release> (…)` line with its pin, then `○ Skipped go@^0.1, already
   present`, & nothing else
