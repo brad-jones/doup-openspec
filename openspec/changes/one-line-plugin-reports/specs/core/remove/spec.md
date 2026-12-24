@@ -11,7 +11,13 @@ whether the config was written, & the report of locking the edited config.
 
 #### Scenario: Report
 
-- **GIVEN** a config with ecosystems `go@^0.1` & `bun@^0.1`
+- **GIVEN** a config with ecosystems `go@^0.1` & `bun@^0.1`, both locked
 - **WHEN** `bun` & `npm` are removed
 - **THEN** the report has `bun` removed with `bun@^0.1` & the entry
   `ghcr.io/brad-jones/doup-openspec/ecosystem-bun@^0.1`, `npm` not present, the config written, & the lock's report
+
+#### Scenario: Entry another ecosystem still uses
+
+- **GIVEN** ecosystems `id: a` & `id: b`, both with `use: acme/go@^0.1`, locked
+- **WHEN** `a` is removed
+- **THEN** the report has `a` removed with no entry, & the lock's report has no removed entries
