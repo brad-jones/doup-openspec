@@ -58,8 +58,8 @@
       `CHANGELOG.md` entry in the PR's diff & how to change it, editing just before merging, & `task release:notes`
       (drafting from pushed commits, as links are checked); verify the documented task name & vars match
       `taskfiles/release.yaml`
-- [ ] 4.2 Run `task lint` & `task test:unit` (which runs `bun test ./scripts/`), & verify both pass
-- [ ] 4.3 When `OPENCODE_API_KEY` is available locally, run `task release:notes` & check the draft against the spec's
+- [x] 4.2 Run `task lint` & `task test:unit` (which runs `bun test ./scripts/`), & verify both pass
+- [x] 4.3 When `OPENCODE_API_KEY` is available locally, run `task release:notes` & check the draft against the spec's
       editorial scenarios (internal changes left out, one change described once, breaking changes called out, no
       `release` commit, only the allowed sections). When it isn't, say so in the PR, as the first release PR after the
       merge is then the first real draft & the maintainer checks it against the same scenarios
