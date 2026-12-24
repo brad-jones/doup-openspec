@@ -49,6 +49,7 @@ for reviewers & CI, & can leave related packages out of step. Renovate solves th
 - `core/pull-requests`: the title, commit message, body & fingerprint of a grouped pull request.
 - `core/rebase`: rebasing a grouped pull request looks up every dependency its group could hold.
 - `core/remove`: removing an ecosystem a dependency rule names fails, naming the rule.
+- `git/update-branches`: a group's branch name.
 - `core/progress`: a grouped update reports starting & applying for each of its updates.
 - `cli/progress`: a grouped update's row names its group.
 
@@ -86,6 +87,8 @@ for reviewers & CI, & can leave related packages out of step. Renovate solves th
 - **`names` globs match the whole name, case-sensitively, `*` across `/` too**, so `golang.org/x/*` & `@types/*` work as
   people expect. Regular expressions & negation are left out until needed.
 
+- **A member's own pull request stays open until its group's pull request is built.** It isn't closed while the group is
+  held back, nor when the group fails to build that run, so the update is always proposed somewhere.
 - **Removing an ecosystem a rule names fails**, naming the rule, rather than editing the rule. Dropping the name from
   the rule's `ecosystems` could leave it empty, which would silently widen the rule to every ecosystem.
 - **Declines don't carry across a change of grouping.** A version declined on a dependency's own branch is proposed

@@ -115,9 +115,8 @@ applies them.
 
 ### Requirement: A group's branches are named for the group
 
-A grouped update's branch SHALL be `doup/group/<kind>/<group>-<hash>`, where `<hash>` is a short hash of the group's
-name, computed over input no dependency's update branch is hashed from. A group's branches SHALL not change as its
-updates change.
+A grouped update's branch SHALL be its group's branch for its kind (see the git/update-branches capability's "Group
+branch name"). A group's branches SHALL not change as its updates change.
 
 #### Scenario: Branch names
 
@@ -186,3 +185,10 @@ rest of its updates SHALL NOT be applied, & nothing SHALL be pushed nor any pull
 - **WHEN** it is executed
 - **THEN** its action fails naming the second update, the third isn't applied, & the branch & pull request are left as
   they were
+
+#### Scenario: Members' own pull requests stay open
+
+- **GIVEN** an open pull request on `doup/cargo/next/serde-<hash>`, & a new rule putting `serde`'s `next` update in
+  group `rust`, whose grouped update fails to apply
+- **WHEN** the repo is updated
+- **THEN** `serde`'s own pull request isn't closed & its branch isn't deleted, so the update is still proposed

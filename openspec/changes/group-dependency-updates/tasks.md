@@ -27,7 +27,8 @@
 
 ## 2. A group's branch
 
-- [ ] 2.1 Add `GroupBranch{Group string; Latest bool}` to `projects/doup_git/src/update_branch.go`, rendering
+- [ ] 2.1 Add `GroupBranch{Group string; Latest bool}` to `projects/doup_git/src/update_branch.go` (covering
+      git/update-branches' "Group branch", "Long group name" & "No clash with a plugin named group"), rendering
       `doup/group/<kind>/<group>-<hash>` with the NUL-prefixed hash of the design, & re-export it from `lib.go`. Verify
       with unit tests: names are stable, `next` & `latest` differ only by kind, & a `GroupBranch` never equals the
       `UpdateBranch` of plugin `group` & dependency of the same name. Document it in `projects/doup_git/README.md`.
@@ -81,22 +82,24 @@
 
 ## 5. Building grouped pull requests
 
-- [ ] 5.1 In `content.go`, add a `Title(u)` function (re-exported from `lib.go`, whose `CommitMessage` doc comment stops
-      calling it the title), used by `contentOf` instead of `CommitMessage`, so a grouped title is one line while its
-      commit message lists its updates; give a grouped update a grouped body (design: "The grouped body") with the
-      per-member notes budget. Verify with unit tests in `content_test.go` for "Grouped title", "A grouped commit lists
-      its updates", "Grouped body", "Grouped notes" (body at most 60,000 bytes, every member's newest note in full), "A
-      member's notes couldn't be fetched", "A member without notes", "Group too large" & "Many members with many notes",
-      & that a body still escapes members' names safely.
-- [ ] 5.2 In `execute.go`, apply a group member by member in one worktree, one container per plugin run, reporting
-      `StepStart` per container & `StepApply` per member, failing on the first member error with its name; make
-      `releaseNotesOf`/`fetch` walk members; & use `pairBranch` & `groupFingerprint` in `execute`'s `linkPairs` &
-      `contentOf`. Verify with integration tests in `projects/doup_core/tests` (fake plugins) for core/grouping's
-      "Applied in one commit", "Two ecosystems", "One update already applied" & "Apply fails", core/update's "Grouped
-      update applied", core/progress's "Grouped update", core/pull-requests' "Next grouped, latest alone" (notes fetched
-      once) "Latest alone, next grouped" (the lone pull request's body links to the grouped one once both exist), &
-      "Group's pair" (both grouped pull requests created in one run, then each updated to link to the other), &
-      core/update's "A grouped dependency's lookup fails".
+- [ ] 5.1 In `content.go`, give a grouped body the design's grouped footer (core/pull-requests' "Grouped footer"), add a
+      `Title(u)` function (re-exported from `lib.go`, whose `CommitMessage` doc comment stops calling it the title),
+      used by `contentOf` instead of `CommitMessage`, so a grouped title is one line while its commit message lists its
+      updates; give a grouped update a grouped body (design: "The grouped body") with the per-member notes budget.
+      Verify with unit tests in `content_test.go` for "Grouped title", "A grouped commit lists its updates", "Grouped
+      body", "Grouped notes" (body at most 60,000 bytes, every member's newest note in full), "A member's notes couldn't
+      be fetched", "A member without notes", "Group too large" & "Many members with many notes", & that a body still
+      escapes members' names safely.
+- [ ] 5.2 In `execute.go`, don't attempt a `CloseGrouped` close (or its branch's deletion) whose group failed to build
+      this run, verified by core/grouping's "Members' own pull requests stay open"; apply a group member by member in
+      one worktree, one container per plugin run, reporting `StepStart` per container & `StepApply` per member, failing
+      on the first member error with its name; make `releaseNotesOf`/`fetch` walk members; & use `pairBranch` &
+      `groupFingerprint` in `execute`'s `linkPairs` & `contentOf`. Verify with integration tests in
+      `projects/doup_core/tests` (fake plugins) for core/grouping's "Applied in one commit", "Two ecosystems", "One
+      update already applied" & "Apply fails", core/update's "Grouped update applied", core/progress's "Grouped update",
+      core/pull-requests' "Next grouped, latest alone" (notes fetched once) "Latest alone, next grouped" (the lone pull
+      request's body links to the grouped one once both exist), & "Group's pair" (both grouped pull requests created in
+      one run, then each updated to link to the other), & core/update's "A grouped dependency's lookup fails".
 
 ## 6. Rebasing a grouped pull request
 
@@ -104,7 +107,8 @@
       group, either kind, via `onTargetBranch`; in `rebase.go`, use `pairBranch` in `narrowToTarget`, fail a held back
       target with `PullRequestUndecidedError` & reword its message to fit both cases. Verify with tests in
       `rebase_test.go` & `tests/rebase_test.go` for core/rebase's "Grouped pull request", "Group held back by a skipped
-      plugin", "Group held back by a failed lookup" & "Moved into a group" scenarios, & that the existing rebase tests
+      plugin", "Group held back by a failed lookup", "Moved into a group" & "Moved into a held back group" scenarios
+      (keeping, for a dependency branch, the members of the groups its updates are in), & that the existing rebase tests
       still pass.
 
 ## 7. The CLI

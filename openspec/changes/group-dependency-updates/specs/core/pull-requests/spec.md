@@ -46,7 +46,7 @@ pull request.
 A body SHALL be at most 60,000 bytes. When the notes don't fit, the oldest notes SHALL become links to their URLs, & any
 that still don't fit SHALL be counted in one line saying how many were left out. In a grouped pull request, each
 dependency's notes SHALL be cut down this way within an equal share of the room left, a dependency that needs less
-passing what it leaves on to the dependencies after it.
+passing what it leaves on to the others.
 
 #### Scenario: Too many notes
 
@@ -180,6 +180,16 @@ request its dependency's other update is in.
 - **GIVEN** `serde`'s lone `latest` pull request linking to group `rust`'s `next` grouped pull request
 - **WHEN** that grouped pull request is closed & a new one is opened for `rust`'s `next` updates
 - **THEN** the `latest` pull request is rebuilt to link to the new one, saying that its other pull request changed
+
+### Requirement: A grouped footer says how to decline the group
+
+A grouped pull request's footer SHALL say that closing it declines this set of updates, & that doup proposes the group
+again once any of them changes.
+
+#### Scenario: Grouped footer
+
+- **WHEN** a grouped pull request's body is built
+- **THEN** its footer says closing it declines this set of updates, until one of them changes
 
 ### Requirement: A grouped body too large lists what fits
 

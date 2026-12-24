@@ -221,6 +221,11 @@ A dependency's own open pull request whose update moved into a held back group i
 otherwise close it as `CloseGrouped`, pointing at a pull request that isn't created or rebuilt this run, leaving the
 update proposed nowhere. It is closed by the first run that builds the group.
 
+The same holds when the group fails to build: `execute` closes pull requests after the updates, so it knows each group's
+outcome. A `CloseGrouped` close whose group's create or update for that kind failed this run is reported as not
+attempted (`OutcomeNotAttempted`), & so is the deletion of its branch, the way a deletion whose close failed already is.
+A later run that builds the group closes it.
+
 The `SkipHeldBack` reason for a skipped plugin adds "run `doup lock` if its image isn't locked", the same hint the
 skipped plugin's warning logs, as the only plugin that can be skipped is the implicit `doup` ecosystem, which is skipped
 when its image isn't locked, eg: after upgrading doup until `doup lock` runs. Rejected for now: protecting a group only
@@ -271,6 +276,10 @@ its rules from the merged config (the same `[]DependencyRule` `observe` later ca
 `observe`'s closed pull request candidates are likewise built from the dependencies & those rules with `planUpdates`'
 grouping step, not from a `RepoState`.
 
+For a dependency's own branch, `onTargetBranch` also keeps every dependency a rule would put in the groups that
+dependency's updates are in (either kind), so a rebase can tell whether that group is held back before closing the pull
+request as `CloseGrouped`.
+
 ### Progress & the CLI
 
 `ActionStarted`, `ActionStep` & `ActionFinished` are unchanged. `Action.Describe()` reads `create PR: group golang-x
@@ -293,7 +302,9 @@ release. Grouped pull requests are new.
   something changes.] → The proposal records it; `kinds: [next]` keeps majors out of groups, & `enabled: false`
   (follow-up) will turn one dependency off.
 - [A plugin named `group` would share the readable branch prefix with groups, & a skipped `group` plugin protects group
-  branches too.] → The hashes keep the branches apart; over-protecting only holds groups back for a run.
+  branches too.] → The hashes keep the branches apart; over-protecting only holds groups back for a run. A plugin named
+  `group` only gets a wrong close reason: an unknown `doup/group/` branch is closed as `CloseGroupGone` unless a
+  configured ecosystem is named `group`, in which case the usual `CloseNoLongerUsed` is used.
 - [A group's rebuild reason says only that an ecosystem plugin changed, not which.] → Accepted for a simpler, unchanged
   fingerprint format.
 - [A dependency's own pull request is closed as its update moves into a group, while the group's new pull request may be

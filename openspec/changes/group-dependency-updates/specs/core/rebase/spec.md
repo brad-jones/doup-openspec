@@ -71,8 +71,9 @@ a plugin its rules could match was skipped, the pull request SHALL be left alone
 ### Requirement: Rebasing a pull request whose update moved into a group closes it
 
 When a rebased pull request's update is now in a group that isn't held back, the pull request SHALL be closed, saying
-the group proposes it, & its branch deleted, as an update would. As a rebase never creates a pull request, the group's
-pull request SHALL be left for the next update to create.
+the group proposes it, & its branch deleted, as an update would. To tell, every dependency a rule would put in that
+group SHALL be looked up too. As a rebase never creates a pull request, the group's pull request SHALL be left for the
+next update to create.
 
 #### Scenario: Moved into a group
 
@@ -81,3 +82,11 @@ pull request SHALL be left for the next update to create.
 - **WHEN** the pull request is rebased
 - **THEN** it is closed, saying its update is now proposed by group `rust`'s pull request, its branch is deleted, & no
   pull request is created
+
+#### Scenario: Moved into a held back group
+
+- **GIVEN** an open pull request on `doup/cargo/next/serde-<hash>`, a new rule putting `serde`'s `next` update &
+  `tokio`'s in group `rust`, & a lookup of `tokio` that fails
+- **WHEN** the pull request is rebased
+- **THEN** `tokio`'s versions are looked up, the report has a dependency error for it, & the pull request & its branch
+  are untouched
