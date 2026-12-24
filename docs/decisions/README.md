@@ -83,6 +83,8 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0066](0066-draft-release-notes-with-communique-on-opencode-in-the-release-pr.md)                                    | Draft release notes with communique on OpenCode, in the release PR, falling back to convco's commit list                            | accepted               |
 | [0064](0064-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md)                       | Generate TypeScript bindings checked at run time, over a vscode-jsonrpc runtime                                                     | accepted               |
 | [0065](0065-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md)                                 | Run TypeScript script plugins with Bun, in an image the bot admin picks, with the SDK the host supplies                             | accepted               |
+| [0066](0066-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md)                       | Generate TypeScript bindings checked at run time, over a vscode-jsonrpc runtime                                                     | accepted               |
+| [0067](0067-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md)                                 | Run TypeScript script plugins with Bun, in an image the bot admin picks, with the SDK the host supplies                             | accepted               |
 
 ## Open Questions
 

@@ -14,7 +14,7 @@ tags:
 
 Script plugins run in a runtime container with inline dependencies
 ([ADR-0010](0010-script-plugins-declare-dependencies-inline.md)), & their authors use doup's SDK rather than JSON-RPC
-([ADR-0064](0064-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md)). For TypeScript,
+([ADR-0066](0066-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md)). For TypeScript,
 which image runs the script, how does the script reach `@doup/plugin` while Bun still installs its inline dependencies,
 how is the script put in the container, & what identifies the plugin where an image plugin has a digest? The issue's
 owner asked that the bot admin set the image of each script runtime, & pin it with a digest if they want.

@@ -7,7 +7,7 @@ import (
 	doupsandbox "github.com/brad-jones/doup-openspec/projects/doup_sandbox"
 )
 
-// Where a script plugin's container holds its script & the SDK, see ADR-0065.
+// Where a script plugin's container holds its script & the SDK, see ADR-0067.
 const (
 	// ScriptDir is the dir a script is written to, & runs from.
 	ScriptDir = "/doup/plugin"

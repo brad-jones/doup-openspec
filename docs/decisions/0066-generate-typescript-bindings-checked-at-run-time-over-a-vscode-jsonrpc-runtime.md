@@ -85,4 +85,4 @@ check` of them, & an end to end test of a Go peer calling a TypeScript component
 
 Accepted as part of the `add-typescript-script-plugins` OpenSpec change (design D2 to D4), produced unattended by the
 openspec-factory skill; it takes effect when that change merges. How script plugins get the SDK & run is
-[ADR-0065](0065-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md).
+[ADR-0067](0067-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md).

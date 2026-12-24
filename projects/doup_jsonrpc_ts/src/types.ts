@@ -1,5 +1,5 @@
 // Type descriptors: plain data describing each type of the generated bindings, which this module checks values against
-// as they are decoded & encoded, as TypeScript's own types are erased at run time. See ADR-0064.
+// as they are decoded & encoded, as TypeScript's own types are erased at run time. See ADR-0066.
 
 /** A description of a type, as the generated bindings declare it. */
 export type TypeDesc =

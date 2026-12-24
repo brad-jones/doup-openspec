@@ -18,7 +18,7 @@ locked: what runs is the script as it is in the repository.
 
 doup runs each script plugin in a container, with every guarantee an image plugin gets: its own sandbox, its secrets
 only as placeholders swapped by the proxy, its network rules, & its config as env vars
-([ADR-0065](../../docs/decisions/0065-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md)):
+([ADR-0067](../../docs/decisions/0067-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md)):
 
 - The image is [Bun](https://bun.com)'s, `docker.io/oven/bun:1-slim` unless the bot admin sets another with
   `script_runtimes.typescript` (eg: one pinned by digest). The script runs as `bun run --install=fallback`.
