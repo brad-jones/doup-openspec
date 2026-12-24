@@ -54,6 +54,9 @@ func TestCLIUsageErrors(t *testing.T) {
 		"no target":       {"--out", t.TempDir(), "../testdata/calls.openrpc.yaml"},
 		"no output":       {"--target", "go", "../testdata/calls.openrpc.yaml"},
 		"an unknown flag": {"--frobnicate", "--target", "go", "--out", t.TempDir(), "../testdata/calls.openrpc.yaml"},
+		"a package name for typescript": {
+			"--target", "typescript", "--package", "plugin", "--out", t.TempDir(), "../testdata/calls.openrpc.yaml",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			status, stderr := runCLI(t, args...)
@@ -67,7 +70,7 @@ func TestCLIUnknownTarget(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out")
 	status, stderr := runCLI(t, "--target", "rust", "--out", out, "../testdata/calls.openrpc.yaml")
 	assert.Equal(t, 1, status)
-	assert.Contains(t, stderr, `unknown target "rust", the supported targets are: go`)
+	assert.Contains(t, stderr, `unknown target "rust", the supported targets are: go, typescript`)
 	assert.NoDirExists(t, out)
 }
 

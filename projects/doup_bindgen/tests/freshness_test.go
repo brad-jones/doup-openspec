@@ -47,6 +47,26 @@ func TestGeneratedBindingsAreFresh(t *testing.T) {
 	}
 }
 
+// TestGeneratedTypeScriptIsFresh does the same for the TypeScript fixtures, committed under gen-ts/.
+func TestGeneratedTypeScriptIsFresh(t *testing.T) {
+	for _, f := range fixtures {
+		t.Run(f.name, func(t *testing.T) {
+			out, err := os.MkdirTemp("gen-ts", ".fresh-"+f.name+"-")
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = os.RemoveAll(out) })
+			_, err = doupbindgen.Generate(doupbindgen.Options{Document: f.document, Target: "typescript", Out: out})
+			require.NoError(t, err)
+
+			want, err := os.ReadFile(filepath.Join(out, "bindings.ts"))
+			require.NoError(t, err)
+			committed := filepath.Join("gen-ts", f.name, "bindings.ts")
+			got, err := os.ReadFile(committed)
+			require.NoError(t, err)
+			assert.True(t, bytes.Equal(want, got), "%s is stale, run `pixi run -- task bindgen:generate`", committed)
+		})
+	}
+}
+
 func fileNames(t *testing.T, dir string) []string {
 	t.Helper()
 	entries, err := os.ReadDir(dir)

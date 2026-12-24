@@ -32,7 +32,7 @@ type emitOptions struct {
 	source string
 }
 
-var targets = map[string]target{"go": goTarget{}}
+var targets = map[string]target{"go": goTarget{}, "typescript": tsTarget{}}
 
 // Targets are the names of the supported targets.
 func Targets() []string { return slices.Sorted(maps.Keys(targets)) }

@@ -34,6 +34,16 @@
         "@types/node": "^26.6.12",
       },
     },
+    "projects/doup_bindgen/tests/gen-ts": {
+      "name": "@doup/bindgen-ts-tests",
+      "version": "0.0.0",
+      "dependencies": {
+        "@doup/jsonrpc": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.4",
+      },
+    },
     "projects/doup_jsonrpc_ts": {
       "name": "@doup/jsonrpc",
       "version": "0.0.0",
@@ -81,6 +91,8 @@
     "@crustjs/style": ["@crustjs/style@0.4.1", "", { "peerDependencies": { "typescript": ">=5.9.0" }, "optionalPeers": ["typescript"] }, "sha512-wivZ77KOyzqnxVipu9CzVeYIvtSpilt+KVCRdppVpD80wCiJ07h0/MUflQ1Rj3bHuWu8Qkbsf8m8fr940XoXVw=="],
 
     "@crustjs/utils": ["@crustjs/utils@0.3.1", "", {}, "sha512-RWbZ3UWl6Psy9Qvz6JWdip7XMBWNPpn3CA8OR29dzvMVJbfy/U5VaSCSBkqV/0mYcan6YQ31ghK5Bs+Fx2B9Hw=="],
+
+    "@doup/bindgen-ts-tests": ["@doup/bindgen-ts-tests@workspace:projects/doup_bindgen/tests/gen-ts"],
 
     "@doup/jsonrpc": ["@doup/jsonrpc@workspace:projects/doup_jsonrpc_ts"],
 

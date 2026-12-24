@@ -18,8 +18,17 @@ type Options struct {
 	// Out is the directory to write the bindings to. It is created if needed.
 	Out string
 	// Package is the Go package name. It defaults to Out's base name, lower cased, with every character other than a
-	// letter or digit removed.
+	// letter or digit removed. Only the `go` target takes one.
 	Package string
+}
+
+// PackageNameError is returned when a package name is given for a target other than `go`, which has no packages.
+type PackageNameError struct {
+	Target string
+}
+
+func (e *PackageNameError) Error() string {
+	return fmt.Sprintf("a package name only applies to the go target, not %s", e.Target)
 }
 
 // Result is what generating bindings found worth reporting.
@@ -39,9 +48,14 @@ func Generate(opts Options) (Result, error) {
 	if opts.Out == "" {
 		return Result{}, errors.New("no output directory given")
 	}
-	pkg, err := packageName(opts.Package, opts.Out)
-	if err != nil {
-		return Result{}, err
+	var pkg string
+	if opts.Target == "go" {
+		var err error
+		if pkg, err = packageName(opts.Package, opts.Out); err != nil {
+			return Result{}, err
+		}
+	} else if opts.Package != "" {
+		return Result{}, &PackageNameError{Target: opts.Target}
 	}
 	doc, err := doupopenrpc.Load(opts.Document)
 	if err != nil {

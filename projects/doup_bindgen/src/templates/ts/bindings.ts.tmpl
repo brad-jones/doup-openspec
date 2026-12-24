@@ -1,0 +1,143 @@
+{{.Header}}
+// dprint-ignore-file
+// deno-fmt-ignore-file
+
+import * as rpc from "@doup/jsonrpc";
+
+/** Fails to type check against a runtime without this code's version, & to load against one that doesn't support it. */
+const generatedCodeVersion: 1 = rpc.GeneratedCodeVersion1;
+rpc.requireVersion(generatedCodeVersion);
+{{range .Types}}
+{{.}}
+{{end}}
+{{range .Descs}}
+{{.}}
+{{end}}
+{{range .Errors}}
+{{.}}
+{{end}}
+/** The interface's document, as JSON. */
+export const documentJSON = {{.Document}};
+
+/** The component's exports. */
+const exportMethods = {
+{{- range .ExportMethods}}
+{{.}}
+{{- end}}
+} satisfies Record<string, rpc.MethodDesc>;
+
+/** The peer's imports. */
+const importMethods = {
+{{- range .ImportMethods}}
+{{.}}
+{{- end}}
+} satisfies Record<string, rpc.MethodDesc>;
+
+/** The methods the component handles, given the context Ctx each call is handled in. */
+export interface Exports<Ctx extends rpc.CallContext = rpc.CallContext> {
+{{- range .Exports}}
+{{.}}
+{{- end}}
+}
+
+/** The methods the peer handles, given the context Ctx each call is handled in. */
+export interface Imports<Ctx extends rpc.CallContext = rpc.CallContext> {
+{{- range .Imports}}
+{{.}}
+{{- end}}
+}
+
+/** ExportsClient calls the component's exports. */
+export class ExportsClient {
+  readonly #conn: rpc.Conn;
+
+  constructor(conn: rpc.Conn) {
+    this.#conn = conn;
+  }
+{{range .ExportsClient}}
+{{.}}
+{{end}}
+{{- if .Discover}}
+  /** Calls rpc.discover, returning the component's document. */
+  async discover(options?: rpc.CallOptions): Promise<unknown> {
+    return await this.#conn.call(rpc.discoverMethod, undefined, options);
+  }
+{{- end}}
+}
+
+/** ImportsClient calls the peer's imports. */
+export class ImportsClient {
+  readonly #conn: rpc.Conn;
+
+  constructor(conn: rpc.Conn) {
+    this.#conn = conn;
+  }
+{{range .ImportsClient}}
+{{.}}
+{{end}}
+}
+
+/** Options of newComponent. */
+export interface ComponentOptions<Ctx extends rpc.CallContext> extends rpc.ConnOptions {
+  /** Makes the context each export is handled in, from the call's & the imports' client. The call's by default. */
+  context?: (call: rpc.CallContext, imports: ImportsClient) => Ctx;
+}
+
+/**
+ * Serves the component's side of the interface over stream, eg: its process's stdin & stdout. It handles the exports
+ * with the Exports makeExports returns, which may call the peer's imports through the client it is given. Throws,
+ * before anything is read, when an export has no handler. Wait for the connection to end with `closed`.
+ */
+export function newComponent<Ctx extends rpc.CallContext = rpc.CallContext>(
+  stream: rpc.Stream,
+  makeExports: (imports: ImportsClient) => Exports<Ctx>,
+  options: ComponentOptions<Ctx> = {},
+): rpc.Conn {
+  return rpc.serve(stream, (conn) => {
+    const imports = new ImportsClient(conn);
+    const exports = makeExports(imports);
+    rpc.requireHandlers(exports, {{.ExportNames}}, "the exports");
+    const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
+    return {
+      methods: {
+{{- range .ExportTable}}
+{{.}}
+{{- end}}
+      },
+{{- if .Discover}}
+      document: documentJSON,
+{{- end}}
+    };
+  }, options);
+}
+
+/** Options of newPeer. */
+export interface PeerOptions<Ctx extends rpc.CallContext> extends rpc.ConnOptions {
+  /** Makes the context each import is handled in, from the call's & the exports' client. The call's by default. */
+  context?: (call: rpc.CallContext, exports: ExportsClient) => Ctx;
+}
+
+/**
+ * Serves the peer's side of the interface over stream, eg: the stdin & stdout of the component's process. It handles
+ * the imports with the Imports makeImports returns, which may call the component's exports through the client it is
+ * given. Throws, before anything is read, when an import has no handler. Wait for the connection to end with `closed`.
+ */
+export function newPeer<Ctx extends rpc.CallContext = rpc.CallContext>(
+  stream: rpc.Stream,
+  makeImports: (exports: ExportsClient) => Imports<Ctx>,
+  options: PeerOptions<Ctx> = {},
+): rpc.Conn {
+  return rpc.serve(stream, (conn) => {
+    const exports = new ExportsClient(conn);
+    const imports = makeImports(exports);
+    rpc.requireHandlers(imports, {{.ImportNames}}, "the imports");
+    const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
+    return {
+      methods: {
+{{- range .ImportTable}}
+{{.}}
+{{- end}}
+      },
+    };
+  }, options);
+}

@@ -67,6 +67,15 @@ export interface MethodDesc {
   readonly result?: TypeDesc;
 }
 
+/** `rpc.discover`, which the peer side's client calls to get the component's document. */
+export const discoverMethod: MethodDesc = {
+  name: "rpc.discover",
+  kind: "request",
+  paramStructure: "by-name",
+  params: [],
+  result: { kind: "any" },
+};
+
 /** A method a side handles: its description & the handler, given the decoded params by name. */
 export interface Handled {
   readonly desc: MethodDesc;
@@ -151,7 +160,7 @@ export class Conn {
   }
 
   /** Calls a request on the other side, resolving with its decoded result (undefined when it is always null). */
-  async call(desc: MethodDesc, params: Record<string, unknown> | undefined, opts: CallOptions = {}): Promise<unknown> {
+  async call(desc: MethodDesc, params: object | undefined, opts: CallOptions = {}): Promise<unknown> {
     const args = this.#encodeParams(desc, params, opts.meta);
     if (this.#isClosed) throw new ConnectionClosedError(this.#closedReason);
     opts.signal?.throwIfAborted();
@@ -176,14 +185,15 @@ export class Conn {
   }
 
   /** Sends a notification, resolving once it is written. */
-  async notify(desc: MethodDesc, params: Record<string, unknown> | undefined, opts: CallOptions = {}): Promise<void> {
+  async notify(desc: MethodDesc, params: object | undefined, opts: CallOptions = {}): Promise<void> {
     const args = this.#encodeParams(desc, params, opts.meta);
     if (this.#isClosed) throw new ConnectionClosedError(this.#closedReason);
     await this.#conn.sendNotification(desc.name, ...args);
   }
 
   /** The arguments of sendRequest or sendNotification: the params checked, by name with `_meta` or by position. */
-  #encodeParams(desc: MethodDesc, params: Record<string, unknown> | undefined, meta: Meta | undefined): unknown[] {
+  #encodeParams(desc: MethodDesc, given: object | undefined, meta: Meta | undefined): unknown[] {
+    const params = given as Record<string, unknown> | undefined;
     const values: Record<string, unknown> = {};
     for (const p of desc.params) {
       const v = params?.[p.name];

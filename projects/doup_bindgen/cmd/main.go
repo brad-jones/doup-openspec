@@ -24,8 +24,8 @@ func run(args []string, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	target := fs.String("target", "", "the language to generate bindings for: "+strings.Join(doupbindgen.Targets(), ", "))
 	out := fs.String("out", "", "the directory to write the bindings to, created if needed")
-	pkg := fs.String("package", "", "the Go package name (default: the output directory's name, lower cased, with "+
-		"every character other than a letter or digit removed)")
+	pkg := fs.String("package", "", "the Go package name, for the go target only (default: the output directory's "+
+		"name, lower cased, with every character other than a letter or digit removed)")
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(stderr, "Usage: doup_bindgen --target <target> --out <dir> [--package <name>] <document>")
 		_, _ = fmt.Fprintln(stderr)
@@ -53,6 +53,8 @@ func run(args []string, stderr io.Writer) int {
 		return usageError("--target is required")
 	case *out == "":
 		return usageError("--out is required")
+	case *pkg != "" && *target != "go":
+		return usageError("--package only applies to the go target")
 	}
 
 	result, err := doupbindgen.Generate(doupbindgen.Options{

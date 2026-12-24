@@ -39,7 +39,7 @@ tasks:
 
   generate:
     dir: "{{.TASKFILE_DIR}}"
-    desc: Regenerate the bindings doup_bindgen's end to end tests use, into tests/gen/.
+    desc: Regenerate the bindings doup_bindgen's tests use, as Go into tests/gen/ & as TypeScript into tests/gen-ts/.
     summary: |
       Each fixture document is generated into its own package, named after the fixture: the tests' own
       testdata/types.openrpc.yaml & testdata/calls.openrpc.yaml, & the standard's examples/plugin.openrpc.yaml.
@@ -55,6 +55,7 @@ tasks:
       - ../doup_openrpc/examples/plugin.openrpc.yaml
     generates:
       - tests/gen/**/*
+      - tests/gen-ts/*/bindings.ts
     cmds:
       - for:
           - types=tests/testdata/types.openrpc.yaml
@@ -63,4 +64,12 @@ tasks:
         cmd: >-
           go run ./cmd --target go
           --out tests/gen/{{index (splitList "=" .ITEM) 0}}
+          {{index (splitList "=" .ITEM) 1}}
+      - for:
+          - types=tests/testdata/types.openrpc.yaml
+          - calls=tests/testdata/calls.openrpc.yaml
+          - plugin=../doup_openrpc/examples/plugin.openrpc.yaml
+        cmd: >-
+          go run ./cmd --target typescript
+          --out tests/gen-ts/{{index (splitList "=" .ITEM) 0}}
           {{index (splitList "=" .ITEM) 1}}

@@ -6,6 +6,7 @@ export {
   type CallOptions,
   Conn,
   type ConnOptions,
+  discoverMethod,
   GeneratedCodeVersion1,
   type Handled,
   type Meta,

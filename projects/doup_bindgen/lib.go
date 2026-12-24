@@ -12,6 +12,8 @@ type (
 	NoProtocolError          = src.NoProtocolError
 	UnsupportedProtocolError = src.UnsupportedProtocolError
 	CollisionError           = src.CollisionError
+	// PackageNameError is a package name given for a target other than go.
+	PackageNameError = src.PackageNameError
 )
 
 // Generate writes the bindings of a document for a target into a directory. It writes nothing unless it succeeds, &

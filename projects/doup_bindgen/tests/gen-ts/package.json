@@ -1,0 +1,13 @@
+{
+  "name": "@doup/bindgen-ts-tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "doup_bindgen's TypeScript fixtures & the tests that drive them over @doup/jsonrpc.",
+  "type": "module",
+  "dependencies": {
+    "@doup/jsonrpc": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4"
+  }
+}

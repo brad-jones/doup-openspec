@@ -71,7 +71,16 @@ func TestUnknownTarget(t *testing.T) {
 	_, err := Generate(Options{Document: pluginDocument, Target: "rust", Out: out})
 	var unknown *UnknownTargetError
 	require.ErrorAs(t, err, &unknown)
-	assert.Contains(t, err.Error(), "the supported targets are: go")
+	assert.Contains(t, err.Error(), "the supported targets are: go, typescript")
+	assertNotWritten(t, out)
+}
+
+func TestPackageNameOnlyForGo(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out")
+	_, err := Generate(Options{Document: pluginDocument, Target: "typescript", Out: out, Package: "plugin"})
+	var pkgErr *PackageNameError
+	require.ErrorAs(t, err, &pkgErr)
+	assert.Contains(t, err.Error(), "only applies to the go target")
 	assertNotWritten(t, out)
 }
 

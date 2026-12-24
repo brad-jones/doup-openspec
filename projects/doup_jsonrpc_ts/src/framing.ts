@@ -53,7 +53,8 @@ export class FrameWriter extends AbstractMessageWriter implements MessageWriter 
   writeRaw(message: unknown): Promise<void> {
     const data = frame(message);
     const next = this.#queue.then(async () => {
-      if (this.#ended) throw new Error("the connection is closed");
+      // A reply to a call handled as the connection ended has nowhere to go, & nothing waits for it.
+      if (this.#ended) return;
       await this.#stream.write(data);
     });
     this.#queue = next.catch(() => {});
