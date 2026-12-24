@@ -66,7 +66,7 @@ base_url = "https://opencode.ai/inference/openai/v1"
 model = "gpt-6-luna"
 max_tokens = 32768
 repo = "brad-jones/doup-openspec"
-emoji = false
+emoji = true
 # The earlier releases are convco commit lists, the style these notes move away from. Turn on once a few drafted
 # releases exist.
 match_style = false

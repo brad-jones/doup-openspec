@@ -75,7 +75,7 @@ communique on issue #42. A Claude Code Action step was rejected as it needs anot
 ### OpenCode through communique's OpenAI compatible provider, set in `communique.toml`
 
 `communique.toml`'s `[defaults]` sets `provider = "openai"`, `base_url = "https://opencode.ai/inference/openai/v1"`,
-`model = "gpt-6-luna"`, `max_tokens = 32768`, `repo`, `emoji = false` & `match_style = false`. communique's default of
+`model = "gpt-6-luna"`, `max_tokens = 32768`, `repo`, `emoji = true` & `match_style = false`. communique's default of
 16384 has to hold the body, the entry & a coverage row per commit in one response, & a large release could run out &
 fall back; tokens are billed as used, so the higher cap costs nothing on small releases. The script maps
 `OPENCODE_API_KEY` to the `OPENAI_API_KEY` communique reads, only in the child process's environment, & fails (so falls
