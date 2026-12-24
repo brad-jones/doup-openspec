@@ -39,7 +39,7 @@ merge the release PR --> context --> release --> images, tag & GitHub release
 ## Release notes
 
 The release PR's notes & `CHANGELOG.md` entry are a draft written for doup's users, not a list of commits
-([ADR-0064](decisions/0064-draft-release-notes-with-communique-on-opencode-in-the-release-pr.md)).
+([ADR-0066](decisions/0066-draft-release-notes-with-communique-on-opencode-in-the-release-pr.md)).
 `scripts/release-notes.ts` runs [communique](https://github.com/jdx/communique) (installed by pixi) on the commits since
 the last release. The model reads the commits, their pull requests & the OpenSpec changes they archive, & groups what
 users get under Keep a Changelog's categories, leaving out CI, tests, refactors & dependency updates that change nothing

@@ -16,7 +16,7 @@ See proposal.md for why, & the delta spec (`specs/release/process/spec.md`) for 
 - [ADR-0035](../../../docs/decisions/0035-release-every-artifact-under-one-version-published-by-merging-a-release-pr-that-commits-the-action.md)
   sets the release process: one version from `convco version --bump`, & a release PR whose description holds the
   editable notes. This change keeps all of it, & only changes how the notes & the changelog entry are written. ADR-0035
-  says the release PR commits "the regenerated `CHANGELOG.md`"; ADR-0064 refines that to one inserted entry, & ADR-0035
+  says the release PR commits "the regenerated `CHANGELOG.md`"; ADR-0066 refines that to one inserted entry, & ADR-0035
   links to it.
 - [ADR-0050](../../../docs/decisions/0050-resolve-codex-review-threads-with-a-read-only-ai-sdk-agent-on-opencode.md)
   already runs a model on OpenCode from `OPENCODE_API_KEY`, through `https://opencode.ai/inference/openai/v1`, with
@@ -24,7 +24,7 @@ See proposal.md for why, & the delta spec (`specs/release/process/spec.md`) for 
 - communique `1.11.0` is in the `brads-forge` conda channel, which `pixi.toml` already lists.
 
 This change records
-[ADR-0064](../../../docs/decisions/0064-draft-release-notes-with-communique-on-opencode-in-the-release-pr.md): the notes
+[ADR-0066](../../../docs/decisions/0066-draft-release-notes-with-communique-on-opencode-in-the-release-pr.md): the notes
 are drafted by communique, with a model served by OpenCode, in the release PR, & fall back to convco's commit list.
 
 ## Goals / Non-Goals

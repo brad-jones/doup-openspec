@@ -431,7 +431,7 @@ jobs:
       # The PR body is the release notes drafted by communique (or convco's commit list when drafting fails), then the
       # coverage report, then a table of what the merge publishes, then a hidden marker naming this run, which is how
       # the release job finds this run's artifacts. communique reads GitHub with the job's read only token, never the
-      # App's. See ADR-0064.
+      # App's. See ADR-0066.
       - name: 📝 Prepare Release
         if: steps.fresh.outputs.latest == 'true'
         run: task release:prepare

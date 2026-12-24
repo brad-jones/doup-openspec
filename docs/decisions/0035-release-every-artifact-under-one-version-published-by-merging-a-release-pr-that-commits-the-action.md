@@ -105,7 +105,7 @@ checks, of the artifacts & of the action's bundle in the merged commit, & the im
 Supersedes [ADR-0033](0033-release-every-artifact-under-one-version-published-by-merging-a-release-pr.md).
 
 How the release PR's notes & `CHANGELOG.md` entry are written is refined by
-[ADR-0064](0064-draft-release-notes-with-communique-on-opencode-in-the-release-pr.md): they are drafted for users, & the
+[ADR-0066](0066-draft-release-notes-with-communique-on-opencode-in-the-release-pr.md): they are drafted for users, & the
 release's entry is inserted into `CHANGELOG.md` rather than the whole file being regenerated.
 
 - The Rust version's [`release-prepare.ts`](https://github.com/brad-jones/doup/blob/master/scripts/release-prepare.ts)

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { z } from "zod";
 
-// Drafts the release notes of the unreleased commits with communique, configured by communique.toml, see ADR-0064.
+// Drafts the release notes of the unreleased commits with communique, configured by communique.toml, see ADR-0066.
 // release-prepare.ts imports this module to draft the release PR's notes, & `task release:notes` runs it locally.
 
 const root = path.join(import.meta.dir, "..");

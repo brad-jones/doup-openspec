@@ -1,4 +1,4 @@
-# Drafts the release PR's notes & CHANGELOG.md entry, see docs/releasing.md & ADR-0064. scripts/release-notes.ts runs
+# Drafts the release PR's notes & CHANGELOG.md entry, see docs/releasing.md & ADR-0066. scripts/release-notes.ts runs
 # `communique generate HEAD` in draft mode with these settings. Change the model here, or for one run with
 # `task release:notes MODEL=<model>`.
 
