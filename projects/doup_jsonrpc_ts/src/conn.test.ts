@@ -4,7 +4,7 @@ import type { CallContext, Handled, MethodDesc, Table } from "./conn.ts";
 import { ConnectionClosedError, ErrorDecl, ProtocolError, RpcError } from "./errors.ts";
 import { FrameWriter } from "./framing.ts";
 import { pair, Pipe, RawSide, sleep } from "./testing.ts";
-import { field, integer, list, nul, nullable, record, string } from "./types.ts";
+import { field, integer, list, nul, nullable, own, record, string } from "./types.ts";
 
 const discoverDeps: MethodDesc = {
   name: "discoverDeps",
@@ -227,6 +227,22 @@ describe("params named like Object.prototype's", () => {
     };
     void caller.call(m, { a: 1 });
     expect((await raw.next()).params).toEqual([1]);
+  });
+});
+
+describe("a param named __proto__", () => {
+  test("is sent & received, by name & by position", async () => {
+    for (const paramStructure of ["by-name", "by-position"] as const) {
+      const m: MethodDesc = {
+        name: "m",
+        kind: "request",
+        paramStructure,
+        params: [{ name: "__proto__", type: string, required: true }],
+        result: string,
+      };
+      const { b } = sides({ m: h(m, (p) => own(p, "__proto__") as string) });
+      expect(await b.call(m, JSON.parse('{"__proto__": "kept"}'))).toBe("kept");
+    }
   });
 });
 

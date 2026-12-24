@@ -4078,12 +4078,7 @@ function walk(type, value, path, mode) {
       const obj = object(value, path, "a map");
       const out = {};
       for (const [k, v] of Object.entries(obj)) {
-        Object.defineProperty(out, k, {
-          value: walk(type.elem, v, `${path}[${JSON.stringify(k)}]`, mode),
-          enumerable: true,
-          writable: true,
-          configurable: true
-        });
+        setOwn(out, k, walk(type.elem, v, `${path}[${JSON.stringify(k)}]`, mode));
       }
       return out;
     }
@@ -4108,7 +4103,7 @@ function walkRecord(type, value, path, mode) {
       throw new CheckError(`${path}.${tag.name}`, `${describe(got)} isn't ${JSON.stringify(tag.value)}`);
     }
     if (mode === "encode")
-      out[tag.name] = tag.value;
+      setOwn(out, tag.name, tag.value);
   }
   for (const f of type.fields) {
     const v = own(obj, f.name);
@@ -4118,7 +4113,7 @@ function walkRecord(type, value, path, mode) {
         throw new CheckError(at, `the required member ${f.name} is missing`);
       continue;
     }
-    out[f.name] = walk(f.type, v, at, mode);
+    setOwn(out, f.name, walk(f.type, v, at, mode));
   }
   return out;
 }
@@ -4135,6 +4130,9 @@ function walkUnion(type, value, path, mode) {
   }
   const out = walk(variant, obj, path, mode);
   return { [type.tag]: tag, ...out };
+}
+function setOwn(obj, name, value) {
+  Object.defineProperty(obj, name, { value, enumerable: true, writable: true, configurable: true });
 }
 function own(obj, name) {
   return Object.hasOwn(obj, name) ? obj[name] : undefined;
@@ -4299,7 +4297,7 @@ class Conn {
           throw new CheckError(`${desc.name}.${p.name}`, `the required param ${p.name} is missing`);
         continue;
       }
-      values[p.name] = encode(p.type, v, `${desc.name}.${p.name}`);
+      setOwn(values, p.name, encode(p.type, v, `${desc.name}.${p.name}`));
     }
     if (desc.paramStructure === "by-position") {
       const positional = [];
@@ -4427,7 +4425,7 @@ function decodeParams(desc, params) {
       throw invalidParams(`${desc.name} takes at most ${desc.params.length} params, got ${params.length}`);
     }
     params.forEach((v, i) => {
-      obj[desc.params[i].name] = v;
+      setOwn(obj, desc.params[i].name, v);
     });
   } else if (typeof params === "object" && params !== null) {
     if (desc.paramStructure === "by-position") {
@@ -4458,7 +4456,7 @@ function decodeParams(desc, params) {
       continue;
     }
     try {
-      out[p.name] = decode(p.type, v, p.name);
+      setOwn(out, p.name, decode(p.type, v, p.name));
     } catch (err) {
       throw invalidParams(err.message);
     }

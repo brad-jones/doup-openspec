@@ -161,13 +161,7 @@ function walk(type: TypeDesc, value: unknown, path: string, mode: Mode): unknown
       const obj = object(value, path, "a map");
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(obj)) {
-        // Defined, not assigned, so a key such as `__proto__` is an entry like any other, not the object's prototype.
-        Object.defineProperty(out, k, {
-          value: walk(type.elem, v, `${path}[${JSON.stringify(k)}]`, mode),
-          enumerable: true,
-          writable: true,
-          configurable: true,
-        });
+        setOwn(out, k, walk(type.elem, v, `${path}[${JSON.stringify(k)}]`, mode));
       }
       return out;
     }
@@ -195,7 +189,7 @@ function walkRecord(type: RecordDesc, value: unknown, path: string, mode: Mode):
     if (mode === "decode" && got !== undefined && got !== tag.value) {
       throw new CheckError(`${path}.${tag.name}`, `${describe(got)} isn't ${JSON.stringify(tag.value)}`);
     }
-    if (mode === "encode") out[tag.name] = tag.value;
+    if (mode === "encode") setOwn(out, tag.name, tag.value);
   }
   for (const f of type.fields) {
     const v = own(obj, f.name);
@@ -204,7 +198,7 @@ function walkRecord(type: RecordDesc, value: unknown, path: string, mode: Mode):
       if (f.required) throw new CheckError(at, `the required member ${f.name} is missing`);
       continue;
     }
-    out[f.name] = walk(f.type, v, at, mode);
+    setOwn(out, f.name, walk(f.type, v, at, mode));
   }
   return out;
 }
@@ -230,6 +224,14 @@ function walkUnion(type: UnionDesc, value: unknown, path: string, mode: Mode): R
   }
   const out = walk(variant, obj, path, mode) as Record<string, unknown>;
   return { [type.tag]: tag, ...out };
+}
+
+/**
+ * Sets obj's own member name to value, defined rather than assigned, so a name such as `__proto__` is a member like
+ * any other, never the object's prototype.
+ */
+export function setOwn(obj: Record<string, unknown>, name: string, value: unknown): void {
+  Object.defineProperty(obj, name, { value, enumerable: true, writable: true, configurable: true });
 }
 
 /** A member of obj, only when obj has it itself, so eg: `toString` isn't read from Object.prototype. */

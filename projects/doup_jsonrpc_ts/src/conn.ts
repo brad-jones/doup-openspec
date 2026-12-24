@@ -14,7 +14,7 @@ import {
 } from "./errors.ts";
 import { FrameReader, FrameWriter } from "./framing.ts";
 import type { Stream } from "./framing.ts";
-import { CheckError, decode, encode, own } from "./types.ts";
+import { CheckError, decode, encode, own, setOwn } from "./types.ts";
 import type { TypeDesc } from "./types.ts";
 
 /** The version of generated code this runtime supports, which generated code references (ADR-0021). */
@@ -240,7 +240,7 @@ export class Conn {
         if (p.required) throw new CheckError(`${desc.name}.${p.name}`, `the required param ${p.name} is missing`);
         continue;
       }
-      values[p.name] = encode(p.type, v, `${desc.name}.${p.name}`);
+      setOwn(values, p.name, encode(p.type, v, `${desc.name}.${p.name}`));
     }
     if (desc.paramStructure === "by-position") {
       const positional: unknown[] = [];
@@ -374,7 +374,7 @@ function decodeParams(desc: MethodDesc, params: unknown): { params: Record<strin
       throw invalidParams(`${desc.name} takes at most ${desc.params.length} params, got ${params.length}`);
     }
     params.forEach((v, i) => {
-      obj[desc.params[i]!.name] = v;
+      setOwn(obj, desc.params[i]!.name, v);
     });
   } else if (typeof params === "object" && params !== null) {
     if (desc.paramStructure === "by-position") {
@@ -403,7 +403,7 @@ function decodeParams(desc: MethodDesc, params: unknown): { params: Record<strin
       continue;
     }
     try {
-      out[p.name] = decode(p.type, v, p.name);
+      setOwn(out, p.name, decode(p.type, v, p.name));
     } catch (err) {
       throw invalidParams((err as Error).message);
     }
