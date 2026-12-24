@@ -108,7 +108,7 @@ plugin runs, eg: for doup's pull request fingerprints.
 ### Script plugins
 
 A TypeScript or JavaScript script plugin (`.ts`, `.mts`, `.js` or `.mjs`) runs in a Bun runtime container
-([ADR-0067](../../docs/decisions/0067-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md)). How to
+([ADR-0068](../../docs/decisions/0068-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md)). How to
 write one is [`@doup/plugin`'s guide](../doup_plugin_ts/README.md).
 
 - `Resolve` reads the script into `PluginSpec.Script` (its file name, content & language), so what runs is what was

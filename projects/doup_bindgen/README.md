@@ -195,7 +195,7 @@ meta-schema.
 
 It writes one module, `bindings.ts`, for both sides of the interface, over the runtime
 [`@doup/jsonrpc`](../doup_jsonrpc_ts/README.md), which wraps vscode-jsonrpc
-([ADR-0066](../../docs/decisions/0066-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md)).
+([ADR-0067](../../docs/decisions/0067-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md)).
 It imports nothing else, as the namespace `rpc`. It supports the same protocol values as `go`: `transport: stdio`,
 `framing: content-length` & `serialization: json`.
 

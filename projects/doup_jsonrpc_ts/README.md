@@ -2,7 +2,7 @@
 
 The TypeScript runtime of the bindings `doup_bindgen` generates with `--target typescript`, as `doup_jsonrpc` is for Go
 ([ADR-0021](../../docs/decisions/0021-generated-bindings-import-a-per-language-runtime-library.md),
-[ADR-0066](../../docs/decisions/0066-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md)).
+[ADR-0067](../../docs/decisions/0067-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md)).
 Generated code imports it as a namespace, `import * as rpc from "@doup/jsonrpc"`, & a plugin author never needs to: the
 SDK, [`@doup/plugin`](../doup_plugin_ts/README.md), wraps it.
 

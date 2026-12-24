@@ -2,7 +2,7 @@ package src
 
 import "regexp"
 
-// tsTarget generates TypeScript bindings, which use the @doup/jsonrpc runtime. See ADR-0066.
+// tsTarget generates TypeScript bindings, which use the @doup/jsonrpc runtime. See ADR-0067.
 type tsTarget struct{}
 
 const tsFile = "bindings.ts"

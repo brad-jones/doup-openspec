@@ -48,6 +48,6 @@ with dependency metadata embedded in them are supported:
 ## More Information
 
 How TypeScript scripts reach their container & which image they run in is refined by
-[ADR-0067](0067-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md): the host writes the script's
+[ADR-0068](0068-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md): the host writes the script's
 content into the container rather than mounting it, & the image is the bot admin's choice, by default
 `docker.io/oven/bun:1-slim` rather than `latest`.

@@ -29,8 +29,8 @@ See proposal.md for why, & the delta specs for the behavior. What exists today:
   auto-install off & `yaml@2` fails to resolve.
 
 This change records
-[ADR-0066](../../../docs/decisions/0066-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md)
-& [ADR-0067](../../../docs/decisions/0067-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md).
+[ADR-0067](../../../docs/decisions/0067-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md)
+& [ADR-0068](../../../docs/decisions/0068-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md).
 
 ## Goals / Non-Goals
 
@@ -60,7 +60,7 @@ on top of the pattern set here. A Python script fails with an "unsupported plugi
 are not supported yet (in the host & in `doup add`), rather than the generic message. Rejected: both in one change,
 which doubles the review surface without sharing more code than the host's script path.
 
-### D2. The bindings: one module, wire names, checked at run time ([ADR-0066](../../../docs/decisions/0066-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md))
+### D2. The bindings: one module, wire names, checked at run time ([ADR-0067](../../../docs/decisions/0067-generate-typescript-bindings-checked-at-run-time-over-a-vscode-jsonrpc-runtime.md))
 
 The `typescript` target writes one file, `bindings.ts`. It holds a header, the types, a `TypeDesc` (a plain data
 description of each named type), the handler interfaces `Exports` & `Imports`, a method table per side, the document's
@@ -112,7 +112,7 @@ Rejected: one file per concern as Go does (TypeScript has no package to join the
 noise); validating with the document's JSON Schema at run time (needs a validator library in every script, & its errors
 don't match the model's subset); emitting a check function per type (more generated code for the same behavior).
 
-### D3. The runtime `@doup/jsonrpc` wraps vscode-jsonrpc through its star handlers (ADR-0066)
+### D3. The runtime `@doup/jsonrpc` wraps vscode-jsonrpc through its star handlers (ADR-0067)
 
 `projects/doup_jsonrpc_ts` (package `@doup/jsonrpc`) is the TypeScript counterpart of `doup_jsonrpc`. Per ADR-0008 it
 wraps `vscode-jsonrpc` (`createMessageConnection`), which matches responses to requests & writes Content-Length frames.
@@ -175,7 +175,7 @@ Script authors may leave out the methods a role's document calls optional, `reso
 already reads as "not implemented". The documents only say so in prose, so the SDK lists these two by name, & a test
 checks each is still in its document. Every other method must be implemented, as Go plugins must.
 
-### D5. The host supplies the SDK as a bundle ([ADR-0067](../../../docs/decisions/0067-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md))
+### D5. The host supplies the SDK as a bundle ([ADR-0068](../../../docs/decisions/0068-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md))
 
 `doup_host` gets a `Taskfile.yaml` whose `generate` task bundles `@doup/plugin` (with `@doup/jsonrpc` & `vscode-jsonrpc`
 inlined) with `bun build --target=bun --format=esm` into `gen/sdk/typescript/index.js`, committed. The same task (a
@@ -200,7 +200,7 @@ Rejected: publishing to npm (a release step & credentials, & a script could pin 
 official runtime image with the SDK baked in (the owner wants bot admins to pick the image); importing the SDK by an
 absolute path (reads badly, & a later npm package for editors would need a different import).
 
-### D6. How a script container runs (ADR-0067)
+### D6. How a script container runs (ADR-0068)
 
 `Resolve` turns a TypeScript script into a `PluginSpec` with a new `Script *ScriptSpec` (`File`: the base name,
 `Source`: its bytes read at resolve time, `Language`) & `Digest` `sha256:<hex of Source>`, & no `Image`. A Python script
@@ -309,7 +309,7 @@ help drops "Script plugins aren't supported yet" & gains an example.
   newer package, doesn't change pull request fingerprints] → Accepted: it identifies the script, as the spec says. A new
   runtime image is the bot admin's change, not the repo's, & rebuilding every script plugin's pull requests on it would
   churn. The SDK moves with the host's version, as image plugins' host does.
-- [ADR-0010 says the host mounts the script, & ADR-0067 writes it instead] → ADR-0067 refines that detail & ADR-0010
+- [ADR-0010 says the host mounts the script, & ADR-0068 writes it instead] → ADR-0068 refines that detail & ADR-0010
   points at it. ADR-0010 is not superseded: its decision, single-file scripts with inline dependencies in a runtime
   container, stands unchanged.
 

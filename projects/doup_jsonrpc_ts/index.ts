@@ -1,4 +1,4 @@
-// The TypeScript runtime of doup_bindgen's generated bindings (ADR-0021, ADR-0066). Generated code imports it as a
+// The TypeScript runtime of doup_bindgen's generated bindings (ADR-0021, ADR-0067). Generated code imports it as a
 // namespace: `import * as rpc from "@doup/jsonrpc"`. See README.md.
 
 export {

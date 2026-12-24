@@ -21,7 +21,7 @@ tasks:
     desc: Bundle the TypeScript plugin SDK, @doup/plugin, into gen/sdk/typescript/, which the host embeds.
     summary: |
       The bundle inlines @doup/jsonrpc & vscode-jsonrpc, & the host writes it into every TypeScript script plugin's
-      container, see ADR-0067 & scripts/bundle-sdk.ts.
+      container, see ADR-0068 & scripts/bundle-sdk.ts.
     deps: [":init:bun", ":plugin_ts:generate"]
     sources:
       - scripts/bundle-sdk.ts

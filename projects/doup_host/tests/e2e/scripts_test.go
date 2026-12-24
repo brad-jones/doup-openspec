@@ -240,7 +240,7 @@ func TestScriptRuntimeImageMissing(t *testing.T) {
 // bun build may write paths or line endings differently elsewhere.
 func TestSDKBundleIsFresh(t *testing.T) {
 	if runtime.GOOS != "linux" {
-		t.Skip("the bundle is checked on Linux, see ADR-0067")
+		t.Skip("the bundle is checked on Linux, see ADR-0068")
 	}
 	bun, err := exec.LookPath("bun")
 	require.NoError(t, err, "bun must be on the PATH, as pixi puts it")

@@ -1,5 +1,5 @@
 // A connection between the two sides of an interface: it dispatches incoming calls through a generated method table &
-// makes typed calls to the other side, over vscode-jsonrpc. See design D3 of add-typescript-script-plugins & ADR-0066.
+// makes typed calls to the other side, over vscode-jsonrpc. See design D3 of add-typescript-script-plugins & ADR-0067.
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createMessageConnection, ParameterStructures, ResponseError } from "vscode-jsonrpc/node";
