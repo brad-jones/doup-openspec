@@ -113,7 +113,7 @@
 
 ## 7. The CLI
 
-- [ ] 7.1 In `projects/doup_cli/cmd/progress_live.go`, label a grouped update's row `group <name> <kind>`. Verify with a
+- [x] 7.1 In `projects/doup_cli/cmd/progress_live.go`, label a grouped update's row `group <name> <kind>`. Verify with a
       unit test in `progress_live_test.go` for cli/progress's "Grouped update" scenario.
 
 ## 8. Integration checks

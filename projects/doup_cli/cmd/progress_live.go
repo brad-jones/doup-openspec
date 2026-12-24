@@ -293,13 +293,16 @@ func (s *progressState) action(repo doupcore.RepoID, id doupcore.ActionID) *acti
 }
 
 // actionLabel is an action's short name for its row: an update's dependency & version, eg: `golang.org/x/text
-// v0.45.0`, or what a close or deletion acts on. Its permanent lines name it in full.
+// v0.45.0`, a grouped update's group & kind, eg: `group golang-x next`, or what a close or deletion acts on. Its
+// permanent lines name it in full.
 func actionLabel(a doupcore.Action) string {
 	switch {
 	case a.Kind == doupcore.ActionClosePr && a.PullRequest != nil:
 		return fmt.Sprintf("close PR #%d", a.PullRequest.Number)
 	case a.Kind == doupcore.ActionDeleteBranch:
 		return "delete " + a.Branch
+	case a.Update != nil && a.Update.IsGroup():
+		return "group " + a.Update.Group + " " + a.Update.Kind.String()
 	case a.Update != nil:
 		return a.Update.Dependency.Name + " " + a.Update.To
 	default:
