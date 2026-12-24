@@ -57,8 +57,11 @@ func NewFingerprint(platformDigest string, platformWith map[string]any, ecosyste
 	return src.NewFingerprint(platformDigest, platformWith, ecosystemDigest, ecosystemWith)
 }
 
-// CommitMessage is an update's commit message & pull request title.
+// CommitMessage is an update's commit message: its title, & a line per update for a grouped update.
 func CommitMessage(u *PlannedUpdate) string { return src.CommitMessage(u) }
+
+// Title is an update's pull request title, always one line.
+func Title(u *PlannedUpdate) string { return src.Title(u) }
 
 // NeutralizeReleaseNotes is release notes as a pull request body shows them: one line of HTML in which no @mention
 // notifies anyone & no issue reference or address links back to an upstream repository, with code left as written.
@@ -158,15 +161,17 @@ const (
 	Next   = src.Next
 	Latest = src.Latest
 
-	UpdateNewVersion  = src.UpdateNewVersion
-	UpdateDoupChanged = src.UpdateDoupChanged
-	UpdateBehind      = src.UpdateBehind
-	UpdatePairChanged = src.UpdatePairChanged
+	UpdateNewVersion   = src.UpdateNewVersion
+	UpdateDoupChanged  = src.UpdateDoupChanged
+	UpdateBehind       = src.UpdateBehind
+	UpdatePairChanged  = src.UpdatePairChanged
+	UpdateGroupChanged = src.UpdateGroupChanged
 
 	SkipForeign  = src.SkipForeign
 	SkipClosed   = src.SkipClosed
 	SkipUpToDate = src.SkipUpToDate
 	SkipDeferred = src.SkipDeferred
+	SkipHeldBack = src.SkipHeldBack
 
 	DeferMaxOpen       = src.DeferMaxOpen
 	DeferMaxNewPerHour = src.DeferMaxNewPerHour
@@ -174,6 +179,9 @@ const (
 	CloseNoLongerUsed = src.CloseNoLongerUsed
 	CloseUpToDate     = src.CloseUpToDate
 	CloseNotNeeded    = src.CloseNotNeeded
+	CloseGrouped      = src.CloseGrouped
+	CloseGroupEmpty   = src.CloseGroupEmpty
+	CloseGroupGone    = src.CloseGroupGone
 
 	DeleteClosing = src.DeleteClosing
 	DeleteClosed  = src.DeleteClosed
@@ -373,8 +381,9 @@ type (
 	// RemoveStatus is what removing did with a plugin.
 	RemoveStatus = src.RemoveStatus
 
-	UnremovablePluginError = src.UnremovablePluginError
-	LastEcosystemError     = src.LastEcosystemError
+	UnremovablePluginError  = src.UnremovablePluginError
+	LastEcosystemError      = src.LastEcosystemError
+	RuleNamesEcosystemError = src.RuleNamesEcosystemError
 )
 
 const (

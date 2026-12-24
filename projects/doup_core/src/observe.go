@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
 	doupgit "github.com/brad-jones/doup-openspec/projects/doup_git"
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
 	"golang.org/x/sync/errgroup"
@@ -21,12 +22,8 @@ func (p *repo) observe(ctx context.Context) error {
 	countNew := limits.MaxNewPerHour > 0 && p.target == nil
 	since := p.r.now().UTC().Truncate(time.Hour)
 
-	var candidates []string
-	for i := range p.dependencies {
-		for _, u := range updatesOf(&p.dependencies[i]) {
-			candidates = append(candidates, u.Branch)
-		}
-	}
+	rules := p.rules()
+	candidates := planUpdates(p.dependencies, rules).Branches()
 
 	var branches map[string]BranchState
 	var open, closed []doupplugin.PullRequest
@@ -76,8 +73,17 @@ func (p *repo) observe(ctx context.Context) error {
 		Fingerprints: fingerprints,
 		Limits:       limits,
 		NewThisHour:  len(created),
+		Rules:        rules,
 	}
 	return nil
+}
+
+// rules are the repo config's dependency rules.
+func (p *repo) rules() []doupconfig.DependencyRule {
+	if p.config == nil || p.config.merged == nil {
+		return nil
+	}
+	return p.config.merged.DependencyRules
 }
 
 // limits are the repo config's limits on new pull requests.

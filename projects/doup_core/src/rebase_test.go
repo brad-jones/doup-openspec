@@ -290,3 +290,42 @@ func TestOnBranch(t *testing.T) {
 	assert.True(t, onBranch(&d, latestBranch(d)))
 	assert.False(t, onBranch(&d, "doup/cargo/next/tokio-1"))
 }
+
+// Scenario: "Group held back by a skipped plugin".
+func TestNarrowFailsWhenTheGroupIsHeldBack(t *testing.T) {
+	all := []doupconfig.DependencyRule{rule("all", &doupconfig.DependencyMatch{Kinds: []string{"next"}})}
+	s := groupState(all, serde("1.4.0"))
+	s.Skipped = []string{"doup"}
+	branch := groupBranchOf("all", Next)
+	s.Branches[branch] = BranchState{Tip: "a"}
+	s.OpenPRs = []doupplugin.PullRequest{openPR(5, branch, "group-old", groupFP("cargo"))}
+	_, err := rebaseOf(t, s, 5, false)
+	var undecided *PullRequestUndecidedError
+	require.ErrorAs(t, err, &undecided)
+	assert.Contains(t, err.Error(), "as a plugin it depends on couldn't be loaded")
+}
+
+func TestOnTargetBranch(t *testing.T) {
+	rules := []doupconfig.DependencyRule{golangXRule, rustNext}
+	net, text := depOf("go", "golang.org/x/net", "1", ""), depOf("go", "golang.org/x/text", "1", "")
+	cobra, serdeDep := depOf("go", "github.com/spf13/cobra", "1", ""), serde("")
+	tokio := depOf("cargo", "tokio", "1", "")
+	deps := []DependencyState{net, text, cobra, serdeDep, tokio}
+	keep := func(branch string) []string {
+		on := onTargetBranch(rules, deps, branch)
+		var names []string
+		for i := range deps {
+			if on(&deps[i]) {
+				names = append(names, deps[i].Dependency.Name)
+			}
+		}
+		return names
+	}
+	// Scenario: "Grouped pull request".
+	assert.Equal(t, []string{"golang.org/x/net", "golang.org/x/text"}, keep(groupBranchOf("golang-x", Latest)))
+	assert.Equal(t, []string{"serde"}, keep(groupBranchOf("rust", Next)))
+	// A dependency's own branch keeps the members of the groups its updates are in.
+	assert.Equal(t, []string{"golang.org/x/net", "golang.org/x/text"}, keep(nextBranch(net)))
+	assert.Equal(t, []string{"tokio"}, keep(nextBranch(tokio)))
+	assert.Equal(t, []string{"serde"}, keep(latestBranch(serdeDep)))
+}

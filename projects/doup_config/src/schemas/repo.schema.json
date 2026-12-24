@@ -70,6 +70,44 @@
         { "type": "string", "pattern": "^[0-9]+$" }
       ]
     },
+    "dependencyRule": {
+      "description": "A rule: which updates it picks (`match`) & what it does with them (`group`).",
+      "type": "object",
+      "required": ["group"],
+      "additionalProperties": false,
+      "properties": {
+        "match": {
+          "description": "Which updates the rule picks. An update must match every criterion given, & a criterion matches when any of its items does. A criterion left out matches every update, so a rule without `match` picks them all.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ecosystems": {
+              "description": "The names of the ecosystem plugins whose updates the rule picks: a plugin's `id`, or the name derived from its `use`, or `doup` for the ecosystem doup adds itself.",
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "names": {
+              "description": "Patterns of the dependency names the rule picks, each matched against the whole name, case-sensitively: `*` matches any run of characters (`/` included), `?` any one character, & everything else itself, eg: `golang.org/x/*` or `@types/*`.",
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "kinds": {
+              "description": "The kinds of update the rule picks: `next` (the newest version the declared constraints allow) & `latest` (the newest of all, likely breaking).",
+              "type": "array",
+              "minItems": 1,
+              "items": { "enum": ["next", "latest"] }
+            }
+          }
+        },
+        "group": {
+          "description": "Puts the picked updates in this group: every update of one kind in a group is proposed in one pull request, on a branch named for the group, so a group has up to one `next` & one `latest` pull request. Lower case letters, digits & `-` only, as it names branches.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        }
+      }
+    },
     "networkRules": {
       "description": "Hosts (`example.com`, or `*.example.com` for its subdomains), IP addresses & CIDR ranges, each host or IP address optionally limited to a port, eg: `example.com:8443` or `[::1]:8080`. Addresses that are not public (loopback, private, link-local, ...) are only matched by an IP/CIDR rule or by a host without a wildcard.",
       "type": "array",
@@ -101,6 +139,11 @@
           "default": 0
         }
       }
+    },
+    "dependency_rules": {
+      "description": "Rules that pick dependency updates & say how doup treats them, like Renovate's `packageRules`. Every rule whose `match` an update matches applies, in order, so for each effect the last matching rule wins. For now a rule's only effect is `group`.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/dependencyRule" }
     },
     "platform": {
       "description": "The platform that doup will operate against, submitting pull requests with it's dependency updates. Think github, gitlab, bitbucket, etc. ONE MUST BE GIVEN.",

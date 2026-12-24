@@ -5,7 +5,7 @@ import (
 )
 
 // doupEcosystemName is the name of the ecosystem plugin doup adds to every repo, see implicitDoupEcosystem.
-const doupEcosystemName = "doup"
+const doupEcosystemName = doupconfig.ImplicitEcosystemName
 
 // implicitDoupEcosystem is the `doup` ecosystem plugin doup adds to a repo's plugins, which keeps the plugin pins of
 // the repo config & lock file up to date. It is `doup:<version>` with doup's own version, & nil when version isn't a

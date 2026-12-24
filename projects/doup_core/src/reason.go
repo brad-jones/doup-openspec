@@ -23,15 +23,24 @@ type ClosedPR struct {
 type CreateReason struct {
 	// Closed are its branch's pull requests closed without merging, at other versions. Empty when there are none.
 	Closed []ClosedPR
+	// Group is set for a grouped update.
+	Group bool
 }
 
 func (CreateReason) isReason() {}
 
 func (r CreateReason) String() string {
 	if len(r.Closed) == 0 {
+		if r.Group {
+			return "No pull request proposes these updates yet."
+		}
 		return "No pull request proposes this update yet."
 	}
 	last := r.Closed[len(r.Closed)-1]
+	if r.Group {
+		return fmt.Sprintf("Pull request #%d, which proposed an earlier set of these updates, was closed without being "+
+			"merged, but the updates have changed since, so doup proposes them.", last.Number)
+	}
 	return fmt.Sprintf("Pull request #%d, which proposed %s, was closed without being merged, but this version is "+
 		"different, so doup proposes it.", last.Number, last.Version)
 }
@@ -49,6 +58,9 @@ const (
 	// UpdatePairChanged is a pull request whose dependency's other pull request was created, recreated or is gone,
 	// so the link to it is out of date.
 	UpdatePairChanged
+	// UpdateGroupChanged is a grouped pull request whose updates changed: one joined or left the group, or one's
+	// version changed.
+	UpdateGroupChanged
 )
 
 // UpdateReason is why an open pull request is rebuilt.
@@ -60,6 +72,8 @@ type UpdateReason struct {
 	From, To string
 	// Changes are what changed in doup since the pull request was built, for UpdateDoupChanged.
 	Changes []DoupChange
+	// Group is set for a grouped update.
+	Group bool
 }
 
 func (UpdateReason) isReason() {}
@@ -71,13 +85,19 @@ func (r UpdateReason) String() string {
 	case UpdateDoupChanged:
 		changes := make([]string, len(r.Changes))
 		for i, change := range r.Changes {
-			changes[i] = change.String()
+			changes[i] = change.describe(r.Group)
 		}
 		return fmt.Sprintf("Pull request #%d was built by a different doup (%s), so it is rebuilt to pick up "+
 			"doup's changes.", r.Number, strings.Join(changes, ", "))
 	case UpdatePairChanged:
-		return fmt.Sprintf("The dependency's other pull request changed, so pull request #%d is rebuilt to update "+
-			"its link to it.", r.Number)
+		whose := "The dependency's"
+		if r.Group {
+			whose = "The group's"
+		}
+		return fmt.Sprintf("%s other pull request changed, so pull request #%d is rebuilt to update its link to it.",
+			whose, r.Number)
+	case UpdateGroupChanged:
+		return fmt.Sprintf("The updates pull request #%d groups changed, so it is rebuilt with them.", r.Number)
 	default:
 		return fmt.Sprintf("Pull request #%d is behind the default branch, so it is rebuilt on the latest default "+
 			"branch to re-run its checks.", r.Number)
@@ -97,6 +117,9 @@ const (
 	// SkipDeferred is an update that would be created, held back by a limit on new pull requests (see Limit) for a
 	// later run.
 	SkipDeferred
+	// SkipHeldBack is a grouped update that can't be built in full, as the versions of a dependency its rules would
+	// put in it couldn't be looked up (HeldBackDependency), or a plugin they could match was skipped (HeldBackPlugin).
+	SkipHeldBack
 )
 
 // DeferLimit is the limit on new pull requests that deferred an update.
@@ -130,6 +153,11 @@ type SkipReason struct {
 	// UTC hour for DeferMaxNewPerHour.
 	Limit        DeferLimit
 	Value, Count int
+	// Group is set for a grouped update.
+	Group bool
+	// HeldBackDependency is the dependency whose versions couldn't be looked up, & HeldBackPlugin the plugin that was
+	// skipped, that held a SkipHeldBack grouped update back. One of them is set.
+	HeldBackDependency, HeldBackPlugin string
 }
 
 func (SkipReason) isReason() {}
@@ -143,8 +171,19 @@ func (r SkipReason) String() string {
 		}
 		return who + ", so doup won't overwrite their work. Delete the branch to let doup propose this update again."
 	case SkipClosed:
+		if r.Group {
+			return fmt.Sprintf("Pull request #%d, which proposed these updates, was closed without being merged, so "+
+				"doup won't propose them again until one of them changes.", r.Number)
+		}
 		return fmt.Sprintf("Pull request #%d, which proposed this version, was closed without being merged, so doup "+
 			"won't propose it again.", r.Number)
+	case SkipHeldBack:
+		if r.HeldBackPlugin != "" {
+			return fmt.Sprintf("The ecosystem plugin %s couldn't be loaded & was skipped, so this group is left as it "+
+				"is until the plugin can be loaded. Run `doup lock` if its image isn't locked.", code(r.HeldBackPlugin))
+		}
+		return fmt.Sprintf("The versions of %s couldn't be looked up, so this group is left as it is until its "+
+			"versions can be looked up.", code(r.HeldBackDependency))
 	case SkipDeferred:
 		prs := "pull requests"
 		if r.Count == 1 {
@@ -172,11 +211,22 @@ const (
 	// CloseNotNeeded is a pull request for an update the dependency no longer has, eg: its latest version is now
 	// within its declared constraints, so its next update covers it.
 	CloseNotNeeded
+	// CloseGrouped is a pull request for an update a dependency rule now puts in a group (see Group), proposed by the
+	// group's pull request.
+	CloseGrouped
+	// CloseGroupEmpty is a group's pull request whose group has no updates of its kind any more.
+	CloseGroupEmpty
+	// CloseGroupGone is a group's pull request whose group no dependency rule makes any more.
+	CloseGroupGone
 )
 
 // CloseReason is why a pull request is closed, posted on it as a comment.
 type CloseReason struct {
 	Kind CloseKind
+	// Group is the group a CloseGrouped update moved into.
+	Group string
+	// groupBranch is that group's branch, whose build failing leaves the pull request open, see repo.execute.
+	groupBranch string
 }
 
 func (CloseReason) isReason() {}
@@ -188,6 +238,14 @@ func (r CloseReason) String() string {
 	case CloseNotNeeded:
 		return "The dependency no longer needs this update, eg: it's already at this version or its other update " +
 			"covers it, so this pull request isn't needed any more."
+	case CloseGrouped:
+		return fmt.Sprintf("A dependency rule now puts this update in the group %s, so it is proposed by that group's "+
+			"pull request instead.", code(r.Group))
+	case CloseGroupEmpty:
+		return "The group has no updates of this kind any more, eg: they're merged or up to date, so this pull " +
+			"request isn't needed any more."
+	case CloseGroupGone:
+		return "No dependency rule makes this group any more, so this pull request isn't needed any more."
 	default:
 		return "The dependency this pull request updates is no longer used, so this pull request isn't needed any more."
 	}

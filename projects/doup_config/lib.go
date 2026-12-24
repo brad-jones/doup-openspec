@@ -10,7 +10,8 @@ const (
 	ViewLiteral  = src.ViewLiteral
 	ViewResolved = src.ViewResolved
 
-	RepoEnvPrefixBase = src.RepoEnvPrefixBase
+	RepoEnvPrefixBase     = src.RepoEnvPrefixBase
+	ImplicitEcosystemName = src.ImplicitEcosystemName
 
 	DefaultMaxOpen       = src.DefaultMaxOpen
 	DefaultMaxNewPerHour = src.DefaultMaxNewPerHour
@@ -74,6 +75,8 @@ type (
 	DoupRepoConfigFile = src.DoupRepoConfigFile
 	DoupRepoPlugin     = src.DoupRepoPlugin
 	PullRequestLimits  = src.PullRequestLimits
+	DependencyRule     = src.DependencyRule
+	DependencyMatch    = src.DependencyMatch
 
 	PluginRole     = src.PluginRole
 	PluginRef      = src.PluginRef
@@ -101,6 +104,7 @@ type (
 	ScriptOutsideRepoError      = src.ScriptOutsideRepoError
 	UnsupportedScriptError      = src.UnsupportedScriptError
 	DuplicatePluginNameError    = src.DuplicatePluginNameError
+	UnknownRuleEcosystemError   = src.UnknownRuleEcosystemError
 	UnsupportedLockVersionError = src.UnsupportedLockVersionError
 	UnknownSecretError          = src.UnknownSecretError
 	SecretsNeedNetworkError     = src.SecretsNeedNetworkError

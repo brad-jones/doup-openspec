@@ -197,6 +197,16 @@ a valid branch name of the form `doup/<plugin>/<next|latest>/<dependency>-<hash>
 doupgit.UpdateBranch{Plugin: plugin.Name(), Dependency: "serde"}.String() // "doup/cargo/next/serde-<hash>"
 ```
 
+`GroupBranch{Group, Latest}.String()` names the branch of a group's updates of one kind (see doup_core's dependency
+rules), `doup/group/<next|latest>/<group>-<hash>`, exactly as deep as an update branch. Its `<hash>` is a short SHA-256
+of a NUL, `group`, a NUL & the group's whole name: an `UpdateBranch`'s hash input starts with a plugin name, never empty
+nor starting with a NUL, so the two can never be hashed from the same input, even for a plugin named `group`. The
+`<group>` segment is sanitised & cut to 100 bytes like the others.
+
+```go
+doupgit.GroupBranch{Group: "golang-x"}.String() // "doup/group/next/golang-x-<hash>"
+```
+
 ### Concurrency
 
 Every type is safe for concurrent use, but git itself locks a repository's refs & index while it writes them:

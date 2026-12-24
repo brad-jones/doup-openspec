@@ -262,9 +262,9 @@ No progress, live or plain, SHALL show a secret's value, a credential or a URL's
 ### Requirement: A small run shows each action being carried out
 
 For a run of at most 5 repos, the region SHALL show, below the row of a repo in execute, a row per action being carried
-out, naming it, with its step & how long it has been carried out. While a tool runs for it or its plugin logs, a row
-below that SHALL show the tool's command, if any, & the action's latest output line. Actions waiting their turn SHALL
-get no row.
+out, naming it, with its step & how long it has been carried out. A grouped update SHALL be named by its group & kind.
+While a tool runs for it or its plugin logs, a row below that SHALL show the tool's command, if any, & the action's
+latest output line. Actions waiting their turn SHALL get no row.
 
 #### Scenario: Tool running
 
@@ -291,3 +291,9 @@ get no row.
 - **GIVEN** a terminal too short for every action being carried out
 - **WHEN** the region is drawn
 - **THEN** it shows the actions that fit, then how many more are being carried out
+
+#### Scenario: Grouped update
+
+- **GIVEN** group `golang-x`'s `next` grouped update being applied
+- **WHEN** the region is drawn
+- **THEN** its row names `group golang-x` & `next`

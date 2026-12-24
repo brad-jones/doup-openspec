@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
 	doupgit "github.com/brad-jones/doup-openspec/projects/doup_git"
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
 )
@@ -51,6 +52,8 @@ type RepoState struct {
 	// NewThisHour is how many pull requests from doup branches were created in the current UTC hour, whatever became
 	// of them. Only counted when Limits.MaxNewPerHour is set.
 	NewThisHour int
+	// Rules are the repo config's dependency rules, which put updates in groups.
+	Rules []doupconfig.DependencyRule
 }
 
 // Limits are a repo's limits on new pull requests, see the repo config's `pull_requests`. A limit of 0 is off.
@@ -117,16 +120,55 @@ func registryOf(dep *doupplugin.Dependency) string {
 	return *dep.Registry
 }
 
+// heldBack is why a grouped update can't be built in full: the dependency whose versions couldn't be looked up, or the
+// plugin that was skipped.
+type heldBack struct {
+	dependency, plugin string
+}
+
 // reconcile decides a repo's actions from what was observed, without any I/O: the updates (created, updated or
-// skipped) in dependency order, then pull requests to close by number, then branches to delete by name.
+// skipped), grouped ones first by group & kind, then the rest in dependency order, then pull requests to close by
+// number, then branches to delete by name.
 func reconcile(state *RepoState) []Action {
 	deps := slices.Clone(state.Dependencies)
 	slices.SortStableFunc(deps, compareDependencies)
+	plan := planUpdates(deps, state.Rules)
 
+	// protected branches are neither closed nor deleted: a failed dependency's own, & those of the groups it, or a
+	// skipped plugin, could be in, which are held back.
 	protected := map[string]bool{}
+	held := map[string]heldBack{}
+	hold := func(branch string, why heldBack) {
+		protected[branch] = true
+		if _, ok := held[branch]; !ok {
+			held[branch] = why
+		}
+	}
 	for i := range state.Failed {
+		d := &state.Failed[i]
 		for _, kind := range []UpdateKind{Next, Latest} {
-			protected[branchOf(state.Failed[i].Plugin, &state.Failed[i].Dependency, kind)] = true
+			protected[branchOf(d.Plugin, &d.Dependency, kind)] = true
+			if group := groupOf(state.Rules, d.Plugin, &d.Dependency, kind); group != "" {
+				hold(groupBranchOf(group, kind), heldBack{dependency: d.Dependency.Name})
+			}
+		}
+	}
+	for _, plugin := range state.Skipped {
+		for _, rule := range state.Rules {
+			if rule.Match != nil && len(rule.Match.Ecosystems) > 0 && !slices.Contains(rule.Match.Ecosystems, plugin) {
+				continue
+			}
+			for _, kind := range []UpdateKind{Next, Latest} {
+				if rule.Match == nil || len(rule.Match.Kinds) == 0 || slices.Contains(rule.Match.Kinds, kind.String()) {
+					hold(groupBranchOf(rule.Group, kind), heldBack{plugin: plugin})
+				}
+			}
+		}
+	}
+	// A dependency's own branch whose update moved into a held back group stays until the group can be built.
+	for branch, moved := range plan.MovedTo {
+		if protected[moved.branch()] {
+			protected[branch] = true
 		}
 	}
 	skipped := func(branch string) bool {
@@ -134,13 +176,21 @@ func reconcile(state *RepoState) []Action {
 			return strings.HasPrefix(branch, doupgit.BranchPrefix+plugin+"/")
 		})
 	}
-	// known says which dependency each possible update branch belongs to, to say why its pull request is closed.
+	// known says which dependency each possible update branch belongs to, & groups which group each possible group
+	// branch belongs to, to say why its pull request is closed.
 	known := map[string]*DependencyState{}
 	for i := range deps {
 		for _, kind := range []UpdateKind{Next, Latest} {
 			known[branchOf(deps[i].Plugin, &deps[i].Dependency, kind)] = &deps[i]
 		}
 	}
+	groups := map[string]bool{}
+	for _, group := range ruleGroups(state.Rules) {
+		for _, kind := range []UpdateKind{Next, Latest} {
+			groups[groupBranchOf(group, kind)] = true
+		}
+	}
+	_, pluginNamedGroup := state.Fingerprints["group"]
 
 	openByBranch := map[string]*doupplugin.PullRequest{}
 	open := slices.Clone(state.OpenPRs)
@@ -160,39 +210,49 @@ func reconcile(state *RepoState) []Action {
 	var actions []Action
 	claimed := map[int64]bool{}
 	used := map[string]bool{}
-	for i := range deps {
-		for _, update := range updatesOf(&deps[i]) {
-			u := update
-			branch, exists := state.Branches[u.Branch]
-			pr := openByBranch[u.Branch]
-			if pr != nil {
-				claimed[pr.Number] = true
-				used[u.Branch] = true
-			}
-			action := Action{Update: &u, PullRequest: pr, Branch: u.Branch, Lease: branch.Tip}
-			switch {
-			case exists && branch.Foreign:
-				used[u.Branch] = true
-				action.Kind = ActionSkip
-				action.Reason = SkipReason{Kind: SkipForeign, Number: numberOf(pr), Uncomparable: branch.Uncomparable}
-			case closedAt(closedByBranch[u.Branch], u.To) != nil:
-				declined := closedAt(closedByBranch[u.Branch], u.To)
-				action.Kind = ActionSkip
-				action.PullRequest = declined
-				action.Reason = SkipReason{Kind: SkipClosed, Number: declined.Number}
-			case pr != nil:
-				action.Kind, action.Reason = rebuildOrSkip(state.Fingerprints[u.Plugin], pr, &u, exists && branch.Behind)
-			default:
-				used[u.Branch] = true
-				action.Kind = ActionCreatePr
-				reason := CreateReason{}
-				for _, c := range closedByBranch[u.Branch] {
-					reason.Closed = append(reason.Closed, ClosedPR{Number: c.Number, Version: c.Version})
-				}
-				action.Reason = reason
-			}
-			actions = append(actions, action)
+	for _, update := range append(plan.Grouped, plan.Single...) {
+		u := update
+		group := u.IsGroup()
+		branch, exists := state.Branches[u.Branch]
+		pr := openByBranch[u.Branch]
+		if pr != nil {
+			claimed[pr.Number] = true
+			used[u.Branch] = true
 		}
+		action := Action{Update: &u, PullRequest: pr, Branch: u.Branch, Lease: branch.Tip}
+		why, isHeld := held[u.Branch]
+		switch {
+		case group && isHeld:
+			used[u.Branch] = true
+			action.Kind = ActionSkip
+			action.Reason = SkipReason{
+				Kind: SkipHeldBack, Number: numberOf(pr), Group: true,
+				HeldBackDependency: why.dependency, HeldBackPlugin: why.plugin,
+			}
+		case exists && branch.Foreign:
+			used[u.Branch] = true
+			action.Kind = ActionSkip
+			action.Reason = SkipReason{
+				Kind: SkipForeign, Number: numberOf(pr), Uncomparable: branch.Uncomparable, Group: group,
+			}
+		case closedAt(closedByBranch[u.Branch], u.To) != nil:
+			declined := closedAt(closedByBranch[u.Branch], u.To)
+			action.Kind = ActionSkip
+			action.PullRequest = declined
+			action.Reason = SkipReason{Kind: SkipClosed, Number: declined.Number, Group: group}
+		case pr != nil:
+			action.Kind, action.Reason = rebuildOrSkip(fingerprintOf(state.Fingerprints, &u), pr, &u,
+				exists && branch.Behind)
+		default:
+			used[u.Branch] = true
+			action.Kind = ActionCreatePr
+			reason := CreateReason{Group: group}
+			for _, c := range closedByBranch[u.Branch] {
+				reason.Closed = append(reason.Closed, ClosedPR{Number: c.Number, Version: c.Version})
+			}
+			action.Reason = reason
+		}
+		actions = append(actions, action)
 	}
 
 	var closes []Action
@@ -206,9 +266,19 @@ func reconcile(state *RepoState) []Action {
 		if _, ok := closing[pr.HeadBranch]; !ok {
 			closing[pr.HeadBranch] = pr.Number
 		}
+		reason := CloseReason{Kind: closeKind(known[pr.HeadBranch])}
+		switch moved, ok := plan.MovedTo[pr.HeadBranch]; {
+		case ok:
+			reason = CloseReason{Kind: CloseGrouped, Group: moved.group, groupBranch: moved.branch()}
+		case groups[pr.HeadBranch]:
+			reason = CloseReason{Kind: CloseGroupEmpty}
+		case known[pr.HeadBranch] == nil && !pluginNamedGroup &&
+			strings.HasPrefix(pr.HeadBranch, doupgit.BranchPrefix+"group/"):
+			reason = CloseReason{Kind: CloseGroupGone}
+		}
 		closes = append(closes, Action{
 			Kind: ActionClosePr, PullRequest: pr, Branch: pr.HeadBranch, Lease: state.Branches[pr.HeadBranch].Tip,
-			Reason: CloseReason{Kind: closeKind(known[pr.HeadBranch])},
+			Reason: reason,
 		})
 	}
 
@@ -286,11 +356,7 @@ func linkPairs(actions []Action) {
 		}
 		var other *Action
 		if a.Update.Other != "" {
-			kind := Next
-			if a.Update.Kind == Next {
-				kind = Latest
-			}
-			other = byBranch[branchOf(a.Update.Plugin, &a.Update.Dependency, kind)]
+			other = byBranch[pairBranch(a.Update)]
 		}
 		var linked int64
 		creating := other != nil && other.Kind == ActionCreatePr
@@ -306,6 +372,7 @@ func linkPairs(actions []Action) {
 			a.Kind = ActionUpdatePr
 			a.Reason = UpdateReason{
 				Kind: UpdatePairChanged, Number: a.PullRequest.Number, From: a.PullRequest.Version, To: a.Update.To,
+				Group: a.Update.IsGroup(),
 			}
 		}
 	}
@@ -318,9 +385,12 @@ func rebuildOrSkip(
 	u *PlannedUpdate,
 	behind bool,
 ) (ActionKind, Reason) {
-	reason := UpdateReason{Number: pr.Number, From: pr.Version, To: u.To}
+	reason := UpdateReason{Number: pr.Number, From: pr.Version, To: u.To, Group: u.IsGroup()}
 	if pr.Version != u.To {
 		reason.Kind = UpdateNewVersion
+		if u.IsGroup() {
+			reason.Kind = UpdateGroupChanged
+		}
 		return ActionUpdatePr, reason
 	}
 	if changes := current.ChangesSince(pr.Fingerprint); len(changes) > 0 {
@@ -331,7 +401,7 @@ func rebuildOrSkip(
 		reason.Kind = UpdateBehind
 		return ActionUpdatePr, reason
 	}
-	return ActionSkip, SkipReason{Kind: SkipUpToDate, Number: pr.Number}
+	return ActionSkip, SkipReason{Kind: SkipUpToDate, Number: pr.Number, Group: u.IsGroup()}
 }
 
 // closedAt is the first of prs closed at version, nil when none was.

@@ -568,3 +568,46 @@ func TestRemoveReport(t *testing.T) {
 		},
 	}, report)
 }
+
+// withRules appends rules, as YAML list items, to the repo config at dir.
+func withRules(t *testing.T, dir string, rules ...string) {
+	t.Helper()
+	path := filepath.Join(dir, "doup.yaml")
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	text := string(data) + "dependency_rules:\n"
+	for _, rule := range rules {
+		text += "  - " + rule + "\n"
+	}
+	require.NoError(t, os.WriteFile(path, []byte(text), 0o644))
+}
+
+// Scenario: "Named by a rule".
+func TestRemoveAnEcosystemARuleNames(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := lockedRepo(t, r, "go", "bun")
+	withRules(t, dir, "{ match: { ecosystems: [acme-bun] }, group: js }", "{ group: all }",
+		"{ match: { ecosystems: [acme-go, acme-bun] }, group: both }")
+	err := removeFails(t, r, dir, "acme-bun")
+	var named *RuleNamesEcosystemError
+	require.ErrorAs(t, err, &named)
+	assert.Equal(t, "acme-bun", named.Ecosystem)
+	assert.Equal(t, []int{0, 2}, named.Rules)
+	assert.Contains(t, err.Error(), `"acme-bun"`)
+	assert.Contains(t, err.Error(), "dependency rule 0, 2")
+}
+
+// Scenario: "Not named by any rule".
+func TestRemoveAnEcosystemNoRuleNames(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := lockedRepo(t, r, "go", "bun")
+	withRules(t, dir, "{ match: { ecosystems: [acme-go] }, group: golang }")
+	report := removeOne(t, dir, "acme-bun")
+	assert.True(t, report.Written)
+	assert.Equal(t, []string{r.image("acme/go") + "@^0.1"}, ecosystems(t, dir))
+	config, err := doupconfig.FromFile[doupconfig.DoupRepoConfigFile](filepath.Join(dir, "doup.yaml"))
+	require.NoError(t, err)
+	assert.Equal(t, []doupconfig.DependencyRule{{
+		Match: &doupconfig.DependencyMatch{Ecosystems: []string{"acme-go"}}, Group: "golang",
+	}}, config.DependencyRules)
+}

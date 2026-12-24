@@ -12,6 +12,7 @@ import (
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
 	doupcore "github.com/brad-jones/doup-openspec/projects/doup_core"
+	doupgit "github.com/brad-jones/doup-openspec/projects/doup_git"
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -403,4 +404,84 @@ func TestRebaseFailsFastWithoutARepo(t *testing.T) {
 	assert.Nil(t, report)
 	assert.Empty(t, s.w.platformLoads, "nothing is cloned or loaded")
 	assertEmpty(t, s.tmp)
+}
+
+// Scenario: "Grouped pull request".
+func TestRebaseOfAGroupedPullRequest(t *testing.T) {
+	s := serve(t, repoOptions{rules: golangXRules}, "golang.org/x/net v0.29.0", "golang.org/x/text v0.19.0",
+		"github.com/spf13/cobra 1.0.0")
+	s.w.versions["golang.org/x/net"] = &doupplugin.Versions{Next: "v0.30.0"}
+	s.w.versions["golang.org/x/text"] = &doupplugin.Versions{Next: "v0.20.0"}
+	s.update(t)
+	s.commitOn("main", "news.txt")
+	looked := lookups(s.w)
+
+	repo := s.rebase(t, golangXNext)
+	success(t, repo)
+	assert.Equal(t, []string{"golang.org/x/net", "golang.org/x/text"}, looked())
+	require.Equal(t, []doupcore.ActionKind{doupcore.ActionUpdatePr}, kinds(repo))
+	assert.Equal(t, doupcore.UpdateBehind, repo.Actions[0].Action.Reason.(doupcore.UpdateReason).Kind)
+	assert.Equal(t, "main", s.file(golangXNext, "news.txt"), "rebuilt on the latest main")
+}
+
+// Scenario: "Group held back by a failed lookup".
+func TestRebaseOfAGroupHeldBackByAFailedLookup(t *testing.T) {
+	s := serve(t, repoOptions{rules: golangXRules}, "golang.org/x/net v0.29.0", "golang.org/x/text v0.19.0")
+	s.w.versions["golang.org/x/net"] = &doupplugin.Versions{Next: "v0.30.0"}
+	s.w.versions["golang.org/x/text"] = &doupplugin.Versions{Next: "v0.20.0"}
+	s.update(t)
+	s.commitOn("main", "news.txt")
+	tip := s.tip(golangXNext)
+	s.w.lookupErr["golang.org/x/net"] = errors.New("registry down")
+
+	repo := s.rebase(t, golangXNext)
+	assert.Nil(t, repo.Err)
+	require.Len(t, repo.DependencyErrors, 1)
+	assert.Equal(t, "golang.org/x/net", repo.DependencyErrors[0].Dependency)
+	assert.False(t, repo.Success())
+	assert.Equal(t, tip, s.tip(golangXNext))
+	assert.True(t, s.w.pr(s.bare, golangXNext).Open)
+}
+
+// groupSerdeAndTokio commits a rule putting serde's & tokio's next updates in group rust to the served remote's main.
+func (s *served) groupSerdeAndTokio(t *testing.T) {
+	t.Helper()
+	s.write("doup.yaml", doupYAML(s.bare, repoOptions{
+		ecosystems: []string{"cargo"}, rules: `[{ match: { names: [serde, tokio], kinds: [next] }, group: rust }]`,
+	}))
+	git(t, s.src, "commit", "-qam", "group serde")
+	git(t, s.src, "push", "-q", "origin", "main")
+}
+
+// Scenario: "Moved into a group".
+func TestRebaseOfAPullRequestWhoseUpdateMovedIntoAGroup(t *testing.T) {
+	s := serve(t, repoOptions{}, "serde 1.2.3")
+	s.w.versions["serde"] = &doupplugin.Versions{Next: "1.4.0"}
+	branch := branchOf(t, s.update(t), "serde", doupcore.Next)
+	s.groupSerdeAndTokio(t)
+
+	repo := s.rebase(t, branch)
+	success(t, repo)
+	assert.Equal(t, []doupcore.ActionKind{doupcore.ActionClosePr, doupcore.ActionDeleteBranch}, kinds(repo))
+	assert.Equal(t, doupcore.CloseGrouped, repo.Actions[0].Action.Reason.(doupcore.CloseReason).Kind)
+	assert.False(t, s.w.pr(s.bare, branch).Open)
+	assert.Nil(t, s.w.pr(s.bare, doupgit.GroupBranch{Group: "rust"}.String()), "a rebase creates no pull request")
+}
+
+// Scenario: "Moved into a held back group".
+func TestRebaseOfAPullRequestWhoseUpdateMovedIntoAHeldBackGroup(t *testing.T) {
+	s := serve(t, repoOptions{}, "serde 1.2.3", "tokio 1.0.0")
+	s.w.versions["serde"] = &doupplugin.Versions{Next: "1.4.0"}
+	branch := branchOf(t, s.update(t), "serde", doupcore.Next)
+	s.groupSerdeAndTokio(t)
+	s.w.lookupErr["tokio"] = errors.New("registry down")
+	looked := lookups(s.w)
+
+	repo := s.rebase(t, branch)
+	assert.Equal(t, []string{"serde", "tokio"}, looked())
+	require.Len(t, repo.DependencyErrors, 1)
+	assert.Equal(t, "tokio", repo.DependencyErrors[0].Dependency)
+	assert.Empty(t, repo.Actions)
+	assert.True(t, s.w.pr(s.bare, branch).Open)
+	assert.Contains(t, s.branches(), branch)
 }

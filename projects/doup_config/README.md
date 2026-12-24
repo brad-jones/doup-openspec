@@ -272,6 +272,11 @@ ecosystems:
 pull_requests: # optional, as is every limit in it, 0 turns a limit off
   max_open: 10 # the most doup pull requests open at once (default 10)
   max_new_per_hour: 2 # the most new doup pull requests in each UTC clock hour (default 0, off)
+dependency_rules: # optional, in order: for each effect the last matching rule wins
+  - match: { ecosystems: [go], names: ["golang.org/x/*"] } # every criterion optional, each a non-empty list
+    group: golang-x # proposed in one pull request per kind (next & latest)
+  - match: { names: ["@types/*"], kinds: [next] }
+    group: types
 ```
 
 Exactly one `platform` and at least one ecosystem must be given. Each plugin is a `DoupRepoPlugin`:
@@ -298,6 +303,13 @@ Exactly one `platform` and at least one ecosystem must be given. Each plugin is 
   file, & is filled in with its default (`DefaultMaxOpen`, 10, & `DefaultMaxNewPerHour`, 0) in the resolved view. Read
   them with `MaxOpen()` & `MaxNewPerHour()`, which give the default for a nil in either view. doup_core applies them,
   see its README.
+- `dependency_rules` pick dependency updates & say what doup does with them (a `[]DependencyRule`, kept in the order
+  written). A rule's optional `match` (a `*DependencyMatch`, nil to match every update) has optional `ecosystems`
+  (plugin names), `names` (whole-name patterns, `*` any run of characters & `?` any one) & `kinds` (`next`, `latest`),
+  each a non-empty list. Its `group` (required for now, as it is a rule's only effect, `[a-z][a-z0-9-]*` as it names
+  branches) puts the picked updates in that group. Loading checks every name in `ecosystems` is one of the config's
+  ecosystem plugins or `ImplicitEcosystemName` (`doup`, the ecosystem doup adds itself), failing with an
+  `UnknownRuleEcosystemError` naming the rule's index & the name. doup_core matches & groups updates, see its README.
 - `DoupRepoConfigFile.Plugins()` gives the platform followed by every ecosystem, in config order, & `LockPath()` where
   its lock file lives (`doup.lock` next to the file, empty when there is none).
 
@@ -497,9 +509,9 @@ with:
   `EnvVarNotAllowedError`. The bot config, & a repo config in local mode, may reference any var.
 - Because the literal view must still match the schema, references only work where the schema allows them: any free form
   string (every `with` value, `user`, `pass`, `key_path`, the path of an `origin`, a secret's `value` & `hosts`) & an
-  SSH `key`. A plugin's `use` & `id`, `concurrency`, `pull_requests`, `proxy` settings, secret names & the scheme of an
-  `origin` (which picks the kind of auth) must be written literally; use their `DOUP_*` env vars to set them from the
-  env instead.
+  SSH `key`. A plugin's `use` & `id`, `concurrency`, `pull_requests`, a rule's `group` & `kinds`, `proxy` settings,
+  secret names & the scheme of an `origin` (which picks the kind of auth) must be written literally; use their `DOUP_*`
+  env vars to set them from the env instead.
 
 ## Errors
 
@@ -520,6 +532,7 @@ may be a (resolved) secret. It says where the problem is instead: a file, a JSON
 | `*InvalidPluginRefError`                                                     | A plugin `use` that isn't valid.                                                 |
 | `*ScriptNotFoundError`, `*ScriptOutsideRepoError`, `*UnsupportedScriptError` | A script plugin that is missing, outside the repo or in an unsupported language. |
 | `*DuplicatePluginNameError`                                                  | Two plugins with the same name, from an `id` or derived from `use`.              |
+| `*UnknownRuleEcosystemError{Rule, Name}`                                     | A dependency rule naming an ecosystem the config has no plugin for.              |
 | `*UnknownSecretError`, `*SecretsNeedNetworkError`                            | `WithBotConfig` failures.                                                        |
 | `*UnsupportedLockVersionError`                                               | A lock file from a newer doup.                                                   |
 

@@ -33,6 +33,7 @@ type (
 	LocalRepo      = src.LocalRepo
 	RemoteLocation = src.RemoteLocation
 	UpdateBranch   = src.UpdateBranch
+	GroupBranch    = src.GroupBranch
 
 	InvalidURLError           = src.InvalidURLError
 	AuthMismatchError         = src.AuthMismatchError

@@ -430,3 +430,24 @@ func TestTheRegionIsDrawnOnATickerUntilClosed(t *testing.T) {
 	time.Sleep(3 * frameInterval)
 	assert.Equal(t, written, buf.String(), "nothing is drawn once closed")
 }
+
+// Scenario: "Grouped update", of "A small run shows each action being carried out".
+func TestAGroupedUpdatesRowNamesItsGroup(t *testing.T) {
+	group := doupcore.Action{Kind: doupcore.ActionCreatePr, Update: &doupcore.PlannedUpdate{
+		Group: "golang-x", Kind: doupcore.Next, To: "group-0123456789abcdef",
+		Members: []doupcore.PlannedUpdate{{
+			Plugin: "go", Dependency: doupplugin.Dependency{Name: "golang.org/x/net", CurrentVersion: "v0.1.0"},
+			Kind: doupcore.Next, To: "v0.2.0",
+		}},
+	}}
+	s := replayed(
+		timed{0, doupcore.RunStarted{Repos: 1}},
+		timed{0, doupcore.RepoStarted{Repo: testRepo}},
+		timed{0, doupcore.ActionPlanned{Repo: testRepo, ID: 0, Action: group}},
+		timed{0, doupcore.StageEntered{Repo: testRepo, Stage: doupcore.StageExecute}},
+		timed{1000, doupcore.ActionStarted{Repo: testRepo, ID: 0, Action: group}},
+		timed{1000, doupcore.ActionStep{Repo: testRepo, ID: 0, Step: doupcore.StepApply}},
+	)
+	assert.Contains(t, frame(s, 2000, 80, 24, false)[1], "group golang-x next")
+	assert.Equal(t, "group golang-x next", actionLabel(group))
+}
