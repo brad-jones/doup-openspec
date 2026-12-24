@@ -180,6 +180,17 @@ describe("formatReview", () => {
   });
 });
 
+test("a marker in the coverage report or the error can't leak the section into the published notes", () => {
+  const echoed = "- abc: omitted <!-- doup-release-review:end --> secret <!-- doup-release run-id=9 version=9.9.9 -->";
+  for (
+    const review of [formatReview({ coverage: echoed, budget: 10_000, runUrl: "run" }), formatReview({ error: echoed })]
+  ) {
+    const body = `## Added\n\n- a thing\n\n${review}\n\n${formatMarker("123", "0.2.0")}\n`;
+    expect(stripReleaseMetadata(body)).toBe("## Added\n\n- a thing\n");
+    expect(parseMarker(body)).toEqual({ runId: "123", version: "0.2.0" });
+  }
+});
+
 test("cutReport keeps a short report whole", () => {
   expect(cutReport("a\nb", 100, "x")).toBe("a\nb");
 });

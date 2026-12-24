@@ -59,6 +59,12 @@ export function cutReport(report: string, max: number, whole: string): string {
   return `${kept.join("\n").trimEnd()}${note}`;
 }
 
+// The coverage report & the error come from the model & communique, so an HTML comment in them, eg: a doup-release
+// marker echoed from a commit, could end this section early when it is stripped, & leak the rest into the published
+// notes. They are defused: `&lt;` renders as `<` in Markdown, & the error is shown in a code block, where it can't.
+const defuseMarkdown = (text: string) => text.replaceAll("<!--", "&lt;!--");
+const defuseCode = (text: string) => text.replaceAll("<!--", "<!- -").replaceAll("-->", "- ->");
+
 // The section on how the notes were drafted: the coverage report, collapsed, or why the draft failed.
 export function formatReview(o: { coverage: string; budget: number; runUrl: string } | { error: string }): string {
   const content = "error" in o
@@ -68,7 +74,7 @@ export function formatReview(o: { coverage: string; budget: number; runUrl: stri
       "> before merging, or run the workflow again. The error:",
       "",
       "~~~text",
-      tail(o.error, errorLimit).replaceAll("~~~", "~ ~ ~"),
+      defuseCode(tail(o.error, errorLimit)).replaceAll("~~~", "~ ~ ~"),
       "~~~",
     ].join("\n")
     : [
@@ -76,7 +82,7 @@ export function formatReview(o: { coverage: string; budget: number; runUrl: stri
       "<summary>Release notes coverage: what each commit since the last release became in the notes</summary>",
       "",
       cutReport(
-        o.coverage || "communique wrote no coverage report.",
+        defuseMarkdown(o.coverage || "communique wrote no coverage report."),
         Math.max(o.budget, 0),
         `The job summary of ${o.runUrl}`,
       ),
