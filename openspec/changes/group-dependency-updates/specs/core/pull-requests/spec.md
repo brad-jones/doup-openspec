@@ -84,6 +84,20 @@ manifest & lock file each dependency occurs in; each dependency's release notes,
 - **THEN** it names `golang-x` & 2 updates, warns of breaking changes, links to the `next` pull request, lists both
   updates & where each is used, & has a release notes section for each dependency
 
+#### Scenario: A member's notes couldn't be fetched
+
+- **GIVEN** a grouped update of `golang.org/x/net` & `golang.org/x/text`, & a release notes lookup of `golang.org/x/net`
+  that fails
+- **WHEN** its pull request is built
+- **THEN** it is created, `golang.org/x/net`'s section says its release notes couldn't be fetched, &
+  `golang.org/x/text`'s notes are shown
+
+#### Scenario: A member without notes
+
+- **GIVEN** a grouped update whose `golang.org/x/text` has no release notes
+- **WHEN** its body is built
+- **THEN** `golang.org/x/text`'s section says no release notes were found, & the other members' notes are shown
+
 ### Requirement: Grouped pull requests share release notes
 
 A dependency's release notes SHALL be fetched once whether its updates are proposed on their own, in groups, or both, up

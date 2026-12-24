@@ -20,6 +20,10 @@
 - [ ] 1.3 Make core's `doupEcosystemName` use `doupconfig.ImplicitEcosystemName`, document `dependency_rules` in
       `projects/doup_config/README.md` beside the other repo config settings, & verify `pixi run -- task lint` passes.
 
+- [ ] 1.4 In `projects/doup_core/src/remove.go`, fail removing an ecosystem any rule's `match.ecosystems` names, with an
+      error naming the ecosystem & each rule's index, before anything is written. Verify with unit tests in
+      `remove_test.go` for core/remove's "Named by a rule" & "Not named by any rule" scenarios.
+
 ## 2. A group's branch
 
 - [ ] 2.1 Add `GroupBranch{Group string; Latest bool}` to `projects/doup_git/src/update_branch.go`, rendering
@@ -61,15 +65,17 @@
       "doup's ecosystem skipped", "Plugin the rule can't match" & "Reason".
 - [ ] 4.5 Link a group's `next` & `latest` grouped updates in `reconcile`'s `linkPairs` through a `pairBranch` helper.
       Verify with unit tests for core/pull-requests' "Group's pair" & "Group's other merged" (as reconciled actions).
-- [ ] 4.6 Document grouping (rules, branches, versions, reasons) in `projects/doup_core/README.md`, & verify `pixi
-      run -- task lint` passes for doup_core.
+- [ ] 4.6 Document grouping (rules, branches, versions, reasons, & that declines don't carry across a change of
+      grouping) in `projects/doup_core/README.md`, & verify `pixi run -- task lint` passes for doup_core.
 
 ## 5. Building grouped pull requests
 
-- [ ] 5.1 In `content.go`, give a grouped update its title & multi-line commit message, & a grouped body (design: "The
-      grouped body") with the per-member notes budget. Verify with unit tests in `content_test.go` for "Grouped title",
-      "A grouped commit lists its updates", "Grouped body" & "Grouped notes" (body at most 60,000 bytes, every member's
-      newest note in full), & that a body still escapes members' names safely.
+- [ ] 5.1 In `content.go`, add a `Title(u)` function, used by `contentOf` instead of `CommitMessage`, so a grouped title
+      is one line while its commit message lists its updates; give a grouped update a grouped body (design: "The grouped
+      body") with the per-member notes budget. Verify with unit tests in `content_test.go` for "Grouped title", "A
+      grouped commit lists its updates", "Grouped body", "Grouped notes" (body at most 60,000 bytes, every member's
+      newest note in full), "A member's notes couldn't be fetched" & "A member without notes", & that a body still
+      escapes members' names safely.
 - [ ] 5.2 In `execute.go`, apply a group member by member in one worktree, one container per plugin run, reporting
       `StepStart` per container & `StepApply` per member, failing on the first member error with its name; make
       `releaseNotesOf`/`fetch` walk members; & use `pairBranch` & `groupFingerprint` in `execute`'s `linkPairs` &

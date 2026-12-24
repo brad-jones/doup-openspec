@@ -115,9 +115,9 @@ applies them.
 
 ### Requirement: A group's branches are named for the group
 
-A grouped update's branch SHALL be `doup/group/<kind>/<group>-<hash>`, where `<hash>` is a short hash that tells groups
-apart & never equals the hash of a dependency's update branch. A group's branches SHALL not change as its updates
-change.
+A grouped update's branch SHALL be `doup/group/<kind>/<group>-<hash>`, where `<hash>` is a short hash of the group's
+name, computed over input no dependency's update branch is hashed from. A group's branches SHALL not change as its
+updates change.
 
 #### Scenario: Branch names
 

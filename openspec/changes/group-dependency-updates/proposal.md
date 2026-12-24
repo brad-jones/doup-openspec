@@ -48,6 +48,7 @@ for reviewers & CI, & can leave related packages out of step. Renovate solves th
   requests are listed.
 - `core/pull-requests`: the title, commit message, body & fingerprint of a grouped pull request.
 - `core/rebase`: rebasing a grouped pull request looks up every dependency its group could hold.
+- `core/remove`: removing an ecosystem a dependency rule names fails, naming the rule.
 - `core/progress`: a grouped update reports starting & applying for each of its updates.
 - `cli/progress`: a grouped update's row names its group.
 
@@ -59,6 +60,7 @@ for reviewers & CI, & can leave related packages out of step. Renovate solves th
 - `projects/doup_core`: rule matching & grouping, a grouped `PlannedUpdate`, reconciliation of grouped updates, applying
   a group in one worktree, grouped titles, bodies & fingerprints, new close & skip reasons, & rebase of a grouped pull
   request. Its README documents grouping.
+- `projects/doup_core`'s `remove.go`: refuses to remove an ecosystem a rule names.
 - `projects/doup_cli`: the live progress row of a grouped update.
 - No change to the plugin interfaces, the bindings or any plugin.
 - Docs: two new ADRs & the ADR index.
@@ -82,6 +84,15 @@ for reviewers & CI, & can leave related packages out of step. Renovate solves th
   loading rather than silently matching nothing.
 - **`names` globs match the whole name, case-sensitively, `*` across `/` too**, so `golang.org/x/*` & `@types/*` work as
   people expect. Regular expressions & negation are left out until needed.
+
+- **Removing an ecosystem a rule names fails**, naming the rule, rather than editing the rule. Dropping the name from
+  the rule's `ecosystems` could leave it empty, which would silently widen the rule to every ecosystem.
+- **Declines don't carry across a change of grouping.** A version declined on a dependency's own branch is proposed
+  again once a rule moves the update into a group (a new branch), & a declined group's updates are proposed again one by
+  one once its rule is removed. Declines are per branch, & the maintainer changed what they asked doup for.
+- **This change only refs #22, it doesn't close it.** The issue's comments widen it to Renovate's `packageRules` as a
+  whole, including turning updates off, which is deferred (see Follow-ups). The pull request references the issue so it
+  stays open for the rest.
 
 ## Follow-ups
 

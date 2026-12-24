@@ -106,6 +106,12 @@ last segment before the hash. Rejected: `doup/<plugin>/...` for single-plugin gr
 as its members do, which would move its branch), & a `_group` segment no plugin name can take (ugly, & the hash already
 keeps them apart).
 
+The group segment goes through `branchSegment`, as a dependency's does, so it is cut to 100 bytes like any other
+segment; the hash is of the whole name, so two long names that share their first 100 bytes still get distinct branches.
+The schema adds no `maxLength`, as nothing else bounds a group's name. The hash is 4 bytes like an `UpdateBranch`'s:
+distinct groups clashing is unlikely, not impossible, exactly as for dependencies today; what is guaranteed is that a
+group's hash input can never be a dependency's.
+
 The `known` & `skipped` maps in `reconcile` see group branches through the configured group names: every group named by
 a rule has both kinds' branches computed, so a pull request on one of them is closed with a group's reason.
 
@@ -124,7 +130,20 @@ dependency off (see proposal's Follow-ups).
 
 The rebuild reason for a group whose version changed is a new `UpdateGroupChanged` ("the updates it groups changed"),
 not `UpdateNewVersion`, whose sentence names versions that mean nothing for a group. The declined reason reuses
-`SkipClosed` with wording that fits both ("proposed these updates" for a group).
+`SkipClosed` with wording that fits both ("proposed these updates" for a group). The other reasons & texts a group
+reuses get group wording too, rather than printing an opaque `group-<hash>` or speaking of "the dependency":
+
+- `CreateReason` with earlier closed pull requests: "Pull request #N, which proposed an earlier set of these updates,
+  was closed without being merged, but the updates have changed since, so doup proposes them."
+- `UpdatePairChanged`: "The group's other pull request changed, …".
+- The body's footer: "Close it to decline this set of updates: doup proposes the group again only once an update in it
+  changes."
+
+So each reason gets a `Group bool` (set by `reconcile` for a grouped update), rather than a reason type per case.
+
+Declines are per branch, so they don't carry across a change of grouping: a version declined on a dependency's own
+branch is proposed again once a rule moves it into a group, & a declined group's updates come back one by one once its
+rule is removed. The proposal records it as an assumption, & doup_core's README says so.
 
 ### A group's fingerprint combines its plugins
 
@@ -164,10 +183,14 @@ files at once.
 
 Release notes are still fetched per dependency (`releaseNotesOf` keys by plugin, name & registry): it now walks each
 action's members too, keeping the newest target per dependency, so a dependency whose `next` update is grouped & whose
-`latest` isn't is fetched once, up to the latest.
+`latest` isn't is fetched once, up to the latest. `prBody` takes each member's notes & notes error (a slice of
+`memberNotes{notes, err}` alongside the members), so a member whose notes couldn't be fetched says so in its own
+section, & one without notes says none were found, while the others' notes are shown.
 
 The title is `chore(doup): update group <group>`, with ` (latest)` for a `latest` grouped update, & the commit message
-adds a blank line & a line per member. Rejected: listing members in the title (long, & changes as the group does).
+adds a blank line & a line per member. A new `Title(u)` gives the title, & `contentOf` uses it rather than
+`CommitMessage`, so a grouped title is never multi-line. Rejected: listing members in the title (long, & changes as the
+group does).
 
 ### Failed lookups & skipped plugins hold a group back
 
@@ -187,6 +210,13 @@ pull request every time a registry has a hiccup, & bring it back on the next run
 update in a group, the close reason is a new `CloseGrouped` naming the group. A group branch with no grouped update gets
 `CloseGroupEmpty` when a rule still names the group, & `CloseGroupGone` when none does. A `doup/group/` branch that
 matches no configured group is taken to be a gone group's.
+
+### Removing an ecosystem a rule names fails
+
+`doup remove` (`remove.go`) checks, with the other checks before anything is written, that no rule's `match.ecosystems`
+names an ecosystem being removed, failing with a new `RuleNamesEcosystemError` naming the ecosystem & each rule's index.
+Without it, remove would save a config that then fails to load, as `save` doesn't re-validate. Rejected: dropping the
+name from the rule, which could empty its `ecosystems` & so silently widen it to every ecosystem.
 
 ### Rebase of a grouped pull request
 
