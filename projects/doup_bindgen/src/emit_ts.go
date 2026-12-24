@@ -88,7 +88,8 @@ func (tsTarget) emit(m *Model, opts emitOptions) ([]file, error) {
 			if err := json.Compact(&compact, e.Data); err != nil {
 				return nil, err
 			}
-			data = compact.String()
+			// Parsed from a string, not written as an object literal, so a key such as `__proto__` stays a member.
+			data = "JSON.parse(" + tsString(compact.String()) + ")"
 		}
 		doc := tsDoc("", fmt.Sprintf("%s is the error %d: %s", errNames[e], e.Code, e.Message), "", false)
 		v.Errors = append(v.Errors, fmt.Sprintf("%sexport const %s = new rpc.ErrorDecl(%d, %s, %s);",

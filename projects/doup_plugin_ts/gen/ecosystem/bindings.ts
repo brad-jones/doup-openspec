@@ -370,52 +370,52 @@ const $HostRunParams: rpc.TypeDesc = rpc.record("HostRunParams", [
 /**
  * ErrInvalidConfig is the error -32020: The plugin's config is invalid.
  */
-export const ErrInvalidConfig = new rpc.ErrorDecl(-32020, "The plugin's config is invalid.", {"causes":[]});
+export const ErrInvalidConfig = new rpc.ErrorDecl(-32020, "The plugin's config is invalid.", JSON.parse("{\"causes\":[]}"));
 
 /**
  * ErrInvalidInput is the error -32021: An argument is invalid.
  */
-export const ErrInvalidInput = new rpc.ErrorDecl(-32021, "An argument is invalid.", {"causes":[]});
+export const ErrInvalidInput = new rpc.ErrorDecl(-32021, "An argument is invalid.", JSON.parse("{\"causes\":[]}"));
 
 /**
  * ErrInvalidWorkspace is the error -32022: The workspace holds something the plugin can't understand.
  */
-export const ErrInvalidWorkspace = new rpc.ErrorDecl(-32022, "The workspace holds something the plugin can't understand.", {"causes":[]});
+export const ErrInvalidWorkspace = new rpc.ErrorDecl(-32022, "The workspace holds something the plugin can't understand.", JSON.parse("{\"causes\":[]}"));
 
 /**
  * ErrNotFound is the error -32023: Something the method needed doesn't exist.
  */
-export const ErrNotFound = new rpc.ErrorDecl(-32023, "Something the method needed doesn't exist.", {"causes":[]});
+export const ErrNotFound = new rpc.ErrorDecl(-32023, "Something the method needed doesn't exist.", JSON.parse("{\"causes\":[]}"));
 
 /**
  * ErrHTTP is the error -32024: An HTTP request failed.
  */
-export const ErrHTTP = new rpc.ErrorDecl(-32024, "An HTTP request failed.", {"causes":[]});
+export const ErrHTTP = new rpc.ErrorDecl(-32024, "An HTTP request failed.", JSON.parse("{\"causes\":[]}"));
 
 /**
  * ErrInvalidResponse is the error -32025: A remote service, or the host, answered with something the plugin can't understand.
  */
-export const ErrInvalidResponse = new rpc.ErrorDecl(-32025, "A remote service, or the host, answered with something the plugin can't understand.", {"causes":[]});
+export const ErrInvalidResponse = new rpc.ErrorDecl(-32025, "A remote service, or the host, answered with something the plugin can't understand.", JSON.parse("{\"causes\":[]}"));
 
 /**
  * ErrIo is the error -32026: A file couldn't be read or written.
  */
-export const ErrIo = new rpc.ErrorDecl(-32026, "A file couldn't be read or written.", {"causes":[]});
+export const ErrIo = new rpc.ErrorDecl(-32026, "A file couldn't be read or written.", JSON.parse("{\"causes\":[]}"));
 
 /**
  * ErrContainer is the error -32027: Running a tool through host.run failed.
  */
-export const ErrContainer = new rpc.ErrorDecl(-32027, "Running a tool through host.run failed.", {"causes":[]});
+export const ErrContainer = new rpc.ErrorDecl(-32027, "Running a tool through host.run failed.", JSON.parse("{\"causes\":[]}"));
 
 /**
  * ErrUnsupported is the error -32028: The plugin doesn't implement this optional method.
  */
-export const ErrUnsupported = new rpc.ErrorDecl(-32028, "The plugin doesn't implement this optional method.", {"causes":[]});
+export const ErrUnsupported = new rpc.ErrorDecl(-32028, "The plugin doesn't implement this optional method.", JSON.parse("{\"causes\":[]}"));
 
 /**
  * ErrOther is the error -32029: Something else went wrong.
  */
-export const ErrOther = new rpc.ErrorDecl(-32029, "Something else went wrong.", {"causes":[]});
+export const ErrOther = new rpc.ErrorDecl(-32029, "Something else went wrong.", JSON.parse("{\"causes\":[]}"));
 
 /**
  * ErrRunNotPermitted is the error -32040: Tools may only be run while handling applyUpdates.
@@ -425,17 +425,17 @@ export const ErrRunNotPermitted = new rpc.ErrorDecl(-32040, "Tools may only be r
 /**
  * ErrRunInvalidRequest is the error -32041: The tool request is invalid.
  */
-export const ErrRunInvalidRequest = new rpc.ErrorDecl(-32041, "The tool request is invalid.", {"problems":[]});
+export const ErrRunInvalidRequest = new rpc.ErrorDecl(-32041, "The tool request is invalid.", JSON.parse("{\"problems\":[]}"));
 
 /**
  * ErrRunFailed is the error -32042: The tool couldn't be run.
  */
-export const ErrRunFailed = new rpc.ErrorDecl(-32042, "The tool couldn't be run.", {"reason":""});
+export const ErrRunFailed = new rpc.ErrorDecl(-32042, "The tool couldn't be run.", JSON.parse("{\"reason\":\"\"}"));
 
 /**
  * ErrRunExited is the error -32043: The tool exited with a non-zero code.
  */
-export const ErrRunExited = new rpc.ErrorDecl(-32043, "The tool exited with a non-zero code.", {"code":null,"stdout":"","stderr":""});
+export const ErrRunExited = new rpc.ErrorDecl(-32043, "The tool exited with a non-zero code.", JSON.parse("{\"code\":null,\"stdout\":\"\",\"stderr\":\"\"}"));
 
 /** The interface's document, as JSON. */
 export const documentJSON = `{

@@ -111,7 +111,7 @@ func TestGeneratedTypeScript(t *testing.T) {
 		"  /**\n   * The old encoding.\n   * @deprecated the document marks this as deprecated.\n   */\n"+
 			"  encoding?: string;",
 	)
-	assert.Contains(t, src, `export const ErrAdd1000 = new rpc.ErrorDecl(1000, "Overflow.", {"max":9});`)
+	assert.Contains(t, src, `export const ErrAdd1000 = new rpc.ErrorDecl(1000, "Overflow.", JSON.parse("{\"max\":9}"));`)
 	assert.Contains(t, src, "const generatedCodeVersion: 1 = rpc.GeneratedCodeVersion1;\n"+
 		"rpc.requireVersion(generatedCodeVersion);")
 	assert.Contains(t, src, "  async discover(options?: rpc.CallOptions): Promise<unknown> {")
@@ -176,6 +176,19 @@ func TestTypeScriptProtoMethodName(t *testing.T) {
 `)
 	require.NoError(t, err)
 	assert.Contains(t, src, `        ["__proto__"]: { desc: exportMethods.proto, handle: `)
+}
+
+// Declared error data keeps every key, `__proto__` included, as it is parsed rather than written as a literal.
+func TestTypeScriptErrorDataWithProtoKey(t *testing.T) {
+	src, err := emitTS(t, header+`exports:
+  - name: m
+    params: []
+    result: {name: r, schema: {type: string}}
+    errors:
+      - {code: 1000, message: Bad., data: {__proto__: {detail: x}}}
+`)
+	require.NoError(t, err)
+	assert.Contains(t, src, `new rpc.ErrorDecl(1000, "Bad.", JSON.parse("{\"__proto__\":{\"detail\":\"x\"}}"));`)
 }
 
 func TestTypeScriptReservedNames(t *testing.T) {

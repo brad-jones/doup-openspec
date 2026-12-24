@@ -4582,20 +4582,20 @@ var $HostLogParams = record("HostLogParams", [
 var $HostRunParams = record("HostRunParams", [
   field("request", ref(() => $RunRequest), true)
 ]);
-var ErrInvalidConfig = new ErrorDecl(-32020, "The plugin's config is invalid.", { causes: [] });
-var ErrInvalidInput = new ErrorDecl(-32021, "An argument is invalid.", { causes: [] });
-var ErrInvalidWorkspace = new ErrorDecl(-32022, "The workspace holds something the plugin can't understand.", { causes: [] });
-var ErrNotFound = new ErrorDecl(-32023, "Something the method needed doesn't exist.", { causes: [] });
-var ErrHTTP = new ErrorDecl(-32024, "An HTTP request failed.", { causes: [] });
-var ErrInvalidResponse = new ErrorDecl(-32025, "A remote service, or the host, answered with something the plugin can't understand.", { causes: [] });
-var ErrIo = new ErrorDecl(-32026, "A file couldn't be read or written.", { causes: [] });
-var ErrContainer = new ErrorDecl(-32027, "Running a tool through host.run failed.", { causes: [] });
-var ErrUnsupported = new ErrorDecl(-32028, "The plugin doesn't implement this optional method.", { causes: [] });
-var ErrOther = new ErrorDecl(-32029, "Something else went wrong.", { causes: [] });
+var ErrInvalidConfig = new ErrorDecl(-32020, "The plugin's config is invalid.", JSON.parse('{"causes":[]}'));
+var ErrInvalidInput = new ErrorDecl(-32021, "An argument is invalid.", JSON.parse('{"causes":[]}'));
+var ErrInvalidWorkspace = new ErrorDecl(-32022, "The workspace holds something the plugin can't understand.", JSON.parse('{"causes":[]}'));
+var ErrNotFound = new ErrorDecl(-32023, "Something the method needed doesn't exist.", JSON.parse('{"causes":[]}'));
+var ErrHTTP = new ErrorDecl(-32024, "An HTTP request failed.", JSON.parse('{"causes":[]}'));
+var ErrInvalidResponse = new ErrorDecl(-32025, "A remote service, or the host, answered with something the plugin can't understand.", JSON.parse('{"causes":[]}'));
+var ErrIo = new ErrorDecl(-32026, "A file couldn't be read or written.", JSON.parse('{"causes":[]}'));
+var ErrContainer = new ErrorDecl(-32027, "Running a tool through host.run failed.", JSON.parse('{"causes":[]}'));
+var ErrUnsupported = new ErrorDecl(-32028, "The plugin doesn't implement this optional method.", JSON.parse('{"causes":[]}'));
+var ErrOther = new ErrorDecl(-32029, "Something else went wrong.", JSON.parse('{"causes":[]}'));
 var ErrRunNotPermitted = new ErrorDecl(-32040, "Tools may only be run while handling applyUpdates.", undefined);
-var ErrRunInvalidRequest = new ErrorDecl(-32041, "The tool request is invalid.", { problems: [] });
-var ErrRunFailed = new ErrorDecl(-32042, "The tool couldn't be run.", { reason: "" });
-var ErrRunExited = new ErrorDecl(-32043, "The tool exited with a non-zero code.", { code: null, stdout: "", stderr: "" });
+var ErrRunInvalidRequest = new ErrorDecl(-32041, "The tool request is invalid.", JSON.parse('{"problems":[]}'));
+var ErrRunFailed = new ErrorDecl(-32042, "The tool couldn't be run.", JSON.parse('{"reason":""}'));
+var ErrRunExited = new ErrorDecl(-32043, "The tool exited with a non-zero code.", JSON.parse('{"code":null,"stdout":"","stderr":""}'));
 var documentJSON = `{
   "openrpc": "2.0.0-rc1",
   "info": {
@@ -5949,16 +5949,16 @@ var $HostLogParams2 = record("HostLogParams", [
   field("message", string, true),
   field("attributes", map(any), false)
 ]);
-var ErrInvalidConfig2 = new ErrorDecl(-32020, "The plugin's config is invalid.", { causes: [] });
-var ErrInvalidInput2 = new ErrorDecl(-32021, "An argument is invalid.", { causes: [] });
-var ErrInvalidWorkspace2 = new ErrorDecl(-32022, "The workspace holds something the plugin can't understand.", { causes: [] });
-var ErrNotFound2 = new ErrorDecl(-32023, "Something the method needed doesn't exist.", { causes: [] });
-var ErrHTTP2 = new ErrorDecl(-32024, "An HTTP request failed.", { causes: [] });
-var ErrInvalidResponse2 = new ErrorDecl(-32025, "A remote service, or the host, answered with something the plugin can't understand.", { causes: [] });
-var ErrIo2 = new ErrorDecl(-32026, "A file couldn't be read or written.", { causes: [] });
-var ErrContainer2 = new ErrorDecl(-32027, "Running a tool through host.run failed.", { causes: [] });
-var ErrUnsupported2 = new ErrorDecl(-32028, "The plugin doesn't implement this optional method.", { causes: [] });
-var ErrOther2 = new ErrorDecl(-32029, "Something else went wrong.", { causes: [] });
+var ErrInvalidConfig2 = new ErrorDecl(-32020, "The plugin's config is invalid.", JSON.parse('{"causes":[]}'));
+var ErrInvalidInput2 = new ErrorDecl(-32021, "An argument is invalid.", JSON.parse('{"causes":[]}'));
+var ErrInvalidWorkspace2 = new ErrorDecl(-32022, "The workspace holds something the plugin can't understand.", JSON.parse('{"causes":[]}'));
+var ErrNotFound2 = new ErrorDecl(-32023, "Something the method needed doesn't exist.", JSON.parse('{"causes":[]}'));
+var ErrHTTP2 = new ErrorDecl(-32024, "An HTTP request failed.", JSON.parse('{"causes":[]}'));
+var ErrInvalidResponse2 = new ErrorDecl(-32025, "A remote service, or the host, answered with something the plugin can't understand.", JSON.parse('{"causes":[]}'));
+var ErrIo2 = new ErrorDecl(-32026, "A file couldn't be read or written.", JSON.parse('{"causes":[]}'));
+var ErrContainer2 = new ErrorDecl(-32027, "Running a tool through host.run failed.", JSON.parse('{"causes":[]}'));
+var ErrUnsupported2 = new ErrorDecl(-32028, "The plugin doesn't implement this optional method.", JSON.parse('{"causes":[]}'));
+var ErrOther2 = new ErrorDecl(-32029, "Something else went wrong.", JSON.parse('{"causes":[]}'));
 var documentJSON2 = `{
   "openrpc": "2.0.0-rc1",
   "info": {
@@ -6485,16 +6485,16 @@ var $HostLogParams3 = record("HostLogParams", [
   field("message", string, true),
   field("attributes", map(any), false)
 ]);
-var ErrInvalidConfig3 = new ErrorDecl(-32020, "The plugin's config is invalid.", { causes: [] });
-var ErrInvalidInput3 = new ErrorDecl(-32021, "An argument is invalid.", { causes: [] });
-var ErrInvalidWorkspace3 = new ErrorDecl(-32022, "The workspace holds something the plugin can't understand.", { causes: [] });
-var ErrNotFound3 = new ErrorDecl(-32023, "Something the method needed doesn't exist.", { causes: [] });
-var ErrHTTP3 = new ErrorDecl(-32024, "An HTTP request failed.", { causes: [] });
-var ErrInvalidResponse3 = new ErrorDecl(-32025, "A remote service, or the host, answered with something the plugin can't understand.", { causes: [] });
-var ErrIo3 = new ErrorDecl(-32026, "A file couldn't be read or written.", { causes: [] });
-var ErrContainer3 = new ErrorDecl(-32027, "Running a tool through host.run failed.", { causes: [] });
-var ErrUnsupported3 = new ErrorDecl(-32028, "The plugin doesn't implement this optional method.", { causes: [] });
-var ErrOther3 = new ErrorDecl(-32029, "Something else went wrong.", { causes: [] });
+var ErrInvalidConfig3 = new ErrorDecl(-32020, "The plugin's config is invalid.", JSON.parse('{"causes":[]}'));
+var ErrInvalidInput3 = new ErrorDecl(-32021, "An argument is invalid.", JSON.parse('{"causes":[]}'));
+var ErrInvalidWorkspace3 = new ErrorDecl(-32022, "The workspace holds something the plugin can't understand.", JSON.parse('{"causes":[]}'));
+var ErrNotFound3 = new ErrorDecl(-32023, "Something the method needed doesn't exist.", JSON.parse('{"causes":[]}'));
+var ErrHTTP3 = new ErrorDecl(-32024, "An HTTP request failed.", JSON.parse('{"causes":[]}'));
+var ErrInvalidResponse3 = new ErrorDecl(-32025, "A remote service, or the host, answered with something the plugin can't understand.", JSON.parse('{"causes":[]}'));
+var ErrIo3 = new ErrorDecl(-32026, "A file couldn't be read or written.", JSON.parse('{"causes":[]}'));
+var ErrContainer3 = new ErrorDecl(-32027, "Running a tool through host.run failed.", JSON.parse('{"causes":[]}'));
+var ErrUnsupported3 = new ErrorDecl(-32028, "The plugin doesn't implement this optional method.", JSON.parse('{"causes":[]}'));
+var ErrOther3 = new ErrorDecl(-32029, "Something else went wrong.", JSON.parse('{"causes":[]}'));
 var documentJSON3 = `{
   "openrpc": "2.0.0-rc1",
   "info": {
