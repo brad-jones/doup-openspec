@@ -3868,6 +3868,7 @@ class FrameReader extends import_node.AbstractMessageReader {
   #writer;
   #error;
   #disposed = false;
+  #input;
   #delivered = 0;
   #handled = 0;
   constructor(stream, writer) {
@@ -3883,16 +3884,24 @@ class FrameReader extends import_node.AbstractMessageReader {
   }
   listen(callback) {
     this.#read(callback);
-    return import_node.Disposable.create(() => {
-      this.#disposed = true;
-    });
+    return import_node.Disposable.create(() => this.dispose());
+  }
+  dispose() {
+    if (this.#disposed)
+      return;
+    this.#disposed = true;
+    this.#input?.return?.()?.catch?.(() => {});
+    super.dispose();
   }
   async#read(callback) {
     let buffer = new Uint8Array(0);
     try {
-      for await (const chunk of this.#stream.input) {
-        if (this.#disposed)
+      this.#input = this.#stream.input[Symbol.asyncIterator]();
+      for (;; ) {
+        const next = await this.#input.next();
+        if (next.done || this.#disposed)
           break;
+        const chunk = next.value;
         const bytes = typeof chunk === "string" ? encoder.encode(chunk) : chunk;
         const joined = new Uint8Array(buffer.byteLength + bytes.byteLength);
         joined.set(buffer, 0);

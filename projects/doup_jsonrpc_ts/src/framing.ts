@@ -78,6 +78,7 @@ export class FrameReader extends AbstractMessageReader implements MessageReader 
   readonly #writer: FrameWriter;
   #error: ProtocolError | undefined;
   #disposed = false;
+  #input: AsyncIterator<Uint8Array | string> | undefined;
   // Messages passed to vscode-jsonrpc, & how many of those it has handled: it queues them, handling one per tick.
   #delivered = 0;
   #handled = 0;
@@ -100,16 +101,28 @@ export class FrameReader extends AbstractMessageReader implements MessageReader 
 
   listen(callback: DataCallback): Disposable {
     void this.#read(callback);
-    return Disposable.create(() => {
-      this.#disposed = true;
-    });
+    return Disposable.create(() => this.dispose());
+  }
+
+  /**
+   * Stops reading, & releases the input, eg: so a process reading its stdin can exit. vscode-jsonrpc calls this as the
+   * connection is disposed, rather than the Disposable listen returns.
+   */
+  override dispose(): void {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    void this.#input?.return?.()?.catch?.(() => {});
+    super.dispose();
   }
 
   async #read(callback: DataCallback): Promise<void> {
     let buffer = new Uint8Array(0);
     try {
-      for await (const chunk of this.#stream.input) {
-        if (this.#disposed) break;
+      this.#input = this.#stream.input[Symbol.asyncIterator]();
+      for (;;) {
+        const next = await this.#input.next();
+        if (next.done || this.#disposed) break;
+        const chunk = next.value;
         const bytes = typeof chunk === "string" ? encoder.encode(chunk) : chunk;
         const joined = new Uint8Array(buffer.byteLength + bytes.byteLength);
         joined.set(buffer, 0);

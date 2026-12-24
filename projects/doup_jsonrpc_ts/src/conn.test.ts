@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Conn, GeneratedCodeVersion1, requireHandlers, requireVersion, serve } from "./conn.ts";
 import type { CallContext, Handled, MethodDesc, Table } from "./conn.ts";
 import { ConnectionClosedError, ErrorDecl, ProtocolError, RpcError } from "./errors.ts";
-import { FrameWriter } from "./framing.ts";
+import { frame, FrameWriter } from "./framing.ts";
 import { pair, Pipe, RawSide, sleep } from "./testing.ts";
 import { field, integer, list, nul, nullable, own, record, string } from "./types.ts";
 
@@ -454,6 +454,36 @@ describe("the end of a connection", () => {
     const closed = await Promise.race([conn.closed.then(() => "closed"), sleep(2000).then(() => "stuck")]);
     finish();
     expect(closed).toBe("closed");
+  });
+
+  test("closing stops reading the input & releases it", async () => {
+    let released = false;
+    const pipe = new Pipe();
+    const input: AsyncIterable<Uint8Array> = {
+      [Symbol.asyncIterator]: () => {
+        const it = pipe[Symbol.asyncIterator]();
+        return {
+          next: () => it.next(),
+          return: () => {
+            released = true;
+            return Promise.resolve({ value: undefined, done: true as const });
+          },
+        };
+      },
+    };
+    let ran = false;
+    const conn = serve({ input, write: () => {} }, () =>
+      table({
+        discoverDeps: h(discoverDeps, () => {
+          ran = true;
+          return [];
+        }),
+      }));
+    conn.close();
+    expect(released).toBe(true);
+    pipe.write(frame({ jsonrpc: "2.0", id: 1, method: "discoverDeps" }));
+    await sleep(20);
+    expect(ran).toBe(false);
   });
 
   test("broken framing ends the connection with a protocol error", async () => {
