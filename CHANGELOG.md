@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.1.9](https://github.com/brad-jones/doup-openspec/compare/v0.1.8...v0.1.9) (2026-12-24)
+
+### Added
+- Group matching dependency updates into pull requests and limit how many new pull requests doup opens. ([#119](https://github.com/brad-jones/doup-openspec/pull/119), [#115](https://github.com/brad-jones/doup-openspec/pull/115))
+
+### Changed
+- Simplify `doup add`, `remove`, and `lock` output, and reduce noise in plain progress logs. ([#118](https://github.com/brad-jones/doup-openspec/pull/118), [#114](https://github.com/brad-jones/doup-openspec/pull/114))
+- **Breaking:** Platform plugins must implement the required `listNewPrs` method. ([#115](https://github.com/brad-jones/doup-openspec/pull/115))
+
 ### [v0.1.8](https://github.com/brad-jones/doup-openspec/compare/v0.1.7...97a4ae28c41914013e795daf0c9b3061147c2996) (2026-12-23)
 
 #### Added
