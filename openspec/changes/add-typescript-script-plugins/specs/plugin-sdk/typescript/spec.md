@@ -44,8 +44,8 @@ process SHALL exit with a non-zero status before reading any message. A method t
 ### Requirement: Handlers get typed params & the host
 
 Each method's implementation SHALL be given its params as the interface's types, already checked (see `bindings/types`),
-& a context holding the host's methods for that role & a signal that fires when the call is abandoned or the connection
-ends. Calls made through that context SHALL carry the trace context of the call being handled.
+& a context holding the host's methods for that role & a signal that fires when the connection ends. Calls made through
+that context SHALL carry the trace context of the call being handled.
 
 #### Scenario: Calling the host while handling
 
@@ -63,8 +63,7 @@ ends. Calls made through that context SHALL carry the trace context of the call 
 
 While a role is served, every message the script writes through the console SHALL be sent to the host as `host.log`,
 `console.debug` at `debug`, `console.log` & `console.info` at `info`, `console.warn` at `warn` & `console.error` at
-`error`, carrying the trace context of the call it was written while handling, if any. Nothing SHALL reach standard
-output but protocol messages.
+`error`, carrying the trace context of the call it was written while handling, if any.
 
 #### Scenario: console.log in a handler
 
@@ -72,6 +71,18 @@ output but protocol messages.
 - **WHEN** the host calls `discoverDeps` with trace context
 - **THEN** the host receives `host.log` at `info` with the message `found 2` & that trace context, & the protocol stream
   holds nothing else
+
+### Requirement: Standard output is kept for the protocol
+
+From the SDK's import until serving starts, console output & writes to `process.stdout` SHALL go to standard error, so
+nothing a script writes reaches standard output but protocol messages.
+
+#### Scenario: Output before serving
+
+- **GIVEN** a script that calls `console.log("starting")` & `process.stdout.write("x")` at its top level, then serves a
+  role
+- **WHEN** the host calls one of its methods
+- **THEN** `starting` & `x` are in the container's standard error, & the call succeeds
 
 ### Requirement: A logger with attributes
 

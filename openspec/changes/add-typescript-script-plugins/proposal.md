@@ -48,7 +48,8 @@ image), & publishing `@doup/plugin` to a registry so editors can type check scri
   option becomes Go only.
 - `bindings/types`: adds how each row of the type mapping becomes a TypeScript type, & that TypeScript bindings check
   values at run time.
-- `host/plugins`: drops "Script plugins are not supported yet", & limits "only run locked images" to image plugins.
+- `host/plugins`: drops "Script plugins are not supported yet", & limits "only run locked images" & "notes plugins come
+  from the image's labels" to image plugins.
 - `config/bot-config`: adds script runtime images.
 - `core/add`: a TypeScript script can be added. Python scripts are still rejected.
 - `cli/add`: `doup add ./x.ts` adds a script plugin rather than failing.

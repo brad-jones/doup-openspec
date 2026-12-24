@@ -59,7 +59,7 @@ Every TypeScript script's container SHALL be able to import the TypeScript plugi
 
 #### Scenario: SDK import without network
 
-- **GIVEN** a script that imports only `@doup/plugin`, of a plugin with `network: { allow: [] }`
+- **GIVEN** a script that imports only `@doup/plugin`, of a plugin with `network: false`
 - **WHEN** its container is started & called
 - **THEN** the script runs & answers, & nothing was downloaded
 
@@ -90,13 +90,14 @@ or the package install writes besides SHALL go to standard error, & so to the ho
 #### Scenario: Install progress
 
 - **WHEN** a script's dependencies are installed as its container starts
-- **THEN** no install output reaches the protocol stream, & calls succeed
+- **THEN** the protocol stream holds only protocol messages, the install's output is in the container's standard error,
+  & calls succeed
 
 ### Requirement: A script is identified by its content
 
-A script plugin's digest, which identifies exactly what it runs wherever an image plugin's digest is used (eg: pull
-request fingerprints), SHALL be `sha256:` followed by the hex SHA-256 of the script's content. Editing the script SHALL
-change it. Moving the script without changing it SHALL NOT.
+A script plugin's digest, which identifies the script wherever an image plugin's digest is used (eg: pull request
+fingerprints), SHALL be `sha256:` followed by the hex SHA-256 of the script's content. Editing the script SHALL change
+it. Moving the script without changing it SHALL NOT.
 
 #### Scenario: Edited script
 
