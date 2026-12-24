@@ -53,7 +53,7 @@
 
 ## 4. Docs & checks
 
-- [ ] 4.1 Update `docs/releasing.md`: how the notes are drafted (communique, OpenCode, `communique.toml` & the model),
+- [x] 4.1 Update `docs/releasing.md`: how the notes are drafted (communique, OpenCode, `communique.toml` & the model),
       the coverage report & its markers, which must be left like the artifacts section's, the fallback, reviewing the
       `CHANGELOG.md` entry in the PR's diff & how to change it, editing just before merging, & `task release:notes`
       (drafting from pushed commits, as links are checked); verify the documented task name & vars match

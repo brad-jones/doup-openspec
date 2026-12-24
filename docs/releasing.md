@@ -28,18 +28,58 @@ merge the release PR --> context --> release --> images, tag & GitHub release
 3. **The test matrix** smoke tests the archives of every platform on its own runner, & runs the integration tests where
    pixi can. Only the Linux legs run the Docker tests
    ([ADR-0032](decisions/0032-support-linux-as-tier-1-and-windows-and-macos-as-tier-2.md)).
-4. **`release-prepare`** opens or updates the one release PR, `release: v<version>`, on the `release/next` branch. Its
-   only changes are `CHANGELOG.md` & the action: `action.yml`, copied to the root from `projects/doup_action/`, & the
-   bundle downloaded from the run, at `projects/doup_action/dist/index.js`. Both paths are git ignored, so
-   `release-prepare.ts` force-adds them. Its description has the release notes, a table of every artifact the merge will
-   publish, & a hidden marker naming the workflow run that built them. A run that finishes after master has moved on
-   leaves the PR alone.
+4. **`release-prepare`** drafts the release notes (see [Release notes](#release-notes)), then opens or updates the one
+   release PR, `release: v<version>`, on the `release/next` branch. Its only changes are the release's entry in
+   `CHANGELOG.md` & the action: `action.yml`, copied to the root from `projects/doup_action/`, & the bundle downloaded
+   from the run, at `projects/doup_action/dist/index.js`. Both paths are git ignored, so `release-prepare.ts` force-adds
+   them. Its description has the release notes, the notes' coverage report, a table of every artifact the merge will
+   publish, & a hidden marker naming the workflow run that built them. A run that finishes after master has moved on,
+   checked before & again after drafting, leaves the PR alone.
+
+## Release notes
+
+The release PR's notes & `CHANGELOG.md` entry are a draft written for doup's users, not a list of commits
+([ADR-0064](decisions/0064-draft-release-notes-with-communique-on-opencode-in-the-release-pr.md)).
+`scripts/release-notes.ts` runs [communique](https://github.com/jdx/communique) (installed by pixi) on the commits since
+the last release. The model reads the commits, their pull requests & the OpenSpec changes they archive, & groups what
+users get under Keep a Changelog's categories, leaving out CI, tests, refactors & dependency updates that change nothing
+for users.
+
+- **The model & prompt** are in [`communique.toml`](../communique.toml): the project context, the style guide, &
+  `[defaults]`, which send every request to OpenCode's OpenAI compatible endpoint with the `OPENCODE_API_KEY` secret. To
+  change the model, change `model` there. If OpenCode refuses the requests communique sends, `openai_api = "responses"`
+  or `openai_reasoning = "never"` there are the settings to try.
+- **The coverage report**, collapsed below the notes, lists every commit since the last release as included, omitted or
+  uncertain, with the reason, so you can see what was left out. A very long one is cut, & the `release-prepare` job's
+  summary has it whole. It sits between `<!-- doup-release-review:start -->` & `<!-- doup-release-review:end -->`, & is
+  stripped from the published notes like the artifacts section.
+- **When no draft can be written**, eg: OpenCode is down, the key is missing, communique times out after 20 minutes, or
+  the draft breaks a rule (an entry section that isn't a Keep a Changelog category, a hidden `doup-release` comment),
+  the PR is still opened or updated, with convco's commit list as its notes & entry, as before drafting. A warning in
+  place of the coverage report, & in the job's log, says why. Rewrite the notes for users before merging, or run the
+  workflow again.
+- **The `CHANGELOG.md` entry** is a shorter version of the notes, from the same draft, inserted above the earlier
+  releases' entries, which stay as they are. Review it in the PR's diff. Editing the description doesn't change it: to
+  change it, commit to `release/next` just before merging, as the next refresh rebuilds the branch from master.
+- **Every refresh drafts again.** Each passing push to master with something to release regenerates the notes & replaces
+  the PR's description, hand edits included, so edit just before merging.
+
+To draft the notes of the unreleased commits locally, without changing anything, run:
+
+```sh
+OPENCODE_API_KEY=... task release:notes
+```
+
+It prints the notes, the `CHANGELOG.md` entry & the coverage report the release PR would get, & fails where the PR would
+fall back to the commit list. It needs `GITHUB_TOKEN` or a `gh` login too. `MODEL=<model>` tries another model, &
+`VERSION=<version>` another version. communique checks every link in the draft, so draft from commits that are pushed.
 
 ## Cutting a release
 
 1. Open the `release: v<version>` pull request & check its artifacts table.
-2. Edit the notes in its description if you like. The edited notes become the GitHub release's notes. Leave the
-   artifacts section & the marker comment below them as they are.
+2. Check the notes in its description, & the `CHANGELOG.md` entry in its diff, against the coverage report. Edit the
+   notes if you like: the edited notes become the GitHub release's notes. Leave the coverage section, the artifacts
+   section & the marker comment below them as they are, with their hidden `<!-- doup-release... -->` comments.
 3. Merge it.
 
 The merge's run skips straight to the `release` job. It downloads the artifacts of the run named by the marker, & checks
@@ -110,8 +150,8 @@ docker buildx imagetools inspect ghcr.io/brad-jones/doup-openspec/proxy:<version
 ## Locally
 
 The scripts run locally too, eg: `bun scripts/release-context.ts --repo brad-jones/doup-openspec HEAD` prints the
-current & next versions, & `VERSION=1.2.3 task build package` builds & packages the archives into `dist/`. Local builds
-of the action go to the git ignored `projects/doup_action/bin/`, never to its `dist/`, which only the release PR writes.
-Edit the action's `action.yml` in `projects/doup_action/`, never at the root. Once a release PR is merged, master's root
-holds that release's `action.yml` & bundle until the next one. The publishing steps (`release:images` &
-`release:github`) refuse to run outside CI.
+current & next versions, `task release:notes` drafts the release notes, & `VERSION=1.2.3 task build package` builds &
+packages the archives into `dist/`. Local builds of the action go to the git ignored `projects/doup_action/bin/`, never
+to its `dist/`, which only the release PR writes. Edit the action's `action.yml` in `projects/doup_action/`, never at
+the root. Once a release PR is merged, master's root holds that release's `action.yml` & bundle until the next one. The
+publishing steps (`release:images` & `release:github`) refuse to run outside CI.
