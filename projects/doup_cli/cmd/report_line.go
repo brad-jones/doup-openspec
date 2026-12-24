@@ -95,6 +95,7 @@ func writeLockedLine(b *strings.Builder, plugin doupcore.LockedPlugin, dryRun bo
 	case doupcore.LockAdded:
 		kind, verb = changeLine("Added", "Would add", dryRun)
 	case doupcore.LockUpgraded:
+		// No dry run upgrades today (add & remove never do), but the line covers every status.
 		kind, verb = changeLine("Upgraded", "Would upgrade", dryRun)
 	}
 	writeLine(b, kind, verb, lockedSubject(plugin), pinOf(plugin.Image, plugin.Tag, plugin.Digest), "")

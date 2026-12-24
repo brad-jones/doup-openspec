@@ -348,7 +348,7 @@ enough for the official plugins on ghcr.io.
 
 Once every plugin is locked, the report goes to **stdout**: a line per plugin in config order, then a line per removed
 entry. Each line is a mark, what happened, the plugin's `use` & its pin, `<image>:<tag>@<digest>` with the digest cut to
-12 hex digits (`doup.lock` holds it in full):
+12 hex digits (`doup.lock` holds it in full). Eg: `doup lock --upgrade cargo`:
 
 ```text
 ○ Kept github@^0.1 (ghcr.io/brad-jones/doup-openspec/platform-github:0.1.1@sha256:5b10f7f79f13)

@@ -64,6 +64,9 @@ alignment.
   report (`doup add`'s lock lines are `doup lock`'s) would look like a mistake.
 - _Rejected: `updated`_ (the research's word) for a re-resolved entry. The flag is `--upgrade` & the status already
   `LockUpgraded`, so `Upgraded`.
+- `● Would upgrade` exists for completeness but no command writes it today: a dry run is only `add` & `remove`, which
+  never upgrade. Verification suggested dropping it; it was kept so the lock line covers every lock status, & a future
+  `doup lock --dry-run` needs no change to it.
 - _Rejected: keeping the padded table._ Its columns only line up within one report, & the research's examples, like
   every package manager it looked at, are sentences.
 - _Rejected: `◆` for done_, the mark live progress & the prompter already use for a finished step. `✔` is what the
