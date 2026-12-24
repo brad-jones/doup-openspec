@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	doupbindgen "github.com/brad-jones/doup-openspec/projects/doup_bindgen"
@@ -53,7 +54,8 @@ func run(args []string, stderr io.Writer) int {
 		return usageError("--target is required")
 	case *out == "":
 		return usageError("--out is required")
-	case *pkg != "" && *target != "go":
+	case *pkg != "" && *target != "go" && slices.Contains(doupbindgen.Targets(), *target):
+		// An unknown target is reported as such, listing the targets, by Generate.
 		return usageError("--package only applies to the go target")
 	}
 

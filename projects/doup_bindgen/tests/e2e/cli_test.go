@@ -72,6 +72,11 @@ func TestCLIUnknownTarget(t *testing.T) {
 	assert.Equal(t, 1, status)
 	assert.Contains(t, stderr, `unknown target "rust", the supported targets are: go, typescript`)
 	assert.NoDirExists(t, out)
+
+	// With a package name too, the target is still reported as unknown.
+	status, stderr = runCLI(t, "--target", "rust", "--package", "x", "--out", out, "../testdata/calls.openrpc.yaml")
+	assert.Equal(t, 1, status)
+	assert.Contains(t, stderr, `unknown target "rust"`)
 }
 
 func TestCLIRefusedDocuments(t *testing.T) {
