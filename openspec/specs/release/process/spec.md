@@ -127,13 +127,37 @@ named after a commit type.
 - **THEN** the notes & the `CHANGELOG.md` entry group them under Keep a Changelog's categories (`Added`, `Changed`,
   `Deprecated`, `Removed`, `Fixed` & `Security`), & neither has a section named after a commit type
 
+### Requirement: The changelog entry is the release notes
+
+The release's `CHANGELOG.md` entry SHALL be its notes under a heading with the version, its comparison with the last
+release & the date. An edit of the notes in the open release pull request's description SHALL be committed to the entry,
+which SHALL keep its heading.
+
+#### Scenario: Entry matches the notes
+
+- **GIVEN** drafted notes with a summary, an `Added` section & a `Breaking Changes` section
+- **WHEN** the release pull request is opened
+- **THEN** its `CHANGELOG.md` entry has the same summary, sections & text, with the section headings a level below the
+  version's
+
+#### Scenario: Edited notes reach the changelog
+
+- **GIVEN** an open release pull request for `0.2.0`
+- **WHEN** a maintainer edits the notes in its description
+- **THEN** a commit to the release pull request updates the `0.2.0` entry to the edited notes, under the same heading
+
+#### Scenario: Description edited outside the notes
+
+- **WHEN** the release pull request's description is edited without changing its notes
+- **THEN** no commit is made
+
 ### Requirement: Release notes are drafted for users
 
-When a draft can be written, the release's notes & its `CHANGELOG.md` entry SHALL be a draft written for doup's users
-from the changes since the last release: the commits, their pull requests & the OpenSpec changes they archive. They
-SHALL group changes by impact on users under Keep a Changelog's categories, leave out changes that don't affect users &
-`release` commits, & SHALL NOT list the commits one by one. Only the notes MAY add a summary, highlights, breaking
-changes & new contributors.
+When a draft can be written, the release's notes, & so its `CHANGELOG.md` entry, SHALL be a draft written for doup's
+users from the changes since the last release: the commits, their pull requests & the OpenSpec changes they archive.
+They SHALL group changes by impact on users under Keep a Changelog's categories, leave out changes that don't affect
+users & `release` commits, & SHALL NOT list the commits one by one. They MAY add a summary, highlights, breaking changes
+& new contributors.
 
 #### Scenario: Internal changes left out
 
@@ -158,15 +182,13 @@ changes & new contributors.
 
 - **GIVEN** since the last release, a `feat!` commit that renames a config key
 - **WHEN** the release pull request is opened
-- **THEN** its notes have a `Breaking Changes` section saying what users must change, & its `CHANGELOG.md` entry lists
-  the rename under `Changed` or `Removed`, with no section other than Keep a Changelog's categories
+- **THEN** its notes & its `CHANGELOG.md` entry have a `Breaking Changes` section saying what users must change
 
 #### Scenario: No user-facing changes
 
 - **GIVEN** since the last release, only `ci` & `chore` commits that change nothing users get
 - **WHEN** the release pull request is opened
-- **THEN** its notes say the release has no user-facing changes, & its `CHANGELOG.md` entry is a `Changed` section
-  saying the same
+- **THEN** its notes & its `CHANGELOG.md` entry say the release has no user-facing changes
 
 ### Requirement: The release pull request shows what the notes cover
 

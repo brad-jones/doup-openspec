@@ -200,7 +200,6 @@ describe("buildRelease", () => {
     repo: "o/r",
     previous_ref: "v0.1.8",
     release_body: "doup can limit its pull requests.\n\n## Added\n\n- `pull_requests.max_open`.",
-    changelog: "## Added\n\n- Limit how many pull requests doup opens.",
   };
   const base: Omit<BuildInput, "drafted"> = {
     fallbackNotes: "#### Added\n\n* **config:** limit pull requests ([abc](https://x/commit/abc))",
@@ -222,9 +221,11 @@ describe("buildRelease", () => {
     expect(built.body.indexOf("doup-release-review:start")).toBeLessThan(built.body.indexOf("doup-release-artifacts"));
     expect(built.body).toEndWith(`${formatMarker("123", "0.2.0")}\n`);
     expect(parseMarker(built.body)).toEqual({ runId: "123", version: "0.2.0" });
+    // The entry is the notes the GitHub release gets, under the version's heading.
     expect(built.changelog).toBe(
-      "# Changelog\n\n## [v0.2.0](https://github.com/o/r/compare/v0.1.8...v0.2.0) (2026-12-24)\n\n### Added\n\n" +
-        "- Limit how many pull requests doup opens.\n\n### [v0.1.8](https://x) (2026-12-23)\n\n#### Added\n\n* old\n",
+      "# Changelog\n\n## [v0.2.0](https://github.com/o/r/compare/v0.1.8...v0.2.0) (2026-12-24)\n\n" +
+        `${stripReleaseMetadata(built.body).replace("## Added", "### Added")}\n` +
+        "### [v0.1.8](https://x) (2026-12-23)\n\n#### Added\n\n* old\n",
     );
     expect(built.summary).toContain("- abc: included");
     expect(stripReleaseMetadata(built.body)).not.toContain("abc: included");
@@ -245,9 +246,9 @@ describe("buildRelease", () => {
   });
 
   test("falls back when the draft can't be used", () => {
-    const stray = { ...draft, changelog: "## Highlights\n\n- x" };
+    const stray = { ...draft, release_body: "## Features\n\n- x" };
     const built = buildRelease({ ...base, drafted: { draft: { draft: stray, coverage: "" } } });
-    expect(built.fallback).toContain('"Highlights" section');
+    expect(built.fallback).toContain('"Features" section');
     expect(built.body).toStartWith(base.fallbackNotes);
   });
 

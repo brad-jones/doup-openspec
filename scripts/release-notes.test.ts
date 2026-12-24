@@ -5,9 +5,9 @@ import {
   type Draft,
   draftReleaseNotes,
   finishDraft,
+  nestHeadings,
   parseDraft,
   resolveGithubToken,
-  setHeadingLevels,
   tail,
 } from "./release-notes";
 
@@ -17,7 +17,6 @@ const draft = (overrides: Partial<Draft> = {}): Draft => ({
   repo: "o/r",
   previous_ref: "v0.1.8",
   release_body: "doup can now limit its pull requests.\n\n## Added\n\n- `pull_requests.max_open` in `doup.yaml`.",
-  changelog: "## Added\n\n- Limit how many pull requests doup opens.",
   ...overrides,
 });
 
@@ -91,14 +90,15 @@ describe("draftReleaseNotes", () => {
 
 describe("finishDraft", () => {
   test("appends its own Full Changelog link", () => {
-    const { notes } = finishDraft(draft(), o);
-    expect(notes).toEndWith("\n\n**Full Changelog**: https://github.com/o/r/compare/v0.1.8...v0.2.0");
+    expect(finishDraft(draft(), o)).toBe(
+      `${draft().release_body}\n\n**Full Changelog**: https://github.com/o/r/compare/v0.1.8...v0.2.0`,
+    );
   });
 
   test("replaces the model's Full Changelog link, whatever its target", () => {
     for (const target of ["HEAD", "master"]) {
       const body = `${draft().release_body}\n\n**Full Changelog**: https://github.com/o/r/compare/v0.1.8...${target}`;
-      const { notes } = finishDraft(draft({ release_body: body }), o);
+      const notes = finishDraft(draft({ release_body: body }), o);
       expect(notes.match(/Full Changelog/g)).toHaveLength(1);
       expect(notes).not.toContain(`...${target}`);
       expect(notes).toEndWith("compare/v0.1.8...v0.2.0");
@@ -106,57 +106,60 @@ describe("finishDraft", () => {
   });
 
   test("points other compare links at the release's tag", () => {
-    const changelog = "## Fixed\n\n- See [the diff](https://github.com/o/r/compare/v0.1.8...HEAD).";
-    expect(finishDraft(draft({ changelog }), o).entry).toContain("(https://github.com/o/r/compare/v0.1.8...v0.2.0)");
+    const body = "## Fixed\n\n- See [the diff](https://github.com/o/r/compare/v0.1.8...HEAD).";
+    expect(finishDraft(draft({ release_body: body }), o)).toContain(
+      "(https://github.com/o/r/compare/v0.1.8...v0.2.0)",
+    );
   });
 
   test("adds no link for a first release", () => {
-    const { notes } = finishDraft(draft(), { ...o, last: "0.0.0" });
-    expect(notes).not.toContain("Full Changelog");
+    expect(finishDraft(draft(), { ...o, last: "0.0.0" })).not.toContain("Full Changelog");
   });
 
-  test("sets the entry's headings to ###", () => {
-    expect(finishDraft(draft(), o).entry).toBe("### Added\n\n- Limit how many pull requests doup opens.");
-  });
-
-  test("refuses a section outside Keep a Changelog's categories in the entry", () => {
-    const changelog = "## Breaking Changes\n\n- `foo` is now `bar`.\n\n## Added\n\n- x";
-    expect(() => finishDraft(draft({ changelog }), o)).toThrow(/"Breaking Changes" section/);
-  });
-
-  test("allows other sections in the notes", () => {
+  test("allows sections beyond Keep a Changelog's categories", () => {
     const body = "Summary.\n\n## Breaking Changes\n\n- `foo` is now `bar`.\n\n## New Contributors\n\n- @someone";
-    expect(finishDraft(draft({ release_body: body }), o).notes).toContain("## Breaking Changes");
+    expect(finishDraft(draft({ release_body: body }), o)).toContain("## Breaking Changes");
   });
 
-  test("refuses an empty body or an entry without items", () => {
+  test("refuses empty notes", () => {
     expect(() => finishDraft(draft({ release_body: "  " }), o)).toThrow(/no release notes/);
-    expect(() => finishDraft(draft({ changelog: "## Added\n" }), o)).toThrow(/has no items/);
   });
 
-  test("refuses a doup-release marker in the notes or the entry", () => {
-    const marker = "<!-- doup-release run-id=1 version=0.2.0 -->";
-    expect(() => finishDraft(draft({ release_body: `notes\n${marker}` }), o)).toThrow(/marker/);
-    const section = "<!-- doup-release-artifacts:start -->";
-    expect(() => finishDraft(draft({ changelog: `## Added\n\n- x ${section}` }), o)).toThrow(/marker/);
+  test("refuses a doup-release marker in the notes", () => {
+    for (const marker of ["<!-- doup-release run-id=1 version=0.2.0 -->", "<!-- doup-release-artifacts:start -->"]) {
+      expect(() => finishDraft(draft({ release_body: `notes\n${marker}` }), o)).toThrow(/marker/);
+    }
   });
 
   test("passes a release with no user-facing changes", () => {
-    const finished = finishDraft(
-      draft({
-        release_body: "This release has no user-facing changes.",
-        changelog: "## Changed\n- No user-facing changes.",
-      }),
-      o,
+    const notes = finishDraft(draft({ release_body: "This release has no user-facing changes." }), o);
+    expect(notes).toStartWith("This release has no user-facing changes.\n\n**Full Changelog**");
+  });
+
+  test("refuses a section named after a commit type", () => {
+    for (const name of ["Features", "Bug Fixes", "Chores", "feat"]) {
+      const body = `Summary.\n\n## ${name}\n\n- x`;
+      expect(() => finishDraft(draft({ release_body: body }), o)).toThrow(
+        `"${name}" section, named after a commit type`,
+      );
+    }
+  });
+
+  test("reads a commit type past the emoji around it", () => {
+    const body = "Summary 🎉\n\n## 🐛 Bug Fixes\n\n- x";
+    expect(() => finishDraft(draft({ release_body: body }), o)).toThrow(
+      /"Bug Fixes" section, named after a commit type/,
     );
-    expect(finished.entry).toBe("### Changed\n- No user-facing changes.");
   });
 });
 
 describe("changelogEntry", () => {
-  test("heads the entry with its version, comparison & date", () => {
-    expect(changelogEntry({ ...o, date: "2026-12-24", body: "### Added\n\n- x" })).toBe(
-      "## [v0.2.0](https://github.com/o/r/compare/v0.1.8...v0.2.0) (2026-12-24)\n\n### Added\n\n- x\n",
+  test("heads the notes with their version, comparison & date, nesting their sections", () => {
+    const body = finishDraft(draft(), o);
+    expect(changelogEntry({ ...o, date: "2026-12-24", body })).toBe(
+      "## [v0.2.0](https://github.com/o/r/compare/v0.1.8...v0.2.0) (2026-12-24)\n\n" +
+        "doup can now limit its pull requests.\n\n### Added\n\n- `pull_requests.max_open` in `doup.yaml`.\n\n" +
+        "**Full Changelog**: https://github.com/o/r/compare/v0.1.8...v0.2.0\n",
     );
   });
 
@@ -167,36 +170,22 @@ describe("changelogEntry", () => {
   });
 });
 
-describe("finishDraft's other checks", () => {
-  test("refuses a notes section named after a commit type", () => {
-    for (const name of ["Features", "Bug Fixes", "Chores", "feat"]) {
-      const body = `Summary.\n\n## ${name}\n\n- x`;
-      expect(() => finishDraft(draft({ release_body: body }), o)).toThrow(
-        `"${name}" section, named after a commit type`,
-      );
-    }
-  });
-
-  test("reads a category or commit type past the emoji around it", () => {
-    const changelog = "## ✨ Added\n\n- x\n\n## 🐛 Fixed:\n\n- y";
-    expect(finishDraft(draft({ changelog }), o).entry).toBe("### ✨ Added\n\n- x\n\n### 🐛 Fixed:\n\n- y");
-    expect(() => finishDraft(draft({ changelog: "## 🚀 Highlights\n\n- x" }), o)).toThrow(/"Highlights" section/);
-    const body = "Summary 🎉\n\n## 🐛 Bug Fixes\n\n- x";
-    expect(() => finishDraft(draft({ release_body: body }), o)).toThrow(
-      /"Bug Fixes" section, named after a commit type/,
+describe("nestHeadings", () => {
+  test("puts the shallowest heading at ###, & deeper ones below it", () => {
+    expect(nestHeadings("## Highlights\n\n### Groups\n\n## Added")).toBe(
+      "### Highlights\n\n#### Groups\n\n### Added",
     );
+    expect(nestHeadings("#### Added\n\n* a #2\n#### Fixed")).toBe("### Added\n\n* a #2\n### Fixed");
   });
 
   test("leaves headings inside code fences alone", () => {
-    const changelog = "## Added\n\n- Run it:\n\n  ```sh\n  # a comment\n  doup lock\n  ```";
-    const { entry } = finishDraft(draft({ changelog }), o);
-    expect(entry).toContain("  # a comment");
-    expect(entry).toStartWith("### Added");
+    const notes = "## Added\n\n- Run it:\n\n  ```sh\n  # a comment\n  doup lock\n  ```";
+    expect(nestHeadings(notes)).toBe("### Added\n\n- Run it:\n\n  ```sh\n  # a comment\n  doup lock\n  ```");
   });
-});
 
-test("setHeadingLevels leaves non headings alone", () => {
-  expect(setHeadingLevels("#### Added\n\n* a #2\n## Fixed")).toBe("### Added\n\n* a #2\n### Fixed");
+  test("leaves text without headings as it is", () => {
+    expect(nestHeadings("No user-facing changes.")).toBe("No user-facing changes.");
+  });
 });
 
 test("tail keeps the end of a long text", () => {
