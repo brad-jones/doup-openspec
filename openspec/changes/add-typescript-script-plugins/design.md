@@ -65,7 +65,9 @@ which doubles the review surface without sharing more code than the host's scrip
 The `typescript` target writes one file, `bindings.ts`. It holds a header, the types, a `TypeDesc` (a plain data
 description of each named type), the handler interfaces `Exports` & `Imports`, a method table per side, the document's
 JSON, & `newComponent(stream, makeExports)` & `newPeer(stream, makeImports)`, mirroring Go's `NewComponent` & `NewPeer`.
-Each side's client class calls the other side's methods with typed params & results. The module imports only
+Each side's client class calls the other side's methods with typed params & results. When the document exports
+`rpc.discover`, the component answers it with the document's JSON without a handler, & the peer's client offers
+`discover()`; it is never part of `Exports` nor of the missing-handler check, as in Go. The module imports only
 `@doup/jsonrpc`, as the namespace `rpc` (`import * as rpc from "@doup/jsonrpc"`), so none of the runtime's names can
 collide with a document's, & references its version guard `rpc.GeneratedCodeVersion1` (ADR-0021).
 
@@ -158,9 +160,9 @@ vscode-jsonrpc's typed `onRequest` registrations (they spread by-position params
   [ADR-0024](../../../docs/decisions/0024-define-the-plugin-interfaces-in-a-lightweight-doup-plugin-module.md).
 - The role's types are re-exported by role, prefixed as `doup_plugin`'s `lib.go` does where two roles share a name.
 
-The two TypeScript projects join the root `package.json`'s `workspaces`, depend on `vscode-jsonrpc` & `@types/bun` only,
-& `task test:unit`'s `bun test` line gains `./projects/doup_jsonrpc_ts/`, `./projects/doup_plugin_ts/` &
-`./projects/doup_bindgen/tests/gen-ts/`.
+The two TypeScript projects join the root `package.json`'s `workspaces`, depend on `vscode-jsonrpc` & `@types/bun` only
+(& `@doup/plugin` on the workspace package `@doup/jsonrpc`), & `task test:unit`'s `bun test` line gains
+`./projects/doup_jsonrpc_ts/`, `./projects/doup_plugin_ts/` & `./projects/doup_bindgen/tests/gen-ts/`.
 
 Script authors may leave out the methods a role's document calls optional, `resolveSources` (ecosystem) &
 `inspectBranches` (platform): `serve*` fills them with a handler failing with the `Unsupported` kind, which the host
@@ -171,20 +173,22 @@ checks each is still in its document. Every other method must be implemented, as
 
 `doup_host` gets a `Taskfile.yaml` whose `generate` task bundles `@doup/plugin` (with `@doup/jsonrpc` & `vscode-jsonrpc`
 inlined) with `bun build --target=bun --format=esm` into `gen/sdk/typescript/index.js`, committed. The same task (a
-script, `projects/doup_host/scripts/bundle-sdk.ts`) also writes `gen/sdk/typescript/package.json` (`{"name":
-"@doup/plugin", "type": "module", "main": "index.js"}`, with the version `0.0.0`, as the host's version is what matters)
-& `gen/sdk/typescript/sdk.go`, a generated Go file (with the `// Code generated ... DO NOT EDIT.` header) in package
-`typescript` that `go:embed`s both, as `doup_openrpc/gen/metaschema` does, since `go:embed` in `src/` can't reach
-`gen/`'s files. `doup_cli`'s build depends on `:host:generate`. The task's `deps` are `:init:bun` (for `vscode-jsonrpc`)
-& `:plugin_ts:generate` (whose own dep is `:openrpc:generate`), & its `sources` both TypeScript projects, `bun.lock` &
-the script. The `doup_host` & `doup_cli` Taskfiles include `init`, `openrpc` & `plugin_ts` (& `host`, for `doup_cli`) as
-internal, `:`-aliased includes, as AGENTS.md asks. As the bundle is machine written, `dprint.json` excludes
-`projects/doup_host/gen/**` & `.gitattributes` marks it `linguist-generated`, so `task fmt` never rewrites it & `task
-lint`'s `dprint check` passes. Every script container gets `/doup/node_modules/@doup/plugin/package.json` & `index.js`
-written into it, so the SDK always matches the host & needs neither the network nor a registry. A host test checks the
-embedded bundle exports the three `serve*` functions, & an end to end test (it needs `bun`, & runs on Linux only, as
-`bun build` may write paths or line endings differently elsewhere) rebuilds the bundle into a temp dir & fails when it
-differs from the committed one, as the Go bindings' freshness tests do.
+script, `projects/doup_host/scripts/bundle-sdk.ts`, a Crust CLI over an exported `bundleSdk(outDir)`, taking the output
+dir as its argument so the freshness test can rebuild into a temp dir) also writes `gen/sdk/typescript/package.json`
+(`{"name": "@doup/plugin", "type": "module", "main": "index.js"}`, with the version `0.0.0`, as the host's version is
+what matters) & `gen/sdk/typescript/sdk.go`, a generated Go file (with the `// Code generated ... DO NOT EDIT.` header)
+in package `typescript` that `go:embed`s both, as `doup_openrpc/gen/metaschema` does, since `go:embed` in `src/` can't
+reach `gen/`'s files. `doup_cli`'s build depends on `:host:generate`. The task's `deps` are `:init:bun` (for
+`vscode-jsonrpc`) & `:plugin_ts:generate` (whose own dep is `:openrpc:generate`), & its `sources` both TypeScript
+projects, `bun.lock` & the script. The `doup_host` & `doup_cli` Taskfiles include `init`, `openrpc` & `plugin_ts` (&
+`host`, for `doup_cli`) as internal, `:`-aliased includes, as AGENTS.md asks. As the bundle is machine written,
+`dprint.json` excludes `projects/doup_host/gen/**` & `.gitattributes` marks it `linguist-generated`, so `task fmt` never
+rewrites it & `task lint`'s `dprint check` passes. Every script container gets
+`/doup/node_modules/@doup/plugin/package.json` & `index.js` written into it, so the SDK always matches the host & needs
+neither the network nor a registry. A host test checks the embedded bundle exports the three `serve*` functions, & an
+end to end test (it needs `bun`, & runs on Linux only, as `bun build` may write paths or line endings differently
+elsewhere) rebuilds the bundle into a temp dir & fails when it differs from the committed one, as the Go bindings'
+freshness tests do.
 
 Rejected: publishing to npm (a release step & credentials, & a script could pin an SDK that doesn't match its host); an
 official runtime image with the SDK baked in (the owner wants bot admins to pick the image); importing the SDK by an
@@ -195,7 +199,9 @@ absolute path (reads badly, & a later npm package for editors would need a diffe
 `Resolve` turns a TypeScript script into a `PluginSpec` with a new `Script *ScriptSpec` (`File`: the base name,
 `Source`: its bytes read at resolve time, `Language`) & `Digest` `sha256:<hex of Source>`, & no `Image`. A Python script
 is an `*UnsupportedPluginError` saying Python script plugins are not supported yet. `ResolveUnlocked` passes scripts
-through unchanged.
+through unchanged. `Resolve` refuses a script whose `Script.Path` isn't absolute (a plugin from a config that wasn't
+loaded, whose path would otherwise resolve against the working dir), & a script it can't read, each with an error naming
+the plugin & the path.
 
 `plugin.start` then builds the sandbox spec from the script instead of an image:
 
@@ -227,9 +233,11 @@ proxy cache mostly gives already).
 (`json:"typescript,omitzero"`) & an `IsZero`, & `TypeScriptImage()` returning the default when empty. The schema allows
 only `typescript`, a string. Load parses it as a plugin `use` is (`ParsePluginRef`) & requires an image with a `/` in
 its name, eg: `oven/bun`, & no range: a bare name would read as an official doup plugin's short name, so it is refused
-rather than guessed at. Failures name `script_runtimes.typescript`. Keying by language leaves room for `python`.
-Rejected: locking the runtime image in `doup.lock` (a repo concern, while the owner put the choice with the bot admin);
-one key per runtime (`bun`, `uv`), which leaks the runtime into config.
+rather than guessed at. Failures name `script_runtimes.typescript`. Keying by language leaves room for `python`. The
+image must have `bun` on its `PATH`, a Bun that supports `--install=fallback` & versioned imports (1.1 or later; the
+default is 1.x), as the host runs it as the entrypoint; an image without it crashes the container as it starts, & the
+crash's standard error says why. Rejected: locking the runtime image in `doup.lock` (a repo concern, while the owner put
+the choice with the bot admin); one key per runtime (`bun`, `uv`), which leaks the runtime into config.
 
 ### D8. `doup add` accepts TypeScript scripts
 

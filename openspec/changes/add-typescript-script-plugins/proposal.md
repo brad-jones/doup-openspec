@@ -58,7 +58,8 @@ image), & publishing `@doup/plugin` to a registry so editors can type check scri
 ## Impact
 
 - New Bun workspace projects: `projects/doup_jsonrpc_ts` (`@doup/jsonrpc`, the runtime) & `projects/doup_plugin_ts`
-  (`@doup/plugin`, the SDK), with `vscode-jsonrpc` as their one dependency, tested with `bun test`.
+  (`@doup/plugin`, the SDK), with `vscode-jsonrpc` (& `@doup/plugin` on `@doup/jsonrpc`) as their only dependencies,
+  tested with `bun test`.
 - `projects/doup_bindgen`: a TypeScript emitter, its tests & generated TypeScript fixtures.
 - `projects/doup_host`: a script path in `Resolve` & container start, & a committed SDK bundle in `gen/` (with a new
   `Taskfile.yaml` & `generate` task) that `doup_cli`'s build depends on.
@@ -79,3 +80,6 @@ image), & publishing `@doup/plugin` to a registry so editors can type check scri
   then answer "unsupported". Every other method must be implemented, as for Go plugins.
 - `doup add` rejects a script whose name is already another ecosystem's, asking for it to be added by hand with an `id`,
   rather than reporting it as present.
+- A script ecosystem has no notes plugins, as those are declared by an ecosystem image's labels, so its release notes
+  come only from the script itself. Letting a script ecosystem name notes plugins (eg: by image in its config) is a
+  follow-up.

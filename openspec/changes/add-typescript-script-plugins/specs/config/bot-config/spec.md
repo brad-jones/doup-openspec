@@ -5,7 +5,7 @@
 `script_runtimes` SHALL be optional, with `typescript`: the image TypeScript & JavaScript script plugins run in,
 defaulting to `docker.io/oven/bun:1-slim`. It SHALL be an image reference with a `/` in its name (eg: `oven/bun`),
 optionally with a tag, a digest or both, & SHALL NOT be a version range. It is never locked: a tag runs whatever the
-runtime has under it, & a digest pins it.
+runtime has under it, & a digest pins it. The image SHALL provide `bun` on its `PATH`.
 
 #### Scenario: Default
 

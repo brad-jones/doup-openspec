@@ -59,15 +59,18 @@
       `tsc --noEmit -p` in strict mode.
 - [ ] 3.3 Write `projects/doup_plugin_ts/README.md`, a guide to writing a TypeScript script plugin (a full example
       ecosystem script, inline dependencies, network rules (`network: false` allows only the SDK), the working dir
-      `/doup/plugin` & the workspace at `/workspace`, logging & errors), & link it from `doup_plugin`'s README & the
-      root README; verify by reading it against `plugin-sdk/typescript` (task 5.4 checks its example runs).
+      `/doup/plugin` & the workspace at `/workspace`, logging & errors, & that a script ecosystem has no notes plugins),
+      & link it from `doup_plugin`'s README & the root README; verify by reading it against `plugin-sdk/typescript`
+      (task 5.4 checks its example runs).
 
 ## 4. Bot config: `script_runtimes`
 
 - [ ] 4.1 Add `ScriptRuntimes` to `DoupBotConfigFile` & `bot.schema.json`, with `TypeScriptImage()` defaulting to
       `docker.io/oven/bun:1-slim`, & the load-time check (an image with a `/` in its name, no range), per D7; verify
       with unit tests in `src/bot_test.go` & a load test of `DOUP_BOT_SCRIPT_RUNTIMES__TYPESCRIPT`.
-- [ ] 4.2 Document `script_runtimes` in `projects/doup_config/README.md` & any bot config example; verify by reading.
+- [ ] 4.2 Document `script_runtimes` in `projects/doup_config/README.md` (what the image must contain: `bun` on its
+      `PATH`, 1.1 or later) & any bot config example, & rewrite its sentence saying the module doesn't choose a runtime
+      for a script (it now holds the admin's choice & its default, which the host runs); verify by reading.
 
 ## 5. Host: running TypeScript scripts
 
@@ -75,11 +78,13 @@
       `gen/sdk/typescript/index.js`, with `deps: [":init:bun", ":plugin_ts:generate"]` & the internal `:` includes in it
       & in `doup_cli`'s Taskfile, include it in the root `Taskfile.yaml` as `host`, make `doup_cli`'s build depend on
       `:host:generate`, & exclude `projects/doup_host/gen/**` from dprint & mark it generated in `.gitattributes` (D5),
-      the task running `scripts/bundle-sdk.ts`, which writes `index.js`, `package.json` & the generated `sdk.go` that
-      embeds them; verify with `task host:generate` producing no diff on a second run & `dprint check` passing.
+      the task running `scripts/bundle-sdk.ts` (a Crust CLI taking the output dir), which writes `index.js`,
+      `package.json` & the generated `sdk.go` that embeds them; verify with `task host:generate` producing no diff on a
+      second run & `dprint check` passing.
 - [ ] 5.2 Resolve scripts (D6): `ScriptSpec` in `PluginSpec`, `Digest` from the content, Python as
-      `UnsupportedPluginError` saying it isn't supported yet, `ResolveUnlocked` passing scripts through, & re-export
-      what `lib.go` needs; verify with unit tests in `src/resolve_test.go`.
+      `UnsupportedPluginError` saying it isn't supported yet, `ResolveUnlocked` passing scripts through, a non-absolute
+      or unreadable script refused naming the plugin & path, & re-export what `lib.go` needs; verify with unit tests in
+      `src/resolve_test.go`, one per refusal.
 - [ ] 5.3 Start script containers (D6): runtime image from the bot config, Bun entrypoint & command, working dir, the
       script & SDK files, the env, the spec's `Image` filled with the runtime image as it is loaded, & `Notes` of a
       script ecosystem failing as unknown without reading labels; verify with unit tests of the container spec &
@@ -101,7 +106,8 @@
       TypeScript scripts read from the config's dir with `ResolveScript`, present when the same file, rejected when
       another ecosystem or plugin in the request has its name, or when an image is named like a script ecosystem, &
       rejecting Python as not supported yet, per D8; verify with unit tests in `projects/doup_core/src/add_test.go`
-      covering the `core/add` scenarios.
+      covering the `core/add` scenarios, & update the Add section of `projects/doup_core/README.md` (scripts accepted,
+      present by the same file, the name rule, Python rejected).
 - [ ] 6.3 Update `doup add`'s help & `projects/doup_cli/README.md` (a script path is read from the config's dir, as
       `doup remove` reads it), & add CLI tests adding a script, with & without `--dir`; verify with
       `projects/doup_cli/cmd/add_test.go`.

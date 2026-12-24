@@ -19,6 +19,11 @@ script that config would accept (see `config/plugin-references`). It SHALL never
 - **WHEN** `./tools/apm.ts` is added starting from `tools/`
 - **THEN** `doup.yaml` gains an ecosystem with `use: ./tools/apm.ts`
 
+#### Scenario: Outside the repository
+
+- **WHEN** `./tools/link.ts` is added & it is a symlink to a file outside the repository
+- **THEN** it fails, saying the script must be inside the repository, & nothing is written
+
 #### Scenario: Missing script
 
 - **WHEN** `./.doup/missing.ts` is added & that file doesn't exist
@@ -36,6 +41,13 @@ that it must be added by hand with an `id`. This rule comes before the one for p
 - **GIVEN** an ecosystem with `use: go@^0.1`
 - **WHEN** `./tools/go.ts` is added
 - **THEN** it fails saying `go` is already the name of an ecosystem & to add it by hand with an `id`, & nothing is
+  written
+
+#### Scenario: Another script of the same name
+
+- **GIVEN** an ecosystem with `use: ./a/apm.ts`
+- **WHEN** `./b/apm.ts` is added
+- **THEN** it fails saying `apm` is already the name of an ecosystem & to add it by hand with an `id`, & nothing is
   written
 
 #### Scenario: Image named like a script ecosystem
