@@ -103,7 +103,7 @@
 
 ## 6. Rebasing a grouped pull request
 
-- [ ] 6.1 In `repo.go`'s `lookup`, keep every dependency a rule (from the merged config) would put in the target's
+- [x] 6.1 In `repo.go`'s `lookup`, keep every dependency a rule (from the merged config) would put in the target's
       group, either kind, via `onTargetBranch`; in `rebase.go`, use `pairBranch` in `narrowToTarget`, fail a held back
       target with `PullRequestUndecidedError` & reword its message to fit both cases. Verify with tests in
       `rebase_test.go` & `tests/rebase_test.go` for core/rebase's "Grouped pull request", "Group held back by a skipped

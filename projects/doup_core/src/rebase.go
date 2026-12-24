@@ -108,6 +108,40 @@ func onBranch(d *DependencyState, branch string) bool {
 	return branchOf(d.Plugin, &d.Dependency, Next) == branch || branchOf(d.Plugin, &d.Dependency, Latest) == branch
 }
 
+// onTargetBranch says which of deps a rebase of the pull request on branch looks up: those with an update on branch,
+// & those a rule would put, either kind, in the groups involved. For a group's branch, that's the group (both kinds,
+// so its pair is reconciled), & for a dependency's, the groups its updates are in, so a rebase can tell whether the
+// group its update moved into is held back.
+func onTargetBranch(rules []doupconfig.DependencyRule, deps []DependencyState, branch string,
+) func(*DependencyState) bool {
+	groups := map[string]bool{}
+	for _, group := range ruleGroups(rules) {
+		if groupBranchOf(group, Next) == branch || groupBranchOf(group, Latest) == branch {
+			groups[group] = true
+		}
+	}
+	for i := range deps {
+		if onBranch(&deps[i], branch) {
+			for _, kind := range []UpdateKind{Next, Latest} {
+				if group := groupOf(rules, deps[i].Plugin, &deps[i].Dependency, kind); group != "" {
+					groups[group] = true
+				}
+			}
+		}
+	}
+	return func(d *DependencyState) bool {
+		if onBranch(d, branch) {
+			return true
+		}
+		for _, kind := range []UpdateKind{Next, Latest} {
+			if group := groupOf(rules, d.Plugin, &d.Dependency, kind); groups[group] {
+				return true
+			}
+		}
+		return false
+	}
+}
+
 // targetState is state as a rebase reconciles it: its pull request is the only open one on its branch, so it is the one
 // an update claims, rather than another open pull request from the same branch, eg: into another base branch.
 func targetState(state *RepoState, target *doupplugin.PullRequest) *RepoState {
@@ -158,15 +192,15 @@ func narrowToTarget(
 	}
 	for i := range kept {
 		a := &kept[i]
+		// A grouped update held back as a plugin was skipped can't be decided on, like a skipped plugin's own branch.
+		if skip, ok := a.Reason.(SkipReason); ok && skip.Kind == SkipHeldBack && !explained {
+			return nil, &PullRequestUndecidedError{URL: display}
+		}
 		reason, ok := a.Reason.(UpdateReason)
 		if a.Kind != ActionUpdatePr || !ok || reason.Kind != UpdatePairChanged || a.PullRequest == nil {
 			continue
 		}
-		kind := Next
-		if a.Update.Kind == Next {
-			kind = Latest
-		}
-		if creating[branchOf(a.Update.Plugin, &a.Update.Dependency, kind)] && PairOf(a.PullRequest.Fingerprint) == 0 {
+		if creating[pairBranch(a.Update)] && PairOf(a.PullRequest.Fingerprint) == 0 {
 			a.Kind = ActionSkip
 			a.Reason = SkipReason{Kind: SkipUpToDate, Number: a.PullRequest.Number}
 		}
@@ -210,15 +244,16 @@ func (e *PullRequestNotFoundError) Error() string {
 		"doesn't exist", e.URL, doupgit.BranchPrefix)
 }
 
-// PullRequestUndecidedError fails a rebase's repo when doup can't tell whether its pull request is still wanted, as the
-// plugin of its branch couldn't be loaded & was skipped. A failed lookup of its dependency, the other reason it is left
-// alone, is already a DependencyError in the report, which makes the repo unsuccessful without this error.
+// PullRequestUndecidedError fails a rebase's repo when doup can't tell whether its pull request is still wanted, as a
+// plugin it depends on (its branch's, or one its group's rules could match) couldn't be loaded & was skipped. A failed
+// lookup of its dependency, the other reason it is left alone, is already a DependencyError in the report, which makes
+// the repo unsuccessful without this error.
 type PullRequestUndecidedError struct {
 	// URL is the pull request's URL, its password redacted.
 	URL string
 }
 
 func (e *PullRequestUndecidedError) Error() string {
-	return fmt.Sprintf("doup can't tell whether %s is still wanted, as the plugin of its branch couldn't be loaded, "+
+	return fmt.Sprintf("doup can't tell whether %s is still wanted, as a plugin it depends on couldn't be loaded, "+
 		"so it's left alone", e.URL)
 }

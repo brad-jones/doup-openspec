@@ -352,11 +352,11 @@ func (p *repo) discover(ctx context.Context) error {
 // lookup looks up the versions of every dependency, at most `concurrency.plugin_calls` at once. A failed lookup is a
 // dependency error, & protects the dependency's branches.
 func (p *repo) lookup(ctx context.Context) error {
-	// A rebase only looks up the dependency of its pull request's branch, both of its kinds so its pair is reconciled.
+	// A rebase only looks up the dependency of its pull request's branch, both of its kinds so its pair is reconciled,
+	// & every dependency of the groups involved, see onTargetBranch.
 	if p.target != nil {
-		p.dependencies = slices.DeleteFunc(p.dependencies, func(d DependencyState) bool {
-			return !onBranch(&d, p.target.HeadBranch)
-		})
+		onTarget := onTargetBranch(p.rules(), p.dependencies, p.target.HeadBranch)
+		p.dependencies = slices.DeleteFunc(p.dependencies, func(d DependencyState) bool { return !onTarget(&d) })
 	}
 	errs := make([]error, len(p.dependencies))
 	id, repoID := TaskID("lookup:"+strconv.Itoa(p.job.id.Index)), p.job.id
