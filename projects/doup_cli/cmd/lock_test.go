@@ -85,7 +85,7 @@ func TestLockReportShowsEveryPluginAndRemovedEntry(t *testing.T) {
 			{Name: "go", Image: goImage, Tag: "0.1.1", Digest: digestB, Status: doupcore.LockAdded},
 			{Name: "go-tools", Image: goImage, Tag: "latest", Digest: digestB, Status: doupcore.LockUpgraded},
 		},
-		Removed: []string{"ghcr.io/brad-jones/doup-openspec/ecosystem-bun@^0.1"},
+		Removed: []doupcore.LockRemoved{{Image: "ghcr.io/brad-jones/doup-openspec/ecosystem-bun", Requirement: "^0.1"}},
 		Written: true,
 	}
 	assert.Equal(t, ""+
@@ -114,7 +114,11 @@ func TestLockReportSaysWhenThereIsNothingToLock(t *testing.T) {
 	assert.Equal(t, "no plugins to lock\n", renderLock(colorprofile.NoTTY, &doupcore.LockReport{Path: "/repo/doup.lock"}))
 
 	// Removing the last entries still writes the lock.
-	report := &doupcore.LockReport{Path: "/repo/doup.lock", Removed: []string{goImage + "@^0.1"}, Written: true}
+	report := &doupcore.LockReport{
+		Path:    "/repo/doup.lock",
+		Removed: []doupcore.LockRemoved{{Image: goImage, Requirement: "^0.1"}},
+		Written: true,
+	}
 	assert.Equal(t, "  removed   "+goImage+"@^0.1\nwrote /repo/doup.lock\n", renderLock(colorprofile.NoTTY, report))
 }
 
@@ -127,7 +131,7 @@ func TestLockReportColoursOnlyAddEmphasis(t *testing.T) {
 			{Name: "github", Image: githubImage, Tag: "0.1.1", Digest: digestA, Status: doupcore.LockKept},
 			{Name: "go", Image: goImage, Tag: "0.1.1", Digest: digestB, Status: doupcore.LockAdded},
 		},
-		Removed: []string{goImage + "@^0.0"},
+		Removed: []doupcore.LockRemoved{{Image: goImage, Requirement: "^0.0"}},
 		Written: true,
 	}
 	styled := renderLock(colorprofile.ANSI, report)

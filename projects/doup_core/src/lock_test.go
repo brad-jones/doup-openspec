@@ -106,6 +106,15 @@ func readLock(t *testing.T, dir string) *doupconfig.DoupLockFile {
 	return lock
 }
 
+// refs are the removed entries as `<image>@<range>` or `<image>:<tag>`.
+func refs(removed []LockRemoved) []string {
+	var out []string
+	for _, entry := range removed {
+		out = append(out, entry.Ref())
+	}
+	return out
+}
+
 func findLocked(t *testing.T, report *LockReport, plugin string) LockedPlugin {
 	t.Helper()
 	for _, p := range report.Plugins {
@@ -174,7 +183,7 @@ func TestLockHighestInRange(t *testing.T) {
 	require.NoError(t, err)
 	bun := findLocked(t, report, "acme-bun")
 	assert.Equal(t, LockedPlugin{
-		Name: "acme-bun", Image: r.image("acme/bun"), Tag: "0.1.3", Digest: want,
+		Name: "acme-bun", Use: r.image("acme/bun") + "@^0.1", Image: r.image("acme/bun"), Tag: "0.1.3", Digest: want,
 		Status: LockAdded,
 	}, bun)
 }
@@ -221,7 +230,7 @@ func TestLockedPluginsStayLocked(t *testing.T) {
 	report, err := Lock(t.Context(), LockOptions{StartDir: dir})
 	require.NoError(t, err)
 	assert.Equal(t, LockedPlugin{
-		Name: "acme-bun", Image: r.image("acme/bun"), Tag: "0.1.3", Digest: first,
+		Name: "acme-bun", Use: r.image("acme/bun") + "@^0.1", Image: r.image("acme/bun"), Tag: "0.1.3", Digest: first,
 		Status: LockKept,
 	}, report.Plugins[0])
 	assert.Zero(t, r.requested("acme/bun"))
@@ -241,7 +250,7 @@ func TestLockAnEditedRange(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "0.2.1", report.Plugins[0].Tag)
 	assert.Equal(t, LockAdded, report.Plugins[0].Status)
-	assert.Equal(t, []string{r.image("acme/bun") + "@^0.1"}, report.Removed)
+	assert.Equal(t, []string{r.image("acme/bun") + "@^0.1"}, refs(report.Removed))
 	versions := readLock(t, dir).Images()[0].Versions
 	require.Len(t, versions, 1)
 	assert.Equal(t, "^0.2", versions[0].Requirement)
@@ -261,7 +270,7 @@ func TestLockUpgradeWithinRange(t *testing.T) {
 	report, err := Lock(t.Context(), LockOptions{StartDir: dir, Upgrade: []string{"acme-bun"}})
 	require.NoError(t, err)
 	assert.Equal(t, LockedPlugin{
-		Name: "acme-bun", Image: r.image("acme/bun"), Tag: "0.1.4", Digest: want,
+		Name: "acme-bun", Use: r.image("acme/bun") + "@^0.1", Image: r.image("acme/bun"), Tag: "0.1.4", Digest: want,
 		Status: LockUpgraded,
 	}, report.Plugins[0])
 	assert.True(t, report.Written)
@@ -325,7 +334,7 @@ func TestLockRemovesUnusedEntries(t *testing.T) {
 
 	report, err := Lock(t.Context(), LockOptions{StartDir: dir})
 	require.NoError(t, err)
-	assert.Equal(t, []string{r.image("acme/npm") + "@^1"}, report.Removed)
+	assert.Equal(t, []string{r.image("acme/npm") + "@^1"}, refs(report.Removed))
 	images := readLock(t, dir).Images()
 	require.Len(t, images, 1)
 	assert.Equal(t, r.image("acme/bun"), images[0].Name)
@@ -383,7 +392,7 @@ func TestLockLeavesTheFileWhenARegistryFails(t *testing.T) {
 func TestLockReport(t *testing.T) {
 	r := newTestRegistry(t)
 	bunDigest := r.push(t, "acme/bun", "0.1.3")
-	r.push(t, "acme/go", "1.0.0")
+	goDigest := r.push(t, "acme/go", "1.0.0")
 	dir := lockRepo(t, pinned(r), r.image("acme/bun")+"@^0.1", r.image("acme/go")+"@^1")
 	_, err := Lock(t.Context(), LockOptions{StartDir: dir})
 	require.NoError(t, err)
@@ -395,12 +404,48 @@ func TestLockReport(t *testing.T) {
 	assert.Equal(t, &LockReport{
 		Path: filepath.Join(dir, "doup.lock"),
 		Plugins: []LockedPlugin{
-			{Name: "acme-bun", Image: r.image("acme/bun"), Tag: "0.1.3", Digest: bunDigest, Status: LockKept},
-			{Name: "acme-npm", Image: r.image("acme/npm"), Tag: "1.2.0", Digest: npmDigest, Status: LockAdded},
+			{
+				Name: "acme-bun", Use: r.image("acme/bun") + "@^0.1", Image: r.image("acme/bun"), Tag: "0.1.3",
+				Digest: bunDigest, Status: LockKept,
+			},
+			{
+				Name: "acme-npm", Use: r.image("acme/npm") + "@^1", Image: r.image("acme/npm"), Tag: "1.2.0",
+				Digest: npmDigest, Status: LockAdded,
+			},
 		},
-		Removed: []string{r.image("acme/go") + "@^1"},
+		Removed: []LockRemoved{{
+			Name: r.image("acme/go"), Image: r.image("acme/go"), Requirement: "^1", Tag: "1.0.0", Digest: goDigest,
+		}},
 		Written: true,
 	}, report)
+}
+
+// Scenario: "Plugin with an id".
+func TestLockReportsAnIDOnlyWhenItDiffers(t *testing.T) {
+	r := newTestRegistry(t)
+	r.push(t, "acme/go", "0.1.0")
+	r.push(t, "acme/bun", "0.1.0")
+	dir := lockRepo(t, pinned(r))
+	config := "platform: { use: \"" + pinned(r) + "\" }\necosystems:\n" +
+		"  - { id: go-frontend, use: \"" + r.image("acme/go") + "@^0.1\" }\n" +
+		"  - { id: acme-bun, use: \"" + r.image("acme/bun") + "@^0.1\" }\n"
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "doup.yaml"), []byte(config), 0o644))
+
+	report, err := Lock(t.Context(), LockOptions{StartDir: dir})
+	require.NoError(t, err)
+	goFrontend := findLocked(t, report, "go-frontend")
+	assert.Equal(t, r.image("acme/go")+"@^0.1", goFrontend.Use)
+	assert.Equal(t, "go-frontend", goFrontend.ID)
+	assert.Empty(t, findLocked(t, report, "acme-bun").ID, "an id that is the name its use gives isn't reported")
+}
+
+// A removed entry is named as a use would name its image.
+func TestRemovedName(t *testing.T) {
+	assert.Equal(t, "javascript", removedName(doupconfig.OfficialNamespace+"/ecosystem-javascript"))
+	assert.Equal(t, "github", removedName(doupconfig.OfficialNamespace+"/platform-github"))
+	assert.Equal(t, "ghcr.io/acme/doup-foo", removedName("ghcr.io/acme/doup-foo"))
+	assert.Equal(t, "ghcr.io/acme/doup-foo@^1", LockRemoved{Image: "ghcr.io/acme/doup-foo", Requirement: "^1"}.Ref())
+	assert.Equal(t, "ghcr.io/acme/doup-foo:latest", LockRemoved{Image: "ghcr.io/acme/doup-foo", Tag: "latest"}.Ref())
 }
 
 // planLock locks a config edited in memory, against the lock beside its file, without writing anything.

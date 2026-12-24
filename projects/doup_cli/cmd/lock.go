@@ -88,7 +88,7 @@ func writeLockEntries(b *strings.Builder, report *doupcore.LockReport, statusWid
 			fmt.Sprintf("%s:%s@%s", plugin.Image, plugin.Tag, plugin.Digest))
 	}
 	for _, removed := range report.Removed {
-		writeReportLine(b, statusWidth, styleFaint.Render("removed"), nameWidth, "", removed)
+		writeReportLine(b, statusWidth, styleFaint.Render("removed"), nameWidth, "", removed.Ref())
 	}
 }
 

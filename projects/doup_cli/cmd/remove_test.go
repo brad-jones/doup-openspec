@@ -38,7 +38,7 @@ func removedBun(dryRun bool) *doupcore.RemoveReport {
 				{Name: "github", Image: githubImage, Tag: "0.1.1", Digest: digestA, Status: doupcore.LockKept},
 				{Name: "go", Image: goImage, Tag: "0.1.7", Digest: digestB, Status: doupcore.LockKept},
 			},
-			Removed: []string{bunImage + "@^0.1"},
+			Removed: []doupcore.LockRemoved{{Image: bunImage, Requirement: "^0.1"}},
 			Written: !dryRun,
 		},
 	}

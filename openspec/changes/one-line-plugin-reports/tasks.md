@@ -2,12 +2,12 @@
 
 ## 1. Core reports carry what a line needs
 
-- [ ] 1.1 In `projects/doup_core/src/lock.go`, add `Use` & `ID` to `LockedPlugin` (`ID` set only when the plugin's name
+- [x] 1.1 In `projects/doup_core/src/lock.go`, add `Use` & `ID` to `LockedPlugin` (`ID` set only when the plugin's name
       isn't the name its `use` gives), & replace `LockReport.Removed []string` with `[]LockRemoved{Name, Image,
       Requirement, Tag, Digest}` & a `Ref()` giving the old `<image>@<range>` / `<image>:<tag>` string. Name a removed
       entry as a `use` would name its image: an official plugin's short name, any other image's repository. Re-export
       `LockRemoved` from `lib.go`. Tasks 1.1 & 1.2 are verified together, as neither builds alone.
-- [ ] 1.2 In `projects/doup_core/src/upgrade.go`, carry the structured removed entries through `UpgradeReport.Removed`,
+- [x] 1.2 In `projects/doup_core/src/upgrade.go`, carry the structured removed entries through `UpgradeReport.Removed`,
       & in `projects/doup_cli/cmd/self_update.go` & (until task 3.1 rewrites it) `writeLockEntries` in `cmd/lock.go`
       print `Ref()`, so every report's output is unchanged for now. Print `entry.Ref()` in
       `projects/doup_core/tests/example_test.go`'s `Example_lock` (which has no `// Output:`, so check it compiles).
@@ -17,13 +17,13 @@
       `src/doup_ecosystem_test.go`, `src/lock_test.go`, `src/remove_test.go`) to the new fields. Verify 1.1 & 1.2 with
       `go test ./...` in `doup_core` & `doup_cli`: the "Report" & "Plugin with an id" scenarios of `core/lock` pass, &
       every CLI test passes with its expected output unchanged.
-- [ ] 1.3 In `projects/doup_core/src/remove.go`, add `Entry` to `RemovedPlugin`: the `Ref()` of the removed lock entry
+- [x] 1.3 In `projects/doup_core/src/remove.go`, add `Entry` to `RemovedPlugin`: the `Ref()` of the removed lock entry
       its `use` matched, found with `DoupLockFile.Find` on the lock as loaded & kept only if locking removed it (design
       Decision 4); empty for a script, a plugin pinned to a digest, one with no entry, or an entry another ecosystem
       still uses. Every whole-`RemoveReport` assertion in `src/remove_test.go` gains `Entry`. Verify with
       `src/remove_test.go`'s report scenario asserting the entry, & a case removing by id beside another ecosystem on
       the same image.
-- [ ] 1.4 Run `pixi run -- task tidy`, then `CGO_ENABLED=0 go build ./...` in `doup_core` & `doup_cli`; both build.
+- [x] 1.4 Run `pixi run -- task tidy`, then `CGO_ENABLED=0 go build ./...` in `doup_core` & `doup_cli`; both build.
 
 ## 2. The line writer
 

@@ -62,7 +62,8 @@ func TestLockLocksTheImplicitDoupEcosystem(t *testing.T) {
 	require.NoError(t, err)
 	doup := findLocked(t, report, "doup")
 	assert.Equal(t, LockedPlugin{
-		Name: "doup", Image: "ghcr.io/" + officialDoupEco, Tag: "0.2.0", Digest: want, Status: LockAdded,
+		Name: "doup", Use: "doup:0.2.0", Image: "ghcr.io/" + officialDoupEco, Tag: "0.2.0", Digest: want,
+		Status: LockAdded,
 	}, doup)
 	assert.Equal(t, "0.2.0", lockedTag(t, dir, "doup:0.2.0"))
 	assert.NotContains(t, readFile(t, filepath.Join(dir, "doup.yaml")), "doup")
@@ -107,7 +108,8 @@ func TestLockReplacesTheImplicitDoupEcosystemOfAnOlderDoup(t *testing.T) {
 
 	report, err := Lock(t.Context(), LockOptions{StartDir: dir, Version: "0.2.0"})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"ghcr.io/" + officialDoupEco + ":0.1.5"}, report.Removed)
+	assert.Equal(t, []string{"ghcr.io/" + officialDoupEco + ":0.1.5"}, refs(report.Removed))
+	assert.Equal(t, "doup", report.Removed[0].Name)
 	assert.Equal(t, "0.2.0", lockedTag(t, dir, "doup:0.2.0"))
 	assert.Empty(t, lockedTag(t, dir, "doup:0.1.5"))
 }

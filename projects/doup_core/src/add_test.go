@@ -446,8 +446,14 @@ func TestAddReport(t *testing.T) {
 		Lock: &LockReport{
 			Path: filepath.Join(dir, "doup.lock"),
 			Plugins: []LockedPlugin{
-				{Name: "acme-go", Image: r.image("acme/go"), Tag: "0.1.0", Digest: goDigest, Status: LockAdded},
-				{Name: "acme-bun", Image: r.image("acme/bun"), Tag: "0.1.3", Digest: bunDigest, Status: LockAdded},
+				{
+					Name: "acme-go", Use: r.image("acme/go") + "@^0.1", Image: r.image("acme/go"), Tag: "0.1.0",
+					Digest: goDigest, Status: LockAdded,
+				},
+				{
+					Name: "acme-bun", Use: r.image("acme/bun") + "@^0.1.3", Image: r.image("acme/bun"), Tag: "0.1.3",
+					Digest: bunDigest, Status: LockAdded,
+				},
 			},
 			Written: true,
 		},

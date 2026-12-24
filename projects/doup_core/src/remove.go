@@ -54,7 +54,11 @@ type RemovedPlugin struct {
 	// Name is the removed ecosystem's name in the config. For a plugin not present it's the name the request gives.
 	Name string
 	// Use is the removed ecosystem's `use`, eg: `go@^0.1`. Empty for a plugin not present.
-	Use    string
+	Use string
+	// Entry is the lock entry its Use matched, as LockRemoved.Ref gives it, when locking the edited config removed that
+	// entry. Empty for a plugin not present, a script, a plugin pinned to a digest, a plugin that wasn't locked, or an
+	// entry another ecosystem still uses.
+	Entry  string
 	Status RemoveStatus
 }
 
@@ -136,6 +140,16 @@ func Remove(ctx context.Context, opts RemoveOptions) (report *RemoveReport, err 
 		return nil, &LastEcosystemError{ConfigPath: report.ConfigPath}
 	}
 
+	// The lock as it is now, to find the entry each removed plugin's `use` matched.
+	before, err := doupconfig.LoadLock(config.LockPath())
+	if err != nil {
+		return nil, err
+	}
+	refs := map[int]doupconfig.PluginRef{}
+	for index := range removed {
+		refs[index] = config.Ecosystems[index].Reference()
+	}
+
 	kept := make([]doupconfig.DoupRepoPlugin, 0, len(config.Ecosystems)-len(removed))
 	for i, ecosystem := range config.Ecosystems {
 		if !removed[i] {
@@ -153,6 +167,7 @@ func Remove(ctx context.Context, opts RemoveOptions) (report *RemoveReport, err 
 		return nil, err
 	}
 	report.Lock = plan.report
+	setRemovedEntries(report, refs, before)
 	if opts.DryRun {
 		return report, nil
 	}
@@ -169,6 +184,37 @@ func Remove(ctx context.Context, opts RemoveOptions) (report *RemoveReport, err 
 		return nil, &ConfigWrittenError{ConfigPath: report.ConfigPath, LockPath: plan.report.Path, Err: err}
 	}
 	return report, nil
+}
+
+// setRemovedEntries sets the Entry of each removed plugin whose lock entry, found in the lock as it was before, locking
+// the edited config removed. refs are the removed plugins' references, by their ecosystem's index.
+func setRemovedEntries(report *RemoveReport, refs map[int]doupconfig.PluginRef, before *doupconfig.DoupLockFile) {
+	if before == nil {
+		return
+	}
+	removedRefs := map[string]bool{}
+	for _, entry := range report.Lock.Removed {
+		removedRefs[entry.Ref()] = true
+	}
+	entries := map[string]string{}
+	for _, ref := range refs {
+		if !ref.Lockable() {
+			continue
+		}
+		version, ok := before.Find(ref)
+		if !ok {
+			continue
+		}
+		entry := LockRemoved{Image: ref.Image.Repository, Requirement: version.Requirement, Tag: version.Tag}.Ref()
+		if removedRefs[entry] {
+			entries[ref.Use] = entry
+		}
+	}
+	for i := range report.Plugins {
+		if plugin := &report.Plugins[i]; plugin.Status == RemoveRemoved {
+			plugin.Entry = entries[plugin.Use]
+		}
+	}
 }
 
 // removable matches a plugin asked for against config's ecosystems, giving the index of the one it matches (-1 when it
