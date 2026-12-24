@@ -48,6 +48,9 @@ connection for a guest, it asks a listener on the host's loopback what to do, se
 made for that VM & the destination. The listener answers allow, deny or redirect. On redirect, that same connection
 becomes the guest's stream.
 
+smolvm also has allow lists & secret placeholders of its own. They can't replace doup's proxy, or be combined with it,
+see [the appendix](#appendix-doup_proxy-vs-smolvms-own-egress-controls).
+
 So the proxy runs in doup's own process, as in the go-linux design, & a small "decider" hands it connections that are
 already attributed:
 
@@ -253,3 +256,117 @@ Open questions:
 - **Towards it:** users who can't or won't run Docker, or a plan to run plugins from people doup's users don't trust.
 - **Away from it:** no `/dev/kvm` on the runners that matter, a new guest escape that is slow to be fixed, or smolvm
   dropping mediated egress, which the whole design rests on.
+
+## Appendix: doup_proxy vs smolvm's Own Egress Controls
+
+smolvm can do part of `doup_proxy`'s job by itself: it has
+[allow lists for a VM's network & placeholders for its secrets](https://smolmachines.com/docs/introduction/concepts/isolation-networking-credentials).
+Could doup use those & drop its proxy?
+
+**No. Keep `doup_proxy`, & hand it the traffic through mediated egress as designed above.** The idea is the same &
+smolvm's version is well made, but:
+
+1. **It would break credentials doup supports today.** smolvm doesn't find a placeholder inside base64, which is how
+   every `Authorization: Basic` login sends it. The JavaScript plugin builds that header itself for registries that use
+   a username & password.
+2. **It is missing whole features:** the response cache, OIDC secrets, a report of every request, deny rules for hosts &
+   a bot-wide allow list.
+3. **It only exists on smolvm.** Docker stays the default, so doup would maintain two proxies that treat the same config
+   differently.
+
+Nor can the two be layered. smolvm refuses to start a VM that has both: `external interception cannot be combined with
+built-in credential bindings`. Its address rules & `--dns` do combine with mediated egress, & the design already uses
+them.
+
+This compares the local `v1.45.3`, not smolmachines' cloud service, whose rules differ. **Tested** below means tried in
+a VM against a throwaway HTTPS server, with made up secrets. The rest is from smolvm's docs & source. doup's side is
+from its [README](../../projects/doup_proxy/README.md), source & tests.
+
+### How each works
+
+|                            | `doup_proxy`                                         | smolvm                                                                  |
+| -------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| Where it sits              | an HTTP proxy the plugin is pointed at with env vars | the VM's network gateway, so programs don't need to know about it       |
+| Shared by                  | every plugin, each in a session of its own           | nobody, each VM's own host process holds only that VM's secrets         |
+| HTTPS it decrypts          | all of it                                            | only to hosts a secret is bound to. The rest is passed through as it is |
+| Traffic that isn't HTTP(S) | none, the sandbox gives it no way out                | allowed to any destination the rules allow                              |
+| Runs on                    | any runtime with a strategy                          | smolvm only                                                             |
+
+smolvm's one interceptor per VM is the "sidecar per plugin" that
+[ADR-0006](../decisions/0006-share-one-proxy-across-plugins.md) turned down. Its isolation between plugins is
+structural, where doup's has to be enforced & tested.
+
+### Network rules
+
+|                            | `doup_proxy`                          | smolvm                                                                                                     |
+| -------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Default                    | public addresses only                 | no network. Once it is on, everything but cloud metadata, **including the host's loopback** (tested) & LAN |
+| Allow by host              | exact, or `*.` for subdomains         | the same with `--allow-host-pattern`. `--allow-host` also lets in every subdomain                          |
+| What an allowed host means | that host, by name                    | **any site on that host's addresses**, unless `--enforce-sni` is set (tested)                              |
+| Limit a host to a port     | yes                                   | no, port 80 of an allowed host was reachable (tested)                                                      |
+| Deny rules                 | hosts, addresses & ports              | addresses only on the command line, & ports through its API                                                |
+| Bot-wide limits            | an allow list & a deny list           | none, each VM has its own rules                                                                            |
+| DNS                        | the proxy looks names up              | filtered to the allowed hosts. **Not filtered without an allow list**, even with a secret bound (tested)   |
+| What is recorded           | every request, with its URL & outcome | what was refused                                                                                           |
+
+What an allowed host means matters most. With only `registry.npmjs.org` allowed, `www.cloudflare.com` answered from the
+same address, as both are behind Cloudflare. `--enforce-sni` stopped it. If doup ever relies on smolvm's allow list,
+that flag isn't optional.
+
+### Secrets
+
+A plugin is given a placeholder in both, & the real value is only added outside its sandbox.
+
+| Where the placeholder is                | `doup_proxy`                                  | smolvm                                                   |
+| --------------------------------------- | --------------------------------------------- | -------------------------------------------------------- |
+| In a header, as it is                   | swapped                                       | swapped (tested)                                         |
+| In a header, in base64 (`Basic` logins) | swapped                                       | **sent on unswapped**, so the login fails (tested)       |
+| In the URL                              | swapped                                       | refused, `403` (tested)                                  |
+| In a form body                          | swapped                                       | refused (tested), unless the secret opts in with `:body` |
+| In a JSON or any other body             | swapped                                       | sent on unswapped (tested)                               |
+| Two secrets in one request              | both swapped                                  | refused, `403` (tested)                                  |
+| Sent to a host the secret isn't for     | refused, in a header or URL                   | sent on as harmless text (tested)                        |
+| Sent to a port other than 443           | swapped, if the secret's hosts allow the port | sent on unswapped (tested)                               |
+
+|                                  | `doup_proxy`                                           | smolvm                                                             |
+| -------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
+| Where values come from           | the bot's config, or minted by OIDC for five providers | an env var, a file read on each request, or its API                |
+| Secrets echoed in a response     | swapped back, encoded forms too                        | the same (tested), though encoded forms become `[smolvm-redacted]` |
+| ...echoed in pieces, by ranges   | **not caught** (tested), see below                     | prevented, it never asks for a range                               |
+| Uploads to a secret's host       | streamed, any size                                     | held in memory, up to 8 MiB. 9 MB failed (tested)                  |
+| Compressed responses             | gzip, deflate, brotli & zstd                           | asks for none, so downloads from a secret's host are bigger        |
+| HTTP/2 to the plugin             | yes                                                    | not for a secret's host (tested)                                   |
+| Limit a secret to some methods   | no                                                     | yes, eg: only `GET`                                                |
+| Set a header with no placeholder | no                                                     | yes, `:set-header`                                                 |
+| Response cache                   | yes, kept apart by credential                          | none                                                               |
+
+`:set-header` is a way around the base64 gap, but the user would have to store the whole `Basic ...` header as their
+secret, rather than the password.
+
+**Tools would break too.** Each VM gets placeholders of its own, & one VM's placeholder is refused in another (tested).
+In doup a plugin passes its placeholder on to the tools it runs, as both share a session. With a VM each, doup would
+have to find & replace the placeholders in every tool's env.
+
+Its record is as young as the rest of smolvm. Advisories fixed since November include
+[a way around `--allow-host`](https://github.com/smol-machines/smolvm/security/advisories/GHSA-8335-r3c5-xf6w) (high) &
+[a checkpoint that could read the host's secrets](https://github.com/smol-machines/smolvm/security/advisories/GHSA-cg64-5w47-q55h)
+(medium).
+
+### What doup should take from it
+
+- **Stop secrets leaking through byte ranges.** This is a gap in `doup_proxy` today, whatever happens with smolvm
+  ([#131](https://github.com/brad-jones/doup-openspec/issues/131)). It passes a plugin's `Range` header on, so if a
+  secret's host echoes the secret & supports ranges, a plugin can ask for it in two halves & neither is recognised. A
+  throwaway test did exactly that. smolvm drops `Range` for a secret's hosts & refuses partial responses. It also
+  refuses charsets that would hide a secret, eg: UTF-16, which `doup_proxy` doesn't look at.
+- **Limit a secret to some methods.** A token that is only for reading could then never be used to publish.
+- **Catch programs that ignore `HTTPS_PROXY`.** They simply fail in doup today. Mediated egress sees every connection,
+  so the decider could hand those to the proxy as well. The proxy would first have to accept TLS that doesn't start with
+  a `CONNECT`. This is untested.
+
+### Where smolvm's version could still help
+
+When a bot admin [turns the proxy off](../decisions/0006-share-one-proxy-across-plugins.md#more-information), plugins
+get real secrets in their env. On smolvm those VMs have no decider, so its placeholders could be used there instead,
+which is better than nothing. The base64 & tool problems above would still need solving first, so it isn't worth doing
+in a first version.
