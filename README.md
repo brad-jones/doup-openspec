@@ -46,6 +46,10 @@ task run:update                # really opens, updates & closes pull requests on
 It needs a Docker daemon, & a GitHub token in `GITHUB_TOKEN`, else from `gh auth token -u brad-jones`. See
 [projects/doup_cli](projects/doup_cli/README.md#running-it-against-this-repo).
 
+After each release, `task run:bump` moves the doup this repo's update workflow runs to that release: it pins the
+workflow's action to the release's commit & re-locks the plugins in [`doup.lock`](doup.lock). See
+[docs/releasing.md](docs/releasing.md).
+
 ## GitHub Action
 
 doup can run in GitHub Actions, updating the workflow's own repository:

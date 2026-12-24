@@ -9,3 +9,6 @@ platform:
 ecosystems:
   - use: go@^0.1
   - use: javascript@^0.1.6
+  # Listed, rather than left to doup to add as `doup:<its own version>`, so any doup (a development build too) re-locks
+  # it to the newest release, apart from the version the action runs, & the update workflow bumps it like the rest.
+  - use: doup@^0.1

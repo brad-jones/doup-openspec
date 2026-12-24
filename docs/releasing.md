@@ -89,10 +89,11 @@ doup's interfaces stable`. That push's release PR proposes `v1.0.0`, & merging i
   harmless, & the checks only refuse once the tag exists.
 - **After a release, update this repo's own doup.** [`.github/workflows/update.yaml`](../.github/workflows/update.yaml)
   runs doup daily, with the action pinned to a release's commit, & the plugins pinned by [`doup.lock`](../doup.lock).
-  Nothing updates either yet, so bump the action's pin to the new release (eg: `arbitre update --apply`), both of its
-  `uses:` (the `update` & `rebase` jobs), & the plugins with `doup lock --upgrade`. While the `rebase` job sets the
-  action's `version` input (to run a doup with `rebase` before the pin had one), drop it once the pin is v0.2.0 or
-  later.
+  Nothing bumps the action's pin until a GitHub Actions ecosystem plugin does, so run `task run:bump` & commit what it
+  changes. It pins both of the action's `uses:` (the `update` & `rebase` jobs) to the latest release's commit, &
+  re-locks the plugins with `doup lock --upgrade`, so the next run is the new doup with its plugins.
+  [`doup.yaml`](../doup.yaml) lists `doup@^0.1` rather than leaving doup to add itself as `doup:<its own version>`, so
+  any doup, a development build too, locks it to the newest release, apart from the version the action runs.
 
 ## Checking a release
 

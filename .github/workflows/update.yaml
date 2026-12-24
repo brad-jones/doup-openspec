@@ -1,10 +1,9 @@
 # Keeps this repo's dependencies up to date, by running doup's own GitHub Action, see projects/doup_action/README.md.
-# The action is pinned to a release's commit. Bump it (eg: `arbitre update --apply`) after each release, & the
-# plugins in doup.lock with `doup lock --upgrade`, as nothing updates either yet. See docs/releasing.md.
+# The action is pinned to a release's commit. Bump it after each release with `task run:bump`, which re-locks the
+# plugins in doup.lock too, as nothing else updates the pin yet. See docs/releasing.md.
 #
 # The merge queue also dispatches it with `pull-requests`, to rebuild its queued doup PRs that conflict with master with
-# `doup rebase` (the `rebase` job), see docs/merge-queue.md & ADR-0062. Its `version: 0.2.0` is there because the pinned
-# action's doup has no `rebase` yet: drop it when both `uses:` are bumped to v0.2.0 or later.
+# `doup rebase` (the `rebase` job), see docs/merge-queue.md & ADR-0062.
 name: Update Dependencies
 run-name: ${{ inputs.pull-requests && format('Rebase {0}', inputs.pull-requests) || 'Update Dependencies' }}
 
