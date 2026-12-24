@@ -7,29 +7,29 @@ name = 'ghcr.io/brad-jones/doup-openspec/ecosystem-doup'
 
 [[images.versions]]
 requirement = '^0.1'
-tag = '0.1.8'
-digest = 'sha256:783d407b66111974e6a726abe700a216140b743cf9be44c66e819a2ee32adb00'
+tag = '0.1.9'
+digest = 'sha256:2877de1d202b0b92ff47a195f34ceb555836e8e9f3c4ae992d4ec9434adf97fb'
 
 [[images]]
 name = 'ghcr.io/brad-jones/doup-openspec/ecosystem-go'
 
 [[images.versions]]
 requirement = '^0.1'
-tag = '0.1.8'
-digest = 'sha256:857aa1c0dbdcb132fcbf0d74fc70fd6040a3f77dd9948f7388f9d599dab2e269'
+tag = '0.1.9'
+digest = 'sha256:9039c2e6f0cd8f3c507f8929ca4ea14b5d5856722d06aeca7c4ee7c38106ad9d'
 
 [[images]]
 name = 'ghcr.io/brad-jones/doup-openspec/ecosystem-javascript'
 
 [[images.versions]]
 requirement = '^0.1.6'
-tag = '0.1.8'
-digest = 'sha256:84e87e6744ef58ba0842d52fd079576ee3e0607a51b6d5efc2e15e4a95ee6d38'
+tag = '0.1.9'
+digest = 'sha256:365b46c1d91a99fee620364885551b983e5b17ce81d95a828471ac22f67390f4'
 
 [[images]]
 name = 'ghcr.io/brad-jones/doup-openspec/platform-github'
 
 [[images.versions]]
 requirement = '^0.1'
-tag = '0.1.8'
-digest = 'sha256:c71a59f93992cb7af3e721c1e3ba30b0e23b7c3b66fbfa455028ce2161b3a8e8'
+tag = '0.1.9'
+digest = 'sha256:03bee47a3146be57378cffba19a7bd6aaa4f627ecbee4dbcfa83baf65bf6fb1b'
