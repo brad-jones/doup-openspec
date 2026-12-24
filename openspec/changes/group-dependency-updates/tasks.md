@@ -118,9 +118,9 @@
 
 ## 8. Integration checks
 
-- [ ] 8.1 Run `pixi run -- task lint`, `pixi run -- task test:unit` & `pixi run -- task test:integration`, & check
+- [x] 8.1 Run `pixi run -- task lint`, `pixi run -- task test:unit` & `pixi run -- task test:integration`, & check
       `CGO_ENABLED=0 go build ./...` in doup_config, doup_git, doup_core & doup_cli; fix whatever fails.
-- [ ] 8.2 Run `pixi run -- task tidy` & confirm no module's `go.mod`/`go.sum` changes are left uncommitted.
+- [x] 8.2 Run `pixi run -- task tidy` & confirm no module's `go.mod`/`go.sum` changes are left uncommitted.
 
 ## Workflow follow-up
 
