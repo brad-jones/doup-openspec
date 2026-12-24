@@ -84,8 +84,11 @@ collide with a document's, & references its version guard `rpc.GeneratedCodeVers
   record's implied tag (`Named.ImpliedTag`) when it encodes one.
 - Tagged unions are TypeScript discriminated unions: `({ tag: "v" } & VariantRecord) | ...`. A variant's own record has
   no tag member, matching `bindings/types`, yet every union value holds its tag, as TypeScript code expects.
-- Output is written in one layout that `dprint` (the repo's formatter, deno style) leaves unchanged. A bindgen test runs
-  `dprint check` on generated fixtures, so a template change that breaks the layout fails.
+- Output is written in one fixed layout, & its second & third lines are `// dprint-ignore-file` & `//
+  deno-fmt-ignore-file`, the directives dprint (by default & in the deno style this repo uses) & deno fmt honour, so the
+  repository's formatter leaves it unchanged whatever a document holds: a layout dprint would never rewrite can't be
+  promised for every document, as long type expressions get wrapped. `task lint`'s `dprint check` covers the committed
+  fixtures.
 - `--package` with the `typescript` target is a usage error, as nothing in TypeScript uses it.
 - The names the module declares itself (`Exports`, `Imports`, `ExportsClient`, `ImportsClient`, `newComponent`,
   `newPeer`, the descriptors' & tables' names) & the globals it relies on (`Record`, `Error`, `Promise`, `Array`,
@@ -132,8 +135,9 @@ It closes the library's gaps against `bindings/calls`:
   races the signal against vscode-jsonrpc's promise itself, passes it no `CancellationToken` (which would send
   `$/cancelRequest`, a notification the Go side ignores), & ignores the late resolution when a response does arrive.
 - **Null results**: a request whose result only allows `null` (eg: `applyUpdates`) has a handler returning
-  `Promise<void>`, answered with `null`, & a client call resolving to `void` on any successful response, as
-  `bindings/calls`'s "Requests whose result is always null" asks; a non-null result still fails the call when checked.
+  `Promise<void>`, answered with `null`, & a client call resolving to `void` on any successful response, whatever its
+  result, as `bindings/calls`'s "Requests whose result is always null" asks; checking such an answer is the host's job,
+  as `host/plugins` does for every plugin answer.
 - **End**: when the stream ends every waiting call fails saying the connection closed, every handler's signal fires, &
   `conn.closed` resolves with why.
 
@@ -158,7 +162,9 @@ vscode-jsonrpc's typed `onRequest` registrations (they spread by-position params
 - `PluginError` with `kind`, `message` & `causes`, & one constructor per kind (eg: `notFound(message, ...causes)`), turn
   into the declared error's code & `data.causes`, the codes from
   [ADR-0024](../../../docs/decisions/0024-define-the-plugin-interfaces-in-a-lightweight-doup-plugin-module.md).
-- The role's types are re-exported by role, prefixed as `doup_plugin`'s `lib.go` does where two roles share a name.
+- Each role's types & errors are re-exported as a namespace, `ecosystem`, `platform` & `notes` (eg:
+  `ecosystem.Dependency`, `ecosystem.ErrRunExited`), so names the roles share never collide, where `doup_plugin`'s
+  `lib.go` prefixes them, as Go has no namespaces.
 
 The two TypeScript projects join the root `package.json`'s `workspaces`, depend on `vscode-jsonrpc` & `@types/bun` only
 (& `@doup/plugin` on the workspace package `@doup/jsonrpc`), & `task test:unit`'s `bun test` line gains

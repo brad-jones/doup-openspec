@@ -114,5 +114,5 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Run `task tidy`, `task lint`, `task test:unit`, `task test:integration` & the e2e tests of the touched
+- [x] 7.1 Run `task tidy`, `task lint`, `task test:unit`, `task test:integration` & the e2e tests of the touched
       modules, & `CGO_ENABLED=0 go build ./...` in each touched Go module; verify every one passes.
