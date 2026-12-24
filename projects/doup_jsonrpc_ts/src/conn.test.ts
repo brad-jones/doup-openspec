@@ -386,6 +386,23 @@ describe("the end of a connection", () => {
     }
   });
 
+  test("the stream's end isn't held up by messages vscode-jsonrpc never queues", async () => {
+    let finish!: () => void;
+    const { conn, raw } = rawAgainst({
+      discoverDeps: h(discoverDeps, () => new Promise<string[]>((resolve) => (finish = () => resolve([])))),
+    });
+    raw.send({ jsonrpc: "2.0", id: 1, method: "discoverDeps" });
+    await sleep(10);
+    // A cancel for the running call, & a second request with its id, then the end of the stream.
+    raw.send({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 1 } });
+    raw.send({ jsonrpc: "2.0", id: 2, method: "discoverDeps" });
+    raw.send({ jsonrpc: "2.0", id: 2, method: "discoverDeps" });
+    raw.close();
+    const closed = await Promise.race([conn.closed.then(() => "closed"), sleep(2000).then(() => "stuck")]);
+    finish();
+    expect(closed).toBe("closed");
+  });
+
   test("broken framing ends the connection with a protocol error", async () => {
     const p = pair();
     const conn = serve(p.a, () => table({}));

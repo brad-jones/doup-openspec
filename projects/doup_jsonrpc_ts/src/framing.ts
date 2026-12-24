@@ -127,9 +127,12 @@ export class FrameReader extends AbstractMessageReader implements MessageReader 
       this.fireError(this.#error);
     }
     // A response read just before the stream ended is still in vscode-jsonrpc's queue, so it is handled before the
-    // close fails every call still waiting.
-    while (this.#handled < this.#delivered && !this.#disposed) {
+    // close fails every call still waiting. It may never queue a message it was given, eg: a request whose id another
+    // still queued has, so the wait also ends once the queue makes no progress for a few ticks.
+    for (let idle = 0; this.#handled < this.#delivered && !this.#disposed && idle < 10;) {
+      const before = this.#handled;
       await new Promise((resolve) => setImmediate(resolve));
+      idle = this.#handled === before ? idle + 1 : 0;
     }
     this.fireClose();
   }
@@ -150,6 +153,8 @@ export class FrameReader extends AbstractMessageReader implements MessageReader 
       void this.#answer(CODE_INVALID_REQUEST, "invalid request: neither a request, a notification nor a response");
       return;
     }
+    // vscode-jsonrpc acts on $/cancelRequest itself, cancelling tokens this runtime never uses, & never queues it.
+    if ((message as { method?: unknown }).method === "$/cancelRequest") return;
     this.#delivered++;
     callback(message as Message);
   }

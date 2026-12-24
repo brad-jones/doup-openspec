@@ -3910,8 +3910,10 @@ class FrameReader extends import_node.AbstractMessageReader {
       this.#error = err instanceof ProtocolError ? err : new ProtocolError(String(err));
       this.fireError(this.#error);
     }
-    while (this.#handled < this.#delivered && !this.#disposed) {
+    for (let idle = 0;this.#handled < this.#delivered && !this.#disposed && idle < 10; ) {
+      const before = this.#handled;
       await new Promise((resolve) => setImmediate(resolve));
+      idle = this.#handled === before ? idle + 1 : 0;
     }
     this.fireClose();
   }
@@ -3931,6 +3933,8 @@ class FrameReader extends import_node.AbstractMessageReader {
       this.#answer(CODE_INVALID_REQUEST, "invalid request: neither a request, a notification nor a response");
       return;
     }
+    if (message.method === "$/cancelRequest")
+      return;
     this.#delivered++;
     callback(message);
   }
