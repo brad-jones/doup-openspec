@@ -29,6 +29,7 @@ script that config would accept (see `config/plugin-references`). It SHALL never
 Adding SHALL reject, before any registry is reached & without writing anything, a script whose name is that of an
 ecosystem with another `use` or of another plugin asked for in the same request, & a plugin whose name is that of a
 script ecosystem other than that same script, saying the name is taken & that it must be added by hand with an `id`.
+This rule comes before the one for plugins already present.
 
 #### Scenario: Script named like another ecosystem
 
@@ -55,9 +56,7 @@ script ecosystem other than that same script, saying the name is taken & that it
 
 A plugin SHALL be present, & left as it is whatever its `use`, when an ecosystem of the repo config, or a plugin added
 earlier in the same request, has the same name (see the repo-config capability), the same image or the same script file.
-Its existing `use` SHALL be reported. A present plugin SHALL NOT reach any registry. A script whose name is another
-ecosystem's, which isn't the same file, & an image whose name is a script ecosystem's, SHALL NOT be present: they SHALL
-be rejected (see "A script's name must be its own").
+Its existing `use` SHALL be reported. A present plugin SHALL NOT reach any registry.
 
 #### Scenario: Same name
 
