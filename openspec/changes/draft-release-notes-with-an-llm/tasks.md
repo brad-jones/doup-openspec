@@ -2,9 +2,9 @@
 
 ## 1. communique setup
 
-- [ ] 1.1 Add `communique` (from the `brads-forge` channel) to `pixi.toml`'s dependencies with `pixi add`, & verify
+- [x] 1.1 Add `communique` (from the `brads-forge` channel) to `pixi.toml`'s dependencies with `pixi add`, & verify
       `pixi run -- communique --version` prints `1.11.0` or later & `pixi.lock` is updated
-- [ ] 1.2 Add `communique.toml` at the repo root, with the `context`, the `system_extra` (style, the allowed sections of
+- [x] 1.2 Add `communique.toml` at the repo root, with the `context`, the `system_extra` (style, the allowed sections of
       the notes & the entry, breaking changes & how contributors are credited) & `[defaults]` (`provider`, `base_url`,
       `model`, `max_tokens`, `repo`, `emoji`, `match_style`) the design describes, & verify `task lint` passes its
       formatting check on it
