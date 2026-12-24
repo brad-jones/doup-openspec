@@ -14,7 +14,7 @@ attempt (PR #112, closed unmerged) only trimmed the table, which the research fo
 - `doup add` writes one line per plugin asked for: `✔ Added <use> (<image>:<tag>@<short digest>)` for an added plugin, &
   `○ Skipped <use>, already present` for one the config already had. The added plugin's own lock entry is folded into
   its line rather than repeated below it.
-- `doup remove` writes one line per plugin asked for: `✔ Removed <name>`, or `○ Skipped <name>, not present`. The
+- `doup remove` writes one line per plugin asked for: `✔ Removed <name>`, or `○ Skipped <as asked>, not present`. The
   removed plugin's lock entries are folded into its line.
 - `doup add` & `doup remove` still write a line for any _other_ lock change the edit caused (an entry added for a plugin
   that wasn't locked yet, or an unused entry removed), in `doup lock`'s form. Entries kept as they were get no line.

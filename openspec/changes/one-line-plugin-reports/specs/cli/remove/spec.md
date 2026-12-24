@@ -11,8 +11,8 @@ config would be edited the report ends with `Dry run: nothing written`.
 #### Scenario: Dry run
 
 - **WHEN** `doup remove bun --dry-run` is run
-- **THEN** standard output is `● Would remove bun` & `Dry run: nothing written`, & neither `doup.yaml` nor `doup.lock`
-  is changed
+- **THEN** standard output starts with `● Would remove bun` & ends with `Dry run: nothing written`, & neither
+  `doup.yaml` nor `doup.lock` is changed
 
 ### Requirement: A report is written at the end
 
@@ -38,28 +38,30 @@ never be written to standard output.
 
 - **GIVEN** a config with ecosystems `go@^0.1`, not locked yet, & `bun@^0.1`, locked
 - **WHEN** `doup remove bun` is run
-- **THEN** standard output is `✔ Removed bun`, then a `✔ Added go@^0.1 (…)` line for the lock entry `go` gained
+- **THEN** standard output starts with `✔ Removed bun`, then has a `✔ Added go@^0.1 (…)` line for the lock entry `go`
+  gained
 
 #### Scenario: Unused entry pruned
 
 - **GIVEN** a config with ecosystems `go@^0.1` & `bun@^0.1`, both locked, & a lock with an unused entry for
   `ecosystem-javascript` at `^0.1`
 - **WHEN** `doup remove bun` is run
-- **THEN** standard output is `✔ Removed bun`, then a `✔ Removed javascript@^0.1 (…)` line, & no line for `bun`'s own
-  entry
+- **THEN** standard output starts with `✔ Removed bun`, then has a `✔ Removed javascript@^0.1 (…)` line, & no line for
+  `bun`'s own entry
 
 #### Scenario: Stale entry of the same image
 
-- **GIVEN** a config with ecosystem `bun@^0.2`, locked, & a lock that also has an unused entry for `ecosystem-bun` at
-  `^0.1`
+- **GIVEN** a config with ecosystems `go@^0.1` & `bun@^0.2`, locked, & a lock that also has an unused entry for
+  `ecosystem-bun` at `^0.1`
 - **WHEN** `doup remove bun` is run
-- **THEN** standard output is `✔ Removed bun`, then a `✔ Removed bun@^0.1 (…)` line for the stale entry
+- **THEN** standard output starts with `✔ Removed bun`, then has a `✔ Removed bun@^0.1 (…)` line for the stale entry
 
 #### Scenario: Dry run with another plugin locked
 
 - **GIVEN** a config with ecosystems `go@^0.1`, not locked yet, & `bun@^0.1`, locked
 - **WHEN** `doup remove bun --dry-run` is run
-- **THEN** standard output is `● Would remove bun`, a `● Would add go@^0.1 (…)` line & `Dry run: nothing written`
+- **THEN** standard output starts with `● Would remove bun`, has a `● Would add go@^0.1 (…)` line & ends with `Dry run:
+  nothing written`
 
 #### Scenario: Quiet
 
@@ -75,7 +77,7 @@ no line of its own. A plugin not present's line SHALL be `○ Skipped`, the plug
 
 #### Scenario: Removed
 
-- **GIVEN** a config with ecosystem `javascript@^0.1.6`, locked
+- **GIVEN** a config with ecosystems `go@^0.1` & `javascript@^0.1.6`, locked
 - **WHEN** `doup remove javascript` is run
 - **THEN** standard output has the line `✔ Removed javascript` & no line for its lock entry
 
@@ -87,15 +89,15 @@ no line of its own. A plugin not present's line SHALL be `○ Skipped`, the plug
 
 #### Scenario: Removed by id
 
-- **GIVEN** a config with an ecosystem `id: go-frontend` & `use: go@^0.1`, locked
+- **GIVEN** a config with ecosystems `bun@^0.1` & `id: go-frontend` with `use: go@^0.1`, locked
 - **WHEN** `doup remove go-frontend` is run
-- **THEN** standard output is `✔ Removed go-frontend`, & no line for its lock entry
+- **THEN** standard output starts with `✔ Removed go-frontend`, & has no line for its lock entry
 
 #### Scenario: Several plugins
 
-- **GIVEN** a config with ecosystems `github`, `javascript`, `go` & `cargo`
+- **GIVEN** a config with the platform `github` & ecosystems `bun`, `javascript`, `go` & `cargo`
 - **WHEN** `doup remove javascript go cargo` is run
-- **THEN** standard output is `✔ Removed javascript`, `✔ Removed go` & `✔ Removed cargo`, in that order
+- **THEN** standard output starts with `✔ Removed javascript`, `✔ Removed go` & `✔ Removed cargo`, in that order
 
 ### Requirement: The files written are logged
 

@@ -6,8 +6,8 @@
 
 `doup self-update` SHALL write a report to standard output: a line saying what became of doup (updated from its old to
 its new version at its path, up to date, kept, a development build, or no archive for the platform), then each locked
-plugin, kept or upgraded, with its name, image, tag & digest, any raised range & newer release outside its range, each
-removed entry, & last what became of each file. Logs & errors SHALL never be written to standard output.
+plugin, kept, added or upgraded, with its name, image, tag & digest, any raised range & newer release outside its range,
+each removed entry, & last what became of each file. Logs & errors SHALL never be written to standard output.
 
 #### Scenario: Updated
 

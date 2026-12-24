@@ -11,8 +11,8 @@ be edited the report ends with `Dry run: nothing written`.
 #### Scenario: Dry run
 
 - **WHEN** `doup add bun --dry-run` is run
-- **THEN** standard output is a `● Would add bun@^<highest release> (…)` line with its pin & `Dry run: nothing written`,
-  & neither `doup.yaml` nor `doup.lock` is changed
+- **THEN** standard output starts with a `● Would add bun@^<highest release> (…)` line with its pin & ends with `Dry
+  run: nothing written`, & neither `doup.yaml` nor `doup.lock` is changed
 
 ### Requirement: A report is written at the end
 
@@ -39,8 +39,8 @@ to standard output.
 
 - **GIVEN** a config with ecosystem `go@^0.1` that isn't locked yet
 - **WHEN** `doup add bun` is run
-- **THEN** standard output is a `✔ Added bun@^<highest release> (…)` line, then a `✔ Added go@^0.1 (…)` line for the
-  lock entry `go` gained
+- **THEN** standard output starts with a `✔ Added bun@^<highest release> (…)` line, then has a `✔ Added go@^0.1 (…)`
+  line for the lock entry `go` gained
 
 #### Scenario: Dry run with an entry pruned
 
@@ -83,7 +83,7 @@ version tags, using latest`. A present plugin's line SHALL be `○ Skipped`, its
 #### Scenario: Several plugins
 
 - **WHEN** `doup add javascript go cargo` is run on a config with none of them
-- **THEN** standard output is three `✔ Added` lines, for `javascript`, `go` & `cargo` in that order
+- **THEN** standard output starts with three `✔ Added` lines, for `javascript`, `go` & `cargo` in that order
 
 #### Scenario: Pinned to a digest
 

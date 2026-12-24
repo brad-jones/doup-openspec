@@ -6,18 +6,20 @@
       isn't the name its `use` gives), & replace `LockReport.Removed []string` with `[]LockRemoved{Name, Image,
       Requirement, Tag, Digest}` & a `Ref()` giving the old `<image>@<range>` / `<image>:<tag>` string. Name a removed
       entry as a `use` would name its image: an official plugin's short name, any other image's repository. Re-export
-      `LockRemoved` from `lib.go`. Verify with updated `src/lock_test.go` & `src/doup_ecosystem_test.go` (the "Report" &
-      "Plugin with an id" scenarios of `core/lock`).
+      `LockRemoved` from `lib.go`. Tasks 1.1 & 1.2 are verified together, as neither builds alone.
 - [ ] 1.2 In `projects/doup_core/src/upgrade.go`, carry the structured removed entries through `UpgradeReport.Removed`,
       & in `projects/doup_cli/cmd/self_update.go` & (until task 3.1 rewrites it) `writeLockEntries` in `cmd/lock.go`
-      print `Ref()`, so every report's output is unchanged for now. Verify with `src/upgrade_test.go`,
-      `cmd/self_update_test.go` & `cmd/lock_test.go` passing with their fixtures moved to `LockRemoved` & their expected
-      output unchanged. Print `entry.Ref()` in `projects/doup_core/tests/example_test.go`'s `Example_lock`, & check its
-      `// Output:` still holds with `task test:integration`.
+      print `Ref()`, so every report's output is unchanged for now. Print `entry.Ref()` in
+      `projects/doup_core/tests/example_test.go`'s `Example_lock` (which has no `// Output:`, so check it compiles).
+      Move every `Removed: []string` fixture to `LockRemoved`: `doup_core/src/lock_test.go`, `src/remove_test.go`,
+      `src/upgrade_test.go`, `src/doup_ecosystem_test.go`, `doup_cli/cmd/lock_test.go`, `cmd/remove_test.go` &
+      `cmd/self_update_test.go`. Verify 1.1 & 1.2 with `go test ./...` in `doup_core` & `doup_cli`: the "Report" &
+      "Plugin with an id" scenarios of `core/lock` pass, & every CLI test passes with its expected output unchanged.
 - [ ] 1.3 In `projects/doup_core/src/remove.go`, add `Entry` to `RemovedPlugin`: the `Ref()` of the removed lock entry
-      its `use` matched by the lock's own matching (design Decision 4), empty for a script, a plugin pinned to a digest
-      or one with no entry. Verify with `src/remove_test.go`'s report scenario asserting the entry, & a case removing by
-      id beside another ecosystem on the same image.
+      its `use` matched, found with `DoupLockFile.Find` on the lock as loaded & kept only if locking removed it (design
+      Decision 4); empty for a script, a plugin pinned to a digest, one with no entry, or an entry another ecosystem
+      still uses. Verify with `src/remove_test.go`'s report scenario asserting the entry, & a case removing by id beside
+      another ecosystem on the same image.
 - [ ] 1.4 Run `pixi run -- task tidy`, then `CGO_ENABLED=0 go build ./...` in `doup_core` & `doup_cli`; both build.
 
 ## 2. The line writer
@@ -35,8 +37,10 @@
       uses them; keep `writeReportLine` for `self_update.go`. Log `wrote doup.lock` at debug with its path when the lock
       was written. Verify with `cmd/lock_test.go` updated to the `cli/lock` scenarios (Added, kept & removed; Up to
       date; Upgraded; Nothing to lock; Verbose; Default level), including the styled-vs-plain test.
-- [ ] 3.2 Update `projects/doup_cli/tests/e2e/lock_test.go` to the new lines. Verify it compiles with `go vet ./...` in
-      `projects/doup_cli/tests`.
+- [ ] 3.2 Update `projects/doup_cli/tests/e2e/lock_test.go` to the new lines: assertions on the full digest in stdout
+      become a check that the line's short digest is a prefix of the digest `doup.lock` holds, & assertions on the
+      `wrote` / `is up to date` line become checks on `doup.lock`'s contents (changed or unchanged). Verify it compiles
+      with `go vet ./...` in `projects/doup_cli/tests`.
 
 ## 4. `doup add`
 
@@ -69,8 +73,7 @@
       report section, describe its plugin lines on their own rather than "as `doup lock` reports" them.
 - [ ] 6.2 Update `projects/doup_core/README.md`'s descriptions of `LockReport` (its plugins' `Use` & `ID`, & `Removed`
       as `LockRemoved{Name, Image, Requirement, Tag, Digest}`), `RemoveReport` (each removed plugin's `Entry`) &
-      `UpgradeReport`'s `Removed`. Verify by reading them against `lib.go`, & with `pixi run -- dprint check`. Verify by
-      reading the sections against the specs, & with `pixi run -- dprint check`.
+      `UpgradeReport`'s `Removed`. Verify by reading them against `lib.go`, & with `pixi run -- dprint check`.
 - [ ] 6.3 Run `pixi run -- task lint`, `pixi run -- task test:unit` & `pixi run -- task test:integration`; all pass.
 - [ ] 6.4 Run the `doup_cli` e2e tests for add, lock & remove (`go test -count=1 -run 'Add|Lock|Remove' ./e2e/` in
       `projects/doup_cli/tests`); they pass against ghcr.io.
