@@ -95,7 +95,7 @@
       script, an edited script not changing a loaded plugin, a runtime image that can't be pulled, & secrets & network
       rules applying, the first being the guide's example script (task 3.3); verify with `task test:e2e` for
       `doup_host`.
-- [ ] 5.5 Update `projects/doup_host/README.md` (script plugins, the bundle & its generate task); verify by reading.
+- [x] 5.5 Update `projects/doup_host/README.md` (script plugins, the bundle & its generate task); verify by reading.
 
 ## 6. `doup add` for scripts
 

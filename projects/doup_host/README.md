@@ -22,24 +22,27 @@ It is a library. The update flow & the CLI use it, & deal in typed calls only.
 
 ## Layout
 
-| Path                 | What it holds                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `lib.go`             | The public API, re-exported from `src`.                                                                             |
-| `src/host.go`        | `Host`, `Options`, `New` & `Close`, & the host's private dir.                                                       |
-| `src/resolve.go`     | `PluginSpec`, `Resolve` & `ResolveUnlocked`: a plugin & the lock file become an image pinned by digest.             |
-| `src/proxy.go`       | Starting the proxy on demand as the gateway, driving it, & the imports it calls.                                    |
-| `src/idtoken.go`     | GitHub Actions' OIDC ID tokens, the default `Options.IDToken`.                                                      |
-| `src/network.go`     | A plugin's sandbox kind, proxy session, secrets & placeholders, config env vars, proxy env & CA.                    |
-| `src/plugin.go`      | `Ecosystem` & `Platform`, loaded plugins, & `Workspace` with its observers.                                         |
-| `src/container.go`   | Starting a plugin's container, its stderr, its end & closing it, & the host's imports it calls.                     |
-| `src/calls.go`       | The typed methods of `EcosystemContainer`, `PlatformContainer` & `NotesContainer`, answers checked & errors mapped. |
-| `src/notes.go`       | An ecosystem's notes plugins: their labels, & each loaded & started once, when first asked for.                     |
-| `src/run.go`         | `host.run`: the update slot, request checks & running a tool, reporting & logging its output.                       |
-| `src/lines.go`       | Cleaning a tool's output lines of terminal control sequences.                                                       |
-| `src/telemetry.go`   | Spans, trace context in `_meta`, plugins' logs & stderr, & masking secrets.                                         |
-| `src/errors.go`      | The errors.                                                                                                         |
-| `tests/e2e/`         | End to end tests against a real Docker daemon & the real proxy image.                                               |
-| `tests/e2e/fixture/` | The plugin the e2e tests run, built into one image per role.                                                        |
+| Path                  | What it holds                                                                                                        |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `lib.go`              | The public API, re-exported from `src`.                                                                              |
+| `src/host.go`         | `Host`, `Options`, `New` & `Close`, & the host's private dir.                                                        |
+| `src/resolve.go`      | `PluginSpec`, `Resolve` & `ResolveUnlocked`: a plugin & the lock file become an image pinned by digest, or a script. |
+| `src/script.go`       | A script plugin's container: its runtime's command, the script & the SDK written into it.                            |
+| `src/proxy.go`        | Starting the proxy on demand as the gateway, driving it, & the imports it calls.                                     |
+| `src/idtoken.go`      | GitHub Actions' OIDC ID tokens, the default `Options.IDToken`.                                                       |
+| `src/network.go`      | A plugin's sandbox kind, proxy session, secrets & placeholders, config env vars, proxy env & CA.                     |
+| `src/plugin.go`       | `Ecosystem` & `Platform`, loaded plugins, & `Workspace` with its observers.                                          |
+| `src/container.go`    | Starting a plugin's container, its stderr, its end & closing it, & the host's imports it calls.                      |
+| `src/calls.go`        | The typed methods of `EcosystemContainer`, `PlatformContainer` & `NotesContainer`, answers checked & errors mapped.  |
+| `src/notes.go`        | An ecosystem's notes plugins: their labels, & each loaded & started once, when first asked for.                      |
+| `src/run.go`          | `host.run`: the update slot, request checks & running a tool, reporting & logging its output.                        |
+| `src/lines.go`        | Cleaning a tool's output lines of terminal control sequences.                                                        |
+| `src/telemetry.go`    | Spans, trace context in `_meta`, plugins' logs & stderr, & masking secrets.                                          |
+| `src/errors.go`       | The errors.                                                                                                          |
+| `tests/e2e/`          | End to end tests against a real Docker daemon & the real proxy image.                                                |
+| `tests/e2e/fixture/`  | The plugin the e2e tests run, built into one image per role.                                                         |
+| `gen/sdk/typescript/` | The TypeScript plugin SDK, bundled by `task host:generate` & embedded, see [Script plugins](#script-plugins).        |
+| `scripts/`            | `bundle-sdk.ts`, which `task host:generate` runs.                                                                    |
 
 ## Usage
 
@@ -94,11 +97,37 @@ parent closes its children, & anything closed fails later calls with `ErrClosed`
 - a `use` pinned to a digest runs as is;
 - any other image runs `<repository>@<digest>` from its lock file entry, the tag dropped. Without one (or without a lock
   file) it fails with a `*NotLockedError` naming the plugin & saying to run `doup lock`;
-- a script plugin fails with an `*UnsupportedPluginError`, as scripts aren't supported yet.
+- a TypeScript script plugin is read as it is resolved, see [Script plugins](#script-plugins), & a Python one fails with
+  an `*UnsupportedPluginError`, as Python scripts aren't supported yet. A script that loading a config didn't resolve to
+  an absolute path, or that can't be read, fails naming the plugin & the path.
 
 A `PluginSpec` may also be built by hand, eg: with a local image in tests. Only `Resolve` enforces locking. Its
 `LogValue` leaves the config out. Its `Digest` is the digest its `Image` is pinned to, which identifies exactly what the
 plugin runs, eg: for doup's pull request fingerprints.
+
+### Script plugins
+
+A TypeScript or JavaScript script plugin (`.ts`, `.mts`, `.js` or `.mjs`) runs in a Bun runtime container
+([ADR-0065](../../docs/decisions/0065-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md)). How to
+write one is [`@doup/plugin`'s guide](../doup_plugin_ts/README.md).
+
+- `Resolve` reads the script into `PluginSpec.Script` (its file name, content & language), so what runs is what was
+  read, & sets `Digest` to `sha256:` & the SHA-256 of its content. It is never locked. `Image` is empty until the plugin
+  is loaded, when it becomes the bot config's `script_runtimes.typescript`, by default `docker.io/oven/bun:1-slim`
+  (`doupconfig.DefaultTypeScriptRuntime`), so spans & logs name the image it runs in. The image is pulled when missing,
+  & a failed pull fails the start, naming the plugin & the image.
+- Each container runs `bun run --install=fallback /doup/plugin/<file>` from `/doup/plugin` (`ScriptDir`), with the
+  script written in at `/doup/plugin/<file>` & the SDK at `/doup/node_modules/@doup/plugin/` (`package.json` &
+  `index.js`), so the script imports `@doup/plugin` from the host itself, & `--install=fallback` still installs its
+  inline, versioned imports (eg: `yaml@2`) through the proxy as it starts. `BUN_INSTALL_CACHE_DIR` is in `/tmp`, as an
+  ecosystem's container runs as the workspace's owner. Everything else, the sandbox, session, env, workspace, calls &
+  crash handling, is an image plugin's.
+- A script ecosystem declares no notes plugins: `Notes` fails with an `*UnknownNotesPluginError` whose `Script` is set,
+  without reading any labels.
+- The SDK is `gen/sdk/typescript/`: `index.js`, `@doup/plugin` bundled with `@doup/jsonrpc` & vscode-jsonrpc, its
+  `package.json`, & `sdk.go`, which embeds both. `pixi run -- task host:generate` regenerates it from
+  `projects/doup_plugin_ts` (with `scripts/bundle-sdk.ts`), & `task cli:build` depends on it. Never edit it. dprint
+  leaves it alone, & an end to end test fails when it is stale.
 
 ### Unlocked local images
 
@@ -313,7 +342,9 @@ Logs go through `log/slog` & spans through OpenTelemetry's global tracer provide
   `doup-host-fixture-ecosystem-notes:test`, labelled with the notes image's local ID as its notes plugin `fixture`. The
   proxy image comes from `task proxy:image`, which `task test:e2e` runs first. Tools run `busybox:stable`. An HTTP
   server on the host's addresses stands in for upstreams, allowed by IP, as the proxy denies addresses that aren't
-  public otherwise. Each test checks nothing of its runtime's session is left behind.
+  public otherwise. Each test checks nothing of its runtime's session is left behind. `scripts_test.go` runs TypeScript
+  script plugins in `docker.io/oven/bun:1-slim`, the guide's example among them, & needs `bun` on the `PATH` to check
+  the SDK bundle is fresh.
 
 ```sh
 pixi run -- task proxy:image
