@@ -144,6 +144,13 @@ against the limits.
 - **WHEN** it is reconciled
 - **THEN** the grouped update is created again
 
+#### Scenario: A decline doesn't carry into a group
+
+- **GIVEN** pull request #7 on `doup/cargo/next/serde-<hash>` closed without merging at `1.4.0`, & a new rule putting
+  `serde`'s `next` update to `1.4.0` in group `rust`
+- **WHEN** the repo is reconciled
+- **THEN** `rust`'s `next` grouped update holding it is created, as #7 declined `serde`'s own update, not the group's
+
 #### Scenario: Someone pushed
 
 - **GIVEN** an open grouped pull request whose branch has a commit by `dev@acme.com`

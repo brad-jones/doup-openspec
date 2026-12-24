@@ -5,7 +5,9 @@
 ### Requirement: Title & commit message
 
 An update's commit message & its pull request's title SHALL both be `chore(doup): update <name> from <current> to
-<version>`, where `<current>` is the dependency's current version & `<version>` the update's.
+<version>`, where `<current>` is the dependency's current version & `<version>` the update's. A grouped update's title
+SHALL be `chore(doup): update group <group>`, with ` (latest)` added for a `latest` one, & its commit message SHALL be
+as a grouped commit lists its updates.
 
 #### Scenario: Title
 
@@ -16,6 +18,28 @@ An update's commit message & its pull request's title SHALL both be `chore(doup)
 
 - **WHEN** group `golang-x`'s `next` & `latest` grouped updates are built
 - **THEN** their titles are `chore(doup): update group golang-x` & `chore(doup): update group golang-x (latest)`
+
+### Requirement: The body describes the update
+
+An ungrouped update's pull request body SHALL be markdown with: a summary of the update; for a `latest` update, a
+warning that it may hold breaking changes; a note pointing at the dependency's other update, when it has one, linking to
+its pull request when that exists, even when that update is grouped; a table of the dependency, its plugin, registry &
+versions; a table of every manifest & lock file it occurs in; its release notes; & a footer saying how doup manages the
+pull request.
+
+#### Scenario: Latest update
+
+- **GIVEN** `serde` with a `next` update to `1.4.0` & a `latest` update to `2.0.0`
+- **WHEN** the `latest` pull request's body is built
+- **THEN** it warns of breaking changes, points at the `1.4.0` update, & has the dependency & occurrence tables
+
+#### Scenario: Latest alone, next grouped
+
+- **GIVEN** `serde` with a `next` update to `1.4.0` in group `rust`, whose grouped pull request is open, & a `latest`
+  update to `2.0.0` on its own
+- **WHEN** the `latest` pull request's body is built
+- **THEN** it points at the `1.4.0` update & links to group `rust`'s `next` grouped pull request, & that link is kept
+  right on later runs as a pair's is
 
 ### Requirement: The body fits a size limit
 
@@ -54,6 +78,40 @@ nor hold whitespace.
 - **GIVEN** an open grouped pull request holding updates from `go` & `bun`
 - **WHEN** `bun`'s image changes & the repo is updated again
 - **THEN** the pull request is rebuilt, saying an ecosystem plugin changed
+
+### Requirement: Release notes are fetched once per dependency
+
+A dependency's release notes SHALL be fetched once, up to its newest update's version, & filled in from its ecosystem's
+notes plugins once per source, & shared by its updates. Each pull request SHALL only show the notes of versions up to
+its own, newest first. Notes whose version, or the update's, can't be read as a version SHALL be kept, after the rest,
+in the order given. A version SHALL be read leniently: a leading `v` is ignored & a missing minor or patch is `0`.
+
+#### Scenario: Shared notes
+
+- **GIVEN** `serde` at `1.2.3` with updates to `1.4.0` & `2.0.0`, & notes for `1.3.0`, `1.4.0` & `2.0.0`
+- **WHEN** both pull requests are built
+- **THEN** the notes are fetched once, the `1.4.0` pull request shows `1.4.0` then `1.3.0`, & the `2.0.0` one shows all
+  three, newest first
+
+#### Scenario: Lenient versions
+
+- **GIVEN** notes for `v1.3` & `nightly`, & an update to `1.4.0`
+- **WHEN** the body is built
+- **THEN** `v1.3` is shown as `1.3.0`'s notes & `nightly` is kept after it
+
+#### Scenario: Filled in once
+
+- **GIVEN** `serde` with updates to `1.4.0` & `2.0.0`, whose ecosystem returned `1.4.0` without a body
+- **WHEN** both pull requests are built
+- **THEN** its sources are resolved once & each source's notes plugin is called once, not once per pull request, & both
+  pull requests show the filled in `1.4.0` notes
+
+#### Scenario: Next grouped, latest alone
+
+- **GIVEN** `serde` at `1.2.3` with a `next` update to `1.4.0` in a group & a `latest` update to `2.0.0` on its own
+- **WHEN** both pull requests are built
+- **THEN** `serde`'s notes are fetched once, up to `2.0.0`, the grouped pull request shows them up to `1.4.0`, & the
+  other up to `2.0.0`
 
 ## ADDED Requirements
 
@@ -97,33 +155,3 @@ manifest & lock file each dependency occurs in; each dependency's release notes,
 - **GIVEN** a grouped update whose `golang.org/x/text` has no release notes
 - **WHEN** its body is built
 - **THEN** `golang.org/x/text`'s section says no release notes were found, & the other members' notes are shown
-
-### Requirement: Grouped pull requests share release notes
-
-A dependency's release notes SHALL be fetched once whether its updates are proposed on their own, in groups, or both, up
-to its newest update's version, & each pull request SHALL show only the notes of versions up to its own update of the
-dependency.
-
-#### Scenario: Next grouped, latest alone
-
-- **GIVEN** `serde` at `1.2.3` with a `next` update to `1.4.0` in a group & a `latest` update to `2.0.0` on its own
-- **WHEN** both pull requests are built
-- **THEN** `serde`'s notes are fetched once, up to `2.0.0`, the grouped pull request shows them up to `1.4.0`, & the
-  other up to `2.0.0`
-
-### Requirement: A group's pull requests link to each other
-
-When a group has both a `next` & a `latest` grouped update, each one's pull request body SHALL link to the other's, &
-the link SHALL be added, kept right & recorded in the fingerprint exactly as for a dependency's paired pull requests.
-
-#### Scenario: Group's pair
-
-- **GIVEN** group `golang-x` with a `next` & a `latest` grouped update & no open pull request
-- **WHEN** both grouped pull requests are created
-- **THEN** each body links to the other's pull request
-
-#### Scenario: Group's other merged
-
-- **GIVEN** open `next` & `latest` grouped pull requests of `golang-x` that link to each other
-- **WHEN** the `next` one is merged & so `golang-x` has no `next` grouped update
-- **THEN** the `latest` grouped pull request is rebuilt without a link, saying that its other pull request changed

@@ -199,7 +199,8 @@ For each skipped plugin, it gets both branches of every group named by a rule wh
 plugin. A grouped update on a protected branch is skipped with a new `SkipHeldBack` reason, naming the dependency or
 plugin, instead of being created or rebuilt, & a protected branch's pull request isn't closed nor the branch deleted. In
 a rebase, `narrowToTarget` treats a held back skip on the target like no action at all: unless a dependency error
-explains it, the repo fails with `PullRequestUndecidedError`.
+explains it, the repo fails with `PullRequestUndecidedError`, whose message becomes "doup can't tell whether <url> is
+still wanted, as a plugin it depends on couldn't be loaded, so it's left alone", which reads right for both cases.
 
 Rejected: building the group without the failed member. That would rebuild (& drop the member's change from) an open
 pull request every time a registry has a hiccup, & bring it back on the next run.
@@ -210,6 +211,16 @@ pull request every time a registry has a hiccup, & bring it back on the next run
 update in a group, the close reason is a new `CloseGrouped` naming the group. A group branch with no grouped update gets
 `CloseGroupEmpty` when a rule still names the group, & `CloseGroupGone` when none does. A `doup/group/` branch that
 matches no configured group is taken to be a gone group's.
+
+### A lone update whose other kind is grouped links to the group
+
+With a rule like `kinds: [next]`, a dependency's `next` update is grouped & its `latest` update stays on its own. The
+lone update keeps `Other` (its body still says doup also proposes the other version), & `pairBranch(u)` returns the
+branch of the group its other kind is in, so both `linkPairs` link it to the group's pull request, record it in `pair`,
+& rebuild it when that pull request is created, recreated or gone. The link is one way: a grouped body's pair note is
+about the group's other kind, not a member's lone update. `planUpdates` knows each update's group, so it sets a
+`pairGroup` on the lone update for `pairBranch` to use. Rejected: clearing `Other` on the lone update, which loses the
+"merge that one instead" hint on a `latest` pull request.
 
 ### Removing an ecosystem a rule names fails
 
@@ -224,6 +235,11 @@ name from the rule, which could empty its `ecosystems` & so silently widen it to
 `groupOf` puts either kind of `d`'s update in a group with a branch equal to `branch`'s group (both kinds are kept, so
 the pair is reconciled). Pair handling in `narrowToTarget` & both `linkPairs` uses a new `pairBranch(u)` helper (the
 other kind's group branch for a group, as `branchOf` gives it for a dependency) instead of calling `branchOf` directly.
+
+The dependency filter runs in `repo.go`'s `lookup`, before `observe` builds the `RepoState`, so `onTargetBranch` takes
+its rules from the merged config (the same `[]DependencyRule` `observe` later carries into `RepoState.Rules`), &
+`observe`'s closed pull request candidates are likewise built from the dependencies & those rules with `planUpdates`'
+grouping step, not from a `RepoState`.
 
 ### Progress & the CLI
 
