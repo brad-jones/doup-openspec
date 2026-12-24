@@ -305,11 +305,20 @@ func TestBotScriptRuntimesDefaultAndRoundTrip(t *testing.T) {
 	assert.NotContains(t, string(data), "script_runtimes")
 
 	pinned := "docker.io/oven/bun:1.3-slim@sha256:" + strings.Repeat("a", 64)
-	for _, image := range []string{pinned, "oven/bun", "oven/bun:1", "ghcr.io/acme/bun@1.2.3", "localhost:5000/bun"} {
+	// Each is run as a container runtime takes it: an exact tag after `@` becomes a `:` tag.
+	for image, want := range map[string]string{
+		pinned:                   pinned,
+		"oven/bun":               "oven/bun:latest",
+		"oven/bun:1":             "oven/bun:1",
+		"oven/bun@latest":        "oven/bun:latest",
+		"ghcr.io/acme/bun@1.2.3": "ghcr.io/acme/bun:1.2.3",
+		"localhost:5000/bun":     "localhost:5000/bun:latest",
+	} {
 		config = botFromJSON(t, []byte(`{"script_runtimes": {"typescript": "`+image+`"},
 			"repos": [{"origin": "https://github.com/a/b.git"}]}`))
-		assert.Equal(t, image, config.TypeScriptImage(), image)
-		assert.Equal(t, image, config.ScriptRuntimes.TypeScriptImage(), image)
+		assert.Equal(t, want, config.TypeScriptImage(), image)
+		assert.Equal(t, want, config.ScriptRuntimes.TypeScriptImage(), image)
+		assert.Equal(t, image, config.ScriptRuntimes.TypeScript, "the config keeps what was written")
 		roundTrips(t, config)
 	}
 }

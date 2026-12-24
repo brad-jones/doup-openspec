@@ -189,12 +189,17 @@ type ScriptRuntimes struct {
 func (r ScriptRuntimes) IsZero() bool { return r.TypeScript == "" }
 
 // TypeScriptImage is the image TypeScript & JavaScript script plugins run in: TypeScript, or DefaultTypeScriptRuntime
-// when it is empty.
+// when it is empty. It is normalized as an image reference a container runtime takes, eg: `oven/bun@latest`, an exact
+// tag after `@` as a plugin's `use` may write it, is `oven/bun:latest`.
 func (r ScriptRuntimes) TypeScriptImage() string {
 	if r.TypeScript == "" {
 		return DefaultTypeScriptRuntime
 	}
-	return r.TypeScript
+	ref, err := ParsePluginRef(r.TypeScript, RoleEcosystem)
+	if err != nil || ref.Image == nil || ref.Image.Range != nil {
+		return r.TypeScript // Loading refuses these, see check.
+	}
+	return ref.Image.String()
 }
 
 // check checks every runtime is an image reference with a `/` in its name & no version range. In ViewLiteral, one
