@@ -124,6 +124,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.1-pyh5ded981_0.conda
       - conda: https://prefix.dev/brads-forge/linux-64/arbitre-3.1.0-h81b34b9_0.conda
       - conda: https://prefix.dev/brads-forge/linux-64/bun-1.4.5-h81b34b9_4.conda
+      - conda: https://prefix.dev/brads-forge/linux-64/communique-1.11.0-gnu_h5dd57f1_0.conda
       - conda: https://prefix.dev/brads-forge/linux-64/dprint-0.67.1-h81b34b9_3.conda
       - conda: https://prefix.dev/brads-forge/linux-64/go-1.27.5-h81b34b9_2.conda
       - conda: https://prefix.dev/brads-forge/linux-64/gopls-0.25.0-h81b34b9_0.conda
@@ -226,6 +227,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.1-pyh5ded981_0.conda
       - conda: https://prefix.dev/brads-forge/linux-aarch64/arbitre-3.1.0-h6d4d2f9_0.conda
       - conda: https://prefix.dev/brads-forge/linux-aarch64/bun-1.4.5-he672143_4.conda
+      - conda: https://prefix.dev/brads-forge/linux-aarch64/communique-1.11.0-gnu_h253af77_0.conda
       - conda: https://prefix.dev/brads-forge/linux-aarch64/dprint-0.67.1-he672143_3.conda
       - conda: https://prefix.dev/brads-forge/linux-aarch64/go-1.27.5-he672143_2.conda
       - conda: https://prefix.dev/brads-forge/linux-aarch64/gopls-0.25.0-he672143_0.conda
@@ -325,6 +327,7 @@ environments:
       - conda: https://prefix.dev/brads-forge/noarch/apm-0.41.0-pyh39481bf_2.conda
       - conda: https://prefix.dev/brads-forge/osx-arm64/arbitre-3.1.0-he8ea13f_0.conda
       - conda: https://prefix.dev/brads-forge/osx-arm64/bun-1.4.5-he8ea13f_4.conda
+      - conda: https://prefix.dev/brads-forge/osx-arm64/communique-1.11.0-he8ea13f_0.conda
       - conda: https://prefix.dev/brads-forge/osx-arm64/dprint-0.67.1-he8ea13f_3.conda
       - conda: https://prefix.dev/brads-forge/osx-arm64/go-1.27.5-he8ea13f_2.conda
       - conda: https://prefix.dev/brads-forge/osx-arm64/gopls-0.25.0-he8ea13f_0.conda
@@ -427,6 +430,7 @@ environments:
       - conda: https://prefix.dev/brads-forge/noarch/apm-0.41.0-pyh39481bf_2.conda
       - conda: https://prefix.dev/brads-forge/win-64/arbitre-3.1.0-h3c70cbc_0.conda
       - conda: https://prefix.dev/brads-forge/win-64/bun-1.4.5-h3c70cbc_4.conda
+      - conda: https://prefix.dev/brads-forge/win-64/communique-1.11.0-h3c70cbc_0.conda
       - conda: https://prefix.dev/brads-forge/win-64/dprint-0.67.1-h3c70cbc_3.conda
       - conda: https://prefix.dev/brads-forge/win-64/go-1.27.5-h3c70cbc_2.conda
       - conda: https://prefix.dev/brads-forge/win-64/gopls-0.25.0-h3c70cbc_0.conda
@@ -3106,6 +3110,15 @@ packages:
   run_exports: {}
   size: 44311698
   timestamp: 1795145690468
+- conda: https://prefix.dev/brads-forge/linux-64/communique-1.11.0-gnu_h5dd57f1_0.conda
+  sha256: 4d254b00e45a27b18dfb1bf11a5e56bf91919d9c874453bbd86eb28859d3d46f
+  md5: dd4f62a5a6ceb351ebecfe1918396dbd
+  depends:
+  - __glibc >=2.17
+  license: MIT
+  run_exports: {}
+  size: 4275647
+  timestamp: 1798084671405
 - conda: https://prefix.dev/brads-forge/linux-64/dprint-0.67.1-h81b34b9_3.conda
   sha256: 5daa768ebd33759bb67a9c7b709c49c4dbe2d7b7248ebc561921a4590869f608
   md5: 49bcbcd78dd9140e32e69a1b173cf5c7
@@ -3171,6 +3184,15 @@ packages:
   run_exports: {}
   size: 44255142
   timestamp: 1795145732628
+- conda: https://prefix.dev/brads-forge/linux-aarch64/communique-1.11.0-gnu_h253af77_0.conda
+  sha256: cae1cca17e98fa6f5adaa45d2e759648ffddb0468eb4f0ea5d5749f18e2a0745
+  md5: 10077e49bdd77d1c09dc733ad2927a94
+  depends:
+  - __glibc >=2.17
+  license: MIT
+  run_exports: {}
+  size: 4178805
+  timestamp: 1798084720805
 - conda: https://prefix.dev/brads-forge/linux-aarch64/dprint-0.67.1-he672143_3.conda
   sha256: e0730077c26088c0d700a42710ce2d4e85d6ab6602099d469a7eb19d028e9679
   md5: dc678c2caa06385e516b861ce013075c
@@ -3263,6 +3285,13 @@ packages:
   run_exports: {}
   size: 33259969
   timestamp: 1795145636455
+- conda: https://prefix.dev/brads-forge/osx-arm64/communique-1.11.0-he8ea13f_0.conda
+  sha256: dddc183a172ae15c10f991262c68e390ca718369d271d12a0de2b57e64cc8fa2
+  md5: ebc6f0259c1e61d856928d3636eaa352
+  license: MIT
+  run_exports: {}
+  size: 3852265
+  timestamp: 1798084693121
 - conda: https://prefix.dev/brads-forge/osx-arm64/dprint-0.67.1-he8ea13f_3.conda
   sha256: 20ef5d56971ce218d701fe2d951bfb9352e01ba571688338a13c085f3183455a
   md5: 8b8f9079f13bc294d8307237ef24b343
@@ -3326,6 +3355,13 @@ packages:
   run_exports: {}
   size: 47641599
   timestamp: 1795145819526
+- conda: https://prefix.dev/brads-forge/win-64/communique-1.11.0-h3c70cbc_0.conda
+  sha256: a719fcf9be13362a657543f0378113510fa01f2c188040b863da874073db86b8
+  md5: b008c3afade8b566f030e0c1402a5884
+  license: MIT
+  run_exports: {}
+  size: 3816782
+  timestamp: 1798084696114
 - conda: https://prefix.dev/brads-forge/win-64/dprint-0.67.1-h3c70cbc_3.conda
   sha256: fe98fec5a85d82fb6afaed8ecfb7eb8fda13154c7d398bca134d41faf5b279c0
   md5: 3884c01a3e628145bc3196eb1a501917

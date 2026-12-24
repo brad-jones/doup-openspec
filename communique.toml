@@ -1,0 +1,72 @@
+# Drafts the release PR's notes & CHANGELOG.md entry, see docs/releasing.md & ADR-0066. scripts/release-notes.ts runs
+# `communique generate HEAD` in draft mode with these settings. Change the model here, or for one run with
+# `task release:notes MODEL=<model>`.
+
+context = """
+doup is a dependency updater bot, like Dependabot & Renovate, built on plugins. Each plugin is an OCI container that
+speaks JSON-RPC: ecosystem plugins (Go, Cargo, JavaScript & doup itself) find & update dependencies, platform plugins
+(GitHub) open the pull requests, & notes plugins fetch release notes. A release ships the `doup` CLI & `doup_bindgen`
+(the plugin bindings generator) for six platforms, the official plugin & proxy images, the `install.sh` & `install.ps1`
+scripts, & a GitHub Action that runs doup.
+
+The notes are read by people who run doup (from the CLI, the GitHub Action or the install scripts), configure it with
+`doup.yaml`, & write plugins for it. They don't read this repo's source.
+
+The best source of a change's intent is its OpenSpec change. A commit that archives one adds
+`openspec/changes/archive/<date>-<name>/`, whose `proposal.md` says why & what changes for users, & whose `specs/` hold
+the behavior it adds or changes. Read those before the commit subjects, & describe the change as its proposal does.
+
+These paths are this repo's own tooling & process, not something users get: `.github/`, `scripts/` (except
+`scripts/install/`, which ships), `taskfiles/`, `Taskfile.yaml`, `docs/decisions/`, `docs/research/`, `openspec/`,
+`.apm/`, `.claude/`, `.agents/`, `lefthook.yaml`, `dprint.json`, `pixi.toml`, `pixi.lock`, `communique.toml` & the
+tests under any `tests/` directory or `*_test.go` & `*.test.ts` file. A change only to those is internal, unless it
+changes what a release ships or how it is installed.
+"""
+
+system_extra = """
+## Project instructions
+
+- Write for doup's users, not as a commit log. Say what they can now do, or the symptom & the fixed behavior.
+- Scale the length & enthusiasm to the release: a small release gets a sentence or two & short sections.
+- Leave out dependency updates, CI, tests, refactors, docs of this repo's process & release plumbing, unless they change
+  what users get. Most `doup:` dependency updates by doup[bot] change nothing for users.
+- For important features, add a short `doup` command or `doup.yaml` example when it helps users try it.
+- Describe a change that took several commits or pull requests once, by its final behavior. A fix to something that is
+  new in this same release is not a separate fix.
+
+## Sections
+
+In `release_body`, group changes only under these Keep a Changelog categories, as `##` headings: `Added`, `Changed`,
+`Deprecated`, `Removed`, `Fixed`, `Security`. Besides them you may add only: the short opening summary, `## Highlights`
+(only for large releases), `## Breaking Changes` & `## New Contributors`. Every breaking change (a commit with `!` after
+its type or a `BREAKING CHANGE:` footer, which before 1.0 only bumps the minor version) MUST be in `## Breaking Changes`,
+saying what users must change.
+
+In `changelog`, use only the six categories above as headings, nothing else: no Highlights, Breaking Changes or New
+Contributors section. Put a breaking change under `Changed` or `Removed`, starting its bullet with `**Breaking:**`.
+
+When nothing in the release changes what users get, say so in one sentence in `release_body`, & make `changelog`
+exactly `## Changed` with the single bullet `- No user-facing changes.`
+
+## Credits
+
+Credit contributors other than the maintainer, @brad-jones, by their GitHub `@handle`. Never credit bots, such as
+doup[bot], dependabot, Copilot, Claude or Codex.
+
+## Do not write
+
+- HTML comments of any kind.
+- A "Full Changelog" link: one is added for you.
+- Links to commits or pull requests you have not seen in the tools' output.
+"""
+
+[defaults]
+provider = "openai"
+base_url = "https://opencode.ai/inference/openai/v1"
+model = "gpt-6-luna"
+max_tokens = 32768
+repo = "brad-jones/doup-openspec"
+emoji = true
+# The earlier releases are convco commit lists, the style these notes move away from. Turn on once a few drafted
+# releases exist.
+match_style = false
