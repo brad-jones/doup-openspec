@@ -77,6 +77,8 @@ type repoOptions struct {
 	noConfig bool
 	// pullRequests is the doup config's `pull_requests`, as YAML, left out when empty.
 	pullRequests string
+	// rules is the doup config's `dependency_rules`, as YAML, left out when empty.
+	rules string
 }
 
 // newRemote is a remote whose `main` holds a doup config & a `deps/<plugin>.txt` per ecosystem, from deps (a
@@ -144,6 +146,9 @@ func doupYAML(bare string, opts repoOptions) string {
 	}
 	if opts.pullRequests != "" {
 		b.WriteString("pull_requests: " + opts.pullRequests + "\n")
+	}
+	if opts.rules != "" {
+		b.WriteString("dependency_rules: " + opts.rules + "\n")
 	}
 	return b.String()
 }

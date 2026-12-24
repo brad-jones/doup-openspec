@@ -55,8 +55,9 @@ type world struct {
 	notesCalls []string
 	// notesStarts counts each notes plugin started, by name.
 	notesStarts map[string]int
-	// noChange makes applying an update change nothing.
-	noChange bool
+	// noChange makes applying an update change nothing, & noChangeFor applying an update of one of its dependencies.
+	noChange    bool
+	noChangeFor map[string]bool
 	// beforeApply runs as an update is applied, before anything is written, & may fail or block it.
 	beforeApply func(ctx context.Context, dep, to string) error
 	// applyTools reports the tools an update's plugin runs to its container's observer. When nil, it runs one tool,
@@ -316,7 +317,7 @@ func (c *fakeEcoContainer) ApplyUpdates(ctx context.Context, dep doupplugin.Depe
 	c.w.mu.Lock()
 	c.w.applying++
 	c.w.maxApplying = max(c.w.maxApplying, c.w.applying)
-	hook, noChange, tools := c.w.beforeApply, c.w.noChange, c.w.applyTools
+	hook, noChange, tools := c.w.beforeApply, c.w.noChange || c.w.noChangeFor[dep.Name], c.w.applyTools
 	c.w.mu.Unlock()
 	defer func() {
 		c.w.mu.Lock()

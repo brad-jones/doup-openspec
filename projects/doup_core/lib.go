@@ -57,8 +57,11 @@ func NewFingerprint(platformDigest string, platformWith map[string]any, ecosyste
 	return src.NewFingerprint(platformDigest, platformWith, ecosystemDigest, ecosystemWith)
 }
 
-// CommitMessage is an update's commit message & pull request title.
+// CommitMessage is an update's commit message: its title, & a line per update for a grouped update.
 func CommitMessage(u *PlannedUpdate) string { return src.CommitMessage(u) }
+
+// Title is an update's pull request title, always one line.
+func Title(u *PlannedUpdate) string { return src.Title(u) }
 
 // NeutralizeReleaseNotes is release notes as a pull request body shows them: one line of HTML in which no @mention
 // notifies anyone & no issue reference or address links back to an upstream repository, with code left as written.

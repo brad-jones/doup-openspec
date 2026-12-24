@@ -39,10 +39,26 @@ func (p *repo) execute(ctx context.Context) error {
 	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionCreatePr || a.Kind == ActionUpdatePr },
 		func(ctx context.Context, id ActionID, a *Action) Outcome { return p.applyUpdate(ctx, id, a, notes) })
 	p.linkPairs(ctx, results, notes)
-	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionClosePr }, p.closePr)
+	// A pull request whose update moved into a group stays open while that group failed to build, so the update is
+	// still proposed somewhere.
+	failedBuilds := map[string]bool{}
+	for _, result := range results {
+		if kind := result.Action.Kind; (kind == ActionCreatePr || kind == ActionUpdatePr) &&
+			result.Outcome.Kind == OutcomeFailed {
+			failedBuilds[result.Action.Branch] = true
+		}
+	}
+	p.each(ctx, results, func(a *Action) bool { return a.Kind == ActionClosePr },
+		func(ctx context.Context, id ActionID, a *Action) Outcome {
+			if reason, ok := a.Reason.(CloseReason); ok && reason.Kind == CloseGrouped && failedBuilds[reason.groupBranch] {
+				return Outcome{Kind: OutcomeNotAttempted}
+			}
+			return p.closePr(ctx, id, a)
+		})
 	failedCloses := map[string]bool{}
 	for _, result := range results {
-		if result.Action.Kind == ActionClosePr && result.Outcome.Kind == OutcomeFailed {
+		if result.Action.Kind == ActionClosePr &&
+			(result.Outcome.Kind == OutcomeFailed || result.Outcome.Kind == OutcomeNotAttempted) {
 			failedCloses[result.Action.Branch] = true
 		}
 	}
@@ -93,13 +109,20 @@ func (p *repo) releaseNotesOf() map[string]*releaseNotes {
 		if action.Kind != ActionCreatePr && action.Kind != ActionUpdatePr {
 			continue
 		}
-		key := dependencyKey(action.Update)
-		existing, ok := notes[key]
-		switch {
-		case !ok:
-			notes[key] = &releaseNotes{target: action.Update.To}
-		case action.Update.Kind == Latest:
-			existing.target = action.Update.To
+		updates := []PlannedUpdate{*action.Update}
+		if action.Update.IsGroup() {
+			updates = action.Update.Members
+		}
+		for i := range updates {
+			u := &updates[i]
+			key := dependencyKey(u)
+			existing, ok := notes[key]
+			switch {
+			case !ok:
+				notes[key] = &releaseNotes{target: u.To}
+			case u.Kind == Latest:
+				existing.target = u.To
+			}
 		}
 	}
 	return notes
@@ -183,12 +206,11 @@ func (p *repo) applyUpdate(ctx context.Context, id ActionID, a *Action, notes ma
 	}
 
 	step(StepNotes)
-	releaseNotes, notesErr := notes[dependencyKey(u)].fetch(ctx, p, u)
 	var rebuilt Reason
 	if a.Kind == ActionUpdatePr {
 		rebuilt = a.Reason
 	}
-	content := p.contentOf(u, releaseNotes, notesErr, rebuilt)
+	content := p.contentOf(ctx, u, notes, rebuilt)
 	step(StepPullRequest)
 	var pr doupplugin.PullRequest
 	op = OpCreatePr
@@ -207,18 +229,40 @@ func (p *repo) applyUpdate(ctx context.Context, id ActionID, a *Action, notes ma
 	return Outcome{Kind: OutcomeDone, URL: pr.URL, PullRequest: &pr}
 }
 
-// contentOf is the content of an update's pull request, whose body links to u.OtherPR.
-func (p *repo) contentOf(u *PlannedUpdate, notes []doupplugin.EcosystemReleaseNote, notesErr error,
+// contentOf is the content of an update's pull request, whose body links to u.OtherPR, fetching its release notes (each
+// of its members', for a grouped update) once each.
+func (p *repo) contentOf(ctx context.Context, u *PlannedUpdate, notes map[string]*releaseNotes,
 	rebuilt Reason,
 ) doupplugin.PullRequestContent {
 	pair := int64(0)
 	if u.OtherPR != nil {
 		pair = u.OtherPR.Number
 	}
-	return doupplugin.PullRequestContent{
-		BaseBranch: p.defaultBranch, Title: CommitMessage(u), Body: prBody(u, notes, notesErr, rebuilt),
-		Version: u.To, Fingerprint: p.ecosystem(u.Plugin).fingerprint.WithPair(pair).String(),
+	var body string
+	if u.IsGroup() {
+		members := make([]memberNotes, len(u.Members))
+		for i := range u.Members {
+			m := &u.Members[i]
+			members[i].notes, members[i].err = notes[dependencyKey(m)].fetch(ctx, p, m)
+		}
+		body = groupBody(u, members, rebuilt)
+	} else {
+		releaseNotes, notesErr := notes[dependencyKey(u)].fetch(ctx, p, u)
+		body = prBody(u, releaseNotes, notesErr, rebuilt)
 	}
+	return doupplugin.PullRequestContent{
+		BaseBranch: p.defaultBranch, Title: Title(u), Body: body,
+		Version: u.To, Fingerprint: fingerprintOf(p.fingerprints(), u).WithPair(pair).String(),
+	}
+}
+
+// fingerprints are the current fingerprints, by ecosystem plugin.
+func (p *repo) fingerprints() map[string]Fingerprint {
+	fingerprints := map[string]Fingerprint{}
+	for _, e := range p.ecosystems {
+		fingerprints[e.name] = e.fingerprint
+	}
+	return fingerprints
 }
 
 // linkPairs updates the pull requests that were just made without a link to their dependency's other pull request,
@@ -241,11 +285,7 @@ func (p *repo) linkPairs(ctx context.Context, results []ActionResult, notes map[
 		if r.Outcome.PullRequest == nil || a.Update.Other == "" {
 			continue
 		}
-		kind := Next
-		if a.Update.Kind == Next {
-			kind = Latest
-		}
-		other := made[branchOf(a.Update.Plugin, &a.Update.Dependency, kind)]
+		other := made[pairBranch(a.Update)]
 		if other == nil || (a.Update.OtherPR != nil && a.Update.OtherPR.Number == other.Number) {
 			continue
 		}
@@ -257,8 +297,7 @@ func (p *repo) linkPairs(ctx context.Context, results []ActionResult, notes map[
 			if a.Kind == ActionUpdatePr {
 				rebuilt = a.Reason
 			}
-			releaseNotes, notesErr := notes[dependencyKey(&u)].fetch(ctx, p, &u)
-			content := p.contentOf(&u, releaseNotes, notesErr, rebuilt)
+			content := p.contentOf(ctx, &u, notes, rebuilt)
 			var updated doupplugin.PullRequest
 			err := p.pluginCalls.with(ctx, func() (err error) {
 				updated, err = p.pc.UpdatePr(ctx, r.Outcome.PullRequest.Number, content)
@@ -283,9 +322,32 @@ func isDeclined(a *Action) bool {
 // messages are reported as the action's, & tagged with its repo & action in the host's logs.
 func (p *repo) applyIn(ctx context.Context, id ActionID, a *Action, worktree *doupgit.Worktree) error {
 	u := a.Update
-	e := p.ecosystem(u.Plugin)
+	if !u.IsGroup() {
+		return p.applyWith(ctx, id, a, worktree, []PlannedUpdate{*u})
+	}
+	// Members are in dependency order, so each plugin's are together: one container per plugin, one after another.
+	for start := 0; start < len(u.Members); {
+		end := start + 1
+		for end < len(u.Members) && u.Members[end].Plugin == u.Members[start].Plugin {
+			end++
+		}
+		if err := p.applyWith(ctx, id, a, worktree, u.Members[start:end]); err != nil {
+			return err
+		}
+		start = end
+	}
+	return nil
+}
+
+// applyWith has the ecosystem of updates (all of one plugin) apply each of them, in turn, in one fresh writable
+// container on the worktree. For a grouped update, an update that fails says which it is.
+func (p *repo) applyWith(ctx context.Context, id ActionID, a *Action, worktree *doupgit.Worktree,
+	updates []PlannedUpdate,
+) error {
+	plugin := updates[0].Plugin
+	e := p.ecosystem(plugin)
 	if e == nil {
-		return fmt.Errorf("no ecosystem plugin is named %q", u.Plugin)
+		return fmt.Errorf("no ecosystem plugin is named %q", plugin)
 	}
 	p.r.events.emit(ActionStep{Repo: p.job.id, ID: id, Step: StepStart})
 	report := newActionReport(p.r.events, p.r.safe, p.job.id, id)
@@ -299,10 +361,19 @@ func (p *repo) applyIn(ctx context.Context, id ActionID, a *Action, worktree *do
 	defer func() {
 		p.warnOn(ctx, container.Close(context.WithoutCancel(ctx)), "failed to close a container", e.name)
 	}()
-	p.r.events.emit(ActionStep{Repo: p.job.id, ID: id, Step: StepApply})
-	err = container.ApplyUpdates(ctx, u.Dependency, u.To)
-	report.flush()
-	return err
+	for i := range updates {
+		u := &updates[i]
+		p.r.events.emit(ActionStep{Repo: p.job.id, ID: id, Step: StepApply})
+		err := container.ApplyUpdates(ctx, u.Dependency, u.To)
+		report.flush()
+		if err != nil {
+			if a.Update.IsGroup() {
+				return fmt.Errorf("applying %s to %s: %w", u.Dependency.Name, u.To, err)
+			}
+			return err
+		}
+	}
+	return nil
 }
 
 // closePr closes a pull request, posting why as a comment.

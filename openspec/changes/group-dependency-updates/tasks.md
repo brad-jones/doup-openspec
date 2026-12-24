@@ -82,7 +82,7 @@
 
 ## 5. Building grouped pull requests
 
-- [ ] 5.1 In `content.go`, give a grouped body the design's grouped footer (core/pull-requests' "Grouped footer"), add a
+- [x] 5.1 In `content.go`, give a grouped body the design's grouped footer (core/pull-requests' "Grouped footer"), add a
       `Title(u)` function (re-exported from `lib.go`, whose `CommitMessage` doc comment stops calling it the title),
       used by `contentOf` instead of `CommitMessage`, so a grouped title is one line while its commit message lists its
       updates; give a grouped update a grouped body (design: "The grouped body") with the per-member notes budget.
@@ -90,7 +90,7 @@
       body", "Grouped notes" (body at most 60,000 bytes, every member's newest note in full), "A member's notes couldn't
       be fetched", "A member without notes", "Group too large" & "Many members with many notes", & that a body still
       escapes members' names safely.
-- [ ] 5.2 In `execute.go`, don't attempt a `CloseGrouped` close (or its branch's deletion) whose group failed to build
+- [x] 5.2 In `execute.go`, don't attempt a `CloseGrouped` close (or its branch's deletion) whose group failed to build
       this run, verified by core/grouping's "Members' own pull requests stay open"; apply a group member by member in
       one worktree, one container per plugin run, reporting `StepStart` per container & `StepApply` per member, failing
       on the first member error with its name; make `releaseNotesOf`/`fetch` walk members; & use `pairBranch` &

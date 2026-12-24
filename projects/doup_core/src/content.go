@@ -21,9 +21,37 @@ const (
 	minNotesRoom = 1024
 )
 
-// CommitMessage is the commit message of an update, also used as its pull request's title, eg:
-// `chore(doup): update serde from 1.2.3 to 1.4.0`.
+// Title is the title of an update's pull request, eg: `chore(doup): update serde from 1.2.3 to 1.4.0`, or for a grouped
+// update `chore(doup): update group golang-x`, with ` (latest)` for its latest updates. It is always one line.
+func Title(u *PlannedUpdate) string {
+	if !u.IsGroup() {
+		return updateLine(u)
+	}
+	title := "chore(doup): update group " + u.Group
+	if u.Kind == Latest {
+		title += " (latest)"
+	}
+	return title
+}
+
+// CommitMessage is the commit message of an update, the same as its title, eg: `chore(doup): update serde from 1.2.3
+// to 1.4.0`. A grouped update's is its title, a blank line, then `update <name> from <current> to <version>` for each
+// of its updates, in dependency order.
 func CommitMessage(u *PlannedUpdate) string {
+	if !u.IsGroup() {
+		return updateLine(u)
+	}
+	var b strings.Builder
+	b.WriteString(Title(u))
+	b.WriteString("\n")
+	for i := range u.Members {
+		m := &u.Members[i]
+		fmt.Fprintf(&b, "\nupdate %s from %s to %s", m.Dependency.Name, m.From(), m.To)
+	}
+	return b.String()
+}
+
+func updateLine(u *PlannedUpdate) string {
 	return fmt.Sprintf("chore(doup): update %s from %s to %s", u.Dependency.Name, u.From(), u.To)
 }
 
