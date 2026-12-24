@@ -2,8 +2,8 @@
 
 import { describe, expect, test } from "bun:test";
 import * as rpc from "@doup/jsonrpc";
-import { documentJSON, ErrNotFound, ErrReadFile2000, newComponent, newPeer } from "./calls/bindings.ts";
-import type { Exports, ExportsClient, Imports, ImportsClient } from "./calls/bindings.ts";
+import { documentJSON, ErrNotFound, ErrReadFile2000, newComponent, newPeer } from "../gen/typescript/calls/bindings.ts";
+import type { Exports, ExportsClient, Imports, ImportsClient } from "../gen/typescript/calls/bindings.ts";
 import { pair, sleep } from "./testing.ts";
 
 const traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";

@@ -34,7 +34,7 @@
         "@types/node": "^26.6.12",
       },
     },
-    "projects/doup_bindgen/tests/gen-ts": {
+    "projects/doup_bindgen/tests": {
       "name": "@doup/bindgen-ts-tests",
       "version": "0.0.0",
       "dependencies": {
@@ -102,7 +102,7 @@
 
     "@crustjs/utils": ["@crustjs/utils@0.3.1", "", {}, "sha512-RWbZ3UWl6Psy9Qvz6JWdip7XMBWNPpn3CA8OR29dzvMVJbfy/U5VaSCSBkqV/0mYcan6YQ31ghK5Bs+Fx2B9Hw=="],
 
-    "@doup/bindgen-ts-tests": ["@doup/bindgen-ts-tests@workspace:projects/doup_bindgen/tests/gen-ts"],
+    "@doup/bindgen-ts-tests": ["@doup/bindgen-ts-tests@workspace:projects/doup_bindgen/tests"],
 
     "@doup/jsonrpc": ["@doup/jsonrpc@workspace:projects/doup_jsonrpc_ts"],
 

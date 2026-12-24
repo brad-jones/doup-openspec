@@ -13,13 +13,13 @@ import (
 
 const traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
 
-// startTSPlugin starts gen-ts/fixtureplugin.ts under bun: a TypeScript component over @doup/jsonrpc, driven by the
+// startTSPlugin starts ts/fixtureplugin.ts under bun: a TypeScript component over @doup/jsonrpc, driven by the
 // Go peer over doup_jsonrpc, so the two runtimes are shown to interoperate.
 func startTSPlugin(t *testing.T, h plugin.Imports) *fixturePlugin {
 	t.Helper()
 	bun, err := exec.LookPath("bun")
 	require.NoError(t, err, "bun must be on the PATH, as pixi puts it")
-	return startProcess(t, h, exec.Command(bun, "run", "../gen-ts/fixtureplugin.ts"))
+	return startProcess(t, h, exec.Command(bun, "run", "../ts/fixtureplugin.ts"))
 }
 
 func TestGoPeerAndTypeScriptComponent(t *testing.T) {

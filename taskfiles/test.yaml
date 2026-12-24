@@ -35,7 +35,7 @@ tasks:
     cmds:
       - bun scripts/go-workspace.ts test --kind unit
       - task: ":openrpc:test"
-      - bun test ./scripts/ ./projects/doup_action/ ./projects/doup_jsonrpc_ts/ ./projects/doup_plugin_ts/ ./projects/doup_bindgen/tests/gen-ts/
+      - bun test ./scripts/ ./projects/doup_action/ ./projects/doup_jsonrpc_ts/ ./projects/doup_plugin_ts/ ./projects/doup_bindgen/tests/ts/
 
   integration:
     desc: Run integration tests for the project (black box, in process & cached like unit tests).

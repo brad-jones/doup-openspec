@@ -2,8 +2,8 @@
 
 import { describe, expect, test } from "bun:test";
 import * as rpc from "@doup/jsonrpc";
-import { newComponent, newPeer } from "./types/bindings.ts";
-import type { Everything, ExportsClient, Secret } from "./types/bindings.ts";
+import { newComponent, newPeer } from "../gen/typescript/types/bindings.ts";
+import type { Everything, ExportsClient, Secret } from "../gen/typescript/types/bindings.ts";
 import { pair } from "./testing.ts";
 
 const everything = {

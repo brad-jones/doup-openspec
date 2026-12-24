@@ -2,7 +2,7 @@
 // e2e/cmd/fixtureplugin, which the Go end to end tests drive with the Go peer. It writes diagnostics to stderr.
 
 import * as rpc from "@doup/jsonrpc";
-import { newComponent } from "./plugin/bindings.ts";
+import { newComponent } from "../gen/typescript/plugin/bindings.ts";
 
 process.stderr.write("fixtureplugin.ts: starting\n");
 const conn = newComponent(rpc.fromNode(process.stdin, process.stdout), (host) => ({

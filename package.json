@@ -3,7 +3,7 @@
     "projects/doup_action",
     "projects/doup_jsonrpc_ts",
     "projects/doup_plugin_ts",
-    "projects/doup_bindgen/tests/gen-ts"
+    "projects/doup_bindgen/tests"
   ],
   "dependencies": {
     "@actions/attest": "^3.2.0",

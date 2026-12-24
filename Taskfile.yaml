@@ -109,5 +109,5 @@ tasks:
       - bun scripts/go-workspace.ts tidy-check
       - bun scripts/go-workspace.ts lint
       # TypeScript is only type checked here, in strict mode: bun runs it without checking types.
-      - for: [projects/doup_jsonrpc_ts, projects/doup_plugin_ts, projects/doup_bindgen/tests/gen-ts]
+      - for: [projects/doup_jsonrpc_ts, projects/doup_plugin_ts, projects/doup_bindgen/tests]
         cmd: tsc --noEmit -p {{.ITEM}}
