@@ -46,7 +46,7 @@
       summary to `$GITHUB_STEP_SUMMARY`. Update the Crust description in `release-prepare.ts` & the `release:prepare`
       task's `desc`, which say it regenerates `CHANGELOG.md`. Verify with unit tests of `buildRelease`'s drafted &
       fallback paths
-- [ ] 3.4 In `.github/workflows/ci-cd.yaml`'s `release-prepare` job: give the job `pull-requests: read` & `issues:
+- [x] 3.4 In `.github/workflows/ci-cd.yaml`'s `release-prepare` job: give the job `pull-requests: read` & `issues:
       read`, pass `OPENCODE_API_KEY` & `COMMUNIQUE_GITHUB_TOKEN: ${{ github.token }}` to `📝 Prepare Release`, raise
       `timeout-minutes` to 30, & repeat the freshness check after `📝 Prepare Release`, gating `🔀 Create or Update
       Release PR` on both checks. Verify `task lint` (workflow linters & formatting) passes
