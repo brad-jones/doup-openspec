@@ -126,8 +126,9 @@ root commit.
 The post-processing of the draft is pure & lives in `release-notes.ts`, as `finishDraft(draft, { version, last, repo
 })`, which returns the notes & the entry's body, or throws when the draft must fall back. `release-prepare.ts` imports
 it (never the other way round, so there is no circular import), & the local task runs it too, so it prints exactly what
-CI would use, & fails where CI would fall back. It does the link handling, the entry's heading check & these checks of
-the draft, each of which throws:
+CI would use, & fails where CI would fall back. It also exports `changelogEntry`, the entry's `##` version heading &
+body, which `buildRelease` uses for both the drafted & the fallback entry. It does the link handling, the entry's
+heading check & these checks of the draft, each of which throws:
 
 - An empty `release_body` or an empty `changelog` (an entry with no bullets).
 - Any `<!-- doup-release` HTML comment in the notes or the entry. The notes go first in the PR body, & `parseMarker`

@@ -11,29 +11,29 @@
 
 ## 2. Drafting the notes
 
-- [ ] 2.1 Write `scripts/release-notes.ts` (Crust, exported `draftReleaseNotes`): run `communique generate HEAD` in
+- [x] 2.1 Write `scripts/release-notes.ts` (Crust, exported `draftReleaseNotes`): run `communique generate HEAD` in
       draft mode with the coverage report in a temp dir, `OPENCODE_API_KEY` mapped to `OPENAI_API_KEY` & the GitHub
       token resolved as the design says (`COMMUNIQUE_GITHUB_TOKEN`, `GITHUB_TOKEN`, `gh auth token`), an optional model
       & a 20 minute timeout, passing `v<last>` as the baseline when there is one; parse the draft with zod (including
       `repo`, the `--repo` default after `GITHUB_REPOSITORY`); check `previous_ref` is `v<last>`. Verify `bun
       scripts/release-notes.ts --help` runs
-- [ ] 2.2 In `scripts/release-notes.ts`, add the pure `finishDraft` the design describes (the `Full Changelog` & compare
+- [x] 2.2 In `scripts/release-notes.ts`, add the pure `finishDraft` the design describes (the `Full Changelog` & compare
       link handling, the entry's heading check, & failing on an empty body or entry, or a `doup-release` comment), &
       make the CLI print its output. Add `scripts/release-notes.test.ts` for draft parsing, a draft missing its body or
       entry, a `previous_ref` other than the last release, the token's order of precedence, a missing key failing before
       communique runs, the links for `...HEAD`, `...master` & a missing link, a stray `Breaking Changes` entry heading,
       a `doup-release` marker in the notes, & a no-user-facing-changes draft passing; verify `bun test ./scripts/`
       passes
-- [ ] 2.3 Add the `release:notes` task to `taskfiles/release.yaml` (with an optional `MODEL` var), & verify `task
+- [x] 2.3 Add the `release:notes` task to `taskfiles/release.yaml` (with an optional `MODEL` var), & verify `task
       --list` shows it & `task release:notes` without `OPENCODE_API_KEY` fails saying the key is missing, with `git
       status` clean
 
 ## 3. The release PR
 
-- [ ] 3.1 In `scripts/release-prepare.ts`, add the changelog entry builder (heading with compare link & UTC date, every
-      heading of the body set to `###`) & `insertChangelogEntry` (before the first version heading, replacing an entry
-      of the same version), with tests in `scripts/release-prepare.test.ts` for an existing changelog, a rerun, no
-      earlier release; verify they pass
+- [ ] 3.1 Add the changelog entry builder (`changelogEntry` in `scripts/release-notes.ts`, so the local task prints the
+      same heading: compare link & UTC date, every heading of the body set to `###`) & in `scripts/release-prepare.ts`
+      `insertChangelogEntry` (before the first version heading, replacing an entry of the same version), with tests in
+      `scripts/release-prepare.test.ts` for an existing changelog, a rerun, no earlier release; verify they pass
 - [ ] 3.2 Add the review section (collapsed coverage report, cut at a line to keep the whole body under 60,000
       characters with a note pointing at the job summary, or the fallback warning), & strip the section in
       `stripReleaseMetadata`. Make `parseMarker` take the last marker. Test the drafted & fallback bodies, a long report

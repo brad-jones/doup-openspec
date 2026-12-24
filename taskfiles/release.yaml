@@ -11,8 +11,22 @@ tasks:
     cmds:
       - bun scripts/release-context.ts {{.SHA}}
 
+  notes:
+    desc: Drafts the release notes of the unreleased commits with communique & prints them, changing no file.
+    summary: |
+      Prints the notes, the CHANGELOG.md entry & the coverage report the release PR would get, & fails where it would
+      fall back to the commit list. Needs OPENCODE_API_KEY, & GITHUB_TOKEN or a gh login. Draft from pushed commits, as
+      communique checks every link. MODEL overrides communique.toml's model & VERSION the next version. See
+      docs/releasing.md.
+    deps: [":init:bun"]
+    cmds:
+      - >-
+        bun scripts/release-notes.ts
+        {{if .MODEL}}--model {{.MODEL}}{{end}}
+        {{if .VERSION}}--version {{.VERSION}}{{end}}
+
   prepare:
-    desc: Prepares the release PR for VERSION, built by RUN_ID, writing CHANGELOG.md & the PR body to BODY_FILE.
+    desc: Prepares the release PR for VERSION, built by RUN_ID, adding its entry to CHANGELOG.md & writing the PR body to BODY_FILE.
     deps: [":init:bun"]
     requires:
       vars: [VERSION, RUN_ID, BODY_FILE]
