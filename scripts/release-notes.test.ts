@@ -167,6 +167,24 @@ describe("changelogEntry", () => {
   });
 });
 
+describe("finishDraft's other checks", () => {
+  test("refuses a notes section named after a commit type", () => {
+    for (const name of ["Features", "Bug Fixes", "Chores", "feat"]) {
+      const body = `Summary.\n\n## ${name}\n\n- x`;
+      expect(() => finishDraft(draft({ release_body: body }), o)).toThrow(
+        `"${name}" section, named after a commit type`,
+      );
+    }
+  });
+
+  test("leaves headings inside code fences alone", () => {
+    const changelog = "## Added\n\n- Run it:\n\n  ```sh\n  # a comment\n  doup lock\n  ```";
+    const { entry } = finishDraft(draft({ changelog }), o);
+    expect(entry).toContain("  # a comment");
+    expect(entry).toStartWith("### Added");
+  });
+});
+
 test("setHeadingLevels leaves non headings alone", () => {
   expect(setHeadingLevels("#### Added\n\n* a #2\n## Fixed")).toBe("### Added\n\n* a #2\n### Fixed");
 });

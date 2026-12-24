@@ -131,6 +131,10 @@ body, which `buildRelease` uses for both the drafted & the fallback entry. It do
 heading check & these checks of the draft, each of which throws:
 
 - An empty `release_body` or an empty `changelog` (an entry with no bullets).
+- A heading in the notes named after a commit type (eg: `Features`, `Bug Fixes`, `Chores`, `feat`), which the spec rules
+  out of the notes as well as the entry. The notes' other headings aren't checked, as they may hold the extra sections
+  the style guide allows.
+- Headings are found, & set to `###`, outside fenced code blocks only, so a `#` comment in a code example is left alone.
 - Any `<!-- doup-release` HTML comment in the notes or the entry. The notes go first in the PR body, & `parseMarker`
   names the run whose artifacts a release publishes, so a marker the model wrote (by prompt injection, or copied from an
   older release PR it read) could swap the artifacts, & a stray section marker would cut real notes when they are
@@ -184,15 +188,16 @@ keep, & which writes a second LLM response. The draft already holds the entry.
 
 Any failure of `draftReleaseNotes` (no key or token, communique exits non zero, a draft that doesn't parse, an empty
 body, a `previous_ref` other than `v<last>`, notes too long for the body, an entry heading outside the categories, or a
-timeout of 20 minutes, after which the child is killed) is caught in `prepareRelease`. It then uses convco as today:
-`releaseNotes(convco changelog --no-wrap -m 1 -u <version>)` for the notes, exactly as today, & that text as the entry's
-body. The fallback keeps convco's sections as they are, including the breaking change section convco writes for a
-`BREAKING CHANGE:` footer (a `!` alone only lists the commit under its type's section); only the heading levels are set
-to `###`, & the draft's heading check doesn't apply. The review section holds a `> [!WARNING]` saying the draft failed &
-the error message instead of the coverage report. The message is cut to its last 2,000 characters in the PR body, &
-counted in its size budget, as communique's errors can carry long output; the job summary & the log have it whole. The
-step logs a warning (`::warning::`) & succeeds, so the PR is still refreshed with the new artifacts. The
-`release-prepare` job's `timeout-minutes` goes from 10 to 30, to fit a draft & the rest of the job.
+timeout of 20 minutes, after which the child is sent SIGTERM, & SIGKILL 10 seconds later if it is still running) is
+caught in `prepareRelease`. It then uses convco as today: `releaseNotes(convco changelog --no-wrap -m 1 -u <version>)`
+for the notes, exactly as today, & that text as the entry's body. The fallback keeps convco's sections as they are,
+including the breaking change section convco writes for a `BREAKING CHANGE:` footer (a `!` alone only lists the commit
+under its type's section); only the heading levels are set to `###`, & the draft's heading check doesn't apply. The
+review section holds a `> [!WARNING]` saying the draft failed & the error message instead of the coverage report. The
+message is cut to its last 2,000 characters in the PR body, & counted in its size budget, as communique's errors can
+carry long output; the job summary & the log have it whole. The step logs a warning (`::warning::`) & succeeds, so the
+PR is still refreshed with the new artifacts. The `release-prepare` job's `timeout-minutes` goes from 10 to 30, to fit a
+draft & the rest of the job.
 
 The logic is a pure `buildRelease(...)` in `release-prepare.ts`: given the draft (or the error drafting threw), convco's
 fallback notes, master's `CHANGELOG.md`, the version, the last release, the repo, the run's artifacts, the run id & the

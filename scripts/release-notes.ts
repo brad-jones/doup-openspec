@@ -96,10 +96,13 @@ export async function draftReleaseNotes(o: DraftOptions): Promise<DraftResult> {
       stdout: "inherit",
       stderr: "pipe",
     });
+    // SIGKILL follows if it ignores SIGTERM, so a hung communique can't hold the job until its own timeout.
     let timedOut = false;
+    let killer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       timedOut = true;
-      proc.kill();
+      proc.kill("SIGTERM");
+      killer = setTimeout(() => proc.kill("SIGKILL"), 10_000);
     }, o.timeoutMs ?? draftTimeoutMs);
 
     // Shows communique's progress as it runs, & keeps it for the error.
@@ -111,6 +114,7 @@ export async function draftReleaseNotes(o: DraftOptions): Promise<DraftResult> {
     }
     const code = await proc.exited;
     clearTimeout(timer);
+    clearTimeout(killer);
 
     if (timedOut) throw new Error(`communique timed out after ${Math.round((o.timeoutMs ?? draftTimeoutMs) / 1000)}s.`);
     if (code !== 0) throw new Error(`communique exited with ${code}: ${tail(stderr.trim(), 4000)}`);
@@ -123,10 +127,43 @@ export async function draftReleaseNotes(o: DraftOptions): Promise<DraftResult> {
   }
 }
 
+// Calls fn with every line of Markdown outside fenced code blocks, keeping what it returns, & the fenced lines as they are.
+function outsideFences(text: string, fn: (line: string) => string): string {
+  let fence: string | undefined;
+  return text.split("\n").map((line) => {
+    const opener = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
+    if (fence) {
+      if (opener && opener[0] === fence[0] && opener.length >= fence.length) fence = undefined;
+      return line;
+    }
+    if (opener) {
+      fence = opener;
+      return line;
+    }
+    return fn(line);
+  }).join("\n");
+}
+
+// The text of every Markdown heading outside fenced code blocks.
+export function headings(text: string): string[] {
+  const found: string[] = [];
+  outsideFences(text, (line) => {
+    const match = line.match(/^#{1,6}\s+(.*)$/);
+    if (match) found.push(match[1]!.trim().replace(/:$/, ""));
+    return line;
+  });
+  return found;
+}
+
 // Sets every Markdown heading of an entry's body to `###`, under the entry's `##` version heading.
 export function setHeadingLevels(text: string): string {
-  return text.split("\n").map((line) => line.replace(/^#{1,6}\s+/, "### ")).join("\n");
+  return outsideFences(text, (line) => line.replace(/^#{1,6}\s+/, "### "));
 }
+
+// Section names that list commits by their type rather than by what users get, which neither the notes nor the entry
+// may have.
+const commitTypeSections =
+  /^(feat|feats|features?|fix|fixes|bug ?fix(es)?|build|chores?|ci|docs|documentation|style|refactors?|refactoring|perf|performance( improvements)?|tests?|reverts?|miscellaneous|misc|other changes)$/i;
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -171,11 +208,15 @@ export function finishDraft(draft: Draft, o: FinishOptions): Finished {
     .join("\n")
     .trim();
   const notes = url ? `${notesBody}\n\n**Full Changelog**: ${url}` : notesBody;
+  for (const name of headings(notes)) {
+    if (commitTypeSections.test(name)) {
+      throw new Error(`The draft's notes have a "${name}" section, named after a commit type.`);
+    }
+  }
 
   // The entry is committed as it is, so its sections are checked rather than trusted to the prompt.
   const entry = setHeadingLevels(rewriteCompareLinks(changelog, o));
-  for (const match of entry.matchAll(/^### (.*)$/gm)) {
-    const name = match[1]!.trim().replace(/:$/, "");
+  for (const name of headings(entry)) {
     if (!categories.includes(name)) throw new Error(`The draft's changelog entry has a "${name}" section.`);
   }
 
