@@ -7,7 +7,8 @@
 The release pull request SHALL add the release's entry to the repo's `CHANGELOG.md`, above the entries of earlier
 releases, which it SHALL leave unchanged. Its description SHALL start with that release's notes, which are editable,
 followed by the coverage report (or, when the notes fall back, the failure warning) & a table of every artifact the
-merge will publish, each linked to the build that produced it.
+merge will publish, each linked to the build that produced it. Neither the notes nor the entry SHALL have a section
+named after a commit type.
 
 #### Scenario: Pull request contents
 
@@ -118,8 +119,8 @@ whole report is.
 
 When no draft can be written, the release pull request SHALL still be opened or updated. Its notes & `CHANGELOG.md`
 entry SHALL then list the commits since the last release, grouped into `Added` (`feat`), `Fixed` (`fix`) & `Changed`
-(every other type), with breaking changes also in a section of their own, without `release` commits, & its description
-SHALL say, in place of the coverage report, that the draft failed & why.
+(every other type), with breaking changes marked by a `BREAKING CHANGE:` footer also in a section of their own, without
+`release` commits, & its description SHALL say, in place of the coverage report, that the draft failed & why.
 
 #### Scenario: Drafting fails
 

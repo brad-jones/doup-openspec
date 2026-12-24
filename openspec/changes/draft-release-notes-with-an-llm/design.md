@@ -62,11 +62,11 @@ communique generate HEAD v<last> --draft <tmp>/draft.json --review-report <tmp>/
 itself. `--draft` makes it write the release body, the concise changelog entry & the coverage to a JSON file, & never
 publish (communique refuses `--github-release` with `HEAD`). Without `--changelog` it doesn't touch `CHANGELOG.md`, so
 the local task changes no tracked file. The script parses the draft with a zod schema (`release_body`, `changelog`,
-`previous_ref`) & reads the coverage report's Markdown, which communique renders with a link per commit. `previous_ref`
-must be `v<last>`, the last release `convco version` reports: otherwise the draft covers a different range than the
-version & the entry's compare link, & it is treated as a failure (so falls back). With no earlier release (`convco
-version` is `0.0.0`), communique starts from the root commit, so the check accepts any `previous_ref`, & the notes & the
-entry get no compare links.
+`previous_ref`, `repo`) & reads the coverage report's Markdown, which communique renders with a link per commit.
+`previous_ref` must be `v<last>`, the last release `convco version` reports: otherwise the draft covers a different
+range than the version & the entry's compare link, & it is treated as a failure (so falls back). With no earlier release
+(`convco version` is `0.0.0`), communique starts from the root commit, so the check accepts any `previous_ref`, & the
+notes & the entry get no compare links.
 
 Rejected: a Bun script of our own with the AI SDK, as `codex-resolve` is. It would need the read-only repo tools, the
 coverage tracking & the link checking communique already has, & a prompt we'd have to maintain. The owner asked for
@@ -185,11 +185,12 @@ Any failure of `draftReleaseNotes` (no key or token, communique exits non zero, 
 body, a `previous_ref` other than `v<last>`, notes too long for the body, an entry heading outside the categories, or a
 timeout of 20 minutes, after which the child is killed) is caught in `prepareRelease`. It then uses convco as today:
 `releaseNotes(convco changelog --no-wrap -m 1 -u <version>)` for the notes, exactly as today, & that text as the entry's
-body. The fallback keeps convco's sections as they are, its breaking change section included; only the heading levels
-are set to `###`, & the draft's heading check doesn't apply. The review section holds a `> [!WARNING]` saying the draft
-failed & the error message instead of the coverage report. The message is cut to its last 2,000 characters in the PR
-body, & counted in its size budget, as communique's errors can carry long output; the job summary & the log have it
-whole. The step logs a warning (`::warning::`) & succeeds, so the PR is still refreshed with the new artifacts. The
+body. The fallback keeps convco's sections as they are, including the breaking change section convco writes for a
+`BREAKING CHANGE:` footer (a `!` alone only lists the commit under its type's section); only the heading levels are set
+to `###`, & the draft's heading check doesn't apply. The review section holds a `> [!WARNING]` saying the draft failed &
+the error message instead of the coverage report. The message is cut to its last 2,000 characters in the PR body, &
+counted in its size budget, as communique's errors can carry long output; the job summary & the log have it whole. The
+step logs a warning (`::warning::`) & succeeds, so the PR is still refreshed with the new artifacts. The
 `release-prepare` job's `timeout-minutes` goes from 10 to 30, to fit a draft & the rest of the job.
 
 The logic is a pure `buildRelease(...)` in `release-prepare.ts`: given the draft (or the error drafting threw), convco's
@@ -210,7 +211,8 @@ follows master" still holds: a run outrun by a newer push leaves the PR to the n
 
 `task release:notes` runs `bun scripts/release-notes.ts`, which drafts the notes for `HEAD`, finishes them with
 `finishDraft`, & prints the notes, the `CHANGELOG.md` entry (with its heading) & the coverage report CI would use. The
-version defaults to `convco version --bump`, & `MODEL` overrides the model. It writes only to a temp dir. It needs
+version defaults to `convco version --bump`, the repo to `GITHUB_REPOSITORY` & else the draft's own `repo` (which
+communique takes from `communique.toml`), & `MODEL` overrides the model. It writes only to a temp dir. It needs
 `OPENCODE_API_KEY`, & a GitHub token as above (a `gh` login is enough), & fails with the error rather than falling back,
 as there it is the draft that's wanted.
 
@@ -234,6 +236,12 @@ as there it is the draft that's wanted.
   requests (`codex-resolve` already has it on pull requests, under ADR-0050).
 - [The draft takes longer than the job allows, or OpenCode is down] → The 20 minute timeout & the fallback; the release
   PR still gets the new artifacts.
+- [communique checks every link in the draft (`verify_links`, on by default) & asks the model again while one is broken,
+  so a link to a commit not yet pushed can use up its 25 turns & fail] → In CI the commits are always pushed, & a
+  failure falls back. Locally, `docs/releasing.md` says to draft from pushed commits.
+- [OpenCode rejects the request shape communique sends: Chat Completions with `max_completion_tokens`, as `gpt-6-luna`
+  reads as a reasoning model; `codex-resolve` proves the endpoint & model, but through the AI SDK] → The first draft
+  falls back, saying why, & `communique.toml`'s `openai_api` (`responses`) or `openai_reasoning` (`never`) is the fix.
 - [A communique upgrade changes its draft format] → It's pinned by `pixi.lock`, the draft is parsed with zod, & a parse
   failure falls back.
 
