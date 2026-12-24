@@ -89,7 +89,7 @@
       script & SDK files, the env, the spec's `Image` filled with the runtime image as it is loaded, & `Notes` of a
       script ecosystem failing as unknown without reading labels; verify with unit tests of the container spec &
       `src/notes_test.go`, & a test that the embedded bundle exports the three `serve*` functions.
-- [ ] 5.4 Add docker e2e tests in `tests/e2e/`: a script ecosystem using only `@doup/plugin` with `network: false`, the
+- [x] 5.4 Add docker e2e tests in `tests/e2e/`: a script ecosystem using only `@doup/plugin` with `network: false`, the
       bundle's freshness (rebuilt into a temp dir & compared, Linux only), a script importing `yaml@2` through the proxy
       & its CA, with only protocol messages on stdout, one whose install is refused crashing with the reason, a platform
       script, an edited script not changing a loaded plugin, a runtime image that can't be pulled, & secrets & network
