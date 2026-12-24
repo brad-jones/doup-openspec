@@ -45,6 +45,9 @@ saying what users must change.
 In `changelog`, use only the six categories above as headings, nothing else: no Highlights, Breaking Changes or New
 Contributors section. Put a breaking change under `Changed` or `Removed`, starting its bullet with `**Breaking:**`.
 
+When nothing in the release changes what users get, say so in one sentence in `release_body`, & make `changelog`
+exactly `## Changed` with the single bullet `- No user-facing changes.`
+
 ## Credits
 
 Credit contributors other than the maintainer, @brad-jones, by their GitHub `@handle`. Never credit bots, such as
