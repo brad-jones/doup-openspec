@@ -180,6 +180,18 @@ func (e *UnsupportedScriptError) Error() string {
 		e.Use, e.Ext, strings.Join(supportedScriptExtensions(), ", "))
 }
 
+// InvalidScriptRuntimeError is returned for a bot config's `script_runtimes` image that is not an image reference
+// with a `/` in its name, or that is a version range.
+type InvalidScriptRuntimeError struct {
+	// Language is the runtime's key in `script_runtimes`, eg: `typescript`.
+	Language ScriptLanguage
+	Reason   string
+}
+
+func (e *InvalidScriptRuntimeError) Error() string {
+	return fmt.Sprintf("invalid image for `script_runtimes.%s`: %s", e.Language, e.Reason)
+}
+
 // DuplicatePluginNameError is returned when two plugins of a repo config have the same name, whether it comes from an
 // `id` or is derived from `use`. It names both, by their JSON pointers.
 type DuplicatePluginNameError struct {

@@ -35,6 +35,8 @@ const (
 
 	DefaultCacheMaxSize      = src.DefaultCacheMaxSize
 	DefaultCacheMaxEntrySize = src.DefaultCacheMaxEntrySize
+
+	DefaultTypeScriptRuntime = src.DefaultTypeScriptRuntime
 )
 
 // ErrNoSource is returned by Save for a config that was not loaded from a file, eg: the Merged view of Load.
@@ -55,6 +57,7 @@ type (
 	DoupBotRepoAuth   = src.DoupBotRepoAuth
 	HTTPSAuth         = src.HTTPSAuth
 	SSHAuth           = src.SSHAuth
+	ScriptRuntimes    = src.ScriptRuntimes
 
 	SecretValue    = src.SecretValue
 	BotSecret      = src.BotSecret
@@ -103,6 +106,7 @@ type (
 	ScriptNotFoundError         = src.ScriptNotFoundError
 	ScriptOutsideRepoError      = src.ScriptOutsideRepoError
 	UnsupportedScriptError      = src.UnsupportedScriptError
+	InvalidScriptRuntimeError   = src.InvalidScriptRuntimeError
 	DuplicatePluginNameError    = src.DuplicatePluginNameError
 	UnknownRuleEcosystemError   = src.UnknownRuleEcosystemError
 	UnsupportedLockVersionError = src.UnsupportedLockVersionError
@@ -187,6 +191,13 @@ func RepoEnvPrefix(index int) string {
 // ParsePluginRef parses the `use` of a plugin in the given role, without looking for a script.
 func ParsePluginRef(use string, role PluginRole) (PluginRef, error) {
 	return src.ParsePluginRef(use, role)
+}
+
+// ResolveScript finds the script plugin use (eg: `./tools/apm.ts`) as a repo config in configDir would: its absolute
+// path with symlinks resolved, or the error loading the config would give (missing, not a regular file or outside the
+// repository). Its extension is not checked, parse use with ParsePluginRef for that.
+func ResolveScript(configDir, use string) (string, error) {
+	return src.ResolveScript(configDir, use)
 }
 
 // ParseRange parses an npm style semver range, eg: `^1.2.3`.

@@ -461,20 +461,32 @@ whether it was `Written`.
 
 ## Adding
 
-`Add(ctx, opts)` is what `doup add` runs. It adds the ecosystem plugins in `Plugins` to the repo config, like `cargo
-add`, then locks the edited config as `Lock` does:
+`Add(ctx, opts)` is what `doup add` runs. It adds the ecosystem plugins in `Plugins` (images & TypeScript scripts) to
+the repo config, like `cargo add`, then locks the edited config as `Lock` does:
 
 - The config is found & read as `Lock` finds & reads it. Each plugin is parsed as an ecosystem's `use`, so `go` is the
   official `ecosystem-go`. An invalid one fails with its `*doupconfig.InvalidPluginRefError`, & no plugins at all with
   `ErrNoPluginsToAdd`.
+- **Scripts**: a plugin starting with `./` or `../` is a script. A TypeScript one (`.ts`, `.mts`, `.js` or `.mjs`) is
+  read from the config's dir, as a `use` is & as `Remove` reads one, not from `StartDir`, with
+  `doupconfig.ResolveScript`: a missing one fails with its `*doupconfig.ScriptNotFoundError` & one outside the
+  repository (eg: through a symlink) with its `*doupconfig.ScriptOutsideRepoError`. It is written as the path given,
+  cleaned of `.` & `..` parts & with `/` separators, keeping its leading `./` or `../` (`./.doup/../.doup/apm.ts` is
+  written `./.doup/apm.ts`), so its name is the file's, eg: `apm`. It is never pinned or locked & reaches no registry.
 - **Pinning**: a plugin given without a tag, range or digest (`ImageRef.DefaultTag`) is written with a caret range on
   its image's highest released version, eg: `go@^0.1.7`, pre-releases & tags that aren't versions ignored. An image
   without any is written as given, ie: `latest`, & flagged `NoVersionTags`. A plugin given with a version is written as
   given.
-- **Present plugins**: a plugin with the same name or image as an ecosystem, or as a plugin earlier in `Plugins`, is
-  left alone whatever its version, & reported with the existing `use`. It reaches no registry.
-- **Rejected**, with an `*UnsupportedPluginError` before any registry is reached: scripts (not supported yet), official
-  platform images & a plugin with the platform's name.
+- **A script's name is its own**: a script whose name is that of an ecosystem with another script file or an image, or
+  of a plugin earlier in `Plugins` that isn't the same script file, & an image whose name is that of a script ecosystem,
+  are rejected with an `*UnsupportedPluginError` saying the name is already an ecosystem's (or asked for twice, naming
+  both) & to add it to the config by hand with an `id`. So `./tools/go.ts` is never reported present because of
+  `go@^0.1`. This rule comes before the one for present plugins.
+- **Present plugins**: a plugin with the same name, image or script file (the same file once symlinks are resolved,
+  whatever its spelling or `id`) as an ecosystem, or as a plugin earlier in `Plugins`, is left alone whatever its
+  version, & reported with the existing `use`. It reaches no registry.
+- **Rejected**, with an `*UnsupportedPluginError` before any registry is reached: Python scripts (Python script plugins
+  are not supported yet), official platform images & a plugin with the platform's name.
 - **Nothing is written unless everything resolves**: the new plugins are pinned, appended after the ecosystems & the
   whole edited config is locked in memory, keeping what's locked, resolving what isn't & pruning unused entries. Only
   then is the config saved (a YAML file keeps its comments), then the lock. Any failure before that, eg: a
@@ -484,7 +496,7 @@ add`, then locks the edited config as `Lock` does:
 
 `AddReport` has the config's `ConfigPath`, every plugin asked for in order (`Requested`, `Name`, `Use`, `Status`: added
 or present, & `NoVersionTags`), whether the config was `Written`, `DryRun`, & the `Lock` report of the edited config
-(nil when nothing was added, & not `Written` in a dry run).
+(nil when nothing was added, & not `Written` in a dry run). A script has no entry in the `Lock` report.
 
 ## Removing
 

@@ -342,6 +342,14 @@ func (r *scriptResolver) resolve(use string) (string, error) {
 	return target, nil
 }
 
+// ResolveScript finds the script plugin use (eg: `./tools/apm.ts`) as a repo config in configDir would: its absolute
+// path with symlinks resolved, or the error loading the config would give when it is missing, not a regular file or
+// outside the repository. Its extension is not checked, parse use with ParsePluginRef for that.
+func ResolveScript(configDir, use string) (string, error) {
+	resolver := scriptResolver{baseDir: configDir}
+	return resolver.resolve(use)
+}
+
 // repoRoot is the nearest dir at or above dir that has a `.git`, dir itself when there is none.
 func repoRoot(dir string) string {
 	for current := dir; ; {

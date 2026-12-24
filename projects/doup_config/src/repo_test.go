@@ -1,6 +1,8 @@
 package src
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -463,4 +465,71 @@ func TestRepoLockPathIsNextToTheConfigFile(t *testing.T) {
 	assert.Empty(t, config.LockPath())
 	config.setSource("/repo/doup.yaml")
 	assert.Equal(t, "/repo/doup.lock", config.LockPath())
+}
+
+// scriptRepo is a temp repository (a dir with a `.git`), its path with symlinks resolved, with a doup.yaml in sub/.
+func scriptRepo(t *testing.T) (root, configDir string) {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	configDir = filepath.Join(root, "sub")
+	for _, dir := range []string{filepath.Join(root, ".git"), filepath.Join(root, "tools"), configDir} {
+		require.NoError(t, os.MkdirAll(dir, 0o755))
+	}
+	return root, configDir
+}
+
+func TestResolveScriptFindsAScriptInsideTheRepoFromTheConfigsDir(t *testing.T) {
+	root, configDir := scriptRepo(t)
+	script := filepath.Join(root, "tools", "apm.ts")
+	require.NoError(t, os.WriteFile(script, nil, 0o644))
+
+	path, err := ResolveScript(configDir, "../tools/apm.ts")
+	require.NoError(t, err)
+	assert.Equal(t, script, path)
+
+	// A symlink inside the repo is followed to its target.
+	require.NoError(t, os.Symlink(script, filepath.Join(configDir, "alias.ts")))
+	path, err = ResolveScript(configDir, "./alias.ts")
+	require.NoError(t, err)
+	assert.Equal(t, script, path)
+
+	// The extension isn't checked, ParsePluginRef does that.
+	other := filepath.Join(configDir, "plugin.txt")
+	require.NoError(t, os.WriteFile(other, nil, 0o644))
+	path, err = ResolveScript(configDir, "./plugin.txt")
+	require.NoError(t, err)
+	assert.Equal(t, other, path)
+}
+
+func TestResolveScriptRejectsAScriptOutsideTheRepo(t *testing.T) {
+	_, configDir := scriptRepo(t)
+	outside := t.TempDir()
+	evil := filepath.Join(outside, "evil.ts")
+	require.NoError(t, os.WriteFile(evil, nil, 0o644))
+
+	var escaped *ScriptOutsideRepoError
+	_, err := ResolveScript(configDir, "../../evil.ts")
+	require.ErrorAs(t, err, &escaped)
+	assert.Equal(t, "../../evil.ts", escaped.Use)
+
+	// A symlink in the repo that points out of it.
+	require.NoError(t, os.Symlink(evil, filepath.Join(configDir, "link.ts")))
+	_, err = ResolveScript(configDir, "./link.ts")
+	require.ErrorAs(t, err, &escaped)
+	assert.Contains(t, err.Error(), "must be inside the repository")
+}
+
+func TestResolveScriptRejectsAMissingScriptOrADir(t *testing.T) {
+	root, configDir := scriptRepo(t)
+
+	var missing *ScriptNotFoundError
+	_, err := ResolveScript(configDir, "./missing.ts")
+	require.ErrorAs(t, err, &missing)
+	assert.Equal(t, "./missing.ts", missing.Use)
+	assert.Equal(t, filepath.Join(configDir, "missing.ts"), missing.Path)
+
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "tools", "dir.ts"), 0o755))
+	_, err = ResolveScript(configDir, "../tools/dir.ts")
+	assert.ErrorAs(t, err, &missing, "a dir is not a regular file")
 }

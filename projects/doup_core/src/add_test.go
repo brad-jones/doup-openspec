@@ -122,15 +122,265 @@ func TestAddAnInvalidReference(t *testing.T) {
 	assert.Contains(t, refErr.Reason, "a version range must follow `@`")
 }
 
-// Scenario: "Script plugin".
-func TestAddAScriptPlugin(t *testing.T) {
+// Scenario: "Script plugin", in "Plugins that can't be added are rejected".
+func TestAddAPythonScriptPlugin(t *testing.T) {
 	r := newTestRegistry(t)
 	dir := addRepo(t, "platform: { use: github@^0.1 }\necosystems:\n  - use: go@^0.1\n")
-	err := addFails(t, r, dir, "./.doup/ecosystems/apm.ts")
+	writeScript(t, dir, ".doup/ecosystems/custom.py")
+	err := addFails(t, r, dir, "./.doup/ecosystems/custom.py")
 	var unsupported *UnsupportedPluginError
 	require.ErrorAs(t, err, &unsupported)
-	assert.Contains(t, err.Error(), "script plugins are not supported yet")
-	assert.Contains(t, err.Error(), "by hand")
+	assert.Contains(t, err.Error(), "Python script plugins are not supported yet")
+
+	// Whether or not the file exists.
+	err = addFails(t, r, dir, "./.doup/ecosystems/missing.py")
+	require.ErrorAs(t, err, &unsupported)
+}
+
+// writeScript writes an empty script at name, a slash separated path in the repo at dir, & returns its path.
+func writeScript(t *testing.T, dir, name string) string {
+	t.Helper()
+	path := filepath.Join(dir, filepath.FromSlash(name))
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, []byte("export {};\n"), 0o644))
+	return path
+}
+
+// Scenario: "From the repo's root", in "A TypeScript script is added by its path".
+func TestAddAScriptFromTheReposRoot(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := pinnedRepo(t, r)
+	writeScript(t, dir, ".doup/ecosystems/apm.ts")
+	r.requests()
+	report := addOne(t, dir, "./.doup/ecosystems/apm.ts")
+	assert.Zero(t, r.requests(), "a script never reaches a registry")
+	assert.Equal(t, []AddedPlugin{
+		{Requested: "./.doup/ecosystems/apm.ts", Name: "apm", Use: "./.doup/ecosystems/apm.ts", Status: AddAdded},
+	}, report.Plugins)
+	assert.True(t, report.Written)
+	assert.Equal(t, []string{"./.doup/ecosystems/apm.ts"}, ecosystems(t, dir)[1:])
+	require.NotNil(t, report.Lock)
+	for _, locked := range report.Lock.Plugins {
+		assert.NotEqual(t, "apm", locked.Name, "a script is never locked")
+	}
+	assert.NotContains(t, files(t, dir)[1], "apm")
+}
+
+// Scenario: "From a subdirectory", in "A TypeScript script is added by its path".
+func TestAddAScriptFromASubdirectory(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := pinnedRepo(t, r)
+	writeScript(t, dir, "tools/apm.ts")
+	report := addOne(t, filepath.Join(dir, "tools"), "./tools/apm.ts")
+	assert.Equal(t, filepath.Join(dir, "doup.yaml"), report.ConfigPath)
+	assert.Equal(t, "./tools/apm.ts", report.Plugins[0].Use)
+	assert.Equal(t, []string{"./tools/apm.ts"}, ecosystems(t, dir)[1:])
+}
+
+// A script's path is written cleaned, with `/` separators, keeping its leading `./` or `../`.
+func TestAddWritesAScriptsPathCleaned(t *testing.T) {
+	for requested, want := range map[string]string{
+		"./.doup/../.doup/ecosystems/apm.ts": "./.doup/ecosystems/apm.ts",
+		"./tools/./apm.ts":                   "./tools/apm.ts",
+		"./../x/apm.ts":                      "../x/apm.ts",
+		"../x/../x/apm.ts":                   "../x/apm.ts",
+		"./apm.ts":                           "./apm.ts",
+	} {
+		assert.Equal(t, want, cleanScriptUse(requested), requested)
+	}
+
+	// A config in a subdir of the repo reaches up into it.
+	r := newTestRegistry(t)
+	root := pinnedRepo(t, r)
+	sub := filepath.Join(root, "sub")
+	require.NoError(t, os.Mkdir(sub, 0o755))
+	require.NoError(t, os.Rename(filepath.Join(root, "doup.yaml"), filepath.Join(sub, "doup.yaml")))
+	writeScript(t, root, "x/apm.ts")
+	report := addOne(t, sub, "./../x/./apm.ts")
+	assert.Equal(t, "../x/apm.ts", report.Plugins[0].Use)
+	assert.Equal(t, []string{"../x/apm.ts"}, ecosystems(t, sub)[1:])
+}
+
+// Scenario: "Outside the repository", in "A TypeScript script is added by its path".
+func TestAddAScriptOutsideTheRepository(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := pinnedRepo(t, r)
+	outside := writeScript(t, t.TempDir(), "evil.ts")
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "tools"), 0o755))
+	require.NoError(t, os.Symlink(outside, filepath.Join(dir, "tools", "link.ts")))
+	err := addFails(t, r, dir, "./tools/link.ts")
+	var escaped *doupconfig.ScriptOutsideRepoError
+	require.ErrorAs(t, err, &escaped)
+	assert.Contains(t, err.Error(), "must be inside the repository")
+}
+
+// Scenario: "Missing script", in "A TypeScript script is added by its path".
+func TestAddAMissingScript(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := pinnedRepo(t, r)
+	err := addFails(t, r, dir, "./.doup/missing.ts")
+	var missing *doupconfig.ScriptNotFoundError
+	require.ErrorAs(t, err, &missing)
+	assert.Contains(t, err.Error(), "./.doup/missing.ts")
+	assert.Contains(t, err.Error(), filepath.Join(dir, ".doup", "missing.ts"))
+}
+
+// The script is read from the config's dir, not from where adding starts.
+func TestAddReadsAScriptFromTheConfigsDir(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := pinnedRepo(t, r)
+	writeScript(t, dir, "tools/tools/apm.ts")
+	err := addFails(t, r, filepath.Join(dir, "tools"), "./apm.ts")
+	var missing *doupconfig.ScriptNotFoundError
+	require.ErrorAs(t, err, &missing)
+	assert.Equal(t, filepath.Join(dir, "apm.ts"), missing.Path)
+}
+
+// nameTaken expects err to say name is taken, & to add it by hand with an `id`.
+func nameTaken(t *testing.T, err error, name, how string) {
+	t.Helper()
+	var unsupported *UnsupportedPluginError
+	require.ErrorAs(t, err, &unsupported)
+	assert.Contains(t, err.Error(), `its name, "`+name+`", is `+how)
+	assert.Contains(t, err.Error(), "by hand with an `id`")
+}
+
+// Scenario: "Script named like another ecosystem".
+func TestAddAScriptNamedLikeAnotherEcosystem(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := addRepo(t, "platform: { use: github@^0.1 }\necosystems:\n  - use: go@^0.1\n")
+	writeScript(t, dir, "tools/go.ts")
+	nameTaken(t, addFails(t, r, dir, "./tools/go.ts"), "go", "already the name of an ecosystem")
+
+	// An ecosystem named by its id counts too.
+	dir = addRepo(t, "platform: { use: github@^0.1 }\necosystems:\n  - id: go\n    use: bun@^0.1\n")
+	writeScript(t, dir, "tools/go.ts")
+	nameTaken(t, addFails(t, r, dir, "./tools/go.ts"), "go", "already the name of an ecosystem")
+}
+
+// Scenario: "Another script of the same name".
+func TestAddAnotherScriptOfTheSameName(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, ".git"), 0o755))
+	writeScript(t, dir, "a/apm.ts")
+	writeScript(t, dir, "b/apm.ts")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "doup.yaml"),
+		[]byte("platform: { use: github@^0.1 }\necosystems:\n  - use: ./a/apm.ts\n"), 0o644))
+	nameTaken(t, addFails(t, r, dir, "./b/apm.ts"), "apm", "already the name of an ecosystem")
+
+	// Even when an ecosystem under an id is that same script: the name rule comes first.
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "doup.yaml"), []byte("platform: { use: github@^0.1 }\n"+
+		"ecosystems:\n  - use: ./a/apm.ts\n  - id: custom\n    use: ./b/apm.ts\n"), 0o644))
+	nameTaken(t, addFails(t, r, dir, "./b/apm.ts"), "apm", "already the name of an ecosystem")
+}
+
+// Scenario: "Image named like a script ecosystem".
+func TestAddAnImageNamedLikeAScriptEcosystem(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, ".git"), 0o755))
+	writeScript(t, dir, "tools/go.ts")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "doup.yaml"),
+		[]byte("platform: { use: github@^0.1 }\necosystems:\n  - use: ./tools/go.ts\n"), 0o644))
+	nameTaken(t, addFails(t, r, dir, "go"), "go", "already the name of an ecosystem")
+	nameTaken(t, addFails(t, r, dir, "go@^0.2"), "go", "already the name of an ecosystem")
+}
+
+// addScriptRepo is a repo with the scripts given, whose pinned config's only ecosystem is ecosystem.
+func addScriptRepo(t *testing.T, r *testRegistry, ecosystem string, scripts ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, ".git"), 0o755))
+	for _, script := range scripts {
+		writeScript(t, dir, script)
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "doup.yaml"), []byte("platform: { use: \""+pinned(r)+
+		"\" }\necosystems:\n"+ecosystem), 0o644))
+	return dir
+}
+
+// Scenario: "Same script under another spelling".
+func TestAddTheSameScriptUnderAnotherSpelling(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := addScriptRepo(t, r, "  - use: ./.doup/ecosystems/apm.ts\n", ".doup/ecosystems/apm.ts")
+	report := addUnchanged(t, r, dir, "./.doup/../.doup/ecosystems/apm.ts")
+	assert.Equal(t, []AddedPlugin{{
+		Requested: "./.doup/../.doup/ecosystems/apm.ts", Name: "apm", Use: "./.doup/ecosystems/apm.ts",
+		Status: AddPresent,
+	}}, report.Plugins)
+}
+
+// Scenario: "Same script", in "A plugin already present is left alone".
+func TestAddTheSameScriptUnderAnID(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := addScriptRepo(t, r, "  - id: custom\n    use: ./.doup/ecosystems/apm.ts\n", ".doup/ecosystems/apm.ts")
+	report := addUnchanged(t, r, dir, "./.doup/../.doup/ecosystems/apm.ts")
+	assert.Equal(t, []AddedPlugin{{
+		Requested: "./.doup/../.doup/ecosystems/apm.ts", Name: "custom", Use: "./.doup/ecosystems/apm.ts",
+		Status: AddPresent,
+	}}, report.Plugins)
+
+	// The same file through a symlink is the same script too.
+	require.NoError(t, os.Symlink(filepath.Join(dir, ".doup", "ecosystems", "apm.ts"), filepath.Join(dir, "alias.ts")))
+	report = addUnchanged(t, r, dir, "./alias.ts")
+	assert.Equal(t, AddPresent, report.Plugins[0].Status)
+	assert.Equal(t, "custom", report.Plugins[0].Name)
+}
+
+// Scenario: "Same script twice in one request".
+func TestAddTheSameScriptTwiceInOneRequest(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := pinnedRepo(t, r)
+	writeScript(t, dir, ".doup/ecosystems/apm.ts")
+	report := addOne(t, dir, "./.doup/ecosystems/apm.ts", "./.doup/../.doup/ecosystems/apm.ts")
+	assert.Equal(t, []AddedPlugin{
+		{Requested: "./.doup/ecosystems/apm.ts", Name: "apm", Use: "./.doup/ecosystems/apm.ts", Status: AddAdded},
+		{
+			Requested: "./.doup/../.doup/ecosystems/apm.ts", Name: "apm", Use: "./.doup/ecosystems/apm.ts",
+			Status: AddPresent,
+		},
+	}, report.Plugins)
+	assert.Equal(t, []string{"./.doup/ecosystems/apm.ts"}, ecosystems(t, dir)[1:])
+}
+
+// Scenario: "Script & image of one name in one request".
+func TestAddAScriptAndAnImageOfOneNameInOneRequest(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := pinnedRepo(t, r)
+	writeScript(t, dir, "tools/go.ts")
+	writeScript(t, dir, "other/go.ts")
+	for _, plugins := range [][]string{
+		{"go", "./tools/go.ts"},
+		{"./tools/go.ts", "go"},
+		{"./tools/go.ts", "./other/go.ts"},
+	} {
+		err := addFails(t, r, dir, plugins...)
+		nameTaken(t, err, "go", "asked for twice")
+		assert.Contains(t, err.Error(), `by "`+plugins[0]+`" & "`+plugins[1]+`"`)
+	}
+}
+
+// A script with the platform's name is rejected as any plugin with it is.
+func TestAddAScriptWithThePlatformsName(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := addRepo(t, "platform: { use: github@^0.1 }\necosystems:\n  - use: go@^0.1\n")
+	writeScript(t, dir, "tools/github.ts")
+	err := addFails(t, r, dir, "./tools/github.ts")
+	assert.Contains(t, err.Error(), `"github", is the platform's`)
+}
+
+// A script & an image are added together, only the image being pinned & locked.
+func TestAddAScriptAndAnImage(t *testing.T) {
+	r := newTestRegistry(t)
+	digest := r.push(t, "acme/bun", "0.1.3")
+	dir := pinnedRepo(t, r)
+	writeScript(t, dir, "tools/apm.ts")
+	report := addOne(t, dir, "./tools/apm.ts", r.image("acme/bun"))
+	assert.Equal(t, []string{"./tools/apm.ts", r.image("acme/bun") + "@^0.1.3"}, ecosystems(t, dir)[1:])
+	assert.Equal(t, []LockedPlugin{
+		{Name: "acme-bun", Image: r.image("acme/bun"), Tag: "0.1.3", Digest: digest, Status: LockAdded},
+	}, report.Lock.Plugins)
 }
 
 // Scenario: "Official platform plugin".

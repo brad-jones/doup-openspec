@@ -390,18 +390,27 @@ is read as written, ignoring `DOUP_REPO_*` env overrides, & a YAML config keeps 
 | `--dir DIR` | Looks for the repo config in `DIR` & its parents, up to the repo's root, instead of starting from the current dir. |
 | `--dry-run` | Resolves everything & reports what would be added & locked, without writing either file.                           |
 
-Each `PLUGIN` is written as a plugin's `use` is: a short name for an official ecosystem plugin (eg: `go`), or an image,
-optionally with a tag, digest or range. New plugins are added after the existing ecosystems, in the order given:
+Each `PLUGIN` is written as a plugin's `use` is: a short name for an official ecosystem plugin (eg: `go`), an image,
+optionally with a tag, digest or range, or a TypeScript script plugin (`./` or `../`, eg: `./.doup/ecosystems/apm.ts`).
+New plugins are added after the existing ecosystems, in the order given:
 
 - A plugin given **without a tag, range or digest** is pinned to a caret range on its image's highest released version,
   eg: `go` is added as `go@^0.1.7`, so `doup lock --upgrade` can move it within that range. Pre-releases & tags that
   aren't versions are ignored. An image without any version tag is added as given, ie: `latest`.
 - A plugin given **with** a tag, range or digest (eg: `go@^0.2` or `ghcr.io/acme/doup-foo:1.0.0`) is added as given.
+- A **script** (`.ts`, `.mts`, `.js` or `.mjs`) is read from the repo config's dir, as a `use` is & as
+  [`doup remove`](#doup-remove) reads one, not from the current dir or `DIR`: so `doup add ./tools/apm.ts --dir
+  ../app/tools` adds `../app/tools/apm.ts`. It must exist & be inside the repository (after following symlinks). It is
+  added as the path given, cleaned of `.` & `..` parts & with `/` separators (`./.doup/../.doup/apm.ts` is written
+  `./.doup/apm.ts`), & is never locked or looked up in a registry.
 - A plugin is **present**, & left alone whatever its version, when an ecosystem (or an earlier `PLUGIN`) has the same
-  name or the same image, eg: `doup add go` over `id: go-frontend` & `use: go@^0.1`. To add a second instance on
-  purpose, add it by hand with an `id`.
-- **Rejected**, before any registry is reached: script plugins (not supported yet, add them by hand), the official
-  platform plugins, & a plugin whose name is the platform's.
+  name, the same image or the same script file, eg: `doup add go` over `id: go-frontend` & `use: go@^0.1`. To add a
+  second instance on purpose, add it by hand with an `id`.
+- A script's **name must be its own**: a script named like an ecosystem with another script file or an image (eg:
+  `./tools/go.ts` over `go@^0.1`), or like another `PLUGIN` that isn't the same script file, & an image named like a
+  script ecosystem, are rejected, saying to add it by hand with an `id`. This is checked before a plugin is present.
+- **Rejected**, before any registry is reached: Python script plugins (not supported yet), the official platform
+  plugins, & a plugin whose name is the platform's.
 
 Every new plugin, & the lock of the whole edited config, is resolved before anything is written: plugins already locked
 are kept, any without an entry (added or not) are resolved, & unused entries are removed. Only then is the config
@@ -422,10 +431,10 @@ to the lock, eg: an entry added for a plugin that wasn't locked yet, or an unuse
 ✔ Added github@^0.1 (ghcr.io/brad-jones/doup-openspec/platform-github:0.1.1@sha256:5b10f7f79f13)
 ```
 
-A present plugin shows the existing `use`, & a plugin pinned to a digest has no pin, as it isn't locked. Entries kept as
-they were get no line. With `--dry-run` each change's line says `● Would add` (or `● Would remove`) & the report ends
-with `Dry run: nothing written`. The report never names the files written; with `-vv`, a debug log on stderr says `wrote
-doup.yaml` & `wrote doup.lock` with their paths.
+A present plugin shows the existing `use`, & a plugin pinned to a digest, or a script, has no pin, as it isn't locked.
+Entries kept as they were get no line. With `--dry-run` each change's line says `● Would add` (or `● Would remove`) &
+the report ends with `Dry run: nothing written`. The report never names the files written; with `-vv`, a debug log on
+stderr says `wrote doup.yaml` & `wrote doup.lock` with their paths.
 
 ### Add exit statuses
 

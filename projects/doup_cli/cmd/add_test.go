@@ -5,6 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/charmbracelet/colorprofile"
@@ -57,6 +60,88 @@ func TestAddAddsFromTheCurrentDirectory(t *testing.T) {
 	assert.False(t, r.add.DryRun)
 	assert.NotNil(t, r.add.Logger)
 	assert.Nil(t, r.add.Registry, "core builds the client with the docker config's credentials")
+}
+
+// scriptRepo writes a repo at dir, with a doup.yaml whose platform & ecosystem are pinned to digests (so nothing is
+// locked or reaches a registry) & an empty script at each of the slash separated paths given.
+func scriptRepo(t *testing.T, dir string, scripts ...string) {
+	t.Helper()
+	pin := "@sha256:" + strings.Repeat("a", 64)
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".git"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "doup.yaml"), []byte("platform: { use: \"ghcr.io/acme/github"+
+		pin+"\" }\necosystems:\n  - use: \"ghcr.io/acme/go"+pin+"\"\n"), 0o644))
+	for _, script := range scripts {
+		path := filepath.Join(dir, filepath.FromSlash(script))
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte("export {};\n"), 0o644))
+	}
+}
+
+// scriptEcosystems are the `use` of every ecosystem in the doup.yaml at dir, & its doup.lock (empty when missing).
+func scriptEcosystems(t *testing.T, dir string) (uses []string, lock string) {
+	t.Helper()
+	config, err := os.ReadFile(filepath.Join(dir, "doup.yaml"))
+	require.NoError(t, err)
+	for _, line := range strings.Split(string(config), "\n") {
+		if use, ok := strings.CutPrefix(strings.TrimSpace(line), "- use: "); ok {
+			uses = append(uses, strings.Trim(use, `"`))
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "doup.lock"))
+	if !errors.Is(err, os.ErrNotExist) {
+		require.NoError(t, err)
+	}
+	return uses, string(data)
+}
+
+// Scenario: "Add a script plugin". Adding really runs, in the repo at the dir doup runs in.
+func TestAddAddsAScriptPlugin(t *testing.T) {
+	var dir string
+	r := runDoup(t, nil, fakes{add: func(ctx context.Context, opts doupcore.AddOptions) (*doupcore.AddReport, error) {
+		var err error
+		dir, err = os.Getwd()
+		require.NoError(t, err)
+		scriptRepo(t, dir, ".doup/ecosystems/apm.ts")
+		return doupcore.Add(ctx, opts)
+	}}, "add", "./.doup/ecosystems/apm.ts")
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Empty(t, r.add.StartDir)
+	assert.Equal(t, []string{"./.doup/ecosystems/apm.ts"}, r.add.Plugins)
+	assert.Contains(t, r.stdout, "  added      apm  ./.doup/ecosystems/apm.ts\n")
+
+	uses, lock := scriptEcosystems(t, dir)
+	assert.Equal(t, []string{"ghcr.io/acme/go@sha256:" + strings.Repeat("a", 64), "./.doup/ecosystems/apm.ts"}, uses)
+	assert.NotContains(t, lock, "apm", "a script is never locked")
+}
+
+// Scenario: "Script with a given directory". The script is read from the config's dir, not from DIR.
+func TestAddAddsAScriptPluginFromTheGivenDirectory(t *testing.T) {
+	app := filepath.Join(t.TempDir(), "app")
+	scriptRepo(t, app, "tools/apm.ts")
+	r := runDoup(t, nil, fakes{add: doupcore.Add}, "add", "./tools/apm.ts", "--dir", filepath.Join(app, "tools"))
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Equal(t, filepath.Join(app, "tools"), r.add.StartDir)
+	assert.Contains(t, r.stdout, "  added      apm  ./tools/apm.ts\n")
+	assert.Contains(t, r.stdout, "wrote "+filepath.Join(app, "doup.yaml")+"\n")
+
+	uses, lock := scriptEcosystems(t, app)
+	assert.Equal(t, "./tools/apm.ts", uses[len(uses)-1])
+	assert.NotContains(t, lock, "apm")
+	assert.NoFileExists(t, filepath.Join(app, "tools", "doup.yaml"))
+}
+
+// Scenario: "Script plugin", in "Failures leave both files as they were".
+func TestAddRejectsAPythonScriptPlugin(t *testing.T) {
+	app := filepath.Join(t.TempDir(), "app")
+	scriptRepo(t, app, ".doup/ecosystems/custom.py")
+	before, _ := scriptEcosystems(t, app)
+	r := runDoup(t, nil, fakes{add: doupcore.Add}, "add", "./.doup/ecosystems/custom.py", "--dir", app)
+	assert.Equal(t, 1, r.code)
+	assert.Contains(t, r.stderr, "Python script plugins are not supported yet")
+	assert.Empty(t, r.stdout)
+	after, lock := scriptEcosystems(t, app)
+	assert.Equal(t, before, after)
+	assert.Empty(t, lock)
 }
 
 // Scenario: "Given directory".
@@ -242,9 +327,9 @@ func TestAddFailuresShowTheirChainWithoutAReport(t *testing.T) {
 		},
 		"script plugin": {
 			err: &doupcore.UnsupportedPluginError{
-				Plugin: "./apm.ts", Reason: "script plugins are not supported yet, add it to the config by hand",
+				Plugin: "./.doup/ecosystems/custom.py", Reason: "Python script plugins are not supported yet",
 			},
-			want: `cannot add plugin "./apm.ts": script plugins are not supported yet, add it to the config by hand`,
+			want: `cannot add plugin "./.doup/ecosystems/custom.py": Python script plugins are not supported yet`,
 		},
 		"registry failure": {
 			err: &doupcore.PluginLockError{Plugin: "acme", Err: fmt.Errorf("list tags: %w",

@@ -331,6 +331,19 @@
         }
       }
     },
+    "script_runtimes": {
+      "description": "The images script plugins run in, by language. An image is never locked: a tag runs whatever its registry has under it, & a digest pins it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "typescript": {
+          "description": "The image TypeScript & JavaScript script plugins run in, which must have `bun` (1.1 or later) on its `PATH`. An image reference with a `/` in its name (eg: `oven/bun`), optionally with a tag, a digest or both, & never a version range, eg: `docker.io/oven/bun:1.3-slim@sha256:...` to pin it.",
+          "type": "string",
+          "minLength": 1,
+          "default": "docker.io/oven/bun:1-slim"
+        }
+      }
+    },
     "repos": {
       "description": "A list of git repositories to update.",
       "type": "array",

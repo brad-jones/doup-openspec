@@ -46,6 +46,9 @@ type DoupBotConfigFile struct {
 	// Proxy is the proxy every plugin reaches the network through.
 	Proxy ProxyConfig `json:"proxy,omitzero"`
 
+	// ScriptRuntimes are the images script plugins run in, by language, see TypeScriptImage.
+	ScriptRuntimes ScriptRuntimes `json:"script_runtimes,omitzero"`
+
 	// Repos are the git repositories that the bot will update.
 	Repos []DoupBotRepo `json:"repos"`
 
@@ -63,6 +66,10 @@ func (c *DoupBotConfigFile) setSource(path string) { c.source = path }
 // loaded from a file.
 func (c *DoupBotConfigFile) Save() error { return save(c, c.source) }
 
+// TypeScriptImage is the image TypeScript & JavaScript script plugins run in: `script_runtimes.typescript`, or
+// DefaultTypeScriptRuntime when it is not set.
+func (c *DoupBotConfigFile) TypeScriptImage() string { return c.ScriptRuntimes.TypeScriptImage() }
+
 // ToFile writes the config to path, as JSON or YAML depending on its extension.
 func (c *DoupBotConfigFile) ToFile(path string) error { return toFile(c, path) }
 
@@ -72,8 +79,8 @@ func (c *DoupBotConfigFile) ToJSON() ([]byte, error) { return toJSON(c) }
 // ToYAML serializes the config as YAML.
 func (c *DoupBotConfigFile) ToYAML() ([]byte, error) { return toYAML(c) }
 
-// hydrate fills in defaults, reads any `key_path` into `key`, checks every SSH key is a usable OpenSSH key & every
-// network rule is valid.
+// hydrate fills in defaults, reads any `key_path` into `key`, checks every SSH key is a usable OpenSSH key, every
+// network rule is valid & every script runtime is an image.
 func (c *DoupBotConfigFile) hydrate(baseDir string, view View) error {
 	c.Concurrency = c.Concurrency.withDefaults()
 
@@ -86,6 +93,9 @@ func (c *DoupBotConfigFile) hydrate(baseDir string, view View) error {
 		return err
 	}
 	if err := checkRules(c.Network.Deny, "/network/deny", view); err != nil {
+		return err
+	}
+	if err := c.ScriptRuntimes.check(view); err != nil {
 		return err
 	}
 
@@ -120,6 +130,7 @@ func (c DoupBotConfigFile) LogValue() slog.Value {
 		slog.Any("secrets", c.Secrets),
 		slog.Any("network", c.Network),
 		slog.Any("proxy", c.Proxy),
+		slog.Any("script_runtimes", c.ScriptRuntimes),
 	)
 }
 
@@ -160,6 +171,64 @@ func LoadBotOrDefault(opts ...Option) (*Loaded[DoupBotConfigFile], error) {
 	}
 	merged.Repos = nil
 	return &Loaded[DoupBotConfigFile]{Merged: merged}, nil
+}
+
+// DefaultTypeScriptRuntime is the image TypeScript & JavaScript script plugins run in when the bot config's
+// `script_runtimes.typescript` is not set.
+const DefaultTypeScriptRuntime = "docker.io/oven/bun:1-slim"
+
+// ScriptRuntimes are the images script plugins run in, by language. An image is never locked: a tag runs whatever the
+// registry has under it, & a digest pins it.
+type ScriptRuntimes struct {
+	// TypeScript is the image TypeScript & JavaScript script plugins run in, empty for DefaultTypeScriptRuntime. It
+	// must provide `bun` (1.1 or later) on its `PATH`.
+	TypeScript string `json:"typescript,omitzero"`
+}
+
+// IsZero reports whether every runtime is its default, so it can be left out.
+func (r ScriptRuntimes) IsZero() bool { return r.TypeScript == "" }
+
+// TypeScriptImage is the image TypeScript & JavaScript script plugins run in: TypeScript, or DefaultTypeScriptRuntime
+// when it is empty.
+func (r ScriptRuntimes) TypeScriptImage() string {
+	if r.TypeScript == "" {
+		return DefaultTypeScriptRuntime
+	}
+	return r.TypeScript
+}
+
+// check checks every runtime is an image reference with a `/` in its name & no version range. In ViewLiteral, one
+// that uses `${env:...}` is left alone, as it is not resolved yet.
+func (r ScriptRuntimes) check(view View) error {
+	use := r.TypeScript
+	if use == "" || (view == ViewLiteral && hasRefs(use)) {
+		return nil
+	}
+	fail := func(reason string) error {
+		return &InvalidScriptRuntimeError{Language: LanguageTypeScript, Reason: reason}
+	}
+	if strings.HasPrefix(use, "./") || strings.HasPrefix(use, "../") {
+		return fail("it must be an image, not a script")
+	}
+	name, _, _ := strings.Cut(use, "@")
+	if i := strings.LastIndexByte(name, ':'); i >= 0 && !strings.Contains(name[i:], "/") {
+		name = name[:i]
+	}
+	if !strings.Contains(name, "/") {
+		return fail("the image needs a `/` in its name, eg: `oven/bun`, as a name without one is an official doup " +
+			"plugin's short name")
+	}
+	ref, err := ParsePluginRef(use, RoleEcosystem)
+	if invalid := (*InvalidPluginRefError)(nil); errors.As(err, &invalid) {
+		return fail(invalid.Reason)
+	}
+	if err != nil {
+		return err
+	}
+	if ref.Image.Range != nil {
+		return fail("it can't be a version range, give a tag, a digest or both")
+	}
+	return nil
 }
 
 // Concurrency limits how much work doup does at once, see the schema for what each limit covers. Every limit is 1

@@ -24,13 +24,16 @@ func (a *app) addCommand() *cobra.Command {
 			"whole edited config into the doup.lock beside it, as doup lock does.\n\n" +
 			"Each PLUGIN is written as a plugin's use is: a short name for an official plugin (eg: go) or an image,\n" +
 			"optionally with a tag, digest or range. One without any is pinned to a caret range on its highest\n" +
-			"release, eg: go becomes go@^0.1.7. A plugin whose name or image the config already has is left alone.\n" +
-			"Script plugins aren't supported yet. Everything is resolved before either file is written, so a\n" +
+			"release, eg: go becomes go@^0.1.7. A PLUGIN starting with ./ or ../ is a TypeScript script, read from\n" +
+			"the config's dir, as a use is & as doup remove reads one, not from the current dir or DIR. It is added\n" +
+			"as its path, cleaned, & never locked. A plugin whose name, image or script file the config already has\n" +
+			"is left alone, but a script & another plugin of the same name are rejected: add one by hand with an id.\n" +
+			"Python scripts aren't supported yet. Everything is resolved before either file is written, so a\n" +
 			"failure changes nothing. The config keeps its comments & is read as written, ignoring env overrides.\n\n" +
 			"Registry credentials come from the docker config, as `docker login` writes them; without any, registries\n" +
 			"are used anonymously.",
-		Example: "  doup add go\n  doup add go@^0.2 ghcr.io/acme/doup-foo:1.0.0\n  doup add go --dry-run\n" +
-			"  doup add go --dir ../app",
+		Example: "  doup add go\n  doup add go@^0.2 ghcr.io/acme/doup-foo:1.0.0\n  doup add ./.doup/ecosystems/apm.ts\n" +
+			"  doup add go --dry-run\n  doup add go --dir ../app",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.add(cmd, flags, args)

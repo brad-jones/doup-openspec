@@ -89,6 +89,31 @@ func TestLoadEnvOverridesFileValuesButIsNotSaved(t *testing.T) {
 	assert.NotContains(t, saved, "git_operations")
 }
 
+func TestLoadScriptRuntimesFromTheFileAndTheEnv(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "doupbot.yaml",
+		"script_runtimes:\n  typescript: docker.io/oven/bun:1.3-slim\nrepos:\n  - origin: https://github.com/a/b.git\n")
+
+	loaded, err := loadBot(t, dir)
+	require.NoError(t, err)
+	assert.Equal(t, "docker.io/oven/bun:1.3-slim", loaded.Merged.TypeScriptImage())
+
+	loaded, err = loadBot(t, dir, "DOUP_BOT_SCRIPT_RUNTIMES__TYPESCRIPT", "ghcr.io/acme/bun:1")
+	require.NoError(t, err)
+	assert.Equal(t, "ghcr.io/acme/bun:1", loaded.Merged.TypeScriptImage())
+	assert.Equal(t, "docker.io/oven/bun:1.3-slim", loaded.File.TypeScriptImage())
+
+	_, err = loadBot(t, dir, "DOUP_BOT_SCRIPT_RUNTIMES__TYPESCRIPT", "oven/bun@^1")
+	var invalid *doupconfig.InvalidScriptRuntimeError
+	require.ErrorAs(t, err, &invalid)
+	assert.Contains(t, err.Error(), "script_runtimes.typescript")
+
+	write(t, dir, "doupbot.yaml", "repos:\n  - origin: https://github.com/a/b.git\n")
+	loaded, err = loadBot(t, dir)
+	require.NoError(t, err)
+	assert.Equal(t, doupconfig.DefaultTypeScriptRuntime, loaded.Merged.TypeScriptImage())
+}
+
 func TestLoadEnvCanSupplyPartialOverrides(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "doupbot.json", botWithRepo(`{"origin": "https://github.com/a/b.git"}`))

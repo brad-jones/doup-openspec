@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"path"
+	"path/filepath"
 	"strings"
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
@@ -17,7 +19,8 @@ type AddOptions struct {
 	// StartDir is where the repo config is looked for, then in each parent up to the repo's root. The current dir
 	// when empty.
 	StartDir string
-	// Plugins are the ecosystem plugins to add, each as a plugin's `use` is written, eg: `go` or `go@^0.2`.
+	// Plugins are the ecosystem plugins to add, each as a plugin's `use` is written, eg: `go`, `go@^0.2` or
+	// `./.doup/ecosystems/apm.ts`. A script is read from the repo config's dir, as a `use` is, not from StartDir.
 	Plugins []string
 	// DryRun resolves everything but writes nothing.
 	DryRun bool
@@ -35,7 +38,7 @@ type AddStatus int
 const (
 	// AddAdded is a plugin that is new to the config, or would be in a dry run.
 	AddAdded AddStatus = iota
-	// AddPresent is a plugin the config already had, by name or image, so it was left alone.
+	// AddPresent is a plugin the config already had, by name, image or script file, so it was left alone.
 	AddPresent
 )
 
@@ -114,6 +117,8 @@ func mustParseRange(text string) *doupconfig.Range {
 type addEntry struct {
 	name string
 	use  string
+	// script is the absolute, symlink-resolved path of a script plugin, empty for an image.
+	script string
 	// addedBy is the index of the plugin asked for that added it, -1 when the config already had it. ref &
 	// noVersionTags are only set for a plugin being added.
 	addedBy       int
@@ -123,9 +128,11 @@ type addEntry struct {
 
 // Add adds ecosystem plugins to the repo config found from opts.StartDir, like `cargo add`, then locks the whole edited
 // config into the doup.lock beside it, as Lock does. A plugin given without a tag, range or digest is pinned to a caret
-// range on its image's highest released version, eg: `go` is added as `go@^0.1.7`. A plugin whose name or image the
-// config already has is left alone. Everything is resolved before anything is written, so any failure leaves both files
-// as they were. The config is read as written, ignoring env overrides, & a YAML config keeps its comments.
+// range on its image's highest released version, eg: `go` is added as `go@^0.1.7`. A TypeScript script (`./` or `../`)
+// is read from the config's dir, as a `use` is, & added as its path, cleaned, never locked. A plugin whose name, image
+// or script file the config already has is left alone, but a script & another plugin of the same name are rejected.
+// Everything is resolved before anything is written, so any failure leaves both files as they were. The config is read
+// as written, ignoring env overrides, & a YAML config keeps its comments.
 func Add(ctx context.Context, opts AddOptions) (report *AddReport, err error) {
 	ctx, end := startSpan(ctx, "add")
 	defer end(&err)
@@ -137,36 +144,17 @@ func Add(ctx context.Context, opts AddOptions) (report *AddReport, err error) {
 		return nil, err
 	}
 
-	// Each plugin asked for is present, by name or image, or new. Nothing reaches a registry yet.
-	byName, byImage := map[string]*addEntry{}, map[string]*addEntry{}
-	for i := range config.Ecosystems {
-		plugin := &config.Ecosystems[i]
-		entry := &addEntry{name: plugin.Name(), use: plugin.Use, addedBy: -1}
-		byName[entry.name] = entry
-		if image := plugin.Reference().Image; image != nil {
-			byImage[image.Repository] = entry
-		}
-	}
-	platformName := config.Platform.Name()
+	// Each plugin asked for is present, by name, image or script file, or new, or its name is taken. Nothing reaches a
+	// registry yet.
+	m := newAddMatcher(config, opts.Plugins)
 	entries := make([]*addEntry, len(opts.Plugins))
 	var added []*addEntry
-	for i, requested := range opts.Plugins {
-		ref, err := addable(requested)
+	for i := range opts.Plugins {
+		entry, isNew, err := m.match(i)
 		if err != nil {
 			return nil, err
 		}
-		name := ref.Name()
-		entry := byName[name]
-		if entry == nil {
-			entry = byImage[ref.Image.Repository]
-		}
-		if entry == nil {
-			if name == platformName {
-				return nil, &UnsupportedPluginError{Plugin: requested, Reason: fmt.Sprintf(
-					"its name, %q, is the platform's, add it to the config by hand with an `id`", name)}
-			}
-			entry = &addEntry{name: name, use: requested, addedBy: i, ref: ref}
-			byName[name], byImage[ref.Image.Repository] = entry, entry
+		if isNew {
 			added = append(added, entry)
 		}
 		entries[i] = entry
@@ -191,17 +179,119 @@ func Add(ctx context.Context, opts AddOptions) (report *AddReport, err error) {
 	return report, nil
 }
 
-// addable parses a plugin asked for as an ecosystem, rejecting scripts & the official platform plugins.
+// addMatcher matches the plugins asked for against the config's ecosystems & the plugins asked for before them.
+type addMatcher struct {
+	requested []string
+	configDir string
+	platform  string
+	// byName, byImage & byScript are every entry by name, by image repository & by script path.
+	byName, byImage, byScript map[string]*addEntry
+}
+
+func newAddMatcher(config *doupconfig.DoupRepoConfigFile, requested []string) *addMatcher {
+	m := &addMatcher{
+		requested: requested,
+		configDir: filepath.Dir(config.Source()),
+		platform:  config.Platform.Name(),
+		byName:    map[string]*addEntry{},
+		byImage:   map[string]*addEntry{},
+		byScript:  map[string]*addEntry{},
+	}
+	for i := range config.Ecosystems {
+		plugin := &config.Ecosystems[i]
+		entry := &addEntry{name: plugin.Name(), use: plugin.Use, addedBy: -1}
+		ref := plugin.Reference()
+		switch {
+		case ref.Image != nil:
+			m.byImage[ref.Image.Repository] = entry
+		case ref.Script != nil:
+			entry.script = ref.Script.Path
+			m.byScript[entry.script] = entry
+		}
+		m.byName[entry.name] = entry
+	}
+	return m
+}
+
+// match matches the plugin asked for at index i, giving its entry & whether it is new, so to be added. A plugin that
+// can't be added fails.
+func (m *addMatcher) match(i int) (*addEntry, bool, error) {
+	requested := m.requested[i]
+	ref, err := addable(requested)
+	if err != nil {
+		return nil, false, err
+	}
+	entry := &addEntry{name: ref.Name(), use: requested, addedBy: i, ref: ref}
+	if ref.Script != nil {
+		if entry.script, err = doupconfig.ResolveScript(m.configDir, requested); err != nil {
+			return nil, false, err
+		}
+		entry.use = cleanScriptUse(requested)
+	}
+
+	// A script's name is its own: no other plugin may have it, & it may have no other script's or image's.
+	existing := m.byName[entry.name]
+	if existing != nil && (entry.script != "" || existing.script != "") && existing.script != entry.script {
+		return nil, false, m.nameTaken(requested, entry.name, existing)
+	}
+
+	// A plugin is present by name, image or script file.
+	switch {
+	case existing != nil:
+		return existing, false, nil
+	case ref.Image != nil && m.byImage[ref.Image.Repository] != nil:
+		return m.byImage[ref.Image.Repository], false, nil
+	case entry.script != "" && m.byScript[entry.script] != nil:
+		return m.byScript[entry.script], false, nil
+	case entry.name == m.platform:
+		return nil, false, &UnsupportedPluginError{Plugin: requested, Reason: fmt.Sprintf(
+			"its name, %q, is the platform's, add it to the config by hand with an `id`", entry.name)}
+	}
+
+	m.byName[entry.name] = entry
+	if ref.Image != nil {
+		m.byImage[ref.Image.Repository] = entry
+	} else {
+		m.byScript[entry.script] = entry
+	}
+	return entry, true, nil
+}
+
+// nameTaken is the error for a plugin asked for whose name, of or against a script, is already existing's.
+func (m *addMatcher) nameTaken(requested, name string, existing *addEntry) error {
+	if existing.addedBy >= 0 {
+		return &UnsupportedPluginError{Plugin: requested, Reason: fmt.Sprintf(
+			"its name, %q, is asked for twice, by %q & %q, add one of them to the config by hand with an `id`",
+			name, m.requested[existing.addedBy], requested)}
+	}
+	return &UnsupportedPluginError{Plugin: requested, Reason: fmt.Sprintf(
+		"its name, %q, is already the name of an ecosystem (`use: %s`), add it to the config by hand with an `id`",
+		name, existing.use)}
+}
+
+// cleanScriptUse is a script's path as asked for, with `/` separators & cleaned of `.` & `..` parts, keeping a
+// leading `./` or `../` so it is still read as a script, eg: `./.doup/../.doup/apm.ts` is `./.doup/apm.ts`.
+func cleanScriptUse(requested string) string {
+	cleaned := path.Clean(filepath.ToSlash(requested))
+	if cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+		return cleaned
+	}
+	return "./" + cleaned
+}
+
+// addable parses a plugin asked for as an ecosystem, rejecting Python scripts & the official platform plugins.
 func addable(requested string) (doupconfig.PluginRef, error) {
 	ref, err := doupconfig.ParsePluginRef(requested, doupconfig.RoleEcosystem)
 	if err != nil {
 		return doupconfig.PluginRef{}, err
 	}
 	switch {
-	case ref.Script != nil:
+	case ref.Script != nil && ref.Script.Language == doupconfig.LanguagePython:
 		return doupconfig.PluginRef{}, &UnsupportedPluginError{
-			Plugin: requested, Reason: "script plugins are not supported yet, add it to the config by hand",
+			Plugin: requested, Reason: "Python script plugins are not supported yet",
 		}
+	case ref.Script != nil:
+		return ref, nil
 	case ref.Image.Official &&
 		strings.HasPrefix(ref.Image.Repository, doupconfig.OfficialNamespace+"/"+string(doupconfig.RolePlatform)+"-"):
 		return doupconfig.PluginRef{}, &UnsupportedPluginError{
@@ -254,12 +344,13 @@ func addPlugins(ctx context.Context, config *doupconfig.DoupRepoConfigFile, adde
 
 // pinUnversioned pins each entry given without a tag, range or digest to a caret range on its image's highest released
 // version, eg: `go` becomes `go@^0.1.7`, setting its use. An image with no released version is left as it is, with
-// noVersionTags set. Entries with a version are left alone. A registry failure is a PluginLockError naming the plugin.
+// noVersionTags set. Entries with a version, & scripts, are left alone. A registry failure is a PluginLockError naming
+// the plugin.
 func pinUnversioned(ctx context.Context, registry *doupregistry.Client, entries []*addEntry) error {
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(lockConcurrency)
 	for _, entry := range entries {
-		if !entry.ref.Image.DefaultTag {
+		if entry.ref.Image == nil || !entry.ref.Image.DefaultTag {
 			continue
 		}
 		g.Go(func() error {

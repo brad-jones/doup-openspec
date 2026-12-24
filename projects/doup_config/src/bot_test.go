@@ -295,6 +295,75 @@ func TestBotInvalidNetworkRulesAndSecretNamesAreRejected(t *testing.T) {
 	assert.ErrorAs(t, err, &schemaErr)
 }
 
+func TestBotScriptRuntimesDefaultAndRoundTrip(t *testing.T) {
+	config := botFromJSON(t, botWithRepo(t, map[string]any{"origin": "https://github.com/a/b.git"}))
+	assert.True(t, config.ScriptRuntimes.IsZero())
+	assert.Equal(t, "docker.io/oven/bun:1-slim", DefaultTypeScriptRuntime)
+	assert.Equal(t, DefaultTypeScriptRuntime, config.TypeScriptImage())
+	data, err := config.ToJSON()
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), "script_runtimes")
+
+	pinned := "docker.io/oven/bun:1.3-slim@sha256:" + strings.Repeat("a", 64)
+	for _, image := range []string{pinned, "oven/bun", "oven/bun:1", "ghcr.io/acme/bun@1.2.3", "localhost:5000/bun"} {
+		config = botFromJSON(t, []byte(`{"script_runtimes": {"typescript": "`+image+`"},
+			"repos": [{"origin": "https://github.com/a/b.git"}]}`))
+		assert.Equal(t, image, config.TypeScriptImage(), image)
+		assert.Equal(t, image, config.ScriptRuntimes.TypeScriptImage(), image)
+		roundTrips(t, config)
+	}
+}
+
+func TestBotScriptRuntimesMustBeImagesWithASlashAndNoRange(t *testing.T) {
+	for image, reason := range map[string]string{
+		"bun":                                   "needs a `/` in its name",
+		"bun:1-slim":                            "needs a `/` in its name",
+		"bun@sha256:" + strings.Repeat("a", 64): "needs a `/` in its name",
+		"oven/bun@^1":                           "can't be a version range",
+		"oven/bun@1.x":                          "can't be a version range",
+		"./tools/bun.ts":                        "not a script",
+		"oven/bun:^1":                           "not a valid tag",
+		"Oven/Bun":                              "not a valid image name",
+	} {
+		_, err := FromJSON[DoupBotConfigFile]([]byte(`{"script_runtimes": {"typescript": "` + image + `"},
+			"repos": [{"origin": "https://github.com/a/b.git"}]}`))
+		var invalid *InvalidScriptRuntimeError
+		require.ErrorAs(t, err, &invalid, image)
+		assert.Equal(t, LanguageTypeScript, invalid.Language)
+		assert.Contains(t, err.Error(), "`script_runtimes.typescript`", image)
+		assert.Contains(t, err.Error(), reason, image)
+	}
+}
+
+func TestBotScriptRuntimesSchema(t *testing.T) {
+	repo := `"repos": [{"origin": "https://github.com/a/b.git"}]`
+	assert.True(t, validBot(jsonValue(t, `{"script_runtimes": {}, `+repo+`}`)))
+	assert.False(t, validBot(jsonValue(t, `{"script_runtimes": {"python": "a/b"}, `+repo+`}`)))
+	assert.False(t, validBot(jsonValue(t, `{"script_runtimes": {"typescript": 1}, `+repo+`}`)))
+	assert.False(t, validBot(jsonValue(t, `{"script_runtimes": {"typescript": ""}, `+repo+`}`)))
+	assert.False(t, validBot(jsonValue(t, `{"script_runtimes": "oven/bun", `+repo+`}`)))
+}
+
+func TestBotScriptRuntimesCanBeSetFromTheEnvAndReferenceIt(t *testing.T) {
+	config, err := botFromEnv(t, "DOUP_BOT_SCRIPT_RUNTIMES__TYPESCRIPT", "ghcr.io/acme/bun:1")
+	require.NoError(t, err)
+	assert.Equal(t, "ghcr.io/acme/bun:1", config.TypeScriptImage())
+
+	_, err = botFromEnv(t, "DOUP_BOT_SCRIPT_RUNTIMES__TYPESCRIPT", "bun")
+	var invalid *InvalidScriptRuntimeError
+	require.ErrorAs(t, err, &invalid)
+
+	// A reference is only checked once resolved.
+	data := []byte(`{"script_runtimes": {"typescript": "${env:BUN_IMAGE}"}, "repos": [{"origin": "https://a/b.git"}]}`)
+	literal := botFromJSON(t, data)
+	assert.Equal(t, "${env:BUN_IMAGE}", literal.ScriptRuntimes.TypeScript)
+	value, err := parseJSON(data)
+	require.NoError(t, err)
+	_, err = resolved[DoupBotConfigFile](value, "", newOptions([]Option{WithEnviron([]string{"BUN_IMAGE=oven/bun@^1"})}))
+	require.ErrorAs(t, err, &invalid)
+	assert.Contains(t, err.Error(), "can't be a version range")
+}
+
 func TestBotSharedAuthIsUsedByReposWithoutTheirOwnOnceResolved(t *testing.T) {
 	data := []byte(`{
 		"auth": {"https": {"user": "x-access-token", "pass": "${env:TOKEN}"}, "ssh": {"key": "${env:KEY}"}},

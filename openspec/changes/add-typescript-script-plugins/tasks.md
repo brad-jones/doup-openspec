@@ -24,16 +24,16 @@
 
 ## 2. Bindings generator: `typescript` target
 
-- [ ] 2.1 Add the `typescript` target (`src/typescript.go`, `src/emit_ts.go`, templates under `src/templates/ts/`):
+- [x] 2.1 Add the `typescript` target (`src/typescript.go`, `src/emit_ts.go`, templates under `src/templates/ts/`):
       protocol support, `validField`, the single `bindings.ts` file, identifiers & collisions, types, descriptors,
       handler interfaces, method tables, clients, `newComponent` & `newPeer`, the header & the document JSON, with its
       own, the globals' & `rpc` reserved, JSDoc comments & `@deprecated` tags, per D2; verify with Go unit tests in
       `src/emit_ts_test.go`, including a component named `Exports` failing as a collision, a deprecated method's tag,
       the version guard & unknown record members being dropped, & the missing-handler check in `newComponent` &
       `newPeer`.
-- [ ] 2.2 Reject `--package` with a non-`go` target as a usage error (exit 2) & list both targets in errors & usage;
+- [x] 2.2 Reject `--package` with a non-`go` target as a usage error (exit 2) & list both targets in errors & usage;
       verify with unit tests & `tests/e2e/cli_test.go`.
-- [ ] 2.3 Generate TypeScript fixtures (`types`, `calls`, `plugin`) into `tests/gen-ts/` from the `generate` task (& add
+- [x] 2.3 Generate TypeScript fixtures (`types`, `calls`, `plugin`) into `tests/gen-ts/` from the `generate` task (& add
       `tests/gen-ts/**` to its `generates:`), add `tests/gen-ts/tsconfig.json` (strict), add
       `./projects/doup_bindgen/tests/gen-ts/` to `test:unit`'s `bun test` line & its `tsc` step to `task lint`, add a
       freshness test, & `bun test` files driving the generated `types` & `calls` bindings over `@doup/jsonrpc`; verify
@@ -65,10 +65,10 @@
 
 ## 4. Bot config: `script_runtimes`
 
-- [ ] 4.1 Add `ScriptRuntimes` to `DoupBotConfigFile` & `bot.schema.json`, with `TypeScriptImage()` defaulting to
+- [x] 4.1 Add `ScriptRuntimes` to `DoupBotConfigFile` & `bot.schema.json`, with `TypeScriptImage()` defaulting to
       `docker.io/oven/bun:1-slim`, & the load-time check (an image with a `/` in its name, no range), per D7; verify
       with unit tests in `src/bot_test.go` & a load test of `DOUP_BOT_SCRIPT_RUNTIMES__TYPESCRIPT`.
-- [ ] 4.2 Document `script_runtimes` in `projects/doup_config/README.md` (what the image must contain: `bun` on its
+- [x] 4.2 Document `script_runtimes` in `projects/doup_config/README.md` (what the image must contain: `bun` on its
       `PATH`, 1.1 or later) & any bot config example, & rewrite its sentence saying the module doesn't choose a runtime
       for a script (it now holds the admin's choice & its default, which the host runs); verify by reading.
 
@@ -99,16 +99,16 @@
 
 ## 6. `doup add` for scripts
 
-- [ ] 6.1 Export `ResolveScript(configDir, use)` from `doup_config`'s `lib.go`, built on `scriptResolver`, per D8;
+- [x] 6.1 Export `ResolveScript(configDir, use)` from `doup_config`'s `lib.go`, built on `scriptResolver`, per D8;
       verify with unit tests in `projects/doup_config/src/repo_test.go` (inside, outside, symlinked out, missing, wrong
       extension).
-- [ ] 6.2 Let `addable` parse scripts & `Add` & `pinUnversioned` handle them (today they dereference `ref.Image`): add
+- [x] 6.2 Let `addable` parse scripts & `Add` & `pinUnversioned` handle them (today they dereference `ref.Image`): add
       TypeScript scripts read from the config's dir with `ResolveScript`, present when the same file, rejected when
       another ecosystem or plugin in the request has its name, or when an image is named like a script ecosystem, &
       rejecting Python as not supported yet, per D8; verify with unit tests in `projects/doup_core/src/add_test.go`
       covering the `core/add` scenarios, & update the Add section of `projects/doup_core/README.md` (scripts accepted,
       present by the same file, the name rule, Python rejected).
-- [ ] 6.3 Update `doup add`'s help & `projects/doup_cli/README.md` (a script path is read from the config's dir, as
+- [x] 6.3 Update `doup add`'s help & `projects/doup_cli/README.md` (a script path is read from the config's dir, as
       `doup remove` reads it), & add CLI tests adding a script, with & without `--dir`; verify with
       `projects/doup_cli/cmd/add_test.go`.
 

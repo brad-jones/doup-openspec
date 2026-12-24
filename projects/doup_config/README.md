@@ -23,10 +23,10 @@ YAML, described by JSON Schema ([ADR-0016](../../docs/decisions/0016-describe-co
 - The **lock file** sits next to the repo config & pins every image plugin to an exact tag & digest, see
   [below](#the-lock-file).
 
-This module describes config & checks it is valid, nothing more. It does not talk to registries or the proxy, turn
-secret references into placeholders or choose a runtime for a script. It never imports the proxy: the network rule
-grammar they share lives in [doup_netrule](../doup_netrule/)
-([ADR-0018](../../docs/decisions/0018-keep-config-and-proxy-uncoupled.md)).
+This module describes config & checks it is valid, nothing more. It does not talk to registries or the proxy, or turn
+secret references into placeholders. It holds the bot admin's choice of the image a script plugin runs in, & its
+default, but running it is up to the host. It never imports the proxy: the network rule grammar they share lives in
+[doup_netrule](../doup_netrule/) ([ADR-0018](../../docs/decisions/0018-keep-config-and-proxy-uncoupled.md)).
 
 ## Layout
 
@@ -191,6 +191,8 @@ proxy: # optional
   disabled: false # `true` turns the proxy off: plugins get the real secrets & no network rule is enforced
   cache: { max_size: 1073741824, max_entry_size: 104857600 } # the defaults, or `false` to turn it off
   image: ghcr.io/acme/doup-proxy:1.2.3 # defaults to the proxy image of the running doup version
+script_runtimes: # optional, the images script plugins run in
+  typescript: docker.io/oven/bun:1.3-slim@sha256:... # defaults to docker.io/oven/bun:1-slim, needs `bun` 1.1+ on PATH
 repos:
   # No auth: uses the top-level `auth.https` if given, otherwise the existing Git and SSH setup.
   - origin: https://github.com/owner/repo.git
@@ -245,6 +247,16 @@ repos:
   MiB, `DefaultCacheMaxSize` & `DefaultCacheMaxEntrySize`); `Limits()` gives its limits. `proxy.disabled` turns the
   proxy off, & `cache` & `image` are then ignored, so read the effective cache with `ProxyConfig.CacheLimits()`, which
   is off when the proxy is. An unset `proxy.image` stays empty, whoever launches the proxy applies its default.
+- `script_runtimes` (a `ScriptRuntimes`) are the images script plugins run in, by language. `typescript` is the image
+  TypeScript & JavaScript scripts run in, `DefaultTypeScriptRuntime` (`docker.io/oven/bun:1-slim`) when it is not set,
+  read with `TypeScriptImage()` (on the config or its `ScriptRuntimes`). The host runs `bun` as the container's
+  entrypoint, so the image must have `bun` on its `PATH`, a Bun 1.1 or later (for `--install=fallback` & versioned
+  imports). It is never locked: a tag runs whatever its registry has under it, so pin it with a digest, eg:
+  `docker.io/oven/bun:1.3-slim@sha256:...`. It is checked as it is loaded (a value using `${env:...}` only in the
+  resolved view) with `ParsePluginRef`: it must be an image with a `/` in its name (eg: `oven/bun`, as a bare name would
+  read as an official doup plugin's short name), optionally with a tag, a digest or both, & never a version range.
+  Otherwise it fails with an `InvalidScriptRuntimeError` naming `script_runtimes.typescript` & why. Set it from the env
+  as `DOUP_BOT_SCRIPT_RUNTIMES__TYPESCRIPT`.
 
 ## The repo config
 
@@ -350,8 +362,10 @@ registry. Masterminds also accepts `,` as AND, a harmless superset.
 picks the language: `.ts`, `.mts`, `.js` & `.mjs` are TypeScript/JavaScript, `.py` is Python, anything else fails with
 an `UnsupportedScriptError`. After following symlinks a script must be an existing regular file inside the repository
 (the nearest dir with a `.git`, else the config's dir), otherwise it is a `ScriptNotFoundError` or a
-`ScriptOutsideRepoError`. `ScriptRef.Path` is then the real, absolute path. Whoever runs the script should mount that
-path read-only, as this only checks it at load time.
+`ScriptOutsideRepoError`. `ScriptRef.Path` is then the real, absolute path. Whoever runs the script should read it from
+that path, as this only checks it at load time. `ResolveScript(configDir, use)` finds a script exactly as loading a repo
+config in `configDir` would, with the same errors, eg: for `doup add` to check one before writing it into the config. It
+checks no extension, parse `use` with `ParsePluginRef` first for that.
 
 ### Plugin names & ids
 
@@ -519,22 +533,23 @@ Errors are idiomatic Go: anything a caller may want to act on is a typed error, 
 else is wrapped with `%w` so eg: `errors.Is(err, fs.ErrNotExist)` works. A message never includes a config value, as it
 may be a (resolved) secret. It says where the problem is instead: a file, a JSON pointer or an env var name.
 
-| Error                                                                        | When                                                                             |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `ErrNoSource` (sentinel)                                                     | `Save()` of a config not loaded from a file, eg: `Merged`.                       |
-| `*FileError{Path, Err}`                                                      | Wraps any parse, validation or hydration failure of a file.                      |
-| `*UnsupportedExtensionError`                                                 | A file that isn't `.json`, `.yaml` or `.yml`.                                    |
-| `*SchemaError{Pointer, Message}`                                             | Doesn't match the schema: where (a JSON pointer), never the value.               |
-| `*InvalidEnvVarError`                                                        | An env var name that isn't a valid path.                                         |
-| `*UnsetEnvVarError`, `*EnvVarNotAllowedError`, `*InvalidInterpolationError`  | A bad `${env:...}` / `${secret:...}` reference.                                  |
-| `*SSHKeyNotFoundError`, `*InvalidSSHKeyError`, `*EncryptedSSHKeyError`       | A bad SSH key.                                                                   |
-| `*InvalidNetworkRuleError`                                                   | A network rule that doesn't parse, wraps doup_netrule's `RuleError`.             |
-| `*InvalidPluginRefError`                                                     | A plugin `use` that isn't valid.                                                 |
-| `*ScriptNotFoundError`, `*ScriptOutsideRepoError`, `*UnsupportedScriptError` | A script plugin that is missing, outside the repo or in an unsupported language. |
-| `*DuplicatePluginNameError`                                                  | Two plugins with the same name, from an `id` or derived from `use`.              |
-| `*UnknownRuleEcosystemError{Rule, Name}`                                     | A dependency rule naming an ecosystem the config has no plugin for.              |
-| `*UnknownSecretError`, `*SecretsNeedNetworkError`                            | `WithBotConfig` failures.                                                        |
-| `*UnsupportedLockVersionError`                                               | A lock file from a newer doup.                                                   |
+| Error                                                                        | When                                                                              |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `ErrNoSource` (sentinel)                                                     | `Save()` of a config not loaded from a file, eg: `Merged`.                        |
+| `*FileError{Path, Err}`                                                      | Wraps any parse, validation or hydration failure of a file.                       |
+| `*UnsupportedExtensionError`                                                 | A file that isn't `.json`, `.yaml` or `.yml`.                                     |
+| `*SchemaError{Pointer, Message}`                                             | Doesn't match the schema: where (a JSON pointer), never the value.                |
+| `*InvalidEnvVarError`                                                        | An env var name that isn't a valid path.                                          |
+| `*UnsetEnvVarError`, `*EnvVarNotAllowedError`, `*InvalidInterpolationError`  | A bad `${env:...}` / `${secret:...}` reference.                                   |
+| `*SSHKeyNotFoundError`, `*InvalidSSHKeyError`, `*EncryptedSSHKeyError`       | A bad SSH key.                                                                    |
+| `*InvalidNetworkRuleError`                                                   | A network rule that doesn't parse, wraps doup_netrule's `RuleError`.              |
+| `*InvalidPluginRefError`                                                     | A plugin `use` that isn't valid.                                                  |
+| `*InvalidScriptRuntimeError`                                                 | A `script_runtimes` image that isn't an image with a `/` in its name, or a range. |
+| `*ScriptNotFoundError`, `*ScriptOutsideRepoError`, `*UnsupportedScriptError` | A script plugin that is missing, outside the repo or in an unsupported language.  |
+| `*DuplicatePluginNameError`                                                  | Two plugins with the same name, from an `id` or derived from `use`.               |
+| `*UnknownRuleEcosystemError{Rule, Name}`                                     | A dependency rule naming an ecosystem the config has no plugin for.               |
+| `*UnknownSecretError`, `*SecretsNeedNetworkError`                            | `WithBotConfig` failures.                                                         |
+| `*UnsupportedLockVersionError`                                               | A lock file from a newer doup.                                                    |
 
 ## Adding a field
 
