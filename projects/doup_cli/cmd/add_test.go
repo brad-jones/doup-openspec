@@ -20,7 +20,7 @@ func renderAdd(profile colorprofile.Profile, report *doupcore.AddReport) string 
 	return buf.String()
 }
 
-// addedGo is a report of adding go, & locking it beside a kept github.
+// addedGo is a report of adding go beside a present npm, & locking it beside a kept github.
 func addedGo(dryRun bool) *doupcore.AddReport {
 	return &doupcore.AddReport{
 		ConfigPath: "/repo/doup.yaml",
@@ -33,13 +33,19 @@ func addedGo(dryRun bool) *doupcore.AddReport {
 		Lock: &doupcore.LockReport{
 			Path: "/repo/doup.lock",
 			Plugins: []doupcore.LockedPlugin{
-				{Name: "github", Image: githubImage, Tag: "0.1.1", Digest: digestA, Status: doupcore.LockKept},
-				{Name: "go", Image: goImage, Tag: "0.1.7", Digest: digestB, Status: doupcore.LockAdded},
+				{Name: "github", Use: "github@^0.1", Image: githubImage, Tag: "0.1.1", Digest: digestA},
+				{Name: "go", Use: "go@^0.1.7", Image: goImage, Tag: "0.1.7", Digest: digestB, Status: doupcore.LockAdded},
+				{Name: "npm", Use: "npm@^2.0", Image: npmImage, Tag: "2.0.1", Digest: digestA},
 			},
 			Written: !dryRun,
 		},
 	}
 }
+
+const (
+	npmImage = "ghcr.io/brad-jones/doup-openspec/ecosystem-npm"
+	goPin    = " (" + goImage + ":0.1.7@sha256:bbbbbbbbbbbb)"
+)
 
 // Scenario: "Add an official plugin".
 func TestAddAddsFromTheCurrentDirectory(t *testing.T) {
@@ -68,11 +74,9 @@ func TestAddDryRun(t *testing.T) {
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.True(t, r.add.DryRun)
 	assert.Equal(t, ""+
-		"  would add  go   go@^0.1.7\n"+
-		"  present    npm  npm@^2.0\n"+
-		"  kept       github  "+githubImage+":0.1.1@"+digestA+"\n"+
-		"  added      go      "+goImage+":0.1.7@"+digestB+"\n"+
-		"dry run: nothing written\n",
+		"● Would add go@^0.1.7"+goPin+"\n"+
+		"○ Skipped npm@^2.0, already present\n"+
+		"Dry run: nothing written\n",
 		r.stdout)
 }
 
@@ -90,26 +94,68 @@ func TestAddNeedsAPlugin(t *testing.T) {
 }
 
 // Scenario: "Added & present".
-func TestAddReportShowsEachPluginTheConfigAndTheLock(t *testing.T) {
+func TestAddReportShowsEachPlugin(t *testing.T) {
 	assert.Equal(t, ""+
-		"  added      go   go@^0.1.7\n"+
-		"  present    npm  npm@^2.0\n"+
-		"wrote /repo/doup.yaml\n"+
-		"  kept       github  "+githubImage+":0.1.1@"+digestA+"\n"+
-		"  added      go      "+goImage+":0.1.7@"+digestB+"\n"+
-		"wrote /repo/doup.lock\n",
+		"✔ Added go@^0.1.7"+goPin+"\n"+
+		"○ Skipped npm@^2.0, already present\n",
 		renderAdd(colorprofile.NoTTY, addedGo(false)))
 }
 
 // Scenario: "Everything present".
-func TestAddReportSaysWhenTheConfigIsUnchanged(t *testing.T) {
+func TestAddReportOfPluginsAllPresent(t *testing.T) {
 	report := &doupcore.AddReport{
 		ConfigPath: "/repo/doup.yaml",
 		Plugins:    []doupcore.AddedPlugin{{Requested: "go", Name: "go", Use: "go@^0.1", Status: doupcore.AddPresent}},
 	}
+	assert.Equal(t, "○ Skipped go@^0.1, already present\n", renderAdd(colorprofile.NoTTY, report))
+}
+
+// Scenarios: "Another plugin locked too", "Present but not yet locked" & "Unused entry pruned".
+func TestAddReportShowsOtherLockChanges(t *testing.T) {
+	report := addedGo(false)
+	report.Lock.Plugins[2].Status = doupcore.LockAdded // npm, present, is locked for the first time.
+	report.Lock.Removed = []doupcore.LockRemoved{{
+		Name: "javascript", Image: "ghcr.io/brad-jones/doup-openspec/ecosystem-javascript", Requirement: "^0.1",
+		Tag: "0.1.6", Digest: digestA,
+	}}
 	assert.Equal(t, ""+
-		"  present    go  go@^0.1\n"+
-		"/repo/doup.yaml is unchanged\n",
+		"✔ Added go@^0.1.7"+goPin+"\n"+
+		"○ Skipped npm@^2.0, already present\n"+
+		"✔ Added npm@^2.0 ("+npmImage+":2.0.1@sha256:aaaaaaaaaaaa)\n"+
+		"✔ Removed javascript@^0.1 (ghcr.io/brad-jones/doup-openspec/ecosystem-javascript:0.1.6@sha256:aaaaaaaaaaaa)\n",
+		renderAdd(colorprofile.NoTTY, report))
+}
+
+// Scenario: "Dry run with an entry pruned".
+func TestAddDryRunShowsAnEntryThatWouldBePruned(t *testing.T) {
+	report := addedGo(true)
+	report.Lock.Removed = []doupcore.LockRemoved{
+		{Name: "javascript", Image: "js", Requirement: "^0.1", Tag: "0.1.6", Digest: digestA},
+	}
+	assert.Equal(t, ""+
+		"● Would add go@^0.1.7"+goPin+"\n"+
+		"○ Skipped npm@^2.0, already present\n"+
+		"● Would remove javascript@^0.1 (js:0.1.6@sha256:aaaaaaaaaaaa)\n"+
+		"Dry run: nothing written\n",
+		renderAdd(colorprofile.NoTTY, report))
+}
+
+// Scenarios: "Official plugin" & "Several plugins".
+func TestAddReportOfSeveralPlugins(t *testing.T) {
+	report := &doupcore.AddReport{ConfigPath: "/repo/doup.yaml", Written: true, Lock: &doupcore.LockReport{Written: true}}
+	for _, name := range []string{"javascript", "go", "cargo"} {
+		report.Plugins = append(report.Plugins, doupcore.AddedPlugin{
+			Requested: name, Name: name, Use: name + "@^0.1.6", Status: doupcore.AddAdded,
+		})
+		report.Lock.Plugins = append(report.Lock.Plugins, doupcore.LockedPlugin{
+			Name: name, Use: name + "@^0.1.6", Image: "ghcr.io/brad-jones/doup-openspec/ecosystem-" + name,
+			Tag: "0.1.6", Digest: digestA, Status: doupcore.LockAdded,
+		})
+	}
+	assert.Equal(t, ""+
+		"✔ Added javascript@^0.1.6 (ghcr.io/brad-jones/doup-openspec/ecosystem-javascript:0.1.6@sha256:aaaaaaaaaaaa)\n"+
+		"✔ Added go@^0.1.6 (ghcr.io/brad-jones/doup-openspec/ecosystem-go:0.1.6@sha256:aaaaaaaaaaaa)\n"+
+		"✔ Added cargo@^0.1.6 (ghcr.io/brad-jones/doup-openspec/ecosystem-cargo:0.1.6@sha256:aaaaaaaaaaaa)\n",
 		renderAdd(colorprofile.NoTTY, report))
 }
 
@@ -125,18 +171,44 @@ func TestAddReportNotesAnImageWithoutVersionTags(t *testing.T) {
 		Lock: &doupcore.LockReport{
 			Path: "/repo/doup.lock",
 			Plugins: []doupcore.LockedPlugin{{
-				Name: "acme-doup-foo", Image: "ghcr.io/acme/doup-foo", Tag: "latest", Digest: digestA,
-				Status: doupcore.LockAdded,
+				Name: "acme-doup-foo", Use: "ghcr.io/acme/doup-foo", Image: "ghcr.io/acme/doup-foo", Tag: "latest",
+				Digest: digestA, Status: doupcore.LockAdded,
 			}},
 			Written: true,
 		},
 	}
-	assert.Equal(t, ""+
-		"  added      acme-doup-foo  ghcr.io/acme/doup-foo  (no version tags, using latest)\n"+
-		"wrote /repo/doup.yaml\n"+
-		"  added      acme-doup-foo  ghcr.io/acme/doup-foo:latest@"+digestA+"\n"+
-		"wrote /repo/doup.lock\n",
+	assert.Equal(t,
+		"✔ Added ghcr.io/acme/doup-foo (ghcr.io/acme/doup-foo:latest@sha256:aaaaaaaaaaaa), no version tags, using latest\n",
 		renderAdd(colorprofile.NoTTY, report))
+}
+
+// Scenario: "Pinned to a digest".
+func TestAddReportOfAPluginPinnedToADigest(t *testing.T) {
+	use := "ghcr.io/acme/doup-foo@" + digestA
+	report := &doupcore.AddReport{
+		ConfigPath: "/repo/doup.yaml",
+		Plugins: []doupcore.AddedPlugin{{
+			Requested: use, Name: "acme-doup-foo", Use: use, Status: doupcore.AddAdded,
+		}},
+		Written: true,
+		Lock:    &doupcore.LockReport{Path: "/repo/doup.lock"},
+	}
+	assert.Equal(t, "✔ Added "+use+"\n", renderAdd(colorprofile.NoTTY, report))
+}
+
+// Scenario: "Verbose".
+func TestAddLogsTheFilesWrittenAtDebug(t *testing.T) {
+	add := func(context.Context, doupcore.AddOptions) (*doupcore.AddReport, error) { return addedGo(false), nil }
+	r := runDoup(t, nil, fakes{add: add}, "add", "go", "npm", "-vv")
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Contains(t, r.stderr, "wrote doup.yaml")
+	assert.Contains(t, r.stderr, "/repo/doup.yaml")
+	assert.Contains(t, r.stderr, "wrote doup.lock")
+	assert.Contains(t, r.stderr, "/repo/doup.lock")
+	assert.NotContains(t, r.stdout, "/repo/")
+
+	r = runDoup(t, nil, fakes{add: add}, "add", "go", "npm")
+	assert.NotContains(t, r.stderr, "wrote")
 }
 
 func TestAddReportColoursOnlyAddEmphasis(t *testing.T) {

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"io"
 	"strings"
 
@@ -56,46 +55,44 @@ func (a *app) remove(cmd *cobra.Command, flags removeFlags, plugins []string) er
 	if err != nil {
 		return err
 	}
+	logWritten(a.logger, report.Written, report.ConfigPath)
+	if report.Lock != nil {
+		logWritten(a.logger, report.Lock.Written, report.Lock.Path)
+	}
 	writeRemoveReport(a.stdout, a.outProfile, a.secrets, report)
 	return nil
 }
 
-// removeStatusWidth fits the longest status, `would remove`, & the gap after it.
-const removeStatusWidth = len("would remove") + 2
-
-// writeRemoveReport writes what removing did to w: each plugin asked for, what became of the config, & then the lock's
-// entries & what became of the lock file.
+// writeRemoveReport writes what removing did to w: a line per plugin asked for, then a line per other change to the
+// lock, as `doup lock` writes it. A removed plugin's own lock entry is folded into its line, & kept entries get none.
 func writeRemoveReport(w io.Writer, profile colorprofile.Profile, s *secrets, report *doupcore.RemoveReport) {
-	nameWidth := 0
-	for _, plugin := range report.Plugins {
-		nameWidth = max(nameWidth, len(plugin.Name))
-	}
-
 	var b strings.Builder
+	own := map[string]bool{}
 	for _, plugin := range report.Plugins {
 		if plugin.Status == doupcore.RemoveNotPresent {
-			// Without a `use`, the line ends at the name.
-			writeReportLine(&b, removeStatusWidth, plugin.Status.String(), 0, "", plugin.Name)
+			writeLine(&b, lineSame, "Skipped", plugin.Requested, "", "not present")
 			continue
 		}
-		status := plugin.Status.String()
-		if report.DryRun {
-			status = "would remove"
+		if plugin.Entry != "" {
+			own[plugin.Entry] = true
 		}
-		writeReportLine(&b, removeStatusWidth, styleDone.Render(status), nameWidth, plugin.Name, plugin.Use)
+		kind, verb := changeLine("Removed", "Would remove", report.DryRun)
+		writeLine(&b, kind, verb, plugin.Name, "", "")
 	}
-	switch {
-	case report.Lock == nil:
-		fmt.Fprintf(&b, "%s is unchanged\n", report.ConfigPath)
-	case report.DryRun:
-		writeLockEntries(&b, report.Lock, removeStatusWidth)
-		b.WriteString("dry run: nothing written\n")
-	default:
-		if report.Written {
-			fmt.Fprintf(&b, "wrote %s\n", report.ConfigPath)
+	if report.Lock != nil {
+		for _, plugin := range report.Lock.Plugins {
+			if plugin.Status != doupcore.LockKept {
+				writeLockedLine(&b, plugin, report.DryRun)
+			}
 		}
-		writeLockEntries(&b, report.Lock, removeStatusWidth)
-		b.WriteString(lockFileLine(report.Lock))
+		for _, entry := range report.Lock.Removed {
+			if !own[entry.Ref()] {
+				writeRemovedEntryLine(&b, entry, report.DryRun)
+			}
+		}
+		if report.DryRun {
+			writeSentence(&b, "Dry run: nothing written")
+		}
 	}
 	writeMasked(w, profile, s, b.String())
 }

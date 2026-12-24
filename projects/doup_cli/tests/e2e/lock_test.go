@@ -26,27 +26,31 @@ ecosystems:
   - use: go@^0.1
 `
 
-// lockedLine is one plugin of the lock report: its status, name, image, tag & digest.
-var lockedLine = regexp.MustCompile(`^  (kept|added|upgraded)\s+(\S+)\s+([^\s:]+(?::\d+)?/[^\s:]+):([^\s@]+)@(\S+)$`)
+// lockedLine is one plugin of the lock report: its verb, `use`, image, tag & short digest.
+var lockedLine = regexp.MustCompile(
+	`^(?:✔|○) (Kept|Added|Upgraded) (\S+) \(([^\s:]+(?::\d+)?/[^\s:]+):([^\s@]+)@(sha256:[0-9a-f]+)\)$`)
 
 var (
 	versionTag = regexp.MustCompile(`^0\.1\.\d+$`)
-	digest     = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	// shortDigest is a digest as a report shows it: its algorithm & first 12 hex digits.
+	shortDigest = regexp.MustCompile(`^sha256:[0-9a-f]{12}$`)
 )
 
-type lockedPlugin struct{ status, name, image, tag, digest string }
+type lockedPlugin struct{ verb, use, image, tag, digest string }
 
-// reported are the plugins of a lock report, & its last line.
-func reported(t *testing.T, stdout string) ([]lockedPlugin, string) {
+// short is a digest as a report shows it.
+func short(digest string) string { return digest[:len("sha256:")+12] }
+
+// reported are the plugins of a lock report, which is a line per plugin & nothing else.
+func reported(t *testing.T, stdout string) []lockedPlugin {
 	t.Helper()
-	lines := strings.Split(strings.TrimRight(stdout, "\n"), "\n")
 	var plugins []lockedPlugin
-	for _, line := range lines[:len(lines)-1] {
+	for _, line := range strings.Split(strings.TrimRight(stdout, "\n"), "\n") {
 		m := lockedLine.FindStringSubmatch(line)
 		require.NotNil(t, m, "unexpected report line %q", line)
 		plugins = append(plugins, lockedPlugin{m[1], m[2], m[3], m[4], m[5]})
 	}
-	return plugins, lines[len(lines)-1]
+	return plugins
 }
 
 // lockSeed is a lock pinning github@^0.1 & go@^0.1 to the given tags & digests.
@@ -79,24 +83,21 @@ func TestLockTheOfficialPlugins(t *testing.T) {
 
 	r := runDoup(t, repo, "lock")
 	require.Equal(t, 0, r.code, r.stderr)
-	plugins, last := reported(t, r.stdout)
-	assert.Regexp(t, `^wrote .*doup\.lock$`, last)
+	plugins := reported(t, r.stdout)
+	assert.NotContains(t, r.stdout, "doup.lock", "the report doesn't name the file")
 	require.Len(t, plugins, 2, r.stdout)
-	assert.Equal(t, "github", plugins[0].name)
+	assert.Equal(t, "github@^0.1", plugins[0].use)
 	assert.Equal(t, githubImage, plugins[0].image)
-	assert.Equal(t, "go", plugins[1].name)
+	assert.Equal(t, "go@^0.1", plugins[1].use)
 	assert.Equal(t, goImage, plugins[1].image)
 	lock := string(readLock(t, repo))
 	for _, plugin := range plugins {
-		assert.Equal(t, "added", plugin.status)
+		assert.Equal(t, "Added", plugin.verb)
 		assert.Regexp(t, versionTag, plugin.tag)
-		assert.Regexp(t, digest, plugin.digest)
-		assert.Contains(
-			t,
-			lock,
-			"tag = '"+plugin.tag+"'\ndigest = '"+plugin.digest+"'\n",
-			"the lock pins what was reported",
-		)
+		assert.Regexp(t, shortDigest, plugin.digest)
+		assert.Regexp(t,
+			regexp.MustCompile("tag = '"+regexp.QuoteMeta(plugin.tag)+"'\ndigest = '"+plugin.digest+"[0-9a-f]{52}'\n"),
+			lock, "the lock pins what was reported, in full")
 	}
 	assert.Equal(t, 2, strings.Count(lock, "requirement = '^0.1'"))
 
@@ -106,10 +107,10 @@ func TestLockTheOfficialPlugins(t *testing.T) {
 	require.NoError(t, err)
 	again := runDoup(t, repo, "lock")
 	require.Equal(t, 0, again.code, again.stderr)
-	keptPlugins, last := reported(t, again.stdout)
-	assert.Regexp(t, `^.*doup\.lock is up to date$`, last)
+	keptPlugins := reported(t, again.stdout)
+	require.Len(t, keptPlugins, 2, again.stdout)
 	for i, plugin := range keptPlugins {
-		assert.Equal(t, "kept", plugin.status)
+		assert.Equal(t, "Kept", plugin.verb)
 		assert.Equal(t, plugins[i].digest, plugin.digest)
 	}
 	after, err := os.Stat(path)
@@ -136,16 +137,15 @@ func TestLockUpgradeOnePlugin(t *testing.T) {
 
 	r := runDoup(t, repo, "lock", "--upgrade", "go")
 	require.Equal(t, 0, r.code, r.stderr)
-	plugins, last := reported(t, r.stdout)
-	assert.Regexp(t, `^wrote .*doup\.lock$`, last)
+	plugins := reported(t, r.stdout)
 	require.Len(t, plugins, 2, r.stdout)
 
-	assert.Equal(t, lockedPlugin{"kept", "github", githubImage, "0.1.0", otherFake}, plugins[0],
+	assert.Equal(t, lockedPlugin{"Kept", "github@^0.1", githubImage, "0.1.0", short(otherFake)}, plugins[0],
 		"github isn't upgraded, so its made-up digest is kept without asking the registry")
-	assert.Equal(t, "upgraded", plugins[1].status)
+	assert.Equal(t, "Upgraded", plugins[1].verb)
 	assert.Regexp(t, versionTag, plugins[1].tag)
-	assert.Regexp(t, digest, plugins[1].digest)
-	assert.NotEqual(t, fakeDigest, plugins[1].digest)
+	assert.Regexp(t, shortDigest, plugins[1].digest)
+	assert.NotEqual(t, short(fakeDigest), plugins[1].digest)
 
 	lock := string(readLock(t, repo))
 	assert.NotContains(t, lock, fakeDigest)

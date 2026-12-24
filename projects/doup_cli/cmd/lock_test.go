@@ -81,45 +81,71 @@ func TestLockReportShowsEveryPluginAndRemovedEntry(t *testing.T) {
 	report := &doupcore.LockReport{
 		Path: "/repo/doup.lock",
 		Plugins: []doupcore.LockedPlugin{
-			{Name: "github", Image: githubImage, Tag: "0.1.1", Digest: digestA, Status: doupcore.LockKept},
-			{Name: "go", Image: goImage, Tag: "0.1.1", Digest: digestB, Status: doupcore.LockAdded},
-			{Name: "go-tools", Image: goImage, Tag: "latest", Digest: digestB, Status: doupcore.LockUpgraded},
+			{
+				Name:   "github",
+				Use:    "github@^0.1",
+				Image:  githubImage,
+				Tag:    "0.1.1",
+				Digest: digestA,
+				Status: doupcore.LockKept,
+			},
+			{Name: "go", Use: "go@^0.1", Image: goImage, Tag: "0.1.1", Digest: digestB, Status: doupcore.LockAdded},
 		},
-		Removed: []doupcore.LockRemoved{{Image: "ghcr.io/brad-jones/doup-openspec/ecosystem-bun", Requirement: "^0.1"}},
+		Removed: []doupcore.LockRemoved{{
+			Name: "bun", Image: "ghcr.io/brad-jones/doup-openspec/ecosystem-bun", Requirement: "^0.1", Tag: "0.1.3",
+			Digest: digestA,
+		}},
 		Written: true,
 	}
 	assert.Equal(t, ""+
-		"  kept      github    "+githubImage+":0.1.1@"+digestA+"\n"+
-		"  added     go        "+goImage+":0.1.1@"+digestB+"\n"+
-		"  upgraded  go-tools  "+goImage+":latest@"+digestB+"\n"+
-		"  removed             ghcr.io/brad-jones/doup-openspec/ecosystem-bun@^0.1\n"+
-		"wrote /repo/doup.lock\n",
+		"○ Kept github@^0.1 ("+githubImage+":0.1.1@sha256:aaaaaaaaaaaa)\n"+
+		"✔ Added go@^0.1 ("+goImage+":0.1.1@sha256:bbbbbbbbbbbb)\n"+
+		"✔ Removed bun@^0.1 (ghcr.io/brad-jones/doup-openspec/ecosystem-bun:0.1.3@sha256:aaaaaaaaaaaa)\n",
 		renderLock(colorprofile.NoTTY, report))
 }
 
 // Scenario: "Up to date".
-func TestLockReportSaysWhenTheLockIsUpToDate(t *testing.T) {
+func TestLockReportOfAnUpToDateLockIsItsKeptLines(t *testing.T) {
 	report := &doupcore.LockReport{
-		Path:    "/repo/doup.lock",
-		Plugins: []doupcore.LockedPlugin{{Name: "go", Image: goImage, Tag: "0.1.1", Digest: digestB}},
+		Path: "/repo/doup.lock",
+		Plugins: []doupcore.LockedPlugin{
+			{Name: "go", Use: "go@^0.1", Image: goImage, Tag: "0.1.1", Digest: digestB},
+			{Name: "go-frontend", Use: "go@^0.1", ID: "go-frontend", Image: goImage, Tag: "0.1.1", Digest: digestB},
+		},
 	}
 	assert.Equal(t, ""+
-		"  kept      go  "+goImage+":0.1.1@"+digestB+"\n"+
-		"/repo/doup.lock is up to date\n",
+		"○ Kept go@^0.1 ("+goImage+":0.1.1@sha256:bbbbbbbbbbbb)\n"+
+		"○ Kept go@^0.1 as go-frontend ("+goImage+":0.1.1@sha256:bbbbbbbbbbbb)\n",
 		renderLock(colorprofile.NoTTY, report))
+}
+
+// Scenario: "Upgraded".
+func TestLockReportShowsAnUpgrade(t *testing.T) {
+	report := &doupcore.LockReport{
+		Path: "/repo/doup.lock",
+		Plugins: []doupcore.LockedPlugin{
+			{Name: "go", Use: "go@^0.1", Image: goImage, Tag: "0.1.1", Digest: digestB, Status: doupcore.LockUpgraded},
+		},
+		Written: true,
+	}
+	assert.Equal(
+		t,
+		"✔ Upgraded go@^0.1 ("+goImage+":0.1.1@sha256:bbbbbbbbbbbb)\n",
+		renderLock(colorprofile.NoTTY, report),
+	)
 }
 
 // Scenario: "Nothing to lock".
 func TestLockReportSaysWhenThereIsNothingToLock(t *testing.T) {
-	assert.Equal(t, "no plugins to lock\n", renderLock(colorprofile.NoTTY, &doupcore.LockReport{Path: "/repo/doup.lock"}))
+	assert.Equal(t, "No plugins to lock\n", renderLock(colorprofile.NoTTY, &doupcore.LockReport{Path: "/repo/doup.lock"}))
 
-	// Removing the last entries still writes the lock.
+	// Removing the last entries still writes the lock, & says so.
 	report := &doupcore.LockReport{
 		Path:    "/repo/doup.lock",
-		Removed: []doupcore.LockRemoved{{Image: goImage, Requirement: "^0.1"}},
+		Removed: []doupcore.LockRemoved{{Name: "go", Image: goImage, Requirement: "^0.1", Tag: "0.1.1", Digest: digestB}},
 		Written: true,
 	}
-	assert.Equal(t, "  removed   "+goImage+"@^0.1\nwrote /repo/doup.lock\n", renderLock(colorprofile.NoTTY, report))
+	assert.Equal(t, "✔ Removed go@^0.1 ("+goImage+":0.1.1@sha256:bbbbbbbbbbbb)\n", renderLock(colorprofile.NoTTY, report))
 }
 
 var ansiCodes = regexp.MustCompile("\x1b\\[[0-9;]*m")
@@ -128,10 +154,17 @@ func TestLockReportColoursOnlyAddEmphasis(t *testing.T) {
 	report := &doupcore.LockReport{
 		Path: "/repo/doup.lock",
 		Plugins: []doupcore.LockedPlugin{
-			{Name: "github", Image: githubImage, Tag: "0.1.1", Digest: digestA, Status: doupcore.LockKept},
-			{Name: "go", Image: goImage, Tag: "0.1.1", Digest: digestB, Status: doupcore.LockAdded},
+			{
+				Name:   "github",
+				Use:    "github@^0.1",
+				Image:  githubImage,
+				Tag:    "0.1.1",
+				Digest: digestA,
+				Status: doupcore.LockKept,
+			},
+			{Name: "go", Use: "go@^0.1", Image: goImage, Tag: "0.1.1", Digest: digestB, Status: doupcore.LockAdded},
 		},
-		Removed: []doupcore.LockRemoved{{Image: goImage, Requirement: "^0.0"}},
+		Removed: []doupcore.LockRemoved{{Name: "go", Image: goImage, Requirement: "^0.0", Tag: "0.0.1", Digest: digestB}},
 		Written: true,
 	}
 	styled := renderLock(colorprofile.ANSI, report)
@@ -147,7 +180,38 @@ func TestLockReportIsWrittenWhenQuiet(t *testing.T) {
 	}}, "lock", "-qq")
 	require.Equal(t, 0, r.code)
 	assert.Empty(t, r.stderr)
-	assert.Equal(t, "no plugins to lock\n", r.stdout)
+	assert.Equal(t, "No plugins to lock\n", r.stdout)
+}
+
+// writtenLock is a report of locking go for the first time, so the lock was written.
+func writtenLock(context.Context, doupcore.LockOptions) (*doupcore.LockReport, error) {
+	return &doupcore.LockReport{
+		Path: "/repo/doup.lock",
+		Plugins: []doupcore.LockedPlugin{
+			{Name: "go", Use: "go@^0.1", Image: goImage, Tag: "0.1.1", Digest: digestB, Status: doupcore.LockAdded},
+		},
+		Written: true,
+	}, nil
+}
+
+// Scenarios: "Verbose" & "Default level".
+func TestLockLogsTheLockWrittenAtDebug(t *testing.T) {
+	r := runDoup(t, nil, fakes{lock: writtenLock}, "lock", "-vv")
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Contains(t, r.stderr, "wrote doup.lock")
+	assert.Contains(t, r.stderr, "/repo/doup.lock")
+	assert.NotContains(t, r.stdout, "doup.lock")
+
+	r = runDoup(t, nil, fakes{lock: writtenLock}, "lock")
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.NotContains(t, r.stderr, "doup.lock")
+	assert.NotContains(t, r.stdout, "doup.lock")
+
+	// Nothing is logged about a lock that wasn't written.
+	r = runDoup(t, nil, fakes{lock: func(context.Context, doupcore.LockOptions) (*doupcore.LockReport, error) {
+		return &doupcore.LockReport{Path: "/repo/doup.lock"}, nil
+	}}, "lock", "-vv")
+	assert.NotContains(t, r.stderr, "wrote doup.lock")
 }
 
 // Scenarios: "Unknown name", "No tag in range", "Image that doesn't exist" & "Failure".

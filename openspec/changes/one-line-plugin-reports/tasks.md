@@ -27,7 +27,7 @@
 
 ## 2. The line writer
 
-- [ ] 2.1 Add `projects/doup_cli/cmd/report_line.go` with the shared line form of design Decision 1: a writer for
+- [x] 2.1 Add `projects/doup_cli/cmd/report_line.go` with the shared line form of design Decision 1: a writer for
       `<mark> <Verb> <subject>[ (<pin>)][, <note>]`, `shortDigest` (algorithm & first 12 hex digits), the pin, & the
       lock line for a locked plugin (with `as <id>`) & for a removed entry, in real & dry run form. Verify with unit
       tests in `cmd/report_line_test.go` for each mark, the short digest (incl. a digest shorter than 12 digits left
@@ -35,31 +35,31 @@
 
 ## 3. `doup lock`
 
-- [ ] 3.1 Rewrite `writeLockReport` in `projects/doup_cli/cmd/lock.go` on the line writer: a line per locked plugin then
+- [x] 3.1 Rewrite `writeLockReport` in `projects/doup_cli/cmd/lock.go` on the line writer: a line per locked plugin then
       per removed entry, or `No plugins to lock`, & no file line. Keep `writeLockEntries` & `lockFileLine` for `add.go`
       & `remove.go` until task 5.1, & `writeReportLine` for `self_update.go`. Log `wrote doup.lock` at debug with its
       path when the lock was written. Verify with `cmd/lock_test.go` updated to the `cli/lock` scenarios (Added, kept &
       removed; Up to date; Upgraded; Nothing to lock; Verbose; Default level), including the styled-vs-plain test.
-- [ ] 3.2 Update `projects/doup_cli/tests/e2e/lock_test.go` to the new lines: assertions on the full digest in stdout
+- [x] 3.2 Update `projects/doup_cli/tests/e2e/lock_test.go` to the new lines: assertions on the full digest in stdout
       become a check that the line's short digest is a prefix of the digest `doup.lock` holds, & assertions on the
       `wrote` / `is up to date` line become checks on `doup.lock`'s contents (changed or unchanged). Verify it compiles
       with `go vet ./...` in `projects/doup_cli/tests`.
 
 ## 4. `doup add`
 
-- [ ] 4.1 Rewrite `writeAddReport` in `projects/doup_cli/cmd/add.go`: per plugin asked for, `✔ Added <use> (<pin>)` (pin
+- [x] 4.1 Rewrite `writeAddReport` in `projects/doup_cli/cmd/add.go`: per plugin asked for, `✔ Added <use> (<pin>)` (pin
       from the lock entry of the same name, none when not locked, `, no version tags, using latest` when so) or `○
       Skipped <use>, already present`; then every added or removed lock entry except an added plugin's own (a present
       plugin's newly added entry included); then `Dry run: nothing written` for a dry run that edits the config. Log
       each file written at debug. Verify with `cmd/add_test.go` updated to the `cli/add` scenarios (Dry run; Added &
       present; Everything present; Another plugin locked too; Present but not yet locked; Dry run with an entry pruned;
       Unused entry pruned; No version tags; Official plugin; Several plugins; Pinned to a digest; Verbose).
-- [ ] 4.2 Update `projects/doup_cli/tests/e2e/add_test.go` to the new lines. Verify it compiles with `go vet ./...` in
+- [x] 4.2 Update `projects/doup_cli/tests/e2e/add_test.go` to the new lines. Verify it compiles with `go vet ./...` in
       `projects/doup_cli/tests`.
 
 ## 5. `doup remove`
 
-- [ ] 5.1 Rewrite `writeRemoveReport` in `projects/doup_cli/cmd/remove.go`: per plugin asked for, `✔ Removed <name>`
+- [x] 5.1 Rewrite `writeRemoveReport` in `projects/doup_cli/cmd/remove.go`: per plugin asked for, `✔ Removed <name>`
       (`RemovedPlugin.Name`) or `○ Skipped <as asked>, not present` (`RemovedPlugin.Requested`); then the lock's added
       entries & every removed entry whose `Ref()` isn't a removed plugin's `Entry`; then `Dry run: nothing written` for
       a dry run that edits the config. Log each file written at debug. Verify with `cmd/remove_test.go` updated to the
@@ -67,7 +67,7 @@
       pruned; Stale entry of the same image; Dry run with another plugin locked; Removed; Not present, asked for by
       image; Removed by id; Several plugins; Verbose). Then delete `writeLockEntries` & `lockFileLine` from
       `cmd/lock.go`, which nothing uses any more, & check `go build ./...` in `doup_cli`.
-- [ ] 5.2 Update `projects/doup_cli/tests/e2e/remove_test.go` to the new lines. Verify it compiles with `go vet ./...`
+- [x] 5.2 Update `projects/doup_cli/tests/e2e/remove_test.go` to the new lines. Verify it compiles with `go vet ./...`
       in `projects/doup_cli/tests`.
 
 ## 6. Docs & checks
