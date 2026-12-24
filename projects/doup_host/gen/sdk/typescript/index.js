@@ -4175,6 +4175,7 @@ class Conn {
   #reader;
   #writer;
   #handlers = new Set;
+  #waiting = new Set;
   #table = { methods: {} };
   #closedReason;
   #isClosed = false;
@@ -4198,6 +4199,9 @@ class Conn {
   get closed() {
     return this.#closed;
   }
+  get pendingCalls() {
+    return this.#waiting.size;
+  }
   close() {
     this.#end(undefined);
   }
@@ -4209,7 +4213,7 @@ class Conn {
     const sent = this.#conn.sendRequest(desc.name, ...args);
     let raw;
     try {
-      raw = await race(sent, opts.signal, this.#closed);
+      raw = await this.#race(sent, opts.signal);
     } catch (err) {
       if (opts.signal?.aborted && err === opts.signal.reason)
         throw err;
@@ -4234,6 +4238,25 @@ class Conn {
     if (this.#isClosed)
       throw new ConnectionClosedError(this.#closedReason);
     await this.#conn.sendNotification(desc.name, ...args);
+  }
+  #race(p, signal) {
+    return new Promise((resolve, reject) => {
+      const fail = (err) => {
+        done();
+        reject(err);
+      };
+      const onAbort = () => fail(signal.reason);
+      const done = () => {
+        signal?.removeEventListener("abort", onAbort);
+        this.#waiting.delete(fail);
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      this.#waiting.add(fail);
+      p.then((v) => {
+        done();
+        resolve(v);
+      }, fail);
+    });
   }
   #encodeParams(desc, given, meta) {
     const params = given;
@@ -4337,6 +4360,9 @@ class Conn {
     this.#closedReason = reason;
     for (const controller of this.#handlers)
       controller.abort(new ConnectionClosedError(reason));
+    for (const fail of this.#waiting)
+      fail(new ConnectionClosedError(reason));
+    this.#waiting.clear();
     this.#writer.end();
     this.#conn.dispose();
     this.#reader.dispose();
@@ -4418,24 +4444,6 @@ function toResponseError(err) {
     return new import_node2.ResponseError(err.code, err.message, err.data);
   const message = err instanceof Error ? err.message : String(err);
   return new import_node2.ResponseError(CODE_INTERNAL_ERROR, message);
-}
-function race(p, signal, closed) {
-  return new Promise((resolve, reject) => {
-    const onAbort = () => reject(signal.reason);
-    signal?.addEventListener("abort", onAbort, { once: true });
-    const done = () => signal?.removeEventListener("abort", onAbort);
-    p.then((v) => {
-      done();
-      resolve(v);
-    }, (err) => {
-      done();
-      reject(err);
-    });
-    closed.then((reason) => {
-      done();
-      reject(new ConnectionClosedError(reason));
-    });
-  });
 }
 // projects/doup_jsonrpc_ts/src/stream.ts
 function fromNode(input, output, write) {

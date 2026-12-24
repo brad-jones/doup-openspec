@@ -282,6 +282,18 @@ describe("concurrency & cancellation", () => {
   });
 });
 
+describe("waiting calls", () => {
+  test("a call that has settled is no longer held for the connection's end", async () => {
+    const { b } = sides({ discoverDeps: h(discoverDeps, () => []) });
+    const calls = Array.from({ length: 20 }, () => b.call(discoverDeps, undefined));
+    expect(b.pendingCalls).toBe(20);
+    await Promise.all(calls);
+    expect(b.pendingCalls).toBe(0);
+    await b.call(discoverDeps, undefined, { signal: AbortSignal.timeout(1000) });
+    expect(b.pendingCalls).toBe(0);
+  });
+});
+
 describe("the stream guard", () => {
   test("a batch is answered once with -32600 & a null id, & nothing in it runs", async () => {
     let ran = false;

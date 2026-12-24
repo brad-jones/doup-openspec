@@ -124,6 +124,8 @@ export class Conn {
   readonly #reader: FrameReader;
   readonly #writer: FrameWriter;
   readonly #handlers = new Set<AbortController>();
+  /** Fails each call still waiting for its answer, once the connection ends. A call leaves it as it settles. */
+  readonly #waiting = new Set<(err: Error) => void>();
   #table: Table = { methods: {} };
   #closedReason: Error | undefined;
   #isClosed = false;
@@ -154,6 +156,11 @@ export class Conn {
     return this.#closed;
   }
 
+  /** How many calls are waiting for their answer. */
+  get pendingCalls(): number {
+    return this.#waiting.size;
+  }
+
   /** Ends the connection: every waiting call fails & every running handler's signal fires. */
   close(): void {
     this.#end(undefined);
@@ -167,7 +174,7 @@ export class Conn {
     const sent = this.#conn.sendRequest(desc.name, ...args);
     let raw: unknown;
     try {
-      raw = await race(sent, opts.signal, this.#closed);
+      raw = await this.#race(sent, opts.signal);
     } catch (err) {
       if (opts.signal?.aborted && err === opts.signal.reason) throw err;
       if (err instanceof ConnectionClosedError) throw err;
@@ -189,6 +196,27 @@ export class Conn {
     const args = this.#encodeParams(desc, params, opts.meta);
     if (this.#isClosed) throw new ConnectionClosedError(this.#closedReason);
     await this.#conn.sendNotification(desc.name, ...args);
+  }
+
+  /** Waits for p, unless the signal fires or the connection ends first, holding on to nothing once it settles. */
+  #race<T>(p: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const fail = (err: unknown) => {
+        done();
+        reject(err);
+      };
+      const onAbort = () => fail(signal!.reason);
+      const done = () => {
+        signal?.removeEventListener("abort", onAbort);
+        this.#waiting.delete(fail);
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      this.#waiting.add(fail);
+      p.then((v) => {
+        done();
+        resolve(v);
+      }, fail);
+    });
   }
 
   /** The arguments of sendRequest or sendNotification: the params checked, by name with `_meta` or by position. */
@@ -294,6 +322,8 @@ export class Conn {
     this.#isClosed = true;
     this.#closedReason = reason;
     for (const controller of this.#handlers) controller.abort(new ConnectionClosedError(reason));
+    for (const fail of this.#waiting) fail(new ConnectionClosedError(reason));
+    this.#waiting.clear();
     this.#writer.end();
     this.#conn.dispose();
     this.#reader.dispose();
@@ -380,24 +410,4 @@ function toResponseError(err: unknown): ResponseError<unknown> {
   if (err instanceof RpcError) return new ResponseError(err.code, err.message, err.data);
   const message = err instanceof Error ? err.message : String(err);
   return new ResponseError(CODE_INTERNAL_ERROR, message);
-}
-
-/** Waits for p, unless the signal fires or the connection closes first. */
-function race<T>(p: Promise<T>, signal: AbortSignal | undefined, closed: Promise<Error | undefined>): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal!.reason);
-    signal?.addEventListener("abort", onAbort, { once: true });
-    const done = () => signal?.removeEventListener("abort", onAbort);
-    p.then((v) => {
-      done();
-      resolve(v);
-    }, (err: unknown) => {
-      done();
-      reject(err);
-    });
-    void closed.then((reason) => {
-      done();
-      reject(new ConnectionClosedError(reason));
-    });
-  });
 }
