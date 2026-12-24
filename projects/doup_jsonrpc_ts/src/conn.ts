@@ -139,7 +139,18 @@ export class Conn {
     });
     this.#writer = new FrameWriter(stream);
     this.#reader = new FrameReader(stream, this.#writer);
-    this.#conn = createMessageConnection(this.#reader, this.#writer, opts.logger ?? stderrLogger);
+    this.#conn = createMessageConnection(this.#reader, this.#writer, opts.logger ?? stderrLogger, {
+      // Counts each message as it is handled, so the reader lets the queue drain before it reports the stream's end.
+      messageStrategy: {
+        handleMessage: (message, next) => {
+          try {
+            next(message);
+          } finally {
+            this.#reader.handled();
+          }
+        },
+      },
+    });
     this.#conn.onRequest((method, params) => this.#onRequest(method, params));
     this.#conn.onNotification((method, params) => this.#onNotification(method, params));
     this.#conn.onClose(() => this.#end(this.#reader.error));

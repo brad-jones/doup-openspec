@@ -3868,10 +3868,15 @@ class FrameReader extends import_node.AbstractMessageReader {
   #writer;
   #error;
   #disposed = false;
+  #delivered = 0;
+  #handled = 0;
   constructor(stream, writer) {
     super();
     this.#stream = stream;
     this.#writer = writer;
+  }
+  handled() {
+    this.#handled++;
   }
   get error() {
     return this.#error;
@@ -3905,6 +3910,9 @@ class FrameReader extends import_node.AbstractMessageReader {
       this.#error = err instanceof ProtocolError ? err : new ProtocolError(String(err));
       this.fireError(this.#error);
     }
+    while (this.#handled < this.#delivered && !this.#disposed) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
     this.fireClose();
   }
   #handle(body, callback) {
@@ -3923,6 +3931,7 @@ class FrameReader extends import_node.AbstractMessageReader {
       this.#answer(CODE_INVALID_REQUEST, "invalid request: neither a request, a notification nor a response");
       return;
     }
+    this.#delivered++;
     callback(message);
   }
   #answer(code, message) {
@@ -4192,7 +4201,17 @@ class Conn {
     });
     this.#writer = new FrameWriter(stream);
     this.#reader = new FrameReader(stream, this.#writer);
-    this.#conn = import_node2.createMessageConnection(this.#reader, this.#writer, opts.logger ?? stderrLogger);
+    this.#conn = import_node2.createMessageConnection(this.#reader, this.#writer, opts.logger ?? stderrLogger, {
+      messageStrategy: {
+        handleMessage: (message, next) => {
+          try {
+            next(message);
+          } finally {
+            this.#reader.handled();
+          }
+        }
+      }
+    });
     this.#conn.onRequest((method, params) => this.#onRequest(method, params));
     this.#conn.onNotification((method, params) => this.#onNotification(method, params));
     this.#conn.onClose(() => this.#end(this.#reader.error));

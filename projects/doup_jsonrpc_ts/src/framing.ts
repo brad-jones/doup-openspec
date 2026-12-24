@@ -78,11 +78,19 @@ export class FrameReader extends AbstractMessageReader implements MessageReader 
   readonly #writer: FrameWriter;
   #error: ProtocolError | undefined;
   #disposed = false;
+  // Messages passed to vscode-jsonrpc, & how many of those it has handled: it queues them, handling one per tick.
+  #delivered = 0;
+  #handled = 0;
 
   constructor(stream: Stream, writer: FrameWriter) {
     super();
     this.#stream = stream;
     this.#writer = writer;
+  }
+
+  /** Tells the reader vscode-jsonrpc handled a message it was given, see the connection's message strategy. */
+  handled(): void {
+    this.#handled++;
   }
 
   /** Why the stream ended, when it wasn't simply closed. */
@@ -118,6 +126,11 @@ export class FrameReader extends AbstractMessageReader implements MessageReader 
       this.#error = err instanceof ProtocolError ? err : new ProtocolError(String(err));
       this.fireError(this.#error);
     }
+    // A response read just before the stream ended is still in vscode-jsonrpc's queue, so it is handled before the
+    // close fails every call still waiting.
+    while (this.#handled < this.#delivered && !this.#disposed) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
     this.fireClose();
   }
 
@@ -137,6 +150,7 @@ export class FrameReader extends AbstractMessageReader implements MessageReader 
       void this.#answer(CODE_INVALID_REQUEST, "invalid request: neither a request, a notification nor a response");
       return;
     }
+    this.#delivered++;
     callback(message as Message);
   }
 

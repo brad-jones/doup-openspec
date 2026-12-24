@@ -370,6 +370,22 @@ describe("the end of a connection", () => {
     expect(await host.closed).toBeUndefined();
   });
 
+  test("a response read just before the stream ends still answers its call", async () => {
+    for (let i = 0; i < 20; i++) {
+      const p = pair();
+      const conn = serve(p.a, () => table({}));
+      const raw = new RawSide(p.aToB, p.bToA);
+      const call = conn.call(hostVersion, undefined);
+      const sent = await raw.next();
+      // The last frames & the end of the stream arrive together.
+      raw.send({ jsonrpc: "2.0", method: "nope" });
+      raw.send({ jsonrpc: "2.0", id: sent.id as number, result: "0.1.7" });
+      p.bToA.close();
+      expect(await call).toBe("0.1.7");
+      expect(await conn.closed).toBeUndefined();
+    }
+  });
+
   test("broken framing ends the connection with a protocol error", async () => {
     const p = pair();
     const conn = serve(p.a, () => table({}));
