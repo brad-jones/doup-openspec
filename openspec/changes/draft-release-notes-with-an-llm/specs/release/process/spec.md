@@ -6,8 +6,8 @@
 
 The release pull request SHALL add the release's entry to the repo's `CHANGELOG.md`, above the entries of earlier
 releases, which it SHALL leave unchanged. Its description SHALL start with that release's notes, which are editable,
-followed by the coverage report & a table of every artifact the merge will publish, each linked to the build that
-produced it.
+followed by the coverage report (or, when the notes fall back, the failure warning) & a table of every artifact the
+merge will publish, each linked to the build that produced it.
 
 #### Scenario: Pull request contents
 
@@ -88,9 +88,10 @@ list the commits one by one. Only the notes MAY add a summary, highlights, break
 
 ### Requirement: The release pull request shows what the notes cover
 
-The release pull request's description SHALL include a coverage report that lists every commit since the last release as
-included, omitted or uncertain in the notes, each with a reason, so a reviewer can see what was left out. The report
-SHALL be collapsed by default.
+When the notes are drafted, the release pull request's description SHALL include a coverage report that lists every
+commit since the last release as included, omitted or uncertain in the notes, each with a reason, so a reviewer can see
+what was left out. The report SHALL be collapsed. A report too long for the description SHALL be cut, saying where the
+whole report is.
 
 #### Scenario: Omitted commit is reported
 
@@ -98,11 +99,19 @@ SHALL be collapsed by default.
 - **WHEN** the release pull request is opened
 - **THEN** its coverage report lists that commit as omitted, with the reason
 
+#### Scenario: Long report
+
+- **GIVEN** a release with so many commits that the whole coverage report doesn't fit the pull request's description
+- **WHEN** the release pull request is opened
+- **THEN** its description holds the start of the report & says where the whole report is, & the notes & the table of
+  artifacts are complete
+
 ### Requirement: Release notes fall back to the commit list
 
 When no draft can be written, the release pull request SHALL still be opened or updated. Its notes & `CHANGELOG.md`
 entry SHALL then list the commits since the last release, grouped into `Added` (`feat`), `Fixed` (`fix`) & `Changed`
-(every other type), without `release` commits, & its description SHALL say that the draft failed & why.
+(every other type), without `release` commits, & its description SHALL say, in place of the coverage report, that the
+draft failed & why.
 
 #### Scenario: Drafting fails
 
@@ -118,6 +127,13 @@ entry SHALL then list the commits since the last release, grouped into `Added` (
 - **THEN** the notes list the `feat` under `Added`, the `fix` under `Fixed` & the `docs` under `Changed`, & not the
   `release` commit
 
+#### Scenario: Fallback description
+
+- **GIVEN** drafting fails
+- **WHEN** the release pull request is opened
+- **THEN** its description has the commit list notes, then the failure warning, then the table of artifacts, & no
+  coverage report
+
 ### Requirement: Release notes can be drafted locally
 
 A maintainer SHALL be able to draft the notes of the unreleased commits in their own checkout, seeing the notes & the
@@ -125,6 +141,6 @@ coverage report, without changing any file tracked by git, any pull request or a
 
 #### Scenario: Local draft
 
-- **GIVEN** a checkout of master with commits since the last release, & the model provider's key
+- **GIVEN** a checkout of master with commits since the last release, the model provider's key & access to GitHub
 - **WHEN** a maintainer drafts the release notes locally
 - **THEN** the draft notes & coverage report are printed, & `git status` shows no change

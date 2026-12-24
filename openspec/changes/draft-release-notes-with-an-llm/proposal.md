@@ -54,8 +54,10 @@ None.
 - A new `communique.toml` at the repo root: the project context, the style guide, the OpenCode endpoint & the model.
 - `pixi.toml` & `pixi.lock`: the `communique` dependency, from the `brads-forge` channel the workspace already uses.
 - `taskfiles/release.yaml`: the new `release:notes` task.
-- `.github/workflows/ci-cd.yaml`: the `release-prepare` job passes `OPENCODE_API_KEY`, writes the coverage report to its
-  job summary & gets a longer timeout, as a draft takes minutes.
+- `.github/workflows/ci-cd.yaml`: the `release-prepare` job gets `pull-requests: read` & `issues: read`, passes
+  `OPENCODE_API_KEY` & its own read only token (`COMMUNIQUE_GITHUB_TOKEN`) to the prepare step, checks master hasn't
+  moved on again after drafting, & gets a longer timeout, as a draft takes minutes. The script writes the coverage
+  report to the job summary.
 - `docs/releasing.md`, & a new ADR for the choice of communique on OpenCode.
 - Cost: one draft per push to master that passes & has something to release, as the release pull request follows master.
 

@@ -84,7 +84,8 @@ Anthropic, which communique would otherwise pick from the name. OpenCode serves 
 communique reads GitHub (PR descriptions & diffs) with `GITHUB_TOKEN`, & without one it silently drafts from git alone.
 The script gives the child `COMMUNIQUE_GITHUB_TOKEN` as `GITHUB_TOKEN` when that is set, else `GITHUB_TOKEN`, else `gh
 auth token`, & fails when there is none. In CI `COMMUNIQUE_GITHUB_TOKEN` is the job's own `github.token`, read only (the
-job gets `pull-requests: read`), so the model's tools never hold the App token that can push & edit PRs.
+job gets `pull-requests: read` & `issues: read`, as communique also reads the issues commits close), so the model's
+tools never hold the App token that can push & edit PRs.
 
 `match_style = false`: the earlier releases are convco commit lists, the style this change moves away from, so
 communique isn't given them as examples. It can be turned on once a few drafted releases exist.
@@ -125,8 +126,11 @@ draft is treated as a failure (so falls back). `stripReleaseMetadata` removes th
 report never reaches the release notes. The same report (or the fallback warning) is appended to `$GITHUB_STEP_SUMMARY`
 when it is set.
 
-communique writes the "Full Changelog" link as `compare/<previous>...HEAD`. The script rewrites `...HEAD` to
-`...v<version>` in the notes & the entry, so the link is right once the tag exists.
+communique's prompt asks the model for a "Full Changelog" link to `compare/PREV_TAG...TAG`, but with `HEAD` the model is
+never told the target, so it may write `...HEAD`, `...master`, something else, or no link. The script doesn't trust it:
+it drops every line of the notes starting `**Full Changelog**` & appends its own, `**Full Changelog**:
+https://github.com/<repo>/compare/v<last>...v<version>` (none when there is no earlier release), which is right once the
+tag exists. Any other `compare/v<last>...<ref>` link in the notes or the entry is rewritten to `...v<version>` too.
 
 ### `CHANGELOG.md` gets one entry, inserted above the earlier ones
 
@@ -138,6 +142,12 @@ earlier release, & the entry's body with every heading set to `###`: Keep a Chan
 `## Added` or convco's `###`/`####` produced it. `<last>` is `convco version`, the same value the `context` job already
 uses. convco's header stays at the top as it is.
 
+The entry's headings are checked after they are set to `###`: one that isn't a Keep a Changelog category (`Added`,
+`Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`), eg: a stray `Breaking Changes` or `Highlights`, makes the
+draft a failure, so the notes fall back. The entry is committed, & the spec allows only those categories in it, so it is
+checked rather than trusted to the prompt. Renaming a stray section was rejected: it could give two `Changed` sections,
+& merging them means rewriting the model's Markdown.
+
 The entry is part of the PR's diff, so the reviewer reads it there, beside the notes. It is not changed by editing the
 PR description. To change it, commit to `release/next` just before merging, as a later refresh rebuilds the branch from
 master & replaces it; `docs/releasing.md` says so. The entry is short, so most releases need no edit.
@@ -148,15 +158,19 @@ keep, & which writes a second LLM response. The draft already holds the entry.
 ### Fallback to convco, with the reason in the PR
 
 Any failure of `draftReleaseNotes` (no key or token, communique exits non zero, a draft that doesn't parse, an empty
-body, a `previous_ref` other than `v<last>`, notes too long for the body, or a timeout of 20 minutes, after which the
-child is killed) is caught in `prepareRelease`. It then uses convco as today: `releaseNotes(convco changelog -m 1)` for
-the notes, & that text as the entry's body. The review section holds a `> [!WARNING]` saying the draft failed & the
-error message instead of the coverage report. The step logs a warning (`::warning::`) & succeeds, so the PR is still
-refreshed with the new artifacts. The `release-prepare` job's `timeout-minutes` goes from 10 to 30, to fit a draft & the
-rest of the job.
+body, a `previous_ref` other than `v<last>`, notes too long for the body, an entry heading outside the categories, or a
+timeout of 20 minutes, after which the child is killed) is caught in `prepareRelease`. It then uses convco as today:
+`releaseNotes(convco changelog -m 1)` for the notes, & that text as the entry's body. The review section holds a `>
+[!WARNING]` saying the draft failed & the error message instead of the coverage report. The step logs a warning
+(`::warning::`) & succeeds, so the PR is still refreshed with the new artifacts. The `release-prepare` job's
+`timeout-minutes` goes from 10 to 30, to fit a draft & the rest of the job.
 
-`prepareRelease` takes the drafting function as an optional argument (defaulting to `draftReleaseNotes`), so a unit test
-runs the fallback with a function that throws, & no model.
+The logic is a pure `buildRelease(...)` in `release-prepare.ts`: given the draft (or the error drafting threw), convco's
+fallback notes, master's `CHANGELOG.md`, the version, the last release, the repo, the run's artifacts, the run id & the
+date, it returns the new `CHANGELOG.md`, the PR body & the job summary text. It does the entry building, the heading
+check, the link handling, the body's size cap & the fallback, & the unit tests cover it with no IO. `prepareRelease`
+stays thin IO: it runs convco, calls `draftReleaseNotes` (catching its error), lists the artifacts, calls
+`buildRelease`, writes the files & stages the action. It isn't unit tested, as today.
 
 ### Check master again after drafting
 
