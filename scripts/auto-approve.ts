@@ -41,10 +41,19 @@ export type Snapshot = {
 // What has to be remembered between polls.
 export type Memory = { codexEyesSeen?: boolean };
 
-// A heading like `### 🟢 No open issues`, whatever its emoji.
-const heading = (text: string) => new RegExp(`^###\\s+(?:\\p{Extended_Pictographic}\\uFE0F?\\s*)?${text}\\b`, "mu");
+// The text of every heading in a body, in order. A reviewer writes it in Markdown (`### 🟢 No open issues`) or, at
+// times, in HTML (`<h3>🟢 No open issues</h3>`), whose inner tags (eg: `<strong>`) are dropped.
+const headings = (body: string) =>
+  [...body.matchAll(/^###\s+(.+)$|<h3\b[^>]*>([\s\S]*?)<\/h3>/gim)]
+    .map((_) => (_[1] ?? _[2] ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim());
 
-const firstHeading = (body: string) => /^###\s+(.+)$/m.exec(body)?.[1]?.trim() ?? "no summary heading";
+// Whether a body has a heading like `### 🟢 No open issues`, whatever its emoji.
+const hasHeading = (body: string, text: string) => {
+  const re = new RegExp(`^(?:\\p{Extended_Pictographic}\\uFE0F?\\s*)?${text}\\b`, "u");
+  return headings(body).some((_) => re.test(_));
+};
+
+const firstHeading = (body: string) => headings(body).find(Boolean) ?? "no summary heading";
 
 export function judgeClaude(s: Snapshot): Verdict {
   // Claude runs inside the `review` job, so once it is over a summary that isn't there never will be.
@@ -52,7 +61,7 @@ export function judgeClaude(s: Snapshot): Verdict {
     _.login === claudeLogin && _.body.startsWith(claudeMarker) && _.createdAt >= s.reviewStartedAt
   ).at(-1);
   if (!summary) return { reviewer: "Claude", status: "absent", note: "posted no summary" };
-  const happy = heading("No open issues").test(summary.body);
+  const happy = hasHeading(summary.body, "No open issues");
   return { reviewer: "Claude", status: happy ? "happy" : "concerns", note: firstHeading(summary.body) };
 }
 
@@ -62,7 +71,7 @@ export function judgeCopilot(s: Snapshot, now: number, grace = startGrace): Verd
     if (/unable to review/i.test(review.body)) {
       return { reviewer: "Copilot", status: "absent", note: "was unable to review" };
     }
-    const happy = heading("Approval recommended").test(review.body);
+    const happy = hasHeading(review.body, "Approval recommended");
     return { reviewer: "Copilot", status: happy ? "happy" : "concerns", note: firstHeading(review.body) };
   }
 

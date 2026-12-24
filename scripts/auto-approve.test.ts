@@ -62,6 +62,38 @@ describe("judgeClaude", () => {
     expect(judgeClaude(snap({ comments: [open] })).status).toBe("concerns");
   });
 
+  test("reads a heading written in HTML, as well as Markdown", () => {
+    const happy = comment(
+      "claude[bot]",
+      "<!-- claude-caveman-review -->\n<h3>🟢 No open issues</h3>\n\n<details>\n<summary>Notes</summary>\n\nFine.\n</details>",
+    );
+    expect(judgeClaude(snap({ comments: [happy] }))).toEqual({
+      reviewer: "Claude",
+      status: "happy",
+      note: "🟢 No open issues",
+    });
+    const strong = comment(
+      "claude[bot]",
+      "<!-- claude-caveman-review -->\n<h3><strong>🟢 No open issues</strong></h3>",
+    );
+    expect(judgeClaude(snap({ comments: [strong] })).status).toBe("happy");
+    const open = comment("claude[bot]", '<!-- claude-caveman-review -->\n<h3 dir="auto">🟡 Changes recommended</h3>');
+    expect(judgeClaude(snap({ comments: [open] }))).toEqual({
+      reviewer: "Claude",
+      status: "concerns",
+      note: "🟡 Changes recommended",
+    });
+  });
+
+  test("with no heading at all, has concerns", () => {
+    const bare = comment("claude[bot]", "<!-- claude-caveman-review -->\nNo open issues.");
+    expect(judgeClaude(snap({ comments: [bare] }))).toEqual({
+      reviewer: "Claude",
+      status: "concerns",
+      note: "no summary heading",
+    });
+  });
+
   test("only counts the newest summary, from after the review job started", () => {
     const old = comment("claude[bot]", "<!-- claude-caveman-review -->\n### 🟢 No open issues", start - 1);
     expect(judgeClaude(snap({ comments: [old] })).status).toBe("absent");
