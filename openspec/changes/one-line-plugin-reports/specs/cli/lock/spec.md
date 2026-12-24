@@ -10,14 +10,16 @@ nor say whether it was written. Logs & errors SHALL never be written to standard
 
 #### Scenario: Added, kept & removed
 
-- **GIVEN** a lock pinning `github@^0.1` & an unused `bun@^0.1`, & a config using `github@^0.1` & `go@^0.1`
+- **GIVEN** a development build of doup (so no `doup` ecosystem is locked), a lock pinning `github@^0.1` & an unused
+  `bun@^0.1`, & a config using `github@^0.1` & `go@^0.1`
 - **WHEN** `doup lock` is run
 - **THEN** standard output is a `○ Kept github@^0.1 (…)` line, a `✔ Added go@^0.1 (…)` line & a `✔ Removed bun@^0.1 (…)`
   line, each with its pin, & nothing else
 
 #### Scenario: Up to date
 
-- **GIVEN** a lock that already pins every plugin & has no unused entries
+- **GIVEN** a development build of doup (so no `doup` ecosystem is locked), a lock that already pins every plugin & has
+  no unused entries
 - **WHEN** `doup lock` is run
 - **THEN** standard output is a `○ Kept` line per plugin & nothing else, & the file isn't written
 
@@ -44,7 +46,8 @@ nor say whether it was written. Logs & errors SHALL never be written to standard
 
 A lock line SHALL be a mark, a verb, the plugin's `use` & its pin in brackets: `✔ Added`, `✔ Upgraded` or `✔ Removed`
 for a change, & `○ Kept` for an entry kept as it was. A plugin whose id isn't the name its `use` gives SHALL have `as
-<id>` after its `use`. A removed entry SHALL be named by its image's plugin name & its range or tag.
+<id>` after its `use`. A removed entry SHALL be named as a `use` would name its image (an official plugin's short name,
+any other image's repository) & its range or tag.
 
 #### Scenario: Added official plugin
 
@@ -69,7 +72,7 @@ for a change, & `○ Kept` for an entry kept as it was. A plugin whose id isn't 
 
 - **GIVEN** a lock with an entry for `ghcr.io/acme/doup-foo` with tag `latest` & no requirement, which no plugin uses
 - **WHEN** `doup lock` is run
-- **THEN** its line starts `✔ Removed acme-doup-foo:latest (ghcr.io/acme/doup-foo:latest@`
+- **THEN** its line starts `✔ Removed ghcr.io/acme/doup-foo:latest (ghcr.io/acme/doup-foo:latest@`
 
 ### Requirement: A pin shows a short digest
 

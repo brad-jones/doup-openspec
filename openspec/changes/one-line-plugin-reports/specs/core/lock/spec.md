@@ -5,8 +5,8 @@
 ### Requirement: Locking reports what it did
 
 Locking SHALL report the lock file's path, every locked plugin in config order with its `use`, its id when that isn't
-the name its `use` gives, its image, tag, digest & whether it was kept, added or upgraded, every entry removed with the
-plugin name its image gives, its image, its range or tag, its tag & its digest, & whether the file was written.
+the name its `use` gives, its image, tag, digest & whether it was kept, added or upgraded, every entry removed with its
+image named as a `use` would name it, its image, its range or tag, its tag & its digest, & whether the file was written.
 
 #### Scenario: Report
 

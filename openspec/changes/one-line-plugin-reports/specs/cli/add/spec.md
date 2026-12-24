@@ -23,7 +23,7 @@ to standard output.
 
 #### Scenario: Added & present
 
-- **GIVEN** a config with ecosystem `go@^0.1`, locked
+- **GIVEN** a development build of doup (so no `doup` ecosystem is locked), a config with ecosystem `go@^0.1`, locked
 - **WHEN** `doup add bun go` is run
 - **THEN** standard output is a `✔ Added bun@^<highest release> (…)` line with its pin, then `○ Skipped go@^0.1, already
   present`, & nothing else
@@ -40,6 +40,13 @@ to standard output.
 - **WHEN** `doup add bun` is run
 - **THEN** standard output is a `✔ Added bun@^<highest release> (…)` line, then a `✔ Added go@^0.1 (…)` line for the
   lock entry `go` gained
+
+#### Scenario: Dry run with an entry pruned
+
+- **GIVEN** a lock with an unused entry for `ecosystem-javascript` at `^0.1`
+- **WHEN** `doup add bun --dry-run` is run
+- **THEN** standard output has a `● Would add bun@…` line, a `● Would remove javascript@^0.1 (…)` line & `Dry run:
+  nothing written`
 
 #### Scenario: Unused entry pruned
 

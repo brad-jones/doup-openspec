@@ -5,13 +5,18 @@
 - [ ] 1.1 In `projects/doup_core/src/lock.go`, add `Use` & `ID` to `LockedPlugin` (`ID` set only when the plugin's name
       isn't the name its `use` gives), & replace `LockReport.Removed []string` with `[]LockRemoved{Name, Image,
       Requirement, Tag, Digest}` & a `Ref()` giving the old `<image>@<range>` / `<image>:<tag>` string. Name a removed
-      entry by `PluginRef.Name()` of its image. Re-export `LockRemoved` from `lib.go`. Verify with updated
-      `src/lock_test.go` & `src/doup_ecosystem_test.go` (the "Report" & "Plugin with an id" scenarios of `core/lock`).
+      entry as a `use` would name its image: an official plugin's short name, any other image's repository. Re-export
+      `LockRemoved` from `lib.go`. Verify with updated `src/lock_test.go` & `src/doup_ecosystem_test.go` (the "Report" &
+      "Plugin with an id" scenarios of `core/lock`).
 - [ ] 1.2 In `projects/doup_core/src/upgrade.go`, carry the structured removed entries through `UpgradeReport.Removed`,
-      & in `projects/doup_cli/cmd/self_update.go` print `Ref()` so `doup self-update`'s output is unchanged. Verify with
-      `src/upgrade_test.go` & `cmd/self_update_test.go` passing without changing their expected output.
-- [ ] 1.3 In `projects/doup_core/src/remove.go`, add `Image` (the repository, empty for a script) to `RemovedPlugin`.
-      Verify with `src/remove_test.go`'s report scenario asserting the image.
+      & in `projects/doup_cli/cmd/self_update.go` & (until task 3.1 rewrites it) `writeLockEntries` in `cmd/lock.go`
+      print `Ref()`, so every report's output is unchanged for now. Verify with `src/upgrade_test.go`,
+      `cmd/self_update_test.go` & `cmd/lock_test.go` passing with their fixtures moved to `LockRemoved` & their expected
+      output unchanged.
+- [ ] 1.3 In `projects/doup_core/src/remove.go`, add `Entry` to `RemovedPlugin`: the lock entry its `use` referred to,
+      in `LockRemoved.Ref()`'s form, empty for a script or a plugin pinned to a digest. Verify with
+      `src/remove_test.go`'s report scenario asserting the entry, & a case removing by id beside another ecosystem on
+      the same image.
 - [ ] 1.4 Run `pixi run -- task tidy`, then `CGO_ENABLED=0 go build ./...` in `doup_core` & `doup_cli`; both build.
 
 ## 2. The line writer
@@ -38,26 +43,30 @@
       from the lock entry of the same name, none when not locked, `, no version tags, using latest` when so) or `○
       Skipped <use>, already present`; then the lock's other added & removed entries; then `Dry run: nothing written`
       for a dry run that edits the config. Log each file written at debug. Verify with `cmd/add_test.go` updated to the
-      `cli/add` scenarios (Dry run; Added & present; Everything present; Another plugin locked too; Unused entry pruned;
-      No version tags; Several plugins; Pinned to a digest; Verbose).
+      `cli/add` scenarios (Dry run; Added & present; Everything present; Another plugin locked too; Dry run with an
+      entry pruned; Unused entry pruned; No version tags; Official plugin; Several plugins; Pinned to a digest;
+      Verbose).
 - [ ] 4.2 Update `projects/doup_cli/tests/e2e/add_test.go` to the new lines. Verify it compiles with `go vet ./...` in
       `projects/doup_cli/tests`.
 
 ## 5. `doup remove`
 
-- [ ] 5.1 Rewrite `writeRemoveReport` in `projects/doup_cli/cmd/remove.go`: per plugin asked for, `✔ Removed <name>` or
-      `○ Skipped <name>, not present`; then the lock's added entries & removed entries whose image isn't a removed
-      plugin's; then `Dry run: nothing written` for a dry run that edits the config. Log each file written at debug.
-      Verify with `cmd/remove_test.go` updated to the `cli/remove` scenarios (Dry run; Removed & not present; Nothing
-      present; Another plugin locked too; Removed; Several plugins; Verbose).
+- [ ] 5.1 Rewrite `writeRemoveReport` in `projects/doup_cli/cmd/remove.go`: per plugin asked for, `✔ Removed <name>`
+      (`RemovedPlugin.Name`) or `○ Skipped <as asked>, not present` (`RemovedPlugin.Requested`); then the lock's added
+      entries & every removed entry whose `Ref()` isn't a removed plugin's `Entry`; then `Dry run: nothing written` for
+      a dry run that edits the config. Log each file written at debug. Verify with `cmd/remove_test.go` updated to the
+      `cli/remove` scenarios (Dry run; Removed & not present; Nothing present; Another plugin locked too; Unused entry
+      pruned; Stale entry of the same image; Dry run with another plugin locked; Removed; Not present, asked for by
+      image; Removed by id; Several plugins; Verbose).
 - [ ] 5.2 Update `projects/doup_cli/tests/e2e/remove_test.go` to the new lines. Verify it compiles with `go vet ./...`
       in `projects/doup_cli/tests`.
 
 ## 6. Docs & checks
 
 - [ ] 6.1 Update the `doup lock`, `doup add` & `doup remove` sections of `projects/doup_cli/README.md`: their example
-      reports, the text describing their last line, & that the files written are logged at debug. Verify by reading the
-      sections against the specs, & with `pixi run -- dprint check`.
+      reports, the text describing their last line, & that the files written are logged at debug. In its self-update
+      report section, describe its plugin lines on their own rather than "as `doup lock` reports" them. Verify by
+      reading the sections against the specs, & with `pixi run -- dprint check`.
 - [ ] 6.2 Run `pixi run -- task lint`, `pixi run -- task test:unit` & `pixi run -- task test:integration`; all pass.
 - [ ] 6.3 Run the `doup_cli` e2e tests for add, lock & remove (`go test -count=1 -run 'Add|Lock|Remove' ./e2e/` in
       `projects/doup_cli/tests`); they pass against ghcr.io.

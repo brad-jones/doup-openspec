@@ -64,6 +64,15 @@ the `◆ ■ ●` live progress already uses, not emoji, whose width varies betw
   `LockUpgraded`, so `Upgraded`.
 - _Rejected: keeping the padded table._ Its columns only line up within one report, & the research's examples, like
   every package manager it looked at, are sentences.
+- _Rejected: `◆` for done_, the mark live progress & the prompter already use for a finished step. `✔` is what the
+  research's `add` & `remove` examples, & Pixi, use, & these lines are a command's result rather than a step of its
+  progress, so they needn't share its mark.
+
+**Not an ADR.** Plan review asked for the line form, the marks & the short digest to be an ADR, as they span `add`,
+`remove` & `lock`. They are what the user sees, so the specs hold them: `cli/lock` defines the line & the pin, &
+`cli/add` & `cli/remove` write lines "as `doup lock` writes them". An ADR would restate observable behavior, which
+ADR-0000 keeps out of `docs/decisions/`. If `doup self-update` is restyled later, its spec points at `cli/lock`'s line
+in the same way.
 
 ### 2. The subject is the `use`, with `as <id>` when the name differs
 
@@ -73,13 +82,19 @@ its `use` gives gets `as <id>`. Core reports this as `LockedPlugin.ID`, set only
 names. `doup add` & `doup remove` don't need it: add never writes an id, & remove's line names the plugin as the config
 does.
 
-`doup remove`'s line is the name only (`✔ Removed javascript`), as in the research. Its `use` is in the config the user
-just edited; the name is what they typed.
+`doup remove`'s line is the name only (`✔ Removed javascript`), as in the research: the ecosystem's name in the config
+(`RemovedPlugin.Name`, its id or the name its `use` gives). Its `use` is in the config the user just edited. A plugin
+not present has no name in the config, & the name derived from what was typed may not be what was typed (`acme-doup-foo`
+for `ghcr.io/acme/doup-foo`, `missing` for `./x/missing.ts`), so its `Skipped` line shows the plugin as it was asked for
+(`RemovedPlugin.Requested`).
 
-A removed lock entry has no plugin any more, so it is named by `PluginRef.Name()` of its image (`javascript`, or
-`acme-doup-foo` for a third party image) with its requirement (`@^0.1`) or tag (`:latest`). Core does this when it
-builds the report, as `LockRemoved{Name, Image, Requirement, Tag, Digest}` replaces `LockReport.Removed []string`. `doup
-self-update` prints `LockRemoved.Ref()`, which is the old string, so its output doesn't change.
+A removed lock entry has no plugin any more, so it is named as a `use` would name its image: an official plugin's short
+name (`javascript`), any other image's repository (`ghcr.io/acme/doup-foo`), with its requirement (`@^0.1`) or tag
+(`:latest`). That reads the same as the `use` `doup add` wrote for it. `PluginRef.Name()` (`acme-doup-foo`) was rejected
+for third party images, as `doup add ghcr.io/acme/doup-foo` & a later `Removed acme-doup-foo:latest` wouldn't look like
+the same plugin. Core does this when it builds the report, as `LockRemoved{Name, Image, Requirement, Tag, Digest}`
+replaces `LockReport.Removed []string`. `doup self-update` prints `LockRemoved.Ref()`, which is the old string, so its
+output doesn't change.
 
 ### 3. The pin is `<image>:<tag>@<short digest>`
 
@@ -95,8 +110,11 @@ reads.
 
 `doup add bun` writes `✔ Added bun@^0.1.3 (…ecosystem-bun:0.1.3@sha256:…)`: the `use` written & the pin locked, which
 were two rows before. The pin comes from the lock report entry with the same name. `doup remove bun` writes `✔ Removed
-bun`, & hides every removed lock entry whose image is the removed plugin's (core adds `RemovedPlugin.Image`). Remove
-refuses an image more than one ecosystem uses, so no other plugin's entry can be hidden this way.
+bun`, & hides the removed lock entry that the removed plugin's `use` referred to. Core reports it as
+`RemovedPlugin.Entry`, in the form `LockRemoved.Ref()` gives (`<image>@<range>` or `<image>:<tag>`), empty for a script
+or a plugin pinned to a digest, & the CLI hides the removed entry whose `Ref()` is equal. Matching on the image alone
+was rejected: removing by name or id is allowed when another ecosystem uses the same image (eg: `acme/go` at `^0.1` &
+`^0.2` under two ids), & a stale entry of that image is a separate edit that deserves its own line.
 
 Any other lock change still gets a line, in `doup lock`'s form: an entry added for a plugin that wasn't locked yet, or
 an unused entry pruned (eg: the implicit `doup` ecosystem's pin moving to a new doup release). Those are real edits to
@@ -139,8 +157,9 @@ A config error after the config was written (`ConfigWrittenError`) is unchanged:
 - `projects/doup_cli/cmd/report_line.go` (new): `writeLine(b, mark, verb, subject, pin, note)`, `shortDigest`,
   `pinOf(image, tag, digest)` & `lockLine(entry, dryRun)` / `removedLine(entry, dryRun)`, shared by the three commands.
   `writeReportLine` stays in `lock.go` for `self_update.go` until that report is restyled.
-- `lock.go`, `add.go`, `remove.go`: rewrite their writers on top of it, & log the files written.
-- `doup_core`: `LockedPlugin.Use` & `.ID`, `LockRemoved` & `RemovedPlugin.Image`, re-exported from `lib.go`.
+- `lock.go`, `add.go`, `remove.go`: rewrite their writers on top of it, & log the files written. They still end in
+  `writeMasked`, so secrets are masked & colours follow the output's profile as before.
+- `doup_core`: `LockedPlugin.Use` & `.ID`, `LockRemoved` & `RemovedPlugin.Entry`, re-exported from `lib.go`.
 
 ## Risks / Trade-offs
 

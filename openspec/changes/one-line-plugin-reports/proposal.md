@@ -43,7 +43,8 @@ None.
 - `cli/self-update`: the report requirement is reworded to describe its own lines, without pointing at `doup lock`'s.
 - `core/lock`: locking reports each locked plugin's `use` (& its id, when it has one), & each removed entry's name,
   image, requirement or tag, & digest, so a report can name & pin it.
-- `core/remove`: removing reports each removed plugin's image, so its lock entries can be told apart from others.
+- `core/remove`: removing reports the lock entry each removed plugin's `use` referred to, so it can be told apart from
+  other removed entries.
 
 ## Assumptions
 
@@ -58,13 +59,16 @@ Made unattended by `openspec-factory`, for a human to confirm (the reasoning & r
 4. **`Upgraded`, not `updated`**, to match `doup lock --upgrade`.
 5. **`doup remove` names the plugin only** (`✔ Removed javascript`), as in the research, not its `use`.
 6. **The files written are logged at `debug`**, rather than dropped altogether, so `-vv` still shows them.
+7. **No ADR.** The line form, marks & short digest are what the user sees, so the specs hold them.
+8. **A removed lock entry is named as a `use` would name its image**: an official plugin's short name, any other image's
+   repository.
 
 ## Impact
 
 - `projects/doup_cli/cmd/add.go`, `remove.go`, `lock.go`: new report writers; `self_update.go` adapts to the new shape
   of the lock report's removed entries without changing its output.
 - `projects/doup_core/src/lock.go` (`LockedPlugin` gains `Use` & `ID`, `LockReport.Removed` becomes structured),
-  `remove.go` (`RemovedPlugin` gains `Image`) & `upgrade.go` (passes the structured removed entries on).
+  `remove.go` (`RemovedPlugin` gains `Entry`) & `upgrade.go` (passes the structured removed entries on).
 - Unit tests in `projects/doup_cli/cmd/` & `projects/doup_core/src/`, & the e2e tests in `projects/doup_cli/tests/e2e/`
   for `add`, `lock` & `remove`.
 - `projects/doup_cli/README.md`: the `doup lock`, `doup add` & `doup remove` report examples.
