@@ -192,3 +192,9 @@ body still fits.
 - **GIVEN** a grouped update of 1,000 dependencies, each with a long name
 - **WHEN** its body is built
 - **THEN** it is at most 60,000 bytes, lists the first updates in dependency order, & says how many more the group holds
+
+#### Scenario: Many members with many notes
+
+- **GIVEN** a grouped update of 500 dependencies with short names, each with 500 release notes
+- **WHEN** its body is built
+- **THEN** it is at most 60,000 bytes

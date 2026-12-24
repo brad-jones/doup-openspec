@@ -57,3 +57,27 @@ a plugin its rules could match was skipped, the pull request SHALL be left alone
 - **WHEN** it runs
 - **THEN** the repo fails saying doup can't tell whether the pull request is still wanted, & the pull request & its
   branch are untouched
+
+#### Scenario: Group held back by a failed lookup
+
+- **GIVEN** a rebase of `golang-x`'s `next` grouped pull request, & a lookup of `golang.org/x/net`, which a rule puts in
+  `golang-x`, that fails
+- **WHEN** it runs
+- **THEN** the report has a dependency error for `golang.org/x/net`, the grouped pull request & its branch are
+  untouched, & the repo isn't successful
+
+## ADDED Requirements
+
+### Requirement: Rebasing a pull request whose update moved into a group closes it
+
+When a rebased pull request's update is now in a group that isn't held back, the pull request SHALL be closed, saying
+the group proposes it, & its branch deleted, as an update would. As a rebase never creates a pull request, the group's
+pull request SHALL be left for the next update to create.
+
+#### Scenario: Moved into a group
+
+- **GIVEN** an open pull request on `doup/cargo/next/serde-<hash>`, & a new rule putting `serde`'s `next` update in
+  group `rust`, which has no pull request yet
+- **WHEN** the pull request is rebased
+- **THEN** it is closed, saying its update is now proposed by group `rust`'s pull request, its branch is deleted, & no
+  pull request is created

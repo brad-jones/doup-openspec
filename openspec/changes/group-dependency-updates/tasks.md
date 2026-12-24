@@ -39,11 +39,11 @@
       Verify with unit tests in `rules_test.go` for every scenario of core/grouping's "A rule matches updates by
       ecosystem, name & kind", "Name patterns are whole-name globs" & "The last matching rule wins".
 - [ ] 3.2 Extend `PlannedUpdate` with `Group` & `Members` (design: "A grouped update is a `PlannedUpdate` with
-      members"), with `IsGroup()`, `Plugins()` & a grouped `describe()`, & add `planUpdates(state)`, which forms grouped
-      updates (members in dependency order, groups by name then kind) with their `GroupBranch`, their `group-<hash>`
-      version & their `Other`. Verify with unit tests for core/grouping's "A group has an update per kind", "A grouped
-      update's updates are in dependency order", "A group's branches are named for the group" & "A grouped update's
-      version covers every update in it" scenarios.
+      members"), with `IsGroup()`, `Plugins()` & a grouped `describe()`, & add `planUpdates(deps, rules)`, which forms
+      grouped updates (members in dependency order, groups by name then kind) with their `GroupBranch`, their
+      `group-<hash>` version & their `Other`. Verify with unit tests for core/grouping's "A group has an update per
+      kind", "A grouped update's updates are in dependency order", "A group's branches are named for the group" & "A
+      grouped update's version covers every update in it" scenarios.
 - [ ] 3.3 Build `observe`'s closed pull request candidates from the dependencies & the merged config's rules, with
       `planUpdates`' grouping step, so every grouped & ungrouped update's branch is listed. Verify with a unit test in
       `observe_test.go` for core/update's "Closed grouped pull request" scenario.
@@ -58,7 +58,8 @@
       `with`), unit tests in `reconcile_test.go` for core/reconciliation's "Grouped updates are reconciled like a
       dependency's" (including "A decline doesn't carry into a group") & "A grouped pull request is rebuilt when its
       updates change" scenarios, the "Next update grouped" scenario & core/pull-requests' "One of a group's plugins
-      changed", & `reason` tests rendering the grouped `CreateReason`, `UpdatePairChanged` & `SkipClosed`.
+      changed", & `reason` tests rendering the grouped `CreateReason`, `UpdatePairChanged` & `SkipClosed`, & that the
+      ungrouped `ChangeEcosystem` sentence is unchanged.
 - [ ] 4.2 Order grouped updates before dependency updates within each kind for the limits, & count a grouped update
       once. Verify with unit tests in `limits_test.go` for "Groups first" & "New group".
 - [ ] 4.3 Add `CloseGrouped`, `CloseGroupEmpty` & `CloseGroupGone`, picked as the design says, teach `known` about every
@@ -85,23 +86,26 @@
       commit message lists its updates; give a grouped update a grouped body (design: "The grouped body") with the
       per-member notes budget. Verify with unit tests in `content_test.go` for "Grouped title", "A grouped commit lists
       its updates", "Grouped body", "Grouped notes" (body at most 60,000 bytes, every member's newest note in full), "A
-      member's notes couldn't be fetched", "A member without notes" & "Group too large", & that a body still escapes
-      members' names safely.
+      member's notes couldn't be fetched", "A member without notes", "Group too large" & "Many members with many notes",
+      & that a body still escapes members' names safely.
 - [ ] 5.2 In `execute.go`, apply a group member by member in one worktree, one container per plugin run, reporting
       `StepStart` per container & `StepApply` per member, failing on the first member error with its name; make
       `releaseNotesOf`/`fetch` walk members; & use `pairBranch` & `groupFingerprint` in `execute`'s `linkPairs` &
       `contentOf`. Verify with integration tests in `projects/doup_core/tests` (fake plugins) for core/grouping's
       "Applied in one commit", "Two ecosystems", "One update already applied" & "Apply fails", core/update's "Grouped
       update applied", core/progress's "Grouped update", core/pull-requests' "Next grouped, latest alone" (notes fetched
-      once) & "Latest alone, next grouped" (the lone pull request's body links to the grouped one once both exist).
+      once) "Latest alone, next grouped" (the lone pull request's body links to the grouped one once both exist), &
+      "Group's pair" (both grouped pull requests created in one run, then each updated to link to the other), &
+      core/update's "A grouped dependency's lookup fails".
 
 ## 6. Rebasing a grouped pull request
 
 - [ ] 6.1 In `repo.go`'s `lookup`, keep every dependency a rule (from the merged config) would put in the target's
       group, either kind, via `onTargetBranch`; in `rebase.go`, use `pairBranch` in `narrowToTarget`, fail a held back
       target with `PullRequestUndecidedError` & reword its message to fit both cases. Verify with tests in
-      `rebase_test.go` & `tests/rebase_test.go` for core/rebase's "Grouped pull request" & "Group held back by a skipped
-      plugin" scenarios, & that the existing rebase tests still pass.
+      `rebase_test.go` & `tests/rebase_test.go` for core/rebase's "Grouped pull request", "Group held back by a skipped
+      plugin", "Group held back by a failed lookup" & "Moved into a group" scenarios, & that the existing rebase tests
+      still pass.
 
 ## 7. The CLI
 

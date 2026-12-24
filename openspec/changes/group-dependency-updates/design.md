@@ -90,11 +90,13 @@ Why one type rather than an interface with two implementations: every action, re
 `*PlannedUpdate` today, & reconciliation's decisions (foreign, declined, rebuild, limits, pairing) only use the branch,
 version, kind & fingerprint, which both have. A separate type would duplicate each of those paths.
 
-`updatesOf` stays per dependency. A new `planUpdates(state)` runs every dependency's `updatesOf`, looks each update's
-group up with `groupOf`, & returns the ungrouped updates (in dependency order) & the grouped ones (members in dependency
-order, groups by name & kind). `reconcile` then walks the grouped updates first, then the rest, with the same switch it
-uses today. Deciding groups first puts them first in the report & in `deferCreates`' order, which sorts creates by kind
-only (stable), so groups come before dependencies within a kind, as the spec asks.
+`updatesOf` stays per dependency. A new `planUpdates(deps, rules)` (the dependencies & the merged config's
+`[]doupconfig.DependencyRule`, so both `reconcile`, from a `RepoState`, & `observe`, before there is one, can call it)
+runs every dependency's `updatesOf`, looks each update's group up with `groupOf`, & returns the ungrouped updates (in
+dependency order) & the grouped ones (members in dependency order, groups by name & kind). `reconcile` then walks the
+grouped updates first, then the rest, with the same switch it uses today. Deciding groups first puts them first in the
+report & in `deferCreates`' order, which sorts creates by kind only (stable), so groups come before dependencies within
+a kind, as the spec asks.
 
 ### A group's branch: `doup/group/<kind>/<name>-<hash>`
 
@@ -139,7 +141,10 @@ reuses get group wording too, rather than printing an opaque `group-<hash>` or s
 - The body's footer: "Close it to decline this set of updates: doup proposes the group again only once an update in it
   changes."
 
-So each reason gets a `Group bool` (set by `reconcile` for a grouped update), rather than a reason type per case.
+So `CreateReason`, `UpdateReason` & `SkipReason` each get a `Group bool` (set by `reconcile` for a grouped update),
+rather than a reason type per case. The new reasons carry what they name: `CloseReason.Group string` for `CloseGrouped`
+(the group the update moved into), & `SkipReason.HeldBackDependency` & `HeldBackPlugin string` for `SkipHeldBack` (one
+of them set).
 
 Declines are per branch, so they don't carry across a change of grouping: a version declined on a dependency's own
 branch is proposed again once a rule moves it into a group, & a declined group's updates come back one by one once its
@@ -151,8 +156,9 @@ rule is removed. The proposal records it as an assumption, & doup_core's README 
 `ChangesSince` & `PairOf` are unchanged. For a grouped update, `groupFingerprint(fingerprints, plugins)` takes the
 platform & host parts from any member's fingerprint (they are the repo's), & sets `ecosystem` to a short hash of each
 member plugin's name & short digest, & `ecosystem-with` to one of each name & `with` hash, plugins sorted by name. A
-change to any plugin's image or `with` then shows as `ChangeEcosystem` or `ChangeEcosystemWith`, & their sentences
-become "an ecosystem plugin changed" / "an ecosystem plugin's config changed" so they read right for both.
+change to any plugin's image or `with` then shows as `ChangeEcosystem` or `ChangeEcosystemWith`. An ungrouped pull
+request's sentences are unchanged ("the ecosystem plugin changed"); with `UpdateReason.Group` set they read "an
+ecosystem plugin changed" / "an ecosystem plugin's config changed".
 
 Rejected: one `ecosystem.<name>=` part per plugin. It is more precise in the rebuild reason, but grows with the group &
 needs `ChangesSince` to learn a variable set of parts.
@@ -178,8 +184,13 @@ files at once.
   (pointing at the group's other grouped pull request), the rebuild note, an "Updates" table (dependency, ecosystem
   plugin, registry, current, updated to), & "Where it's used" as one table with a leading Dependency column. Cutting
   down occurrences by bisection works unchanged over the flattened list.
-- Release notes: a `### <name>` heading per member, each member's notes rendered by `fitNotes` within `remaining /
-  members left` bytes, so a member needing less passes room on.
+- Release notes: a `### <name>` heading per member (with its plugin, & registry when set, added when two members share a
+  name), each member's notes rendered by `fitNotes` within its budget. Budgets are handed out smallest need first (a
+  member's need is what its notes take in full), each member getting at most an equal share of what is left, so a member
+  needing less passes room on whatever its place, while sections still render in dependency order. A member's budget is
+  net of its heading & `omittedReserve`, so the "_N older releases left out._" line always fits.
+- The head-fits check of a grouped body reserves, beyond `minNotesRoom`, a heading & `omittedReserve` for every member
+  it lists, so a group of many members with short names can't overrun the limit through per-member overheads.
 - Too large a group: when the head still doesn't fit once every occurrence is cut, the Updates table is cut the same
   way, by bisection over its rows, keeping the first members in dependency order & ending with "_N more updates in this
   group._", & the release notes section only has sections for the members listed. This keeps the existing guarantee that
@@ -236,6 +247,10 @@ branch of the group its other kind is in, so both `linkPairs` link it to the gro
 about the group's other kind, not a member's lone update. `planUpdates` knows each update's group, so it sets a
 `pairGroup` on the lone update for `pairBranch` to use. Rejected: clearing `Other` on the lone update, which loses the
 "merge that one instead" hint on a `latest` pull request.
+
+A rebase closes a pull request whose update moved into a group, as an update does, but doesn't create the group's pull
+request, which the next update run creates (see core/rebase's "Rebasing a pull request whose update moved into a group
+closes it"). The window is the same as for a deferred group.
 
 ### Removing an ecosystem a rule names fails
 

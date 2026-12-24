@@ -44,3 +44,24 @@ changes nothing SHALL fail its action, & nothing SHALL be pushed.
 - **WHEN** a grouped update holding `golang.org/x/net` & `golang.org/x/text` is executed
 - **THEN** both are applied in one worktree of the group's branch, & the change is committed once as doup & pushed to
   that branch
+
+### Requirement: A failed version lookup only affects its dependency
+
+The versions of every discovered dependency SHALL be looked up. A lookup that fails SHALL be recorded as a dependency
+error, & the repo SHALL carry on with every other dependency. The branches & pull requests of that dependency, & of
+every group a rule would put either of its updates in, SHALL be left alone.
+
+#### Scenario: One lookup fails
+
+- **GIVEN** dependencies `serde` & `tokio`, & a lookup of `serde` that fails
+- **WHEN** the repo is updated
+- **THEN** the report has a dependency error for `serde`, `tokio`'s updates are still made, & `serde`'s pull requests &
+  branches are untouched
+
+#### Scenario: A grouped dependency's lookup fails
+
+- **GIVEN** a rule putting `golang.org/x/*` in group `golang-x`, dependencies `golang.org/x/net`, `golang.org/x/text` &
+  `tokio`, & a lookup of `golang.org/x/net` that fails
+- **WHEN** the repo is updated
+- **THEN** the report has a dependency error for `golang.org/x/net`, `golang-x`'s grouped pull requests & branches are
+  untouched, & `tokio`'s updates are still made
