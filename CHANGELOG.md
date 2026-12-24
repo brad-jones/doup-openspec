@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.1.10](https://github.com/brad-jones/doup-openspec/compare/v0.1.9...v0.1.10) (2026-12-24)
+
+No user-facing changes in this release.
+
+**Full Changelog**: https://github.com/brad-jones/doup-openspec/compare/v0.1.9...v0.1.10
+
 ## [v0.1.9](https://github.com/brad-jones/doup-openspec/compare/v0.1.8...v0.1.9) (2026-12-24)
 
 Related dependency updates can now be proposed together, and repositories can control the rate at which doup opens new pull requests. The release also makes `add`, `remove`, and `lock` reports easier to scan and reduces noise in plain progress logs.
