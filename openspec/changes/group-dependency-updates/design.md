@@ -73,7 +73,7 @@ ecosystems (eg: a monorepo's Go & JS sides), & ties grouping to plugin config, w
 ### Rules match in order, the last match winning, with whole-name globs
 
 See ADR-0065. Matching is a pure function in core (`rules.go`), `groupOf(rules, plugin, dep, kind) string`, empty for no
-group. A pattern is compiled once per rule into a matcher: `*` is any run of characters, `?` any one character,
+group. A pattern is matched as written, with no compile step: `*` is any run of characters, `?` any one character,
 everything else literal, matched against the whole name, case-sensitively. It is implemented directly (a small
 backtracking matcher), not with `path.Match` (whose `*` stops at `/` & which has `[...]` classes & escapes that could
 make a pattern invalid) nor with a regular expression.
@@ -178,7 +178,8 @@ files at once.
 
 ### The grouped body
 
-`prBody` keeps its structure & size logic, branching in `bodyHead` & the notes section:
+A grouped body is built by its own `groupBody` & `groupHead` (`content_group.go`), which `contentOf` calls for a grouped
+update, reusing `prBody`'s pieces (`fitNotes`, `cell`, `code`, the bisection that cuts tables) & its size logic:
 
 - The head: a summary ("This updates N dependencies of the `golang-x` group, …"), the `latest` warning, the pair note
   (pointing at the group's other grouped pull request), the rebuild note, an "Updates" table (dependency, ecosystem
@@ -210,12 +211,13 @@ group does).
 ### Failed lookups & skipped plugins hold a group back
 
 `reconcile`'s `protected` set gets, for each failed dependency & each kind, the branch of the group `groupOf` gives it.
-For each skipped plugin, it gets both branches of every group named by a rule whose `ecosystems` is empty or lists the
-plugin. A grouped update on a protected branch is skipped with a new `SkipHeldBack` reason, naming the dependency or
-plugin, instead of being created or rebuilt, & a protected branch's pull request isn't closed nor the branch deleted. In
-a rebase, `narrowToTarget` treats a held back skip on the target like no action at all: unless a dependency error
-explains it, the repo fails with `PullRequestUndecidedError`, whose message becomes "doup can't tell whether <url> is
-still wanted, as a plugin it depends on couldn't be loaded, so it's left alone", which reads right for both cases.
+For each skipped plugin, it gets the branches of every group named by a rule whose `ecosystems` is empty or lists the
+plugin, for the kinds that rule's `kinds` allows (both when it gives none). A grouped update on a protected branch is
+skipped with a new `SkipHeldBack` reason, naming the dependency or plugin, instead of being created or rebuilt, & a
+protected branch's pull request isn't closed nor the branch deleted. In a rebase, `narrowToTarget` treats a held back
+skip on the target like no action at all: unless a dependency error explains it, the repo fails with
+`PullRequestUndecidedError`, whose message becomes "doup can't tell whether <url> is still wanted, as a plugin it
+depends on couldn't be loaded, so it's left alone", which reads right for both cases.
 
 A dependency's own open pull request whose update moved into a held back group is protected too: `closeKind` would
 otherwise close it as `CloseGrouped`, pointing at a pull request that isn't created or rebuilt this run, leaving the
