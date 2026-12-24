@@ -55,7 +55,7 @@ are drafted by communique, with a model served by OpenCode, in the release PR, &
 `scripts/release-notes.ts` exports `draftReleaseNotes(...)`, which runs:
 
 ```sh
-communique generate HEAD --draft <tmp>/draft.json --review-report <tmp>/coverage.md --tag-pattern 'v[0-9]*'
+communique generate HEAD v<last> --draft <tmp>/draft.json --review-report <tmp>/coverage.md --tag-pattern 'v[0-9]*'
 ```
 
 `HEAD` is communique's target for unreleased changes: the release isn't tagged yet, & it finds the previous `v*` tag
@@ -117,6 +117,28 @@ spec's "Release notes are drafted for users" holds:
   are. The maintainer isn't credited. A mention in the PR body notifies only when it is first added, & GitHub releases
   show mentioned contributors, so the handle is worth the one notification.
 
+`v<last>` is passed as the baseline when there is an earlier release, so the draft's range is convco's by construction,
+& the `previous_ref` check below stays only as a guard. With no earlier release it is left out, & communique picks the
+root commit.
+
+### Finishing the draft, in `release-notes.ts`
+
+The post-processing of the draft is pure & lives in `release-notes.ts`, as `finishDraft(draft, { version, last, repo
+})`, which returns the notes & the entry's body, or throws when the draft must fall back. `release-prepare.ts` imports
+it (never the other way round, so there is no circular import), & the local task runs it too, so it prints exactly what
+CI would use, & fails where CI would fall back. It does the link handling, the entry's heading check & these checks of
+the draft, each of which throws:
+
+- An empty `release_body` or an empty `changelog` (an entry with no bullets).
+- Any `<!-- doup-release` HTML comment in the notes or the entry. The notes go first in the PR body, & `parseMarker`
+  names the run whose artifacts a release publishes, so a marker the model wrote (by prompt injection, or copied from an
+  older release PR it read) could swap the artifacts, & a stray section marker would cut real notes when they are
+  stripped. HTML comments don't show in the rendered description, so a reviewer wouldn't see it. As a second guard,
+  `parseMarker` takes the **last** marker in a body, which is always the one `release-prepare` wrote.
+
+A release with no user-facing changes is not a failure: communique's prompt makes the body one sentence saying so & the
+entry `## Changed` / `- No user-facing changes.`, which passes the checks.
+
 ### The PR body: notes, coverage, artifacts, marker
 
 `prepareRelease` builds the body as the notes, then a new section between `<!-- doup-release-review:start -->` & `<!--
@@ -163,16 +185,19 @@ Any failure of `draftReleaseNotes` (no key or token, communique exits non zero, 
 body, a `previous_ref` other than `v<last>`, notes too long for the body, an entry heading outside the categories, or a
 timeout of 20 minutes, after which the child is killed) is caught in `prepareRelease`. It then uses convco as today:
 `releaseNotes(convco changelog --no-wrap -m 1 -u <version>)` for the notes, exactly as today, & that text as the entry's
-body. The review section holds a `> [!WARNING]` saying the draft failed & the error message instead of the coverage
-report. The step logs a warning (`::warning::`) & succeeds, so the PR is still refreshed with the new artifacts. The
+body. The fallback keeps convco's sections as they are, its breaking change section included; only the heading levels
+are set to `###`, & the draft's heading check doesn't apply. The review section holds a `> [!WARNING]` saying the draft
+failed & the error message instead of the coverage report. The message is cut to its last 2,000 characters in the PR
+body, & counted in its size budget, as communique's errors can carry long output; the job summary & the log have it
+whole. The step logs a warning (`::warning::`) & succeeds, so the PR is still refreshed with the new artifacts. The
 `release-prepare` job's `timeout-minutes` goes from 10 to 30, to fit a draft & the rest of the job.
 
 The logic is a pure `buildRelease(...)` in `release-prepare.ts`: given the draft (or the error drafting threw), convco's
 fallback notes, master's `CHANGELOG.md`, the version, the last release, the repo, the run's artifacts, the run id & the
-date, it returns the new `CHANGELOG.md`, the PR body & the job summary text. It does the entry building, the heading
-check, the link handling, the body's size cap & the fallback, & the unit tests cover it with no IO. `prepareRelease`
-stays thin IO: it runs convco, calls `draftReleaseNotes` (catching its error), lists the artifacts, calls
-`buildRelease`, writes the files & stages the action. It isn't unit tested, as today.
+date, it returns the new `CHANGELOG.md`, the PR body & the job summary text. It runs `finishDraft` on the draft, builds
+the entry's heading & inserts it, applies the body's size cap, & falls back on any error, & the unit tests cover it with
+no IO. `prepareRelease` stays thin IO: it runs convco, calls `draftReleaseNotes` (catching its error), lists the
+artifacts, calls `buildRelease`, writes the files & stages the action. It isn't unit tested, as today.
 
 ### Check master again after drafting
 
@@ -183,10 +208,11 @@ follows master" still holds: a run outrun by a newer push leaves the PR to the n
 
 ### A local task with no side effects
 
-`task release:notes` runs `bun scripts/release-notes.ts`, which drafts the notes for `HEAD` & prints the notes, the
-changelog entry & the coverage report. The version defaults to `convco version --bump`, & `MODEL` overrides the model.
-It writes only to a temp dir. It needs `OPENCODE_API_KEY`, & a GitHub token as above (a `gh` login is enough), & fails
-with the error rather than falling back, as there it is the draft that's wanted.
+`task release:notes` runs `bun scripts/release-notes.ts`, which drafts the notes for `HEAD`, finishes them with
+`finishDraft`, & prints the notes, the `CHANGELOG.md` entry (with its heading) & the coverage report CI would use. The
+version defaults to `convco version --bump`, & `MODEL` overrides the model. It writes only to a temp dir. It needs
+`OPENCODE_API_KEY`, & a GitHub token as above (a `gh` login is enough), & fails with the error rather than falling back,
+as there it is the draft that's wanted.
 
 ## Risks / Trade-offs
 
@@ -202,9 +228,10 @@ with the error rather than falling back, as there it is the draft that's wanted.
 - [Hand edits are lost when a later push refreshes the PR] → Unchanged from today, where convco's notes overwrite the
   body too. `docs/releasing.md` says to edit just before merging.
 - [Text in commits & PR bodies steering the model (prompt injection)] → The model's tools only read the repo & GitHub, &
-  it only writes text that a human reviews before it is published. Its GitHub token is the job's read only one. This
-  change gives the API key only to `release-prepare`, which runs on pushes to master, never on pull requests
-  (`codex-resolve` already has it on pull requests, under ADR-0050).
+  it only writes text that a human reviews before it is published. A `doup-release` marker in its output, which a
+  reviewer wouldn't see, makes the draft fall back, & `parseMarker` takes the last marker. Its GitHub token is the job's
+  read only one. This change gives the API key only to `release-prepare`, which runs on pushes to master, never on pull
+  requests (`codex-resolve` already has it on pull requests, under ADR-0050).
 - [The draft takes longer than the job allows, or OpenCode is down] → The 20 minute timeout & the fallback; the release
   PR still gets the new artifacts.
 - [A communique upgrade changes its draft format] → It's pinned by `pixi.lock`, the draft is parsed with zod, & a parse

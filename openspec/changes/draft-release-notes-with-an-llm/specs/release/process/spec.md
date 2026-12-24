@@ -87,6 +87,13 @@ changes & new contributors.
 - **THEN** its notes have a `Breaking Changes` section saying what users must change, & its `CHANGELOG.md` entry lists
   the rename under `Changed` or `Removed`, with no section other than Keep a Changelog's categories
 
+#### Scenario: No user-facing changes
+
+- **GIVEN** since the last release, only `ci` & `chore` commits that change nothing users get
+- **WHEN** the release pull request is opened
+- **THEN** its notes say the release has no user-facing changes, & its `CHANGELOG.md` entry is a `Changed` section
+  saying the same
+
 ### Requirement: The release pull request shows what the notes cover
 
 When the notes are drafted, the release pull request's description SHALL include a coverage report that lists every
@@ -111,8 +118,8 @@ whole report is.
 
 When no draft can be written, the release pull request SHALL still be opened or updated. Its notes & `CHANGELOG.md`
 entry SHALL then list the commits since the last release, grouped into `Added` (`feat`), `Fixed` (`fix`) & `Changed`
-(every other type), without `release` commits, & its description SHALL say, in place of the coverage report, that the
-draft failed & why.
+(every other type), with breaking changes also in a section of their own, without `release` commits, & its description
+SHALL say, in place of the coverage report, that the draft failed & why.
 
 #### Scenario: Drafting fails
 
