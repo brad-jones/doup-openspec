@@ -27,9 +27,9 @@ script that config would accept (see `config/plugin-references`). It SHALL never
 ### Requirement: A script's name must be its own
 
 Adding SHALL reject, before any registry is reached & without writing anything, a script whose name is that of an
-ecosystem with another `use` or of another plugin asked for in the same request, & a plugin whose name is that of a
-script ecosystem other than that same script, saying the name is taken & that it must be added by hand with an `id`.
-This rule comes before the one for plugins already present.
+ecosystem with another script file or an image, or of another plugin asked for in the same request that isn't the same
+script file, & a plugin whose name is that of a script ecosystem other than that same script, saying the name is taken &
+that it must be added by hand with an `id`. This rule comes before the one for plugins already present.
 
 #### Scenario: Script named like another ecosystem
 
@@ -44,6 +44,17 @@ This rule comes before the one for plugins already present.
 - **WHEN** `go` is added
 - **THEN** it fails saying `go` is already the name of an ecosystem & to add it by hand with an `id`, & nothing is
   written
+
+#### Scenario: Same script under another spelling
+
+- **GIVEN** an ecosystem with `use: ./.doup/ecosystems/apm.ts` & no `id`
+- **WHEN** `./.doup/../.doup/ecosystems/apm.ts` is added
+- **THEN** it is present with `./.doup/ecosystems/apm.ts`, & the config is unchanged
+
+#### Scenario: Same script twice in one request
+
+- **WHEN** `./.doup/ecosystems/apm.ts` & `./.doup/../.doup/ecosystems/apm.ts` are added together to a config without it
+- **THEN** it is added once, & the second is present with the `use` written for the first
 
 #### Scenario: Script & image of one name in one request
 

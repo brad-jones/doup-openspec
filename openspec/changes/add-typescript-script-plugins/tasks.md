@@ -3,18 +3,21 @@
 ## 1. TypeScript runtime (`@doup/jsonrpc`)
 
 - [ ] 1.1 Create `projects/doup_jsonrpc_ts` as a Bun workspace package `@doup/jsonrpc` (`package.json`, `tsconfig.json`,
-      `README.md`, `index.ts`) depending on `vscode-jsonrpc`, & add it to the root `package.json`'s workspaces; verify
-      with `bun install` & `bun test projects/doup_jsonrpc_ts` finding the package.
+      `README.md`, `index.ts`) depending on `vscode-jsonrpc`, add it to the root `package.json`'s workspaces & its
+      `package.json` to `init:bun`'s `sources` (`taskfiles/init.yaml`); verify with `bun install` & `bun test
+      projects/doup_jsonrpc_ts` finding the package.
 - [ ] 1.2 Implement the type descriptors & their checker (`src/types.ts`: scalars, integer, list, map, record with
       required, optional & implied tag, enum, union, any, raw, null, nullable, named refs) with `decode` & `encode` that
       name the path of a mismatch, per D2; verify with unit tests for every row & `bindings/types`'s TypeScript
       scenarios.
 - [ ] 1.3 Implement the Content-Length reader with the stream guard (`-32700`, batch & invalid message `-32600`, the
-      connection kept) & the writer, per D3; verify with unit tests over an in-memory duplex.
+      connection kept) & the single-write, queued writer the guard shares, per D3; verify with unit tests over an
+      in-memory duplex, including invalid messages sent while responses are being written.
 - [ ] 1.4 Implement `Conn`: star dispatch from a method table (unknown `-32601`, notification kinds, `-32602` on bad
       params, `-32603` with the error's message, declared `RpcError`s), `_meta` in & out through `AsyncLocalStorage`,
-      by-name & by-position params, `AbortSignal` cancellation, `rpc.discover`, `closed` & handler signals on end, & the
-      `GeneratedCodeVersion1` guard, per D3; verify with unit tests for each `bindings/calls` requirement.
+      by-name & by-position params, `AbortSignal` cancellation without a token, null-result requests, `rpc.discover`,
+      `closed` & handler signals on end, & the `GeneratedCodeVersion1` guard, per D3; verify with unit tests for each
+      `bindings/calls` requirement.
 - [ ] 1.5 Add `./projects/doup_jsonrpc_ts/` to `task test:unit`'s `bun test` line (`taskfiles/test.yaml`) & a strict
       `tsc --noEmit -p projects/doup_jsonrpc_ts` step to `task lint` (D2), & document the package in its `README.md`;
       verify `task test:unit` runs the runtime's tests & `task lint` type checks it.
@@ -44,8 +47,10 @@
 ## 3. TypeScript SDK (`@doup/plugin`)
 
 - [ ] 3.1 Create `projects/doup_plugin_ts` as package `@doup/plugin` with a `Taskfile.yaml` whose `generate` task writes
-      `gen/{ecosystem,platform,notes}/bindings.ts` from `doup_plugin`'s documents, included in the root `Taskfile.yaml`
-      as `plugin_ts`; verify with `task plugin_ts:generate` producing no diff on a second run.
+      `gen/{ecosystem,platform,notes}/bindings.ts` from `doup_plugin`'s documents (its `sources` those documents,
+      `../doup_bindgen/{lib.go,cmd,src}` & `../doup_openrpc`'s, as `doup_plugin`'s Taskfile has, & `deps:
+      [":openrpc:generate"]`), included in the root `Taskfile.yaml` as `plugin_ts`, & add its `package.json` to
+      `init:bun`'s `sources`; verify with `task plugin_ts:generate` producing no diff on a second run.
 - [ ] 3.2 Implement `serveEcosystem`, `servePlatform` & `serveNotes` (missing method check, stdio, exit `0` on stdin
       end, optional methods defaulting to `Unsupported`), the console redirect & `logger` through `host.log` with trace
       context, the stdout & console guard from the SDK's import on, & `PluginError` with a constructor per kind, per D4,
@@ -80,10 +85,11 @@
       script ecosystem failing as unknown without reading labels; verify with unit tests of the container spec &
       `src/notes_test.go`, & a test that the embedded bundle exports the three `serve*` functions.
 - [ ] 5.4 Add docker e2e tests in `tests/e2e/`: a script ecosystem using only `@doup/plugin` with `network: false`, the
-      bundle's freshness (rebuilt into a temp dir & compared), a script importing `yaml@2` through the proxy & its CA,
-      with only protocol messages on stdout, one whose install is refused crashing with the reason, a platform script,
-      an edited script not changing a loaded plugin, a runtime image that can't be pulled, & secrets & network rules
-      applying, the first being the guide's example script (task 3.3); verify with `task test:e2e` for `doup_host`.
+      bundle's freshness (rebuilt into a temp dir & compared, Linux only), a script importing `yaml@2` through the proxy
+      & its CA, with only protocol messages on stdout, one whose install is refused crashing with the reason, a platform
+      script, an edited script not changing a loaded plugin, a runtime image that can't be pulled, & secrets & network
+      rules applying, the first being the guide's example script (task 3.3); verify with `task test:e2e` for
+      `doup_host`.
 - [ ] 5.5 Update `projects/doup_host/README.md` (script plugins, the bundle & its generate task); verify by reading.
 
 ## 6. `doup add` for scripts

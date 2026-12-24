@@ -114,16 +114,24 @@ wraps `vscode-jsonrpc` (`createMessageConnection`), which matches responses to r
 It closes the library's gaps against `bindings/calls`:
 
 - **Reader**: its own `MessageReader` parses Content-Length frames. It answers non-JSON with `-32700`, a batch with one
-  `-32600` & a `null` id, & JSON that isn't a request, notification or response with `-32600`, all written directly, &
-  keeps the connection. Only valid messages reach vscode-jsonrpc.
+  `-32600` & a `null` id, & JSON that isn't a request, notification or response with `-32600`, & keeps the connection.
+  Only valid messages reach vscode-jsonrpc.
+- **Writer**: its own `MessageWriter` writes each frame, header & body, in one `write`, behind one queue. The guard's
+  answers go through that same writer, so they can never land between the header & body of a frame vscode-jsonrpc is
+  writing, as they could with its stock writer, which writes the two apart. A unit test sends invalid messages while
+  responses are being written.
 - **Dispatch**: one star request handler & one star notification handler route by the generated method table. They
   answer an unknown method `-32601`, a request for a notification method `-32600`, & ignore a notification for a request
   method, as the spec says. They take `_meta` out of by-name params before checking them, & run the handler inside an
   `AsyncLocalStorage` context holding the call's `_meta` & an `AbortSignal`. A handler's error that isn't an `RpcError`
   becomes `-32603` with the error's own message, not vscode-jsonrpc's "Request X failed with message: ..." prefix.
 - **Calls**: by-name params as an object (with `_meta` carrying the handled call's `traceparent` & `tracestate`, or the
-  caller's own), by-position as an array without `_meta`. An `AbortSignal` stops waiting with its reason, & a later
-  response is dropped by vscode-jsonrpc as unknown.
+  caller's own), by-position as an array without `_meta`. An `AbortSignal` stops waiting with its reason: the runtime
+  races the signal against vscode-jsonrpc's promise itself, passes it no `CancellationToken` (which would send
+  `$/cancelRequest`, a notification the Go side ignores), & ignores the late resolution when a response does arrive.
+- **Null results**: a request whose result only allows `null` (eg: `applyUpdates`) has a handler returning
+  `Promise<void>`, answered with `null`, & a client call resolving to `void` on any successful response, as
+  `bindings/calls`'s "Requests whose result is always null" asks; a non-null result still fails the call when checked.
 - **End**: when the stream ends every waiting call fails saying the connection closed, every handler's signal fires, &
   `conn.closed` resolves with why.
 
@@ -174,8 +182,9 @@ internal, `:`-aliased includes, as AGENTS.md asks. As the bundle is machine writ
 `projects/doup_host/gen/**` & `.gitattributes` marks it `linguist-generated`, so `task fmt` never rewrites it & `task
 lint`'s `dprint check` passes. Every script container gets `/doup/node_modules/@doup/plugin/package.json` & `index.js`
 written into it, so the SDK always matches the host & needs neither the network nor a registry. A host test checks the
-embedded bundle exports the three `serve*` functions, & an end to end test (it needs `bun`) rebuilds the bundle into a
-temp dir & fails when it differs from the committed one, as the Go bindings' freshness tests do.
+embedded bundle exports the three `serve*` functions, & an end to end test (it needs `bun`, & runs on Linux only, as
+`bun build` may write paths or line endings differently elsewhere) rebuilds the bundle into a temp dir & fails when it
+differs from the committed one, as the Go bindings' freshness tests do.
 
 Rejected: publishing to npm (a release step & credentials, & a script could pin an SDK that doesn't match its host); an
 official runtime image with the SDK baked in (the owner wants bot admins to pick the image); importing the SDK by an
@@ -190,9 +199,10 @@ through unchanged.
 
 `plugin.start` then builds the sandbox spec from the script instead of an image:
 
-- `Image`: the bot config's `script_runtimes.typescript`, or `DefaultTypeScriptRuntime` (`docker.io/oven/bun:1-slim`).
-  The sandbox pulls it when missing, as for tools, & a failed pull fails the start as an image plugin's does, the error
-  naming the plugin & the image.
+- `Image`: the bot config's `TypeScriptImage()` (D7), which returns `script_runtimes.typescript` or `doup_config`'s
+  `DefaultTypeScriptRuntime` (`docker.io/oven/bun:1-slim`). The host has no default of its own. The sandbox pulls it
+  when missing, as for tools, & a failed pull fails the start as an image plugin's does, the error naming the plugin &
+  the image.
 - `Entrypoint: [bun]`, `Command: [run, --install=fallback, /doup/plugin/<File>]`, `WorkingDir: /doup/plugin`, so a
   repo's own `bunfig.toml` or `node_modules` in `/workspace` never applies.
 - `Files`: the script at `/doup/plugin/<File>` (`0644`), the SDK files (D5), & the proxy CA as today.
@@ -230,9 +240,10 @@ reading it from the start dir, which matches the shell's view but would make `do
 
 `doup_config` exports `ResolveScript(configDir, use string) (string, error)` from `lib.go`, built on its private
 `scriptResolver`: the absolute, symlink-resolved path, or the same errors loading gives (missing, not a regular file,
-outside the repository, unsupported extension). In `doup_core/src/add.go`, `addable` parses a requested `./` or `../`
-path as a script & rejects Python, & `Add`, which has the config, calls `ResolveScript` & adds an ecosystem whose `use`
-is the path as typed, cleaned (`path.Clean`, `./` kept) so its name is the typed file's, without locking. `Add` &
+outside the repository). It checks no extension, as `scriptResolver` doesn't: `addable` has already parsed the argument
+with `ParsePluginRef`, which does. In `doup_core/src/add.go`, `addable` parses a requested `./` or `../` path as a
+script & rejects Python, & `Add`, which has the config, calls `ResolveScript` & adds an ecosystem whose `use` is the
+path as typed, cleaned (`path.Clean`, `./` kept) so its name is the typed file's, without locking. `Add` &
 `pinUnversioned` dereference `ref.Image` today, so a script takes its own path through both. It is present when an
 ecosystem's hydrated `Script.Path` is the same file. When another ecosystem, or another plugin asked for in the same
 request, already has its name, it is rejected; so is an image named like an existing script ecosystem. Each error says
