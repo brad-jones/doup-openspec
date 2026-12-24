@@ -7,12 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [v0.1.9](https://github.com/brad-jones/doup-openspec/compare/v0.1.8...v0.1.9) (2026-12-24)
 
+Related dependency updates can now be proposed together, and repositories can control the rate at which doup opens new pull requests. The release also makes `add`, `remove`, and `lock` reports easier to scan and reduces noise in plain progress logs.
+
 ### Added
-- Group matching dependency updates into pull requests and limit how many new pull requests doup opens. ([#119](https://github.com/brad-jones/doup-openspec/pull/119), [#115](https://github.com/brad-jones/doup-openspec/pull/115))
+- Configure `dependency_rules` to group matching updates into one pull request per group and update kind (`next` or `latest`). Rules can match ecosystems, dependency names with `*`/`?` globs, and kinds; the last matching rule wins. For example:
+  ```yaml
+  dependency_rules:
+    - match: { ecosystems: [go], names: ["golang.org/x/*"] }
+      group: golang-x
+  ```
+  Grouped pull requests are applied and committed together, link `next` and `latest` proposals, and work with `doup rebase`. Updates without a matching group continue to get individual pull requests. ([#119](https://github.com/brad-jones/doup-openspec/pull/119))
+- Set per-repository pull request limits with `pull_requests.max_open` (default `10`) and `pull_requests.max_new_per_hour` (default `0`, off). For example, `max_open: 5` and `max_new_per_hour: 2` cap concurrent open doup pull requests and new pull requests in each UTC clock hour. Limits defer only new pull requests; existing ones can still be rebuilt or closed, and deferred updates are reported to be picked up on a later run. ([#115](https://github.com/brad-jones/doup-openspec/pull/115))
 
 ### Changed
-- Simplify `doup add`, `remove`, and `lock` output, and reduce noise in plain progress logs. ([#118](https://github.com/brad-jones/doup-openspec/pull/118), [#114](https://github.com/brad-jones/doup-openspec/pull/114))
-- **Breaking:** Platform plugins must implement the required `listNewPrs` method. ([#115](https://github.com/brad-jones/doup-openspec/pull/115))
+- `doup add`, `doup remove`, and `doup lock` now report changes as concise, one-line entries with the plugin and pin (for example, `✔ Added go@^0.1 (...)`). Routine output no longer lists written files or unchanged lock entries; use `-vv` to see file-write details. ([#118](https://github.com/brad-jones/doup-openspec/pull/118))
+- Plain progress no longer emits a record for each successful tool run, and records for failed tools identify their working directory. The Go plugin also checks a workspace's selected target version once per workspace instead of once per member. ([#114](https://github.com/brad-jones/doup-openspec/pull/114))
+
+### Breaking Changes
+- Platform plugin authors must implement the new required `listNewPrs` method so doup can count pull requests created during the current UTC hour when an hourly limit is configured. ([#115](https://github.com/brad-jones/doup-openspec/pull/115))
+
+**Full Changelog**: https://github.com/brad-jones/doup-openspec/compare/v0.1.8...v0.1.9
 
 ### [v0.1.8](https://github.com/brad-jones/doup-openspec/compare/v0.1.7...97a4ae28c41914013e795daf0c9b3061147c2996) (2026-12-23)
 
