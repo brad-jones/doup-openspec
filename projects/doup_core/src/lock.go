@@ -64,6 +64,10 @@ func (s LockStatus) String() string {
 type LockedPlugin struct {
 	// Name is the plugin's name in the repo config.
 	Name string
+	// Use is its `use` as written, eg: `go@^0.1`.
+	Use string
+	// ID is its `id`, only when that isn't the name its Use gives, eg: `go-frontend` for `use: go@^0.1`.
+	ID string
 	// Image is its repository, eg: `ghcr.io/brad-jones/doup-openspec/ecosystem-bun`.
 	Image  string
 	Tag    string
@@ -77,10 +81,39 @@ type LockReport struct {
 	Path string
 	// Plugins are every locked plugin, in config order. Plugins pinned to a digest & scripts aren't locked.
 	Plugins []LockedPlugin
-	// Removed are the entries no plugin uses any more, as `<image>@<range>` or `<image>:<tag>`.
-	Removed []string
+	// Removed are the entries no plugin uses any more.
+	Removed []LockRemoved
 	// Written is whether the lock file was written, ie: it changed.
 	Written bool
+}
+
+// LockRemoved is a lock entry no plugin uses any more, so locking removed it.
+type LockRemoved struct {
+	// Name is its image as a `use` would name it: an official plugin's short name (eg: `javascript`), or any other
+	// image's repository (eg: `ghcr.io/acme/doup-foo`).
+	Name string
+	// Image is its repository, eg: `ghcr.io/brad-jones/doup-openspec/ecosystem-javascript`.
+	Image string
+	// Requirement is the range it was locked for, eg: `^0.1`. Empty for an exact tag.
+	Requirement string
+	Tag         string
+	Digest      string
+}
+
+// Ref is the entry as `<image>@<range>`, or `<image>:<tag>` for an exact tag.
+func (r LockRemoved) Ref() string {
+	if r.Requirement != "" {
+		return r.Image + "@" + r.Requirement
+	}
+	return r.Image + ":" + r.Tag
+}
+
+// removedName is how a `use` would name image: an official plugin's short name, or any other image's repository.
+func removedName(image string) string {
+	if strings.HasPrefix(image, doupconfig.OfficialNamespace+"/") {
+		return doupconfig.PluginRef{Image: &doupconfig.ImageRef{Repository: image, Official: true}}.Name()
+	}
+	return image
 }
 
 // NoConfigError is returned by Lock when there is no repo config to lock.
@@ -254,7 +287,10 @@ func planLock(
 				return nil, err
 			}
 		}
-		entry.Name, entry.Image = plugin.Name(), ref.Image.Repository
+		entry.Name, entry.Use, entry.Image = plugin.Name(), ref.Use, ref.Image.Repository
+		if plugin.ID != "" && plugin.ID != ref.Name() {
+			entry.ID = plugin.ID
+		}
 		report.Plugins = append(report.Plugins, *entry)
 	}
 	lock.Retain(refs)
@@ -332,7 +368,7 @@ func (r *resolution) resolve(ctx context.Context, registry *doupregistry.Client)
 }
 
 // removedEntries are the entries of lock that none of refs uses, without changing lock.
-func removedEntries(lock *doupconfig.DoupLockFile, refs []doupconfig.PluginRef) []string {
+func removedEntries(lock *doupconfig.DoupLockFile, refs []doupconfig.PluginRef) []LockRemoved {
 	data, err := lock.MarshalTOML()
 	if err != nil {
 		return nil
@@ -342,18 +378,17 @@ func removedEntries(lock *doupconfig.DoupLockFile, refs []doupconfig.PluginRef) 
 		return nil
 	}
 	kept.Retain(refs)
-	var removed []string
+	var removed []LockRemoved
 	for _, image := range lock.Images() {
 		keptImage := slices.IndexFunc(kept.Images(), func(i doupconfig.LockedImage) bool { return i.Name == image.Name })
 		for _, version := range image.Versions {
 			if keptImage >= 0 && slices.Contains(kept.Images()[keptImage].Versions, version) {
 				continue
 			}
-			if version.Requirement != "" {
-				removed = append(removed, image.Name+"@"+version.Requirement)
-			} else {
-				removed = append(removed, image.Name+":"+version.Tag)
-			}
+			removed = append(removed, LockRemoved{
+				Name: removedName(image.Name), Image: image.Name,
+				Requirement: version.Requirement, Tag: version.Tag, Digest: version.Digest,
+			})
 		}
 	}
 	return removed

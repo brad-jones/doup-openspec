@@ -71,6 +71,6 @@ func Example_lock() {
 		fmt.Printf("%-8s %s = %s:%s@%s\n", plugin.Status, plugin.Name, plugin.Image, plugin.Tag, plugin.Digest)
 	}
 	for _, entry := range report.Removed {
-		fmt.Println("removed ", entry)
+		fmt.Println("removed ", entry.Ref())
 	}
 }

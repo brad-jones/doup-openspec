@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"io"
+	"log/slog"
+	"path/filepath"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -58,50 +60,32 @@ func (a *app) lock(cmd *cobra.Command, flags lockFlags, names []string) error {
 	if err != nil {
 		return err
 	}
+	logWritten(a.logger, report.Written, report.Path)
 	writeLockReport(a.stdout, a.outProfile, a.secrets, report)
 	return nil
 }
 
-// lockStatusWidth fits the longest status, `upgraded`, & the gap after it.
-const lockStatusWidth = len("upgraded") + 2
+// logWritten logs at debug that the file at path was written, when it was. The report never names the files written.
+func logWritten(logger *slog.Logger, written bool, path string) {
+	if written {
+		logger.Debug("wrote "+filepath.Base(path), "path", path)
+	}
+}
 
-// writeLockReport writes what locking did to w: each locked plugin, each removed entry & what became of the file.
+// writeLockReport writes what locking did to w: a line per locked plugin, then per removed entry, or that there are no
+// plugins to lock.
 func writeLockReport(w io.Writer, profile colorprofile.Profile, s *secrets, report *doupcore.LockReport) {
 	var b strings.Builder
-	writeLockEntries(&b, report, lockStatusWidth)
-	b.WriteString(lockFileLine(report))
+	for _, plugin := range report.Plugins {
+		writeLockedLine(&b, plugin, false)
+	}
+	for _, entry := range report.Removed {
+		writeRemovedEntryLine(&b, entry, false)
+	}
+	if b.Len() == 0 {
+		writeSentence(&b, "No plugins to lock")
+	}
 	writeMasked(w, profile, s, b.String())
-}
-
-// writeLockEntries writes a line per locked plugin & removed entry, its status padded to statusWidth.
-func writeLockEntries(b *strings.Builder, report *doupcore.LockReport, statusWidth int) {
-	nameWidth := 0
-	for _, plugin := range report.Plugins {
-		nameWidth = max(nameWidth, len(plugin.Name))
-	}
-	for _, plugin := range report.Plugins {
-		status := plugin.Status.String()
-		if plugin.Status != doupcore.LockKept {
-			status = styleDone.Render(status)
-		}
-		writeReportLine(b, statusWidth, status, nameWidth, plugin.Name,
-			fmt.Sprintf("%s:%s@%s", plugin.Image, plugin.Tag, plugin.Digest))
-	}
-	for _, removed := range report.Removed {
-		writeReportLine(b, statusWidth, styleFaint.Render("removed"), nameWidth, "", removed)
-	}
-}
-
-// lockFileLine is the report's last line, saying what became of the lock file.
-func lockFileLine(report *doupcore.LockReport) string {
-	switch {
-	case report.Written:
-		return fmt.Sprintf("wrote %s\n", report.Path)
-	case len(report.Plugins) == 0 && len(report.Removed) == 0:
-		return "no plugins to lock\n"
-	default:
-		return fmt.Sprintf("%s is up to date\n", report.Path)
-	}
 }
 
 // writeReportLine writes an indented line of a status, padded to statusWidth, a name, padded to nameWidth, & text.

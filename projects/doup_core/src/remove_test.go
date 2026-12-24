@@ -309,11 +309,44 @@ func TestRemoveByID(t *testing.T) {
 	r.push(t, "acme/go", "0.2.0")
 	dir := addRepo(t, "platform: { use: \""+pinned(r)+"\" }\necosystems:\n  - use: \""+r.image("acme/go")+"@^0.1\"\n"+
 		"  - id: go-frontend\n    use: \""+r.image("acme/go")+"@^0.2\"\n")
+	_, err := Lock(t.Context(), LockOptions{StartDir: dir})
+	require.NoError(t, err)
 	report := removeOne(t, dir, "go-frontend")
 	assert.Equal(t, []RemovedPlugin{{
-		Requested: "go-frontend", Name: "go-frontend", Use: r.image("acme/go") + "@^0.2", Status: RemoveRemoved,
+		Requested: "go-frontend", Name: "go-frontend", Use: r.image("acme/go") + "@^0.2",
+		Entry: r.image("acme/go") + "@^0.2", Status: RemoveRemoved,
 	}}, report.Plugins)
+	assert.Equal(t, []string{r.image("acme/go") + "@^0.2"}, refs(report.Lock.Removed),
+		"only its own entry is removed, not the other ecosystem's on the same image")
 	assert.Equal(t, []string{r.image("acme/go") + "@^0.1"}, ecosystems(t, dir))
+}
+
+// Scenario: "Entry another ecosystem still uses".
+func TestRemoveAnEntryAnotherEcosystemStillUses(t *testing.T) {
+	r := newTestRegistry(t)
+	r.push(t, "acme/go", "0.1.0")
+	use := r.image("acme/go") + "@^0.1"
+	dir := addRepo(t, "platform: { use: \""+pinned(r)+"\" }\necosystems:\n"+
+		"  - { id: a, use: \""+use+"\" }\n  - { id: b, use: \""+use+"\" }\n")
+	_, err := Lock(t.Context(), LockOptions{StartDir: dir})
+	require.NoError(t, err)
+	report := removeOne(t, dir, "a")
+	assert.Equal(t, []RemovedPlugin{{Requested: "a", Name: "a", Use: use, Status: RemoveRemoved}}, report.Plugins,
+		"no entry, as b still uses it")
+	assert.Empty(t, report.Lock.Removed)
+	assert.True(t, locked(t, dir, use))
+}
+
+// A removed plugin's entry is found by the lock's own matching, which ignores a range's whitespace.
+func TestRemoveFindsAnEntryWrittenWithOtherSpacing(t *testing.T) {
+	r := newTestRegistry(t)
+	dir := lockedRepo(t, r, "go", "bun")
+	writeLockConfig(t, dir, pinned(r), r.image("acme/go")+"@^0.1", r.image("acme/bun")+"@>=0.1  <0.2")
+	_, err := Lock(t.Context(), LockOptions{StartDir: dir})
+	require.NoError(t, err)
+	report := removeOne(t, dir, "acme-bun")
+	require.Len(t, report.Lock.Removed, 1)
+	assert.Equal(t, report.Lock.Removed[0].Ref(), report.Plugins[0].Entry)
 }
 
 // scriptRepo is a locked repo with the ecosystems go, an image of r, & the script `./.doup/ecosystems/apm.ts`.
@@ -355,7 +388,8 @@ func TestRemoveByImage(t *testing.T) {
 	dir := lockedRepo(t, r, "bun", "go")
 	report := removeOne(t, dir, r.image("acme/go"))
 	assert.Equal(t, []RemovedPlugin{{
-		Requested: r.image("acme/go"), Name: "acme-go", Use: r.image("acme/go") + "@^0.1", Status: RemoveRemoved,
+		Requested: r.image("acme/go"), Name: "acme-go", Use: r.image("acme/go") + "@^0.1",
+		Entry: r.image("acme/go") + "@^0.1", Status: RemoveRemoved,
 	}}, report.Plugins)
 	assert.Equal(t, []string{r.image("acme/bun") + "@^0.1"}, ecosystems(t, dir))
 }
@@ -382,9 +416,9 @@ func TestRemoveSkipsPluginsNotPresent(t *testing.T) {
 	bun := r.image("acme/bun") + "@^0.1"
 	report := removeOne(t, dir, "acme-bun", "npm", r.image("acme/bun"), "./.doup/ecosystems/missing.ts")
 	assert.Equal(t, []RemovedPlugin{
-		{Requested: "acme-bun", Name: "acme-bun", Use: bun, Status: RemoveRemoved},
+		{Requested: "acme-bun", Name: "acme-bun", Use: bun, Entry: bun, Status: RemoveRemoved},
 		{Requested: "npm", Name: "npm", Status: RemoveNotPresent},
-		{Requested: r.image("acme/bun"), Name: "acme-bun", Use: bun, Status: RemoveRemoved},
+		{Requested: r.image("acme/bun"), Name: "acme-bun", Use: bun, Entry: bun, Status: RemoveRemoved},
 		{Requested: "./.doup/ecosystems/missing.ts", Name: "missing", Status: RemoveNotPresent},
 	}, report.Plugins)
 	assert.True(t, report.Written)
@@ -407,7 +441,7 @@ func TestRemovePrunesTheLockWithoutReachingARegistry(t *testing.T) {
 	assert.Zero(t, r.requests(), "no registry is reached")
 	assert.Equal(t, LockKept, findLocked(t, report.Lock, "acme-github").Status)
 	assert.Equal(t, LockKept, findLocked(t, report.Lock, "acme-go").Status)
-	assert.Equal(t, []string{r.image("acme/bun") + "@^0.1"}, report.Lock.Removed)
+	assert.Equal(t, []string{r.image("acme/bun") + "@^0.1"}, refs(report.Lock.Removed))
 	after := readLock(t, dir)
 	for _, use := range []string{r.image("acme/github") + "@^0.1", r.image("acme/go") + "@^0.1"} {
 		ref := (&doupconfig.DoupRepoPlugin{Use: use}).Reference()
@@ -495,7 +529,7 @@ func TestRemoveDryRunWritesNothing(t *testing.T) {
 	assert.Equal(t, RemoveRemoved, report.Plugins[0].Status)
 	require.NotNil(t, report.Lock)
 	assert.False(t, report.Lock.Written)
-	assert.Equal(t, []string{r.image("acme/bun") + "@^0.1"}, report.Lock.Removed)
+	assert.Equal(t, []string{r.image("acme/bun") + "@^0.1"}, refs(report.Lock.Removed))
 }
 
 // Scenario: "Report".
@@ -505,20 +539,31 @@ func TestRemoveReport(t *testing.T) {
 	goLocked, ok := readLock(t, dir).Find((&doupconfig.DoupRepoPlugin{Use: r.image("acme/go") + "@^0.1"}).Reference())
 	require.True(t, ok)
 	goDigest := goLocked.Digest
+	bunLocked, ok := readLock(t, dir).Find((&doupconfig.DoupRepoPlugin{Use: r.image("acme/bun") + "@^0.1"}).Reference())
+	require.True(t, ok)
 	report := removeOne(t, dir, "acme-bun", "npm")
 	assert.Equal(t, &RemoveReport{
 		ConfigPath: filepath.Join(dir, "doup.yaml"),
 		Plugins: []RemovedPlugin{
-			{Requested: "acme-bun", Name: "acme-bun", Use: r.image("acme/bun") + "@^0.1", Status: RemoveRemoved},
+			{
+				Requested: "acme-bun", Name: "acme-bun", Use: r.image("acme/bun") + "@^0.1",
+				Entry: r.image("acme/bun") + "@^0.1", Status: RemoveRemoved,
+			},
 			{Requested: "npm", Name: "npm", Status: RemoveNotPresent},
 		},
 		Written: true,
 		Lock: &LockReport{
 			Path: filepath.Join(dir, "doup.lock"),
 			Plugins: []LockedPlugin{
-				{Name: "acme-go", Image: r.image("acme/go"), Tag: "0.1.0", Digest: goDigest, Status: LockKept},
+				{
+					Name: "acme-go", Use: r.image("acme/go") + "@^0.1", Image: r.image("acme/go"), Tag: "0.1.0",
+					Digest: goDigest, Status: LockKept,
+				},
 			},
-			Removed: []string{r.image("acme/bun") + "@^0.1"},
+			Removed: []LockRemoved{{
+				Name: r.image("acme/bun"), Image: r.image("acme/bun"), Requirement: "^0.1", Tag: bunLocked.Tag,
+				Digest: bunLocked.Digest,
+			}},
 			Written: true,
 		},
 	}, report)

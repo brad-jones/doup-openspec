@@ -21,8 +21,12 @@ ecosystems:
   - use: ghcr.io/acme/placeholder@` + fakeDigest + `
 `
 
-// addedGo is the add report line of go, pinned to a caret range on its highest release.
-var addedGo = regexp.MustCompile(`(?m)^  (added|would add)\s+go\s+go@\^(\d+\.\d+\.\d+)$`)
+// addedGo is the add report line of go, pinned to a caret range on its highest release, with its pin.
+var addedGo = regexp.MustCompile(
+	`(?m)^(✔ Added|● Would add) go@\^(\d+\.\d+\.\d+) \(` + regexp.QuoteMeta(
+		goImage,
+	) + `:([^\s@]+)@(sha256:[0-9a-f]{12})\)$`,
+)
 
 // readConfig is the doup.yaml in dir.
 func readConfig(t *testing.T, dir string) string {
@@ -40,39 +44,32 @@ func TestAddTheOfficialGoPlugin(t *testing.T) {
 	require.Equal(t, 0, r.code, r.stderr)
 	m := addedGo.FindStringSubmatch(r.stdout)
 	require.NotNil(t, m, r.stdout)
-	assert.Equal(t, "added", m[1])
+	assert.Equal(t, "✔ Added", m[1])
 	version := m[2]
+	assert.Equal(t, version, m[3], "go is locked to the release its range starts at")
 
 	config := readConfig(t, repo)
 	assert.Contains(t, config, "# Comments are kept.")
 	assert.Contains(t, config, "# A placeholder, pinned so it is never locked.")
 	assert.True(t, strings.HasSuffix(config, "- use: go@^"+version+"\n"), config)
 
-	// The report is the add line, the config written, then the lock's report.
+	// The report is go's line, then a line for github, which wasn't locked yet. No line names a file.
 	lines := strings.Split(strings.TrimRight(r.stdout, "\n"), "\n")
-	require.Len(t, lines, 5, r.stdout)
-	assert.Equal(t, "wrote "+filepath.Join(repo, "doup.yaml"), lines[1])
-	plugins, last := reported(t, strings.Join(lines[2:], "\n"))
-	assert.Equal(t, "wrote "+filepath.Join(repo, "doup.lock"), last)
-	require.Len(t, plugins, 2)
-	assert.Equal(t, lockedPlugin{"added", "github", githubImage, plugins[0].tag, plugins[0].digest}, plugins[0])
-	assert.Equal(t, lockedPlugin{"added", "go", goImage, version, plugins[1].digest}, plugins[1])
+	require.Len(t, lines, 2, r.stdout)
+	assert.Equal(t, m[0], lines[0])
+	plugins := reported(t, lines[1])
+	assert.Equal(t, lockedPlugin{"Added", "github@^0.1", githubImage, plugins[0].tag, plugins[0].digest}, plugins[0])
 	lock := string(readLock(t, repo))
-	for _, plugin := range plugins {
-		assert.Regexp(t, digest, plugin.digest)
-		assert.Contains(
-			t,
-			lock,
-			"tag = '"+plugin.tag+"'\ndigest = '"+plugin.digest+"'\n",
-			"the lock pins what was reported",
-		)
+	for tag, digest := range map[string]string{m[3]: m[4], plugins[0].tag: plugins[0].digest} {
+		assert.Regexp(t, regexp.MustCompile("tag = '"+regexp.QuoteMeta(tag)+"'\ndigest = '"+digest+"[0-9a-f]{52}'\n"),
+			lock, "the lock pins what was reported, in full")
 	}
 	assert.Contains(t, lock, "requirement = '^"+version+"'")
 
 	// Adding it again finds it present & writes nothing.
 	again := runDoup(t, repo, "add", "go")
 	require.Equal(t, 0, again.code, again.stderr)
-	assert.Equal(t, "  present    go  go@^"+version+"\n"+filepath.Join(repo, "doup.yaml")+" is unchanged\n", again.stdout)
+	assert.Equal(t, "○ Skipped go@^"+version+", already present\n", again.stdout)
 	assert.Equal(t, config, readConfig(t, repo))
 	assert.Equal(t, lock, string(readLock(t, repo)))
 }
@@ -85,8 +82,8 @@ func TestAddDryRunWritesNothing(t *testing.T) {
 	require.Equal(t, 0, r.code, r.stderr)
 	m := addedGo.FindStringSubmatch(r.stdout)
 	require.NotNil(t, m, r.stdout)
-	assert.Equal(t, "would add", m[1])
-	assert.True(t, strings.HasSuffix(r.stdout, "\ndry run: nothing written\n"), r.stdout)
+	assert.Equal(t, "● Would add", m[1])
+	assert.True(t, strings.HasSuffix(r.stdout, "\nDry run: nothing written\n"), r.stdout)
 	assert.Equal(t, addConfig, readConfig(t, repo))
 	assert.Nil(t, readLock(t, repo))
 }

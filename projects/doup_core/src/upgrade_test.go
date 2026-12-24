@@ -220,7 +220,7 @@ func TestUpgradeRaisesARange(t *testing.T) {
 	assert.Equal(t, []string{raised}, ecosystems(t, dir))
 	assert.Equal(t, "0.2.0", lockedTag(t, dir, raised))
 	assert.Empty(t, lockedTag(t, dir, use), "the go@^0.1 entry is removed")
-	assert.Equal(t, []string{r.image("acme/go") + "@^0.1"}, report.Removed)
+	assert.Equal(t, []string{r.image("acme/go") + "@^0.1"}, refs(report.Removed))
 	assert.True(t, report.ConfigChanged)
 	assert.True(t, report.ConfigWritten)
 	assert.True(t, report.LockWritten)
@@ -393,7 +393,7 @@ func TestUpgradeReport(t *testing.T) {
 		Name: "acme-go", Image: r.image("acme/go"), FromUse: goUse, Use: goUse, FromTag: "0.1.3", Tag: "0.1.4",
 		Digest: goDigest, Status: LockUpgraded, NewerRelease: "0.2.0",
 	}, report.Plugins[1])
-	assert.Equal(t, []string{bun}, report.Removed)
+	assert.Equal(t, []string{bun}, refs(report.Removed))
 	assert.False(t, report.ConfigWritten)
 	assert.True(t, report.LockWritten)
 }

@@ -299,7 +299,7 @@ func TestSelfUpdateLatestRaisesRanges(t *testing.T) {
 			Name: "go", Image: goImage, FromUse: "go@^0.1", Use: "go@^0.2.0", FromTag: "0.1.3", Tag: "0.2.0",
 			Digest: digestB, Status: doupcore.LockUpgraded,
 		}},
-		Removed: []string{goImage + "@^0.1"},
+		Removed: []doupcore.LockRemoved{{Image: goImage, Requirement: "^0.1"}},
 	}}
 	r := runSelfUpdate(t, selfUpdateSetup{plan: plan}, "self-update", "--yes", "--latest", "--continue")
 	require.Equal(t, 0, r.code, r.stderr)

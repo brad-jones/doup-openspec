@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"io"
 	"strings"
 
@@ -55,48 +54,54 @@ func (a *app) add(cmd *cobra.Command, flags addFlags, plugins []string) error {
 	if err != nil {
 		return err
 	}
+	logWritten(a.logger, report.Written, report.ConfigPath)
+	if report.Lock != nil {
+		logWritten(a.logger, report.Lock.Written, report.Lock.Path)
+	}
 	writeAddReport(a.stdout, a.outProfile, a.secrets, report)
 	return nil
 }
 
-// addStatusWidth fits the longest status, `would add`, & the gap after it.
-const addStatusWidth = len("would add") + 2
-
-// writeAddReport writes what adding did to w: each plugin asked for, what became of the config, & then the lock's
-// entries & what became of the lock file.
+// writeAddReport writes what adding did to w: a line per plugin asked for, then a line per other change to the lock,
+// as `doup lock` writes it. An added plugin's own lock entry is folded into its line, & kept entries get none.
 func writeAddReport(w io.Writer, profile colorprofile.Profile, s *secrets, report *doupcore.AddReport) {
-	nameWidth := 0
-	for _, plugin := range report.Plugins {
-		nameWidth = max(nameWidth, len(plugin.Name))
+	locked := map[string]doupcore.LockedPlugin{}
+	if report.Lock != nil {
+		for _, plugin := range report.Lock.Plugins {
+			locked[plugin.Name] = plugin
+		}
 	}
 
 	var b strings.Builder
+	added := map[string]bool{}
 	for _, plugin := range report.Plugins {
-		status := plugin.Status.String()
-		if plugin.Status == doupcore.AddAdded {
-			if report.DryRun {
-				status = "would add"
-			}
-			status = styleDone.Render(status)
+		if plugin.Status == doupcore.AddPresent {
+			writeLine(&b, lineSame, "Skipped", plugin.Use, "", "already present")
+			continue
 		}
-		text := plugin.Use
+		added[plugin.Name] = true
+		pin, note := "", ""
+		if entry, ok := locked[plugin.Name]; ok {
+			pin = pinOf(entry.Image, entry.Tag, entry.Digest)
+		}
 		if plugin.NoVersionTags {
-			text += "  " + styleFaint.Render("(no version tags, using latest)")
+			note = "no version tags, using latest"
 		}
-		writeReportLine(&b, addStatusWidth, status, nameWidth, plugin.Name, text)
+		kind, verb := changeLine("Added", "Would add", report.DryRun)
+		writeLine(&b, kind, verb, plugin.Use, pin, note)
 	}
-	switch {
-	case report.Lock == nil:
-		fmt.Fprintf(&b, "%s is unchanged\n", report.ConfigPath)
-	case report.DryRun:
-		writeLockEntries(&b, report.Lock, addStatusWidth)
-		b.WriteString("dry run: nothing written\n")
-	default:
-		if report.Written {
-			fmt.Fprintf(&b, "wrote %s\n", report.ConfigPath)
+	if report.Lock != nil {
+		for _, plugin := range report.Lock.Plugins {
+			if plugin.Status != doupcore.LockKept && !added[plugin.Name] {
+				writeLockedLine(&b, plugin, report.DryRun)
+			}
 		}
-		writeLockEntries(&b, report.Lock, addStatusWidth)
-		b.WriteString(lockFileLine(report.Lock))
+		for _, entry := range report.Lock.Removed {
+			writeRemovedEntryLine(&b, entry, report.DryRun)
+		}
+		if report.DryRun {
+			writeSentence(&b, "Dry run: nothing written")
+		}
 	}
 	writeMasked(w, profile, s, b.String())
 }

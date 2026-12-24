@@ -27,7 +27,7 @@ func removedBun(dryRun bool) *doupcore.RemoveReport {
 	return &doupcore.RemoveReport{
 		ConfigPath: "/repo/doup.yaml",
 		Plugins: []doupcore.RemovedPlugin{
-			{Requested: "bun", Name: "bun", Use: "bun@^0.1", Status: doupcore.RemoveRemoved},
+			{Requested: "bun", Name: "bun", Use: "bun@^0.1", Entry: bunImage + "@^0.1", Status: doupcore.RemoveRemoved},
 			{Requested: "npm", Name: "npm", Status: doupcore.RemoveNotPresent},
 		},
 		Written: !dryRun,
@@ -35,10 +35,12 @@ func removedBun(dryRun bool) *doupcore.RemoveReport {
 		Lock: &doupcore.LockReport{
 			Path: "/repo/doup.lock",
 			Plugins: []doupcore.LockedPlugin{
-				{Name: "github", Image: githubImage, Tag: "0.1.1", Digest: digestA, Status: doupcore.LockKept},
-				{Name: "go", Image: goImage, Tag: "0.1.7", Digest: digestB, Status: doupcore.LockKept},
+				{Name: "github", Use: "github@^0.1", Image: githubImage, Tag: "0.1.1", Digest: digestA},
+				{Name: "go", Use: "go@^0.1", Image: goImage, Tag: "0.1.7", Digest: digestB},
 			},
-			Removed: []string{bunImage + "@^0.1"},
+			Removed: []doupcore.LockRemoved{
+				{Name: "bun", Image: bunImage, Requirement: "^0.1", Tag: "0.1.3", Digest: digestA},
+			},
 			Written: !dryRun,
 		},
 	}
@@ -73,12 +75,9 @@ func TestRemoveDryRun(t *testing.T) {
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.True(t, r.remove.DryRun)
 	assert.Equal(t, ""+
-		"  would remove  bun  bun@^0.1\n"+
-		"  not present   npm\n"+
-		"  kept          github  "+githubImage+":0.1.1@"+digestA+"\n"+
-		"  kept          go      "+goImage+":0.1.7@"+digestB+"\n"+
-		"  removed               "+bunImage+"@^0.1\n"+
-		"dry run: nothing written\n",
+		"● Would remove bun\n"+
+		"○ Skipped npm, not present\n"+
+		"Dry run: nothing written\n",
 		r.stdout)
 }
 
@@ -96,28 +95,84 @@ func TestRemoveNeedsAPlugin(t *testing.T) {
 }
 
 // Scenario: "Removed & not present".
-func TestRemoveReportShowsEachPluginTheConfigAndTheLock(t *testing.T) {
-	assert.Equal(t, ""+
-		"  removed       bun  bun@^0.1\n"+
-		"  not present   npm\n"+
-		"wrote /repo/doup.yaml\n"+
-		"  kept          github  "+githubImage+":0.1.1@"+digestA+"\n"+
-		"  kept          go      "+goImage+":0.1.7@"+digestB+"\n"+
-		"  removed               "+bunImage+"@^0.1\n"+
-		"wrote /repo/doup.lock\n",
-		renderRemove(colorprofile.NoTTY, removedBun(false)))
+func TestRemoveReportShowsEachPlugin(t *testing.T) {
+	assert.Equal(t, "✔ Removed bun\n○ Skipped npm, not present\n", renderRemove(colorprofile.NoTTY, removedBun(false)))
 }
 
 // Scenario: "Nothing present".
-func TestRemoveReportSaysWhenTheConfigIsUnchanged(t *testing.T) {
+func TestRemoveReportOfPluginsNotPresent(t *testing.T) {
 	report := &doupcore.RemoveReport{
 		ConfigPath: "/repo/doup.yaml",
 		Plugins:    []doupcore.RemovedPlugin{{Requested: "npm", Name: "npm", Status: doupcore.RemoveNotPresent}},
 	}
+	assert.Equal(t, "○ Skipped npm, not present\n", renderRemove(colorprofile.NoTTY, report))
+}
+
+// Scenarios: "Another plugin locked too", "Unused entry pruned" & "Stale entry of the same image".
+func TestRemoveReportShowsOtherLockChanges(t *testing.T) {
+	report := removedBun(false)
+	report.Lock.Plugins[1].Status = doupcore.LockAdded // go wasn't locked yet.
+	report.Lock.Removed = append(report.Lock.Removed,
+		doupcore.LockRemoved{Name: "javascript", Image: "js", Requirement: "^0.1", Tag: "0.1.6", Digest: digestB},
+		doupcore.LockRemoved{Name: "bun", Image: bunImage, Requirement: "^0.0", Tag: "0.0.9", Digest: digestB},
+	)
 	assert.Equal(t, ""+
-		"  not present   npm\n"+
-		"/repo/doup.yaml is unchanged\n",
+		"✔ Removed bun\n"+
+		"○ Skipped npm, not present\n"+
+		"✔ Added go@^0.1 ("+goImage+":0.1.7@sha256:bbbbbbbbbbbb)\n"+
+		"✔ Removed javascript@^0.1 (js:0.1.6@sha256:bbbbbbbbbbbb)\n"+
+		"✔ Removed bun@^0.0 ("+bunImage+":0.0.9@sha256:bbbbbbbbbbbb)\n",
+		renderRemove(colorprofile.NoTTY, report), "only bun's own entry, ^0.1, is folded into its line")
+}
+
+// Scenario: "Dry run with another plugin locked".
+func TestRemoveDryRunShowsAnEntryThatWouldBeAdded(t *testing.T) {
+	report := removedBun(true)
+	report.Lock.Plugins[1].Status = doupcore.LockAdded
+	assert.Equal(t, ""+
+		"● Would remove bun\n"+
+		"○ Skipped npm, not present\n"+
+		"● Would add go@^0.1 ("+goImage+":0.1.7@sha256:bbbbbbbbbbbb)\n"+
+		"Dry run: nothing written\n",
 		renderRemove(colorprofile.NoTTY, report))
+}
+
+// Scenarios: "Removed", "Not present, asked for by image", "Removed by id" & "Several plugins".
+func TestRemoveReportNamesEachPlugin(t *testing.T) {
+	report := &doupcore.RemoveReport{
+		ConfigPath: "/repo/doup.yaml",
+		Plugins: []doupcore.RemovedPlugin{
+			{Requested: "javascript", Name: "javascript", Use: "javascript@^0.1.6", Status: doupcore.RemoveRemoved},
+			{Requested: "go-frontend", Name: "go-frontend", Use: "go@^0.1", Status: doupcore.RemoveRemoved},
+			{Requested: "ghcr.io/acme/doup-foo", Name: "acme-doup-foo", Status: doupcore.RemoveNotPresent},
+			{Requested: "cargo", Name: "cargo", Use: "cargo@^0.1", Status: doupcore.RemoveRemoved},
+		},
+		Written: true,
+		Lock:    &doupcore.LockReport{Path: "/repo/doup.lock", Written: true},
+	}
+	assert.Equal(t, ""+
+		"✔ Removed javascript\n"+
+		"✔ Removed go-frontend\n"+
+		"○ Skipped ghcr.io/acme/doup-foo, not present\n"+
+		"✔ Removed cargo\n",
+		renderRemove(colorprofile.NoTTY, report))
+}
+
+// Scenario: "Verbose".
+func TestRemoveLogsTheFilesWrittenAtDebug(t *testing.T) {
+	remove := func(context.Context, doupcore.RemoveOptions) (*doupcore.RemoveReport, error) {
+		return removedBun(false), nil
+	}
+	r := runDoup(t, nil, fakes{remove: remove}, "remove", "bun", "npm", "-vv")
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Contains(t, r.stderr, "wrote doup.yaml")
+	assert.Contains(t, r.stderr, "/repo/doup.yaml")
+	assert.Contains(t, r.stderr, "wrote doup.lock")
+	assert.Contains(t, r.stderr, "/repo/doup.lock")
+	assert.NotContains(t, r.stdout, "/repo/")
+
+	r = runDoup(t, nil, fakes{remove: remove}, "remove", "bun", "npm")
+	assert.NotContains(t, r.stderr, "wrote")
 }
 
 func TestRemoveReportColoursOnlyAddEmphasis(t *testing.T) {

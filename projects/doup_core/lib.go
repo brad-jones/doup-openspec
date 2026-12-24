@@ -310,6 +310,8 @@ type (
 	LockReport = src.LockReport
 	// LockedPlugin is a plugin as locked.
 	LockedPlugin = src.LockedPlugin
+	// LockRemoved is a lock entry no plugin uses any more, so locking removed it.
+	LockRemoved = src.LockRemoved
 	// LockStatus is what locking did to a plugin.
 	LockStatus = src.LockStatus
 

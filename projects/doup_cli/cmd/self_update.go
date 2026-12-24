@@ -326,7 +326,7 @@ func writeUpgradeEntries(b *strings.Builder, report *doupcore.UpgradeReport) {
 		}
 	}
 	for _, removed := range report.Removed {
-		writeReportLine(b, selfUpdateStatusWidth, styleFaint.Render("removed"), nameWidth, "", removed)
+		writeReportLine(b, selfUpdateStatusWidth, styleFaint.Render("removed"), nameWidth, "", removed.Ref())
 	}
 }
 

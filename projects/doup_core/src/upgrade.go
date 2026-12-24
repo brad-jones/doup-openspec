@@ -50,8 +50,8 @@ type UpgradeReport struct {
 	ConfigPath, LockPath string
 	// Plugins are every upgraded plugin, in config order. Plugins pinned to a digest & scripts aren't upgraded.
 	Plugins []UpgradedPlugin
-	// Removed are the lock entries no plugin uses any more, as `<image>@<range>` or `<image>:<tag>`.
-	Removed []string
+	// Removed are the lock entries no plugin uses any more.
+	Removed []LockRemoved
 	// ConfigChanged & LockChanged are whether applying writes each file.
 	ConfigChanged, LockChanged bool
 	// ConfigWritten & LockWritten are whether applying wrote each file.
