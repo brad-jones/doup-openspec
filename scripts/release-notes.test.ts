@@ -177,6 +177,16 @@ describe("finishDraft's other checks", () => {
     }
   });
 
+  test("reads a category or commit type past the emoji around it", () => {
+    const changelog = "## ✨ Added\n\n- x\n\n## 🐛 Fixed:\n\n- y";
+    expect(finishDraft(draft({ changelog }), o).entry).toBe("### ✨ Added\n\n- x\n\n### 🐛 Fixed:\n\n- y");
+    expect(() => finishDraft(draft({ changelog: "## 🚀 Highlights\n\n- x" }), o)).toThrow(/"Highlights" section/);
+    const body = "Summary 🎉\n\n## 🐛 Bug Fixes\n\n- x";
+    expect(() => finishDraft(draft({ release_body: body }), o)).toThrow(
+      /"Bug Fixes" section, named after a commit type/,
+    );
+  });
+
   test("leaves headings inside code fences alone", () => {
     const changelog = "## Added\n\n- Run it:\n\n  ```sh\n  # a comment\n  doup lock\n  ```";
     const { entry } = finishDraft(draft({ changelog }), o);

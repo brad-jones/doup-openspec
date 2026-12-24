@@ -144,12 +144,13 @@ function outsideFences(text: string, fn: (line: string) => string): string {
   }).join("\n");
 }
 
-// The text of every Markdown heading outside fenced code blocks.
+// The text of every Markdown heading outside fenced code blocks, without the emoji or punctuation around it, so
+// `## ✨ Added:` reads as `Added`.
 export function headings(text: string): string[] {
   const found: string[] = [];
   outsideFences(text, (line) => {
     const match = line.match(/^#{1,6}\s+(.*)$/);
-    if (match) found.push(match[1]!.trim().replace(/:$/, ""));
+    if (match) found.push(match[1]!.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
     return line;
   });
   return found;
