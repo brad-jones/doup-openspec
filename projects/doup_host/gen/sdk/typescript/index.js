@@ -3938,6 +3938,10 @@ class FrameReader extends import_node.AbstractMessageReader {
       this.#answer(CODE_INVALID_REQUEST, "invalid request: batches are not supported");
       return;
     }
+    if (message?.jsonrpc !== "2.0") {
+      this.#answer(CODE_INVALID_REQUEST, `invalid request: "jsonrpc" must be "2.0"`);
+      return;
+    }
     if (!isMessage(message)) {
       this.#answer(CODE_INVALID_REQUEST, "invalid request: neither a request, a notification nor a response");
       return;

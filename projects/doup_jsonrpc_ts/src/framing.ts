@@ -162,6 +162,10 @@ export class FrameReader extends AbstractMessageReader implements MessageReader 
       void this.#answer(CODE_INVALID_REQUEST, "invalid request: batches are not supported");
       return;
     }
+    if ((message as { jsonrpc?: unknown } | null)?.jsonrpc !== "2.0") {
+      void this.#answer(CODE_INVALID_REQUEST, `invalid request: "jsonrpc" must be "2.0"`);
+      return;
+    }
     if (!isMessage(message)) {
       void this.#answer(CODE_INVALID_REQUEST, "invalid request: neither a request, a notification nor a response");
       return;

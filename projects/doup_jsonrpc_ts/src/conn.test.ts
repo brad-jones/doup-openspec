@@ -372,6 +372,24 @@ describe("the stream guard", () => {
     expect((await raw.response(1)).result).toEqual([]);
   });
 
+  test("a message without jsonrpc 2.0 is -32600, & its handler doesn't run", async () => {
+    let ran = false;
+    const { raw } = rawAgainst({
+      discoverDeps: h(discoverDeps, () => {
+        ran = true;
+        return [];
+      }),
+    });
+    raw.send({ id: 1, method: "discoverDeps" });
+    raw.send({ jsonrpc: "1.0", id: 2, method: "discoverDeps" });
+    for (let i = 0; i < 2; i++) {
+      const answer = await raw.response(null);
+      expect((answer.error as { code: number; message: string }).code).toBe(-32600);
+      expect((answer.error as { message: string }).message).toContain('"jsonrpc" must be "2.0"');
+    }
+    expect(ran).toBe(false);
+  });
+
   test("JSON that is no message is -32600", async () => {
     const { raw } = rawAgainst({});
     raw.send({ hello: "world" });
