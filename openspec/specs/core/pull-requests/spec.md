@@ -194,9 +194,9 @@ When doup closes a pull request it SHALL post a comment holding the reason it is
 ### Requirement: Every pull request records a fingerprint
 
 Every pull request doup creates or updates SHALL record a fingerprint of what built it: the host's revision; the start
-of the platform plugin's image digest & a short hash of its `with`; & the same for the ecosystem plugin that made the
-update, or, for a grouped update, for every ecosystem plugin with an update in it. A fingerprint SHALL never be empty
-nor hold whitespace.
+of the platform plugin's digest (its image's, or for a script the digest `host/script-plugins` defines) & a short hash
+of its `with`; & the same for the ecosystem plugin that made the update, or, for a grouped update, for every ecosystem
+plugin with an update in it. A fingerprint SHALL never be empty nor hold whitespace.
 
 #### Scenario: Fingerprint parts
 
@@ -208,6 +208,12 @@ nor hold whitespace.
 - **GIVEN** an open grouped pull request holding updates from `go` & `bun`
 - **WHEN** `bun`'s image changes & the repo is updated again
 - **THEN** the pull request is rebuilt, saying an ecosystem plugin changed
+
+#### Scenario: Script ecosystem
+
+- **GIVEN** an ecosystem with `use: ./.doup/ecosystems/apm.ts`
+- **WHEN** it makes a pull request
+- **THEN** the fingerprint holds the start of the script's digest & its `with` hash
 
 ### Requirement: The fingerprint ignores secrets & env
 

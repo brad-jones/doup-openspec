@@ -10,14 +10,28 @@ command reports & exits with.
 ### Requirement: Add adds the given plugins
 
 `doup add PLUGIN...` SHALL add each `PLUGIN` to the repo config found at, or above, the current directory, & lock it
-into the `doup.lock` beside it, as adding defines. `--dir DIR` SHALL start the search from `DIR` instead. With no repo
-config, it SHALL fail saying where it looked, & write nothing.
+into the `doup.lock` beside it, as adding defines. `--dir DIR` SHALL start the search from `DIR` instead. A script
+`PLUGIN` SHALL be read from the repo config's dir, as `doup remove` reads one, not from the current dir or `DIR`. With
+no repo config, it SHALL fail saying where it looked, & write nothing.
 
 #### Scenario: Add an official plugin
 
 - **GIVEN** a repo whose `doup.yaml` uses `github@^0.1` & `go@^0.1`
 - **WHEN** `doup add bun` is run at the repo's root
 - **THEN** `doup.yaml` gains an ecosystem `bun@^<highest release>`, & `doup.lock` pins it to a tag & its digest
+
+#### Scenario: Add a script plugin
+
+- **GIVEN** a repo with `doup.yaml` & `.doup/ecosystems/apm.ts` at its root
+- **WHEN** `doup add ./.doup/ecosystems/apm.ts` is run at the repo's root
+- **THEN** `doup.yaml` gains an ecosystem with `use: ./.doup/ecosystems/apm.ts`, the report shows it as added, &
+  `doup.lock` has no entry for it
+
+#### Scenario: Script with a given directory
+
+- **GIVEN** a repo at `../app` with `doup.yaml` at its root & `tools/apm.ts`
+- **WHEN** `doup add ./tools/apm.ts --dir ../app/tools` is run
+- **THEN** `../app/doup.yaml` gains an ecosystem with `use: ./tools/apm.ts`
 
 #### Scenario: Given directory
 
@@ -157,8 +171,8 @@ config & the lock file SHALL be left as they were. No error or log SHALL show a 
 
 #### Scenario: Script plugin
 
-- **WHEN** `doup add ./.doup/ecosystems/apm.ts` is run
-- **THEN** it fails saying script plugins are not supported yet & must be added by hand, & nothing is written
+- **WHEN** `doup add ./.doup/ecosystems/custom.py` is run
+- **THEN** it fails saying Python script plugins are not supported yet, & nothing is written
 
 ### Requirement: The exit status says whether adding succeeded
 

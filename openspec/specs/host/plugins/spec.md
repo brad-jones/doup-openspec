@@ -9,10 +9,11 @@ each container is given, how it is configured & called, & how it is closed.
 
 ### Requirement: Plugins only run locked images
 
-A plugin SHALL only run an image pinned by digest. A `use` pinned to a digest SHALL run as is. Any other image reference
-SHALL run the digest its lock file entry records. A plugin with no entry in the lock file SHALL fail to load with a "not
-locked" error that names the plugin & says to run `doup lock`, & nothing SHALL be started, unless the caller opted into
-unlocked local images (see below).
+A plugin whose `use` is an image SHALL only run an image pinned by digest. A `use` pinned to a digest SHALL run as is.
+Any other image reference SHALL run the digest its lock file entry records. A plugin with no entry in the lock file
+SHALL fail to load with a "not locked" error that names the plugin & says to run `doup lock`, & nothing SHALL be
+started, unless the caller opted into unlocked local images (see below). A script plugin is never locked, & runs as
+`host/script-plugins` defines.
 
 #### Scenario: Locked range
 
@@ -29,6 +30,11 @@ unlocked local images (see below).
 
 - **WHEN** a plugin with `use: ghcr.io/acme/doup-npm:1.2.3` is loaded & the lock file has no entry for it
 - **THEN** loading fails with a "not locked" error naming the plugin & `doup lock`, & no sandbox or container is created
+
+#### Scenario: Script without a lock
+
+- **WHEN** a plugin with `use: ./.doup/ecosystems/apm.ts` is loaded with no lock file
+- **THEN** it loads, without a "not locked" error
 
 ### Requirement: Unlocked local images on request
 
@@ -61,15 +67,6 @@ SHALL still run its locked digest.
 - **GIVEN** the opt-in & a plugin with a lock entry
 - **WHEN** it is loaded
 - **THEN** its containers run the locked digest
-
-### Requirement: Script plugins are not supported yet
-
-A plugin whose `use` is a script SHALL fail to load with an "unsupported plugin" error naming the plugin.
-
-#### Scenario: Script plugin
-
-- **WHEN** a plugin with `use: ./.doup/ecosystems/apm.ts` is loaded
-- **THEN** loading fails with an "unsupported plugin" error naming the plugin
 
 ### Requirement: Each plugin gets a sandbox of its own
 
@@ -252,10 +249,10 @@ closed SHALL fail later calls with a "closed" error.
 
 ### Requirement: An ecosystem's notes plugins come from its image's labels
 
-A notes plugin of an ecosystem SHALL be the image its ecosystem's image declares under `dev.doup.notes.<name>`, & SHALL
-run exactly that image. Asking for a name the image doesn't declare SHALL fail with an "unknown notes plugin" error
-naming the ecosystem & the name. A value that isn't an image pinned by digest, nor a local image ID, SHALL fail with an
-"invalid notes plugin" error naming the ecosystem & the label, & nothing SHALL be started.
+A notes plugin of an image ecosystem SHALL be the image its ecosystem's image declares under `dev.doup.notes.<name>`, &
+SHALL run exactly that image. Asking for a name the image doesn't declare SHALL fail with an "unknown notes plugin"
+error naming the ecosystem & the name. A value that isn't an image pinned by digest, nor a local image ID, SHALL fail
+with an "invalid notes plugin" error naming the ecosystem & the label, & nothing SHALL be started.
 
 #### Scenario: Declared by digest
 
