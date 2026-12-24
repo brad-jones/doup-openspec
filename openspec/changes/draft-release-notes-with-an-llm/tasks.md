@@ -30,16 +30,16 @@
 
 ## 3. The release PR
 
-- [ ] 3.1 Add the changelog entry builder (`changelogEntry` in `scripts/release-notes.ts`, so the local task prints the
+- [x] 3.1 Add the changelog entry builder (`changelogEntry` in `scripts/release-notes.ts`, so the local task prints the
       same heading: compare link & UTC date, every heading of the body set to `###`) & in `scripts/release-prepare.ts`
       `insertChangelogEntry` (before the first version heading, replacing an entry of the same version), with tests in
       `scripts/release-prepare.test.ts` for an existing changelog, a rerun, no earlier release; verify they pass
-- [ ] 3.2 Add the review section (collapsed coverage report, cut at a line to keep the whole body under 60,000
+- [x] 3.2 Add the review section (collapsed coverage report, cut at a line to keep the whole body under 60,000
       characters with a note pointing at the job summary, or the fallback warning), & strip the section in
       `stripReleaseMetadata`. Make `parseMarker` take the last marker. Test the drafted & fallback bodies, a long report
       being cut, a long fallback error being cut to 2,000 characters, `parseMarker` with two markers, & that stripping
       leaves only the notes; verify they pass
-- [ ] 3.3 Add the pure `buildRelease(...)` the design describes (draft or error in; `CHANGELOG.md`, PR body & summary
+- [x] 3.3 Add the pure `buildRelease(...)` the design describes (draft or error in; `CHANGELOG.md`, PR body & summary
       out; using `finishDraft` & falling back on any error it or drafting throws, or notes too long for the body), &
       make `prepareRelease` thin IO around it: run convco, call `draftReleaseNotes` catching its error, log a
       `::warning::` on fallback, insert the entry into master's `CHANGELOG.md` instead of regenerating it, & append the
