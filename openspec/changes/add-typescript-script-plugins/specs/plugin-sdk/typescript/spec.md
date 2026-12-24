@@ -27,12 +27,19 @@ process SHALL then exit with status `0`.
 ### Requirement: Every method must be implemented
 
 Serving a role SHALL refuse to start when the implementation lacks a method the role exports, naming that method, & the
-process SHALL exit with a non-zero status before reading any message.
+process SHALL exit with a non-zero status before reading any message. A method the role's document calls optional
+(`resolveSources` & `inspectBranches`) MAY be left out, & SHALL then fail with the "unsupported" error kind.
 
 #### Scenario: Missing method
 
 - **WHEN** a script serves the ecosystem role without `applyUpdates`
 - **THEN** it exits with a non-zero status, its standard error naming `applyUpdates`
+
+#### Scenario: Optional method left out
+
+- **GIVEN** an ecosystem script that implements every method but `resolveSources`
+- **WHEN** the host calls `resolveSources`
+- **THEN** the host gets a plugin error of kind "unsupported"
 
 ### Requirement: Handlers get typed params & the host
 

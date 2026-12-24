@@ -30,7 +30,8 @@ never be locked or reach a registry.
 
 A plugin SHALL be present, & left as it is whatever its `use`, when an ecosystem of the repo config, or a plugin added
 earlier in the same request, has the same name (see the repo-config capability), the same image or the same script file.
-Its existing `use` SHALL be reported. A present plugin SHALL NOT reach any registry.
+Its existing `use` SHALL be reported. A present plugin SHALL NOT reach any registry. A script whose name is another
+ecosystem's, which isn't the same file, SHALL NOT be present: it SHALL be rejected (see below).
 
 #### Scenario: Same name
 
@@ -60,6 +61,8 @@ Its existing `use` SHALL be reported. A present plugin SHALL NOT reach any regis
 Adding SHALL reject, before any registry is reached & without writing anything:
 
 - a Python script plugin, saying Python script plugins are not supported yet;
+- a script whose name is that of an ecosystem with another `use`, saying so & that it must be added by hand with an
+  `id`;
 - an official platform plugin, saying only ecosystem plugins can be added;
 - a plugin that isn't present but whose name is the platform's, saying so & that it must be added by hand with an `id`.
 
@@ -67,6 +70,13 @@ Adding SHALL reject, before any registry is reached & without writing anything:
 
 - **WHEN** `./.doup/ecosystems/custom.py` is added
 - **THEN** it fails saying Python script plugins are not supported yet, & nothing is written
+
+#### Scenario: Script named like another ecosystem
+
+- **GIVEN** an ecosystem with `use: go@^0.1`
+- **WHEN** `./tools/go.ts` is added
+- **THEN** it fails saying `go` is already the name of an ecosystem & to add it by hand with an `id`, & nothing is
+  written
 
 #### Scenario: Official platform plugin
 

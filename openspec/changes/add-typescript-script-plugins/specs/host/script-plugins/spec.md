@@ -29,6 +29,18 @@ session, config env vars, workspace & error handling an image plugin of the same
 - **WHEN** its container is started & the script reads `TOKEN` & fetches `https://example.com`
 - **THEN** `TOKEN` holds the secret's placeholder (see `proxy/secrets`), not its value, & the fetch is refused
 
+### Requirement: A runtime image that can't be pulled fails the start
+
+When the TypeScript runtime image isn't present & can't be pulled, starting a container of a script plugin SHALL fail as
+starting an image plugin whose image can't be pulled does, with an error naming the plugin & the runtime image, &
+nothing of the plugin SHALL run.
+
+#### Scenario: Unknown runtime image
+
+- **GIVEN** `script_runtimes: { typescript: "ghcr.io/acme/no-such-bun:1" }`, which doesn't exist
+- **WHEN** a container of a script plugin is started
+- **THEN** it fails with an error naming the plugin & `ghcr.io/acme/no-such-bun:1`
+
 ### Requirement: The script runs as loaded
 
 A container of a script plugin SHALL run the script's content as it was when the plugin was loaded, written into the

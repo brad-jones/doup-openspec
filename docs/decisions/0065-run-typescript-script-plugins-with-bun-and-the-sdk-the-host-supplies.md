@@ -72,7 +72,8 @@ exports the SDK's `serve*` functions.
 
 ## More Information
 
-Accepted as part of the `add-typescript-script-plugins` OpenSpec change (design D5 to D7), produced unattended by the
-openspec-factory skill; it takes effect when that change merges. Python scripts follow in a later change, with a `uv`
-image under `script_runtimes.python`. A throwaway check (not kept) confirmed the Bun behavior in
-`docker.io/oven/bun:1-slim` (Bun 1.5) as a non-root user.
+Refines how [ADR-0010](0010-script-plugins-declare-dependencies-inline.md) puts a script in its container (written, not
+mounted) & its example image. Accepted as part of the `add-typescript-script-plugins` OpenSpec change (design D5 to D7),
+produced unattended by the openspec-factory skill; it takes effect when that change merges. Python scripts follow in a
+later change, with a `uv` image under `script_runtimes.python`. A throwaway check (not kept) confirmed the Bun behavior
+in `docker.io/oven/bun:1-slim` (Bun 1.5) as a non-root user.

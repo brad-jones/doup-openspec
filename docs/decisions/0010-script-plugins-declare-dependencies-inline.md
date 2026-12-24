@@ -44,3 +44,10 @@ with dependency metadata embedded in them are supported:
 - Bad, because only languages whose runtimes support inline dependency metadata can be supported.
 - Neutral, because script authors still shouldn't deal with JSON-RPC details, they use the official SDKs (see
   [ADR-0008](0008-generate-plugin-bindings-with-our-own-generator.md)).
+
+## More Information
+
+How TypeScript scripts reach their container & which image they run in is refined by
+[ADR-0065](0065-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md): the host writes the script's
+content into the container rather than mounting it, & the image is the bot admin's choice, by default
+`docker.io/oven/bun:1-slim` rather than `latest`.

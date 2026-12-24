@@ -73,3 +73,7 @@ image), & publishing `@doup/plugin` to a registry so editors can type check scri
   & pin the image themselves.
 - A script plugin's identity, used where an image plugin's digest is (eg: pull request fingerprints), is the SHA-256 of
   the script's content.
+- A script may leave out the methods its role's document calls optional (`resolveSources`, `inspectBranches`), which
+  then answer "unsupported". Every other method must be implemented, as for Go plugins.
+- `doup add` rejects a script whose name is already another ecosystem's, asking for it to be added by hand with an `id`,
+  rather than reporting it as present.

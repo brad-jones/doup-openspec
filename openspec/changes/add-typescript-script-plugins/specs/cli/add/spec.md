@@ -20,6 +20,12 @@ nothing.
 - **THEN** `doup.yaml` gains an ecosystem with `use: ./.doup/ecosystems/apm.ts`, the report shows it as added, &
   `doup.lock` has no entry for it
 
+#### Scenario: Script with a given directory
+
+- **GIVEN** a repo at `../app` with `doup.yaml` at its root & `tools/apm.ts`
+- **WHEN** `doup add ./apm.ts --dir ../app/tools` is run
+- **THEN** `../app/doup.yaml` gains an ecosystem with `use: ./tools/apm.ts`
+
 #### Scenario: Given directory
 
 - **GIVEN** a repo at `../app` with `doup.yaml` at its root

@@ -15,20 +15,24 @@
       params, `-32603` with the error's message, declared `RpcError`s), `_meta` in & out through `AsyncLocalStorage`,
       by-name & by-position params, `AbortSignal` cancellation, `rpc.discover`, `closed` & handler signals on end, & the
       `GeneratedCodeVersion1` guard, per D3; verify with unit tests for each `bindings/calls` requirement.
-- [ ] 1.5 Wire the runtime's tests into `task test:unit` (`taskfiles/test.yaml`) & document the package in its
-      `README.md`; verify `task test:unit` runs them.
+- [ ] 1.5 Add `./projects/doup_jsonrpc_ts/`, `./projects/doup_plugin_ts/` & `./projects/doup_bindgen/tests/gen-ts/` to
+      `task test:unit`'s `bun test` line (`taskfiles/test.yaml`), add a strict `tsc --noEmit -p` step for each of the
+      three to `task lint` (D2), & document the package in its `README.md`; verify `task test:unit` runs the runtime's
+      tests & `task lint` type checks it.
 
 ## 2. Bindings generator: `typescript` target
 
 - [ ] 2.1 Add the `typescript` target (`src/typescript.go`, `src/emit_ts.go`, templates under `src/templates/ts/`):
       protocol support, `validField`, the single `bindings.ts` file, identifiers & collisions, types, descriptors,
-      handler interfaces, method tables, clients, `newComponent` & `newPeer`, the header & the document JSON, per D2;
-      verify with Go unit tests in `src/emit_ts_test.go`.
+      handler interfaces, method tables, clients, `newComponent` & `newPeer`, the header & the document JSON, with its
+      own & the globals' names reserved, per D2; verify with Go unit tests in `src/emit_ts_test.go`, including a
+      component named `Exports` failing as a collision.
 - [ ] 2.2 Reject `--package` with a non-`go` target as a usage error (exit 2) & list both targets in errors & usage;
       verify with unit tests & `tests/e2e/cli_test.go`.
 - [ ] 2.3 Generate TypeScript fixtures (`types`, `calls`, `plugin`) into `tests/gen-ts/` from the `generate` task, add a
       freshness test, & `bun test` files driving the generated `types` & `calls` bindings over `@doup/jsonrpc`; verify
-      with `task test:unit`, `task test:integration` & `dprint check` reporting nothing on `tests/gen-ts/`.
+      with `task test:unit`, `task test:integration`, `tsc --noEmit -p tests/gen-ts` & `dprint check` reporting nothing
+      on `tests/gen-ts/`.
 - [ ] 2.4 Add an e2e test running a Go peer against a TypeScript component under `bun run`, round tripping calls both
       ways with `_meta`; verify with `task test:e2e` for `doup_bindgen`.
 - [ ] 2.5 Document the target in `projects/doup_bindgen/README.md` (usage, file, type mapping, runtime); verify by
@@ -40,12 +44,12 @@
       `gen/{ecosystem,platform,notes}/bindings.ts` from `doup_plugin`'s documents, included in the root `Taskfile.yaml`
       as `plugin_ts`; verify with `task plugin_ts:generate` producing no diff on a second run.
 - [ ] 3.2 Implement `serveEcosystem`, `servePlatform` & `serveNotes` (missing method check, stdio, exit `0` on stdin
-      end), the console redirect & `logger` through `host.log` with trace context, & `PluginError` with a constructor
-      per kind, per D4; verify with `bun test` over an in-memory duplex against the generated peer, covering every
-      `plugin-sdk/typescript` scenario.
+      end, optional methods defaulting to `Unsupported`), the console redirect & `logger` through `host.log` with trace
+      context, & `PluginError` with a constructor per kind, per D4; verify with `bun test` over an in-memory duplex
+      against the generated peer, covering every `plugin-sdk/typescript` scenario, & `tsc --noEmit -p` in strict mode.
 - [ ] 3.3 Write `projects/doup_plugin_ts/README.md`, a guide to writing a TypeScript script plugin (a full example
       ecosystem script, inline dependencies, network rules, logging & errors), & link it from `doup_plugin`'s README &
-      the root README; verify the example script in the guide is the one the host's e2e test runs (task 5.4).
+      the root README; verify by reading it against `plugin-sdk/typescript` (task 5.4 checks its example runs).
 
 ## 4. Bot config: `script_runtimes`
 
@@ -57,8 +61,10 @@
 ## 5. Host: running TypeScript scripts
 
 - [ ] 5.1 Add `projects/doup_host/Taskfile.yaml` with a `generate` task bundling `@doup/plugin` into
-      `gen/sdk/typescript/index.js` (D5), include it in the root `Taskfile.yaml` as `host`, & make `doup_cli`'s build
-      depend on `:host:generate`; verify with `task host:generate` producing no diff on a second run.
+      `gen/sdk/typescript/index.js`, with `deps: [":init:bun", ":plugin_ts:generate"]` & the internal `:` includes in it
+      & in `doup_cli`'s Taskfile, include it in the root `Taskfile.yaml` as `host`, make `doup_cli`'s build depend on
+      `:host:generate`, & exclude `projects/doup_host/gen/**` from dprint & mark it generated in `.gitattributes` (D5);
+      verify with `task host:generate` producing no diff on a second run & `dprint check` passing.
 - [ ] 5.2 Resolve scripts (D6): `ScriptSpec` in `PluginSpec`, `Digest` from the content, Python as
       `UnsupportedPluginError` saying it isn't supported yet, `ResolveUnlocked` passing scripts through, & re-export
       what `lib.go` needs; verify with unit tests in `src/resolve_test.go`.
@@ -68,17 +74,18 @@
       `serve*` functions.
 - [ ] 5.4 Add docker e2e tests in `tests/e2e/`: a script ecosystem using only `@doup/plugin` with `network.allow: []`, a
       script importing `yaml@2` through the proxy, one whose install is refused crashing with the reason, a platform
-      script, an edited script not changing a loaded plugin, & secrets & network rules applying; verify with `task
-      test:e2e` for `doup_host`.
+      script, an edited script not changing a loaded plugin, a runtime image that can't be pulled, & secrets & network
+      rules applying, the first being the guide's example script (task 3.3); verify with `task test:e2e` for
+      `doup_host`.
 - [ ] 5.5 Update `projects/doup_host/README.md` (script plugins, the bundle & its generate task); verify by reading.
 
 ## 6. `doup add` for scripts
 
-- [ ] 6.1 Let `addable` add TypeScript scripts relative to the start dir & present-check by name or file, rejecting
-      Python as not supported yet, per D8; verify with unit tests in `projects/doup_core/src/add_test.go` covering the
-      `core/add` scenarios.
-- [ ] 6.2 Update `doup add`'s help & `projects/doup_cli/README.md`, & add a CLI test adding a script; verify with
-      `projects/doup_cli/cmd/add_test.go`.
+- [ ] 6.1 Let `addable` add TypeScript scripts relative to the start dir, present when the same file, rejected when
+      another ecosystem has its name, & rejecting Python as not supported yet, per D8; verify with unit tests in
+      `projects/doup_core/src/add_test.go` covering the `core/add` scenarios.
+- [ ] 6.2 Update `doup add`'s help & `projects/doup_cli/README.md`, & add CLI tests adding a script, with & without
+      `--dir`; verify with `projects/doup_cli/cmd/add_test.go`.
 
 ## 7. Integration
 

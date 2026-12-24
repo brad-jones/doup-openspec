@@ -80,6 +80,13 @@ Each side's client class calls the other side's methods with typed params & resu
 - Output is written in one layout that `dprint` (the repo's formatter, deno style) leaves unchanged. A bindgen test runs
   `dprint check` on generated fixtures, so a template change that breaks the layout fails.
 - `--package` with the `typescript` target is a usage error, as nothing in TypeScript uses it.
+- The names the module declares itself (`Exports`, `Imports`, `ExportsClient`, `ImportsClient`, `newComponent`,
+  `newPeer`, the descriptors' & tables' names) & the globals it relies on (`Record`, `Error`, `Promise`, `Array`,
+  `Object` & `JSON`) are reserved in the module's scope, as Go's `reservedGoNames` are, so a document naming a type
+  after one fails with an identifier collision naming both. A unit test covers it.
+- The module is type checked in strict mode: each TypeScript project's `tsconfig.json` (with `strict` &
+  `noUncheckedIndexedAccess`) covers its own sources & generated files, & `task lint` runs `tsc --noEmit -p` on each of
+  `projects/doup_jsonrpc_ts`, `projects/doup_plugin_ts` & `projects/doup_bindgen/tests/gen-ts`.
 
 Rejected: one file per concern as Go does (TypeScript has no package to join them, so imports between them would add
 noise); validating with the document's JSON Schema at run time (needs a validator library in every script, & its errors
@@ -127,15 +134,26 @@ vscode-jsonrpc's typed `onRequest` registrations (they spread by-position params
 - The role's types are re-exported by role, prefixed as `doup_plugin`'s `lib.go` does where two roles share a name.
 
 The two TypeScript projects join the root `package.json`'s `workspaces`, depend on `vscode-jsonrpc` & `@types/bun` only,
-& their `bun test` suites run from `task test:unit`.
+& `task test:unit`'s `bun test` line gains `./projects/doup_jsonrpc_ts/`, `./projects/doup_plugin_ts/` &
+`./projects/doup_bindgen/tests/gen-ts/`.
+
+Script authors may leave out the methods a role's document calls optional, `resolveSources` (ecosystem) &
+`inspectBranches` (platform): `serve*` fills them with a handler failing with the `Unsupported` kind, which the host
+already reads as "not implemented". The documents only say so in prose, so the SDK lists these two by name, & a test
+checks each is still in its document. Every other method must be implemented, as Go plugins must.
 
 ### D5. The host supplies the SDK as a bundle ([ADR-0065](../../../docs/decisions/0065-run-typescript-script-plugins-with-bun-and-the-sdk-the-host-supplies.md))
 
 `doup_host` gets a `Taskfile.yaml` whose `generate` task bundles `@doup/plugin` (with `@doup/jsonrpc` & `vscode-jsonrpc`
 inlined) with `bun build --target=bun --format=esm` into `gen/sdk/typescript/index.js`, committed & embedded with
-`go:embed`. `doup_cli`'s build depends on `:host:generate`. Every script container gets
-`/doup/node_modules/@doup/plugin/package.json` & `index.js` written into it, so the SDK always matches the host & needs
-neither the network nor a registry. A host test checks the embedded bundle exports the three `serve*` functions.
+`go:embed`. `doup_cli`'s build depends on `:host:generate`. The task's `deps` are `:init:bun` (for `vscode-jsonrpc`) &
+`:plugin_ts:generate` (whose own dep is `:openrpc:generate`), & its `sources` both TypeScript projects. The `doup_host`
+& `doup_cli` Taskfiles include `init`, `openrpc` & `plugin_ts` (& `host`, for `doup_cli`) as internal, `:`-aliased
+includes, as AGENTS.md asks. As the bundle is machine written, `dprint.json` excludes `projects/doup_host/gen/**` &
+`.gitattributes` marks it `linguist-generated`, so `task fmt` never rewrites it & `task lint`'s `dprint check` passes.
+Every script container gets `/doup/node_modules/@doup/plugin/package.json` & `index.js` written into it, so the SDK
+always matches the host & needs neither the network nor a registry. A host test checks the embedded bundle exports the
+three `serve*` functions.
 
 Rejected: publishing to npm (a release step & credentials, & a script could pin an SDK that doesn't match its host); an
 official runtime image with the SDK baked in (the owner wants bot admins to pick the image); importing the SDK by an
@@ -151,9 +169,10 @@ through unchanged.
 `plugin.start` then builds the sandbox spec from the script instead of an image:
 
 - `Image`: the bot config's `script_runtimes.typescript`, or `DefaultTypeScriptRuntime` (`docker.io/oven/bun:1-slim`).
-  The sandbox pulls it when missing, as for tools.
-- `Entrypoint: [bun]`, `Command: [run, --install=fallback, --silent, /doup/plugin/<File>]`, `WorkingDir: /doup/plugin`,
-  so a repo's own `bunfig.toml` or `node_modules` in `/workspace` never applies.
+  The sandbox pulls it when missing, as for tools, & a failed pull fails the start as an image plugin's does, the error
+  naming the plugin & the image.
+- `Entrypoint: [bun]`, `Command: [run, --install=fallback, /doup/plugin/<File>]`, `WorkingDir: /doup/plugin`, so a
+  repo's own `bunfig.toml` or `node_modules` in `/workspace` never applies.
 - `Files`: the script at `/doup/plugin/<File>` (`0644`), the SDK files (D5), & the proxy CA as today.
 - `Env`: the config & proxy env vars as today (Bun honours `HTTPS_PROXY` & `NODE_EXTRA_CA_CERTS`), then
   `BUN_INSTALL_CACHE_DIR=/tmp/doup-bun-cache` & `DO_NOT_TRACK=1`, as the container runs as the workspace's owner, whose
@@ -181,9 +200,11 @@ one key per runtime (`bun`, `uv`), which leaks the runtime into config.
 
 `addable` (`doup_core/src/add.go`) treats a requested `./` or `../` path as a script relative to the start dir: it
 resolves it (must exist, be a regular file inside the repo, & be TypeScript), rewrites it relative to the config's dir
-with `./` or `../` & `/` separators, & adds it as an ecosystem without locking. It is present when an ecosystem has the
-same name or resolves to the same file. A Python script is rejected as not supported yet. The CLI's help drops "Script
-plugins aren't supported yet" & gains an example.
+with `./` or `../` & `/` separators, & adds it as an ecosystem without locking. It is present when an ecosystem resolves
+to the same file. When another ecosystem already has its name it is rejected, saying to add it by hand with an `id`, as
+a plugin named like the platform is: reporting `./tools/go.ts` as present because `go@^0.1` exists would add nothing
+while seeming to succeed. A Python script is rejected as not supported yet. The CLI's help drops "Script plugins aren't
+supported yet" & gains an example.
 
 ### D9. Tests across the languages
 

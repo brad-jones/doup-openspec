@@ -29,6 +29,37 @@ started, unless the caller opted into unlocked local images (see below). A scrip
 - **WHEN** a plugin with `use: ./.doup/ecosystems/apm.ts` is loaded with no lock file
 - **THEN** it loads, without a "not locked" error
 
+### Requirement: An ecosystem's notes plugins come from its image's labels
+
+A notes plugin of an image ecosystem SHALL be the image its ecosystem's image declares under `dev.doup.notes.<name>`, &
+SHALL run exactly that image. Asking for a name the image doesn't declare SHALL fail with an "unknown notes plugin"
+error naming the ecosystem & the name. A value that isn't an image pinned by digest, nor a local image ID, SHALL fail
+with an "invalid notes plugin" error naming the ecosystem & the label, & nothing SHALL be started.
+
+#### Scenario: Declared by digest
+
+- **GIVEN** an ecosystem `go` whose image is labelled `dev.doup.notes.github=ghcr.io/acme/notes-github@sha256:<64 hex>`
+- **WHEN** its notes plugin `github` is asked for
+- **THEN** its containers run `ghcr.io/acme/notes-github@sha256:<64 hex>`
+
+#### Scenario: Declared by local image ID
+
+- **GIVEN** an ecosystem whose image is labelled `dev.doup.notes.github=sha256:<64 hex>`, an image the runtime has
+- **WHEN** its notes plugin `github` is asked for, without the unlocked local images opt-in
+- **THEN** its containers run that exact image, & nothing is pulled
+
+#### Scenario: Not declared
+
+- **GIVEN** an ecosystem `go` whose image declares no `gitlab` notes plugin
+- **WHEN** its notes plugin `gitlab` is asked for
+- **THEN** it fails with an "unknown notes plugin" error naming `go` & `gitlab`
+
+#### Scenario: Not pinned
+
+- **GIVEN** an ecosystem `go` whose image is labelled `dev.doup.notes.github=ghcr.io/acme/notes-github:1.2.3`
+- **WHEN** its notes plugin `github` is asked for
+- **THEN** it fails with an "invalid notes plugin" error naming `go` & `dev.doup.notes.github`, & nothing is started
+
 ## REMOVED Requirements
 
 ### Requirement: Script plugins are not supported yet
