@@ -24,6 +24,17 @@ tasks:
     cmds:
       - doup update --local --allow-unlocked {{.CLI_ARGS}}
 
+  bump:
+    desc: Moves this repo's own doup to its latest release, after each release.
+    summary: |
+      Pins both `uses:` of doup's action in .github/workflows/update.yaml to the latest release's commit (see
+      scripts/bump-doup.ts), then re-locks doup.yaml's plugins to their newest releases with `doup lock --upgrade`. The
+      next update run then runs the new doup, with its plugins. Commit the result. Needs GITHUB_TOKEN or `gh`.
+    deps: [":init:bun", ":cli:build:host"]
+    cmds:
+      - bun scripts/bump-doup.ts
+      - ./projects/doup_cli/bin/doup-{{OS}}-{{ARCH}}{{exeExt}} lock --upgrade
+
   preview-progress:
     desc: Plays a mocked update through doup's real progress rendering, to develop it without a real run.
     summary: |
