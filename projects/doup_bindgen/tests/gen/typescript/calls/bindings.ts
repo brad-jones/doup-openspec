@@ -630,14 +630,14 @@ export function newComponent<Ctx extends rpc.CallContext = rpc.CallContext>(
     const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
     return {
       methods: {
-        "add": { desc: exportMethods.add, handle: (params, call) => exports.add(params as unknown as AddParams, context(call, imports)) },
-        "count": { desc: exportMethods.count, handle: (_params, call) => exports.count(context(call, imports)) },
-        "concat": { desc: exportMethods.concat, handle: (params, call) => exports.concat(params as unknown as ConcatParams, context(call, imports)) },
-        "readFile": { desc: exportMethods.readFile, handle: (params, call) => exports.readFile(params as unknown as ReadFileParams, context(call, imports)) },
-        "ping": { desc: exportMethods.ping, handle: (params, call) => exports.ping(params as unknown as ExportPingParams, context(call, imports)) },
-        "hostInfo": { desc: exportMethods.hostInfo, handle: (_params, call) => exports.hostInfo(context(call, imports)) },
-        "wait": { desc: exportMethods.wait, handle: (params, call) => exports.wait(params as unknown as WaitParams, context(call, imports)) },
-        "event": { desc: exportMethods.event, handle: (params, call) => exports.event(params as unknown as EventParams, context(call, imports)) },
+        ["add"]: { desc: exportMethods.add, handle: (params, call) => exports.add(params as unknown as AddParams, context(call, imports)) },
+        ["count"]: { desc: exportMethods.count, handle: (_params, call) => exports.count(context(call, imports)) },
+        ["concat"]: { desc: exportMethods.concat, handle: (params, call) => exports.concat(params as unknown as ConcatParams, context(call, imports)) },
+        ["readFile"]: { desc: exportMethods.readFile, handle: (params, call) => exports.readFile(params as unknown as ReadFileParams, context(call, imports)) },
+        ["ping"]: { desc: exportMethods.ping, handle: (params, call) => exports.ping(params as unknown as ExportPingParams, context(call, imports)) },
+        ["hostInfo"]: { desc: exportMethods.hostInfo, handle: (_params, call) => exports.hostInfo(context(call, imports)) },
+        ["wait"]: { desc: exportMethods.wait, handle: (params, call) => exports.wait(params as unknown as WaitParams, context(call, imports)) },
+        ["event"]: { desc: exportMethods.event, handle: (params, call) => exports.event(params as unknown as EventParams, context(call, imports)) },
       },
       document: documentJSON,
     };
@@ -667,9 +667,9 @@ export function newPeer<Ctx extends rpc.CallContext = rpc.CallContext>(
     const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
     return {
       methods: {
-        "ping": { desc: importMethods.ping, handle: (params, call) => imports.ping(params as unknown as ImportPingParams, context(call, exports)) },
-        "host.version": { desc: importMethods.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
-        "host.log": { desc: importMethods.hostLog, handle: (params, call) => imports.hostLog(params as unknown as HostLogParams, context(call, exports)) },
+        ["ping"]: { desc: importMethods.ping, handle: (params, call) => imports.ping(params as unknown as ImportPingParams, context(call, exports)) },
+        ["host.version"]: { desc: importMethods.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
+        ["host.log"]: { desc: importMethods.hostLog, handle: (params, call) => imports.hostLog(params as unknown as HostLogParams, context(call, exports)) },
       },
     };
   }, options);

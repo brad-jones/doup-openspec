@@ -101,7 +101,7 @@ func TestGeneratedTypeScript(t *testing.T) {
 	assert.Contains(t, src, "  add(params: AddParams, ctx: Ctx): number | Promise<number>;")
 	assert.Contains(t, src, `paramStructure: "by-position",`)
 	assert.Contains(t, src, `    kind: "notification",`)
-	assert.Contains(t, src, "        \"host.log\": { desc: importMethods.hostLog, handle: (params, call) => "+
+	assert.Contains(t, src, "        [\"host.log\"]: { desc: importMethods.hostLog, handle: (params, call) => "+
 		"imports.hostLog(params as unknown as HostLogParams, context(call, exports)) },")
 
 	// Deprecation, errors, discovery & the version guard.
@@ -167,6 +167,15 @@ components:
 	require.NoError(t, err)
 	assert.Contains(t, src, `  ["__proto__"]: rpc.ref(() => $U`)
 	assert.NotContains(t, src, `  "__proto__": `)
+}
+
+// A method named `__proto__` is served like any other: its dispatch table entry is a computed key.
+func TestTypeScriptProtoMethodName(t *testing.T) {
+	src, err := emitTS(t, header+`exports:
+  - {name: __proto__, params: [], result: {name: r, schema: {type: string}}}
+`)
+	require.NoError(t, err)
+	assert.Contains(t, src, `        ["__proto__"]: { desc: exportMethods.proto, handle: `)
 }
 
 func TestTypeScriptReservedNames(t *testing.T) {

@@ -230,6 +230,14 @@ describe("params named like Object.prototype's", () => {
   });
 });
 
+describe("a method named __proto__", () => {
+  test("is served like any other", async () => {
+    const m: MethodDesc = { name: "__proto__", kind: "request", paramStructure: "by-name", params: [], result: string };
+    const { b } = sides({ ["__proto__"]: h(m, () => "served") });
+    expect(await b.call(m, undefined)).toBe("served");
+  });
+});
+
 describe("_meta", () => {
   test("it reaches the handler & is removed from the params", async () => {
     let seen: unknown;

@@ -950,10 +950,10 @@ export function newComponent<Ctx extends rpc.CallContext = rpc.CallContext>(
     const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
     return {
       methods: {
-        "ping": { desc: exportMethods.ping, handle: (params, call) => exports.ping(params as unknown as ExportPingParams, context(call, imports)) },
-        "everything": { desc: exportMethods.everything, handle: (params, call) => exports.everything(params as unknown as EverythingParams, context(call, imports)) },
-        "clear": { desc: exportMethods.clear, handle: (params, call) => exports.clear(params as unknown as ClearParams, context(call, imports)) },
-        "secret": { desc: exportMethods.secret, handle: (params, call) => exports.secret(params as unknown as SecretParams, context(call, imports)) },
+        ["ping"]: { desc: exportMethods.ping, handle: (params, call) => exports.ping(params as unknown as ExportPingParams, context(call, imports)) },
+        ["everything"]: { desc: exportMethods.everything, handle: (params, call) => exports.everything(params as unknown as EverythingParams, context(call, imports)) },
+        ["clear"]: { desc: exportMethods.clear, handle: (params, call) => exports.clear(params as unknown as ClearParams, context(call, imports)) },
+        ["secret"]: { desc: exportMethods.secret, handle: (params, call) => exports.secret(params as unknown as SecretParams, context(call, imports)) },
       },
     };
   }, options);
@@ -982,8 +982,8 @@ export function newPeer<Ctx extends rpc.CallContext = rpc.CallContext>(
     const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
     return {
       methods: {
-        "ping": { desc: importMethods.ping, handle: (params, call) => imports.ping(params as unknown as ImportPingParams, context(call, exports)) },
-        "flush": { desc: importMethods.flush, handle: (_params, call) => imports.flush(context(call, exports)) },
+        ["ping"]: { desc: importMethods.ping, handle: (params, call) => imports.ping(params as unknown as ImportPingParams, context(call, exports)) },
+        ["flush"]: { desc: importMethods.flush, handle: (_params, call) => imports.flush(context(call, exports)) },
       },
     };
   }, options);

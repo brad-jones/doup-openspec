@@ -5847,11 +5847,11 @@ function newComponent(stream, makeExports, options = {}) {
     const context = options.context ?? ((call) => call);
     return {
       methods: {
-        discoverDeps: { desc: exportMethods.discoverDeps, handle: (_params, call) => exports.discoverDeps(context(call, imports)) },
-        lookupVersions: { desc: exportMethods.lookupVersions, handle: (params, call) => exports.lookupVersions(params, context(call, imports)) },
-        fetchReleaseNotes: { desc: exportMethods.fetchReleaseNotes, handle: (params, call) => exports.fetchReleaseNotes(params, context(call, imports)) },
-        resolveSources: { desc: exportMethods.resolveSources, handle: (params, call) => exports.resolveSources(params, context(call, imports)) },
-        applyUpdates: { desc: exportMethods.applyUpdates, handle: (params, call) => exports.applyUpdates(params, context(call, imports)) }
+        ["discoverDeps"]: { desc: exportMethods.discoverDeps, handle: (_params, call) => exports.discoverDeps(context(call, imports)) },
+        ["lookupVersions"]: { desc: exportMethods.lookupVersions, handle: (params, call) => exports.lookupVersions(params, context(call, imports)) },
+        ["fetchReleaseNotes"]: { desc: exportMethods.fetchReleaseNotes, handle: (params, call) => exports.fetchReleaseNotes(params, context(call, imports)) },
+        ["resolveSources"]: { desc: exportMethods.resolveSources, handle: (params, call) => exports.resolveSources(params, context(call, imports)) },
+        ["applyUpdates"]: { desc: exportMethods.applyUpdates, handle: (params, call) => exports.applyUpdates(params, context(call, imports)) }
       },
       document: documentJSON
     };
@@ -5865,9 +5865,9 @@ function newPeer(stream, makeImports, options = {}) {
     const context = options.context ?? ((call) => call);
     return {
       methods: {
-        "host.version": { desc: importMethods.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
-        "host.log": { desc: importMethods.hostLog, handle: (params, call) => imports.hostLog(params, context(call, exports)) },
-        "host.run": { desc: importMethods.hostRun, handle: (params, call) => imports.hostRun(params, context(call, exports)) }
+        ["host.version"]: { desc: importMethods.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
+        ["host.log"]: { desc: importMethods.hostLog, handle: (params, call) => imports.hostLog(params, context(call, exports)) },
+        ["host.run"]: { desc: importMethods.hostRun, handle: (params, call) => imports.hostRun(params, context(call, exports)) }
       }
     };
   }, options);
@@ -6387,7 +6387,7 @@ function newComponent2(stream, makeExports, options = {}) {
     const context = options.context ?? ((call) => call);
     return {
       methods: {
-        fetchReleaseNotes: { desc: exportMethods2.fetchReleaseNotes, handle: (params, call) => exports.fetchReleaseNotes(params, context(call, imports)) }
+        ["fetchReleaseNotes"]: { desc: exportMethods2.fetchReleaseNotes, handle: (params, call) => exports.fetchReleaseNotes(params, context(call, imports)) }
       },
       document: documentJSON2
     };
@@ -6401,8 +6401,8 @@ function newPeer2(stream, makeImports, options = {}) {
     const context = options.context ?? ((call) => call);
     return {
       methods: {
-        "host.version": { desc: importMethods2.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
-        "host.log": { desc: importMethods2.hostLog, handle: (params, call) => imports.hostLog(params, context(call, exports)) }
+        ["host.version"]: { desc: importMethods2.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
+        ["host.log"]: { desc: importMethods2.hostLog, handle: (params, call) => imports.hostLog(params, context(call, exports)) }
       }
     };
   }, options);
@@ -7664,13 +7664,13 @@ function newComponent3(stream, makeExports, options = {}) {
     const context = options.context ?? ((call) => call);
     return {
       methods: {
-        createPr: { desc: exportMethods3.createPr, handle: (params, call) => exports.createPr(params, context(call, imports)) },
-        updatePr: { desc: exportMethods3.updatePr, handle: (params, call) => exports.updatePr(params, context(call, imports)) },
-        closePr: { desc: exportMethods3.closePr, handle: (params, call) => exports.closePr(params, context(call, imports)) },
-        listOpenPrs: { desc: exportMethods3.listOpenPrs, handle: (params, call) => exports.listOpenPrs(params, context(call, imports)) },
-        listClosedPrs: { desc: exportMethods3.listClosedPrs, handle: (params, call) => exports.listClosedPrs(params, context(call, imports)) },
-        listNewPrs: { desc: exportMethods3.listNewPrs, handle: (params, call) => exports.listNewPrs(params, context(call, imports)) },
-        inspectBranches: { desc: exportMethods3.inspectBranches, handle: (params, call) => exports.inspectBranches(params, context(call, imports)) }
+        ["createPr"]: { desc: exportMethods3.createPr, handle: (params, call) => exports.createPr(params, context(call, imports)) },
+        ["updatePr"]: { desc: exportMethods3.updatePr, handle: (params, call) => exports.updatePr(params, context(call, imports)) },
+        ["closePr"]: { desc: exportMethods3.closePr, handle: (params, call) => exports.closePr(params, context(call, imports)) },
+        ["listOpenPrs"]: { desc: exportMethods3.listOpenPrs, handle: (params, call) => exports.listOpenPrs(params, context(call, imports)) },
+        ["listClosedPrs"]: { desc: exportMethods3.listClosedPrs, handle: (params, call) => exports.listClosedPrs(params, context(call, imports)) },
+        ["listNewPrs"]: { desc: exportMethods3.listNewPrs, handle: (params, call) => exports.listNewPrs(params, context(call, imports)) },
+        ["inspectBranches"]: { desc: exportMethods3.inspectBranches, handle: (params, call) => exports.inspectBranches(params, context(call, imports)) }
       },
       document: documentJSON3
     };
@@ -7684,8 +7684,8 @@ function newPeer3(stream, makeImports, options = {}) {
     const context = options.context ?? ((call) => call);
     return {
       methods: {
-        "host.version": { desc: importMethods3.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
-        "host.log": { desc: importMethods3.hostLog, handle: (params, call) => imports.hostLog(params, context(call, exports)) }
+        ["host.version"]: { desc: importMethods3.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
+        ["host.log"]: { desc: importMethods3.hostLog, handle: (params, call) => imports.hostLog(params, context(call, exports)) }
       }
     };
   }, options);

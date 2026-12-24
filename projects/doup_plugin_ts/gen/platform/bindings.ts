@@ -1715,13 +1715,13 @@ export function newComponent<Ctx extends rpc.CallContext = rpc.CallContext>(
     const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
     return {
       methods: {
-        "createPr": { desc: exportMethods.createPr, handle: (params, call) => exports.createPr(params as unknown as CreatePrParams, context(call, imports)) },
-        "updatePr": { desc: exportMethods.updatePr, handle: (params, call) => exports.updatePr(params as unknown as UpdatePrParams, context(call, imports)) },
-        "closePr": { desc: exportMethods.closePr, handle: (params, call) => exports.closePr(params as unknown as ClosePrParams, context(call, imports)) },
-        "listOpenPrs": { desc: exportMethods.listOpenPrs, handle: (params, call) => exports.listOpenPrs(params as unknown as ListOpenPrsParams, context(call, imports)) },
-        "listClosedPrs": { desc: exportMethods.listClosedPrs, handle: (params, call) => exports.listClosedPrs(params as unknown as ListClosedPrsParams, context(call, imports)) },
-        "listNewPrs": { desc: exportMethods.listNewPrs, handle: (params, call) => exports.listNewPrs(params as unknown as ListNewPrsParams, context(call, imports)) },
-        "inspectBranches": { desc: exportMethods.inspectBranches, handle: (params, call) => exports.inspectBranches(params as unknown as InspectBranchesParams, context(call, imports)) },
+        ["createPr"]: { desc: exportMethods.createPr, handle: (params, call) => exports.createPr(params as unknown as CreatePrParams, context(call, imports)) },
+        ["updatePr"]: { desc: exportMethods.updatePr, handle: (params, call) => exports.updatePr(params as unknown as UpdatePrParams, context(call, imports)) },
+        ["closePr"]: { desc: exportMethods.closePr, handle: (params, call) => exports.closePr(params as unknown as ClosePrParams, context(call, imports)) },
+        ["listOpenPrs"]: { desc: exportMethods.listOpenPrs, handle: (params, call) => exports.listOpenPrs(params as unknown as ListOpenPrsParams, context(call, imports)) },
+        ["listClosedPrs"]: { desc: exportMethods.listClosedPrs, handle: (params, call) => exports.listClosedPrs(params as unknown as ListClosedPrsParams, context(call, imports)) },
+        ["listNewPrs"]: { desc: exportMethods.listNewPrs, handle: (params, call) => exports.listNewPrs(params as unknown as ListNewPrsParams, context(call, imports)) },
+        ["inspectBranches"]: { desc: exportMethods.inspectBranches, handle: (params, call) => exports.inspectBranches(params as unknown as InspectBranchesParams, context(call, imports)) },
       },
       document: documentJSON,
     };
@@ -1751,8 +1751,8 @@ export function newPeer<Ctx extends rpc.CallContext = rpc.CallContext>(
     const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
     return {
       methods: {
-        "host.version": { desc: importMethods.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
-        "host.log": { desc: importMethods.hostLog, handle: (params, call) => imports.hostLog(params as unknown as HostLogParams, context(call, exports)) },
+        ["host.version"]: { desc: importMethods.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
+        ["host.log"]: { desc: importMethods.hostLog, handle: (params, call) => imports.hostLog(params as unknown as HostLogParams, context(call, exports)) },
       },
     };
   }, options);

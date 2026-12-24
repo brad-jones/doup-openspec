@@ -660,7 +660,7 @@ export function newComponent<Ctx extends rpc.CallContext = rpc.CallContext>(
     const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
     return {
       methods: {
-        "fetchReleaseNotes": { desc: exportMethods.fetchReleaseNotes, handle: (params, call) => exports.fetchReleaseNotes(params as unknown as FetchReleaseNotesParams, context(call, imports)) },
+        ["fetchReleaseNotes"]: { desc: exportMethods.fetchReleaseNotes, handle: (params, call) => exports.fetchReleaseNotes(params as unknown as FetchReleaseNotesParams, context(call, imports)) },
       },
       document: documentJSON,
     };
@@ -690,8 +690,8 @@ export function newPeer<Ctx extends rpc.CallContext = rpc.CallContext>(
     const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
     return {
       methods: {
-        "host.version": { desc: importMethods.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
-        "host.log": { desc: importMethods.hostLog, handle: (params, call) => imports.hostLog(params as unknown as HostLogParams, context(call, exports)) },
+        ["host.version"]: { desc: importMethods.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
+        ["host.log"]: { desc: importMethods.hostLog, handle: (params, call) => imports.hostLog(params as unknown as HostLogParams, context(call, exports)) },
       },
     };
   }, options);

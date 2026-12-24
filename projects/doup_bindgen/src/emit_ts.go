@@ -244,7 +244,8 @@ func (g *tsGen) side(methods []*tsMethod, table, handlers, other string) (descs,
 		client = append(client, fmt.Sprintf("%s  %s%s(%s): Promise<%s> {\n%s\n  }", tm.doc, async, tm.name, clientArgs,
 			tm.result, body))
 
-		dispatch = append(dispatch, fmt.Sprintf("        %s: { desc: %s.%s, handle: %s },", tsString(m.Name), table,
+		// A computed key, so a method named eg: `__proto__` is an entry, not the table's prototype.
+		dispatch = append(dispatch, fmt.Sprintf("        [%s]: { desc: %s.%s, handle: %s },", tsString(m.Name), table,
 			tm.name, call))
 		quoted = append(quoted, tsString(tm.name))
 	}

@@ -472,7 +472,7 @@ export function newComponent<Ctx extends rpc.CallContext = rpc.CallContext>(
     const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
     return {
       methods: {
-        "discoverDeps": { desc: exportMethods.discoverDeps, handle: (_params, call) => exports.discoverDeps(context(call, imports)) },
+        ["discoverDeps"]: { desc: exportMethods.discoverDeps, handle: (_params, call) => exports.discoverDeps(context(call, imports)) },
       },
       document: documentJSON,
     };
@@ -502,8 +502,8 @@ export function newPeer<Ctx extends rpc.CallContext = rpc.CallContext>(
     const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
     return {
       methods: {
-        "host.version": { desc: importMethods.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
-        "host.log": { desc: importMethods.hostLog, handle: (params, call) => imports.hostLog(params as unknown as HostLogParams, context(call, exports)) },
+        ["host.version"]: { desc: importMethods.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
+        ["host.log"]: { desc: importMethods.hostLog, handle: (params, call) => imports.hostLog(params as unknown as HostLogParams, context(call, exports)) },
       },
     };
   }, options);

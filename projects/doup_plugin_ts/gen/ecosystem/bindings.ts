@@ -1933,11 +1933,11 @@ export function newComponent<Ctx extends rpc.CallContext = rpc.CallContext>(
     const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
     return {
       methods: {
-        "discoverDeps": { desc: exportMethods.discoverDeps, handle: (_params, call) => exports.discoverDeps(context(call, imports)) },
-        "lookupVersions": { desc: exportMethods.lookupVersions, handle: (params, call) => exports.lookupVersions(params as unknown as LookupVersionsParams, context(call, imports)) },
-        "fetchReleaseNotes": { desc: exportMethods.fetchReleaseNotes, handle: (params, call) => exports.fetchReleaseNotes(params as unknown as FetchReleaseNotesParams, context(call, imports)) },
-        "resolveSources": { desc: exportMethods.resolveSources, handle: (params, call) => exports.resolveSources(params as unknown as ResolveSourcesParams, context(call, imports)) },
-        "applyUpdates": { desc: exportMethods.applyUpdates, handle: (params, call) => exports.applyUpdates(params as unknown as ApplyUpdatesParams, context(call, imports)) },
+        ["discoverDeps"]: { desc: exportMethods.discoverDeps, handle: (_params, call) => exports.discoverDeps(context(call, imports)) },
+        ["lookupVersions"]: { desc: exportMethods.lookupVersions, handle: (params, call) => exports.lookupVersions(params as unknown as LookupVersionsParams, context(call, imports)) },
+        ["fetchReleaseNotes"]: { desc: exportMethods.fetchReleaseNotes, handle: (params, call) => exports.fetchReleaseNotes(params as unknown as FetchReleaseNotesParams, context(call, imports)) },
+        ["resolveSources"]: { desc: exportMethods.resolveSources, handle: (params, call) => exports.resolveSources(params as unknown as ResolveSourcesParams, context(call, imports)) },
+        ["applyUpdates"]: { desc: exportMethods.applyUpdates, handle: (params, call) => exports.applyUpdates(params as unknown as ApplyUpdatesParams, context(call, imports)) },
       },
       document: documentJSON,
     };
@@ -1967,9 +1967,9 @@ export function newPeer<Ctx extends rpc.CallContext = rpc.CallContext>(
     const context = options.context ?? ((call: rpc.CallContext) => call as Ctx);
     return {
       methods: {
-        "host.version": { desc: importMethods.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
-        "host.log": { desc: importMethods.hostLog, handle: (params, call) => imports.hostLog(params as unknown as HostLogParams, context(call, exports)) },
-        "host.run": { desc: importMethods.hostRun, handle: (params, call) => imports.hostRun(params as unknown as HostRunParams, context(call, exports)) },
+        ["host.version"]: { desc: importMethods.hostVersion, handle: (_params, call) => imports.hostVersion(context(call, exports)) },
+        ["host.log"]: { desc: importMethods.hostLog, handle: (params, call) => imports.hostLog(params as unknown as HostLogParams, context(call, exports)) },
+        ["host.run"]: { desc: importMethods.hostRun, handle: (params, call) => imports.hostRun(params as unknown as HostRunParams, context(call, exports)) },
       },
     };
   }, options);
