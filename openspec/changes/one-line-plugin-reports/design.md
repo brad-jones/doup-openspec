@@ -111,19 +111,21 @@ reads.
 ### 4. `add` & `remove` fold the requested plugin's lock entry into its line
 
 `doup add bun` writes `✔ Added bun@^0.1.3 (…ecosystem-bun:0.1.3@sha256:…)`: the `use` written & the pin locked, which
-were two rows before. The pin comes from the lock report entry with the same name. `doup remove bun` writes `✔ Removed
-bun`, & hides the removed lock entry that the removed plugin's `use` referred to. Core reports it as
-`RemovedPlugin.Entry`: the `Ref()` (`<image>@<range>` or `<image>:<tag>`) of the removed `LockRemoved` that the plugin's
-`use` matched, by the lock's own matching (which ignores a range's whitespace): `Remove` loads the lock itself with
-`doupconfig.LoadLock(config.LockPath())` before it edits `config.Ecosystems` (`planLock` loads its own copy & changes
-it), takes each removed plugin's reference, & calls `DoupLockFile.Find` on it. A `LockedVersion` found is turned into
-`removedEntries`' format (`<image>@<requirement>`, or `<image>:<tag>` with no requirement) & kept only if it is among
-the lock report's removed entries' `Ref()`s. It is empty when another ecosystem still uses that entry (same image &
-range under two ids), & empty for a script, a plugin pinned to a digest, or one whose entry wasn't in the lock. The CLI
-hides the removed entry whose `Ref()` is equal. Building `Entry` from the `use` text was rejected: a hand edited
-`doup.lock` with other spacing in a range would show the plugin's own entry as an extra line. Matching on the image
-alone was rejected: removing by name or id is allowed when another ecosystem uses the same image (eg: `acme/go` at
-`^0.1` & `^0.2` under two ids), & a stale entry of that image is a separate edit that deserves its own line.
+were two rows before. The pin comes from the lock report entry with the same name. Only an _added_ plugin's entry is
+folded into its line: a present plugin's `Skipped` line has no pin, so an entry locking it for the first time gets a
+line of its own. `doup remove bun` writes `✔ Removed bun`, & hides the removed lock entry that the removed plugin's
+`use` referred to. Core reports it as `RemovedPlugin.Entry`: the `Ref()` (`<image>@<range>` or `<image>:<tag>`) of the
+removed `LockRemoved` that the plugin's `use` matched, by the lock's own matching (which ignores a range's whitespace):
+`Remove` loads the lock itself with `doupconfig.LoadLock(config.LockPath())` before it edits `config.Ecosystems`
+(`planLock` loads its own copy & changes it), takes each removed plugin's reference, & calls `DoupLockFile.Find` on it.
+A `LockedVersion` found is turned into `removedEntries`' format (`<image>@<requirement>`, or `<image>:<tag>` with no
+requirement) & kept only if it is among the lock report's removed entries' `Ref()`s. It is empty when another ecosystem
+still uses that entry (same image & range under two ids), & empty for a script, a plugin pinned to a digest, or one
+whose entry wasn't in the lock. The CLI hides the removed entry whose `Ref()` is equal. Building `Entry` from the `use`
+text was rejected: a hand edited `doup.lock` with other spacing in a range would show the plugin's own entry as an extra
+line. Matching on the image alone was rejected: removing by name or id is allowed when another ecosystem uses the same
+image (eg: `acme/go` at `^0.1` & `^0.2` under two ids), & a stale entry of that image is a separate edit that deserves
+its own line.
 
 Any other lock change still gets a line, in `doup lock`'s form: an entry added for a plugin that wasn't locked yet, or
 an unused entry pruned (eg: the implicit `doup` ecosystem's pin moving to a new doup release). Those are real edits to

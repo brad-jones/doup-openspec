@@ -25,7 +25,8 @@ attempt (PR #112, closed unmerged) only trimmed the table, which the research fo
   each file written is logged at `debug` instead (seen with `-vv`). The `no plugins to lock` & dry run endings stay, as
   sentences: `No plugins to lock` & `Dry run: nothing written`.
 - A dry run writes the same lines with `●` & `Would add` / `Would remove` in place of `✔ Added` / `✔ Removed`.
-- Digests are shortened in reports to `sha256:` & their first 12 hex digits. `doup.lock` still holds them in full.
+- Digests in a pin are shortened in reports to `sha256:` & their first 12 hex digits. `doup.lock` still holds them in
+  full.
 - The `doup self-update` report is unchanged. Its spec stops saying it lists plugins "as `doup lock` reports them", as
   that would no longer be true.
 

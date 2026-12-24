@@ -13,13 +13,16 @@
       `projects/doup_core/tests/example_test.go`'s `Example_lock` (which has no `// Output:`, so check it compiles).
       Move every `Removed: []string` fixture to `LockRemoved`: `doup_core/src/lock_test.go`, `src/remove_test.go`,
       `src/upgrade_test.go`, `src/doup_ecosystem_test.go`, `doup_cli/cmd/lock_test.go`, `cmd/remove_test.go` &
-      `cmd/self_update_test.go`. Verify 1.1 & 1.2 with `go test ./...` in `doup_core` & `doup_cli`: the "Report" &
-      "Plugin with an id" scenarios of `core/lock` pass, & every CLI test passes with its expected output unchanged.
+      `cmd/self_update_test.go`, & every whole-struct `LockedPlugin` assertion (eg: `doup_core/src/add_test.go`,
+      `src/doup_ecosystem_test.go`, `src/lock_test.go`, `src/remove_test.go`) to the new fields. Verify 1.1 & 1.2 with
+      `go test ./...` in `doup_core` & `doup_cli`: the "Report" & "Plugin with an id" scenarios of `core/lock` pass, &
+      every CLI test passes with its expected output unchanged.
 - [ ] 1.3 In `projects/doup_core/src/remove.go`, add `Entry` to `RemovedPlugin`: the `Ref()` of the removed lock entry
       its `use` matched, found with `DoupLockFile.Find` on the lock as loaded & kept only if locking removed it (design
       Decision 4); empty for a script, a plugin pinned to a digest, one with no entry, or an entry another ecosystem
-      still uses. Verify with `src/remove_test.go`'s report scenario asserting the entry, & a case removing by id beside
-      another ecosystem on the same image.
+      still uses. Every whole-`RemoveReport` assertion in `src/remove_test.go` gains `Entry`. Verify with
+      `src/remove_test.go`'s report scenario asserting the entry, & a case removing by id beside another ecosystem on
+      the same image.
 - [ ] 1.4 Run `pixi run -- task tidy`, then `CGO_ENABLED=0 go build ./...` in `doup_core` & `doup_cli`; both build.
 
 ## 2. The line writer
@@ -46,11 +49,11 @@
 
 - [ ] 4.1 Rewrite `writeAddReport` in `projects/doup_cli/cmd/add.go`: per plugin asked for, `✔ Added <use> (<pin>)` (pin
       from the lock entry of the same name, none when not locked, `, no version tags, using latest` when so) or `○
-      Skipped <use>, already present`; then the lock's other added & removed entries; then `Dry run: nothing written`
-      for a dry run that edits the config. Log each file written at debug. Verify with `cmd/add_test.go` updated to the
-      `cli/add` scenarios (Dry run; Added & present; Everything present; Another plugin locked too; Dry run with an
-      entry pruned; Unused entry pruned; No version tags; Official plugin; Several plugins; Pinned to a digest;
-      Verbose).
+      Skipped <use>, already present`; then every added or removed lock entry except an added plugin's own (a present
+      plugin's newly added entry included); then `Dry run: nothing written` for a dry run that edits the config. Log
+      each file written at debug. Verify with `cmd/add_test.go` updated to the `cli/add` scenarios (Dry run; Added &
+      present; Everything present; Another plugin locked too; Present but not yet locked; Dry run with an entry pruned;
+      Unused entry pruned; No version tags; Official plugin; Several plugins; Pinned to a digest; Verbose).
 - [ ] 4.2 Update `projects/doup_cli/tests/e2e/add_test.go` to the new lines. Verify it compiles with `go vet ./...` in
       `projects/doup_cli/tests`.
 
@@ -71,7 +74,8 @@
 
 - [ ] 6.1 Update the `doup lock`, `doup add` & `doup remove` sections of `projects/doup_cli/README.md`: their example
       reports, the text describing their last line, & that the files written are logged at debug. In its self-update
-      report section, describe its plugin lines on their own rather than "as `doup lock` reports" them.
+      report section, describe its plugin lines on their own rather than "as `doup lock` reports" them. In its layout
+      table, add `cmd/report_line.go` & update the `cmd/lock.go` row.
 - [ ] 6.2 Update `projects/doup_core/README.md`'s descriptions of `LockReport` (its plugins' `Use` & `ID`, & `Removed`
       as `LockRemoved{Name, Image, Requirement, Tag, Digest}`), `RemoveReport` (each removed plugin's `Entry`) &
       `UpgradeReport`'s `Removed`. Verify by reading them against `lib.go`, & with `pixi run -- dprint check`.

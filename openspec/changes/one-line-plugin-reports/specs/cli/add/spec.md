@@ -17,9 +17,9 @@ be edited the report ends with `Dry run: nothing written`.
 ### Requirement: A report is written at the end
 
 Once adding succeeds, `doup add` SHALL write a report to standard output: a line per plugin asked for, in the order
-asked, then a line, as `doup lock` writes it, per lock entry added or removed for another plugin. Kept entries SHALL get
-no line, & the report SHALL NOT name the files written, nor say whether they were. Logs & errors SHALL never be written
-to standard output.
+asked, then a line, as `doup lock` writes it, per lock entry added or removed other than an added plugin's own, a
+present plugin's included. Kept entries SHALL get no line, & the report SHALL NOT name the files written, nor say
+whether they were. Logs & errors SHALL never be written to standard output.
 
 #### Scenario: Added & present
 
@@ -41,6 +41,13 @@ to standard output.
 - **WHEN** `doup add bun` is run
 - **THEN** standard output starts with a `✔ Added bun@^<highest release> (…)` line, then has a `✔ Added go@^0.1 (…)`
   line for the lock entry `go` gained
+
+#### Scenario: Present but not yet locked
+
+- **GIVEN** a config with ecosystem `go@^0.1` that isn't locked yet
+- **WHEN** `doup add bun go` is run
+- **THEN** standard output starts with `✔ Added bun@…`, then `○ Skipped go@^0.1, already present`, then has a `✔ Added
+  go@^0.1 (…)` line for the lock entry `go` gained
 
 #### Scenario: Dry run with an entry pruned
 
