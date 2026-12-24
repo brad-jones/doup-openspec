@@ -213,6 +213,21 @@ describe("params named like Object.prototype's", () => {
     const { b } = sides({ m: h(m, (p) => String(Object.hasOwn(p, "constructor"))) });
     expect(await b.call(m, {})).toBe("false");
   });
+
+  test("an omitted trailing by-position param named constructor isn't sent", async () => {
+    const p = pair();
+    const caller = serve(p.a, () => table({}));
+    const raw = new RawSide(p.aToB, p.bToA);
+    const m: MethodDesc = {
+      name: "pos",
+      kind: "request",
+      paramStructure: "by-position",
+      params: [{ name: "a", type: integer, required: true }, { name: "constructor", type: string, required: false }],
+      result: integer,
+    };
+    void caller.call(m, { a: 1 });
+    expect((await raw.next()).params).toEqual([1]);
+  });
 });
 
 describe("_meta", () => {

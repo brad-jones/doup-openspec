@@ -4305,12 +4305,12 @@ class Conn {
       const positional = [];
       let last = -1;
       desc.params.forEach((p, i) => {
-        if (p.name in values)
+        if (Object.hasOwn(values, p.name))
           last = i;
       });
       for (let i = 0;i <= last; i++) {
         const p = desc.params[i];
-        positional.push(p.name in values ? values[p.name] : null);
+        positional.push(Object.hasOwn(values, p.name) ? values[p.name] : null);
       }
       return [import_node2.ParameterStructures.byPosition, ...positional];
     }
