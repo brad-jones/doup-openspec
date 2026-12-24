@@ -78,6 +78,8 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0061](0061-address-a-doup-pull-request-by-its-url-matched-to-a-bot-repo-and-to-the-platforms-own-url.md)            | Address a doup pull request by its URL, matched to a bot repo by its origin & to the platform's own URL                             | accepted               |
 | [0062](0062-let-doup-rebuild-its-own-queued-pull-requests-and-keep-them-queued-through-its-own-pushes.md)            | Let doup rebuild its own queued pull requests, & keep them queued through its own pushes                                            | accepted               |
 | [0063](0063-count-pull-request-limits-from-the-platform-per-utc-clock-hour.md)                                       | Count pull request limits from the platform's own record, per UTC clock hour                                                        | accepted               |
+| [0064](0064-group-updates-in-the-host-applying-a-group-one-dependency-at-a-time.md)                                  | Group updates in the host, applying a group one dependency at a time                                                                | accepted               |
+| [0065](0065-match-dependencies-with-ordered-rules-the-last-match-winning.md)                                         | Match dependencies with ordered rules, the last match winning, with whole-name globs                                                | accepted               |
 
 ## Open Questions
 

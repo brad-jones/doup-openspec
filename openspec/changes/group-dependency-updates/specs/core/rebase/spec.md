@@ -1,0 +1,59 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Only the pull request's dependency is looked up
+
+Every ecosystem SHALL discover its dependencies, as for an update. Versions SHALL only be looked up for the dependencies
+that have an update on the pull request's branch, whatever their versions. For a group's branch, they SHALL be looked up
+for every dependency a rule would put either of whose updates in that group, so both of the group's grouped updates are
+reconciled.
+
+#### Scenario: One lookup
+
+- **GIVEN** a repo with dependencies `serde` & `tokio`, & a rebase of the pull request on `serde`'s `next` branch
+- **WHEN** it runs
+- **THEN** only `serde`'s versions are looked up
+
+#### Scenario: Dependency removed
+
+- **GIVEN** a rebase of a pull request whose branch no discovered dependency has
+- **WHEN** it runs
+- **THEN** no versions are looked up, the pull request is closed, saying the dependency is no longer used, & its branch
+  is deleted
+
+#### Scenario: Grouped pull request
+
+- **GIVEN** a rule putting `golang.org/x/*` in group `golang-x`, dependencies `golang.org/x/net`, `golang.org/x/text` &
+  `github.com/spf13/cobra`, & a rebase of `golang-x`'s `next` grouped pull request
+- **WHEN** it runs
+- **THEN** only `golang.org/x/net` & `golang.org/x/text` have their versions looked up, & the grouped pull request is
+  decided from both
+
+### Requirement: A pull request doup can't decide on fails the rebase
+
+When doup can't tell whether the pull request is still wanted, because its dependency's versions couldn't be looked up
+or the plugin of its branch couldn't be loaded & was skipped, or, for a grouped pull request, its group is held back as
+a plugin its rules could match was skipped, the pull request SHALL be left alone & the repo SHALL NOT be successful.
+
+#### Scenario: Lookup failed
+
+- **GIVEN** a rebase of a pull request on `serde`'s branch, & a lookup of `serde` that fails
+- **WHEN** it runs
+- **THEN** the report has a dependency error for `serde`, the pull request & its branch are untouched, & the repo isn't
+  successful
+
+#### Scenario: Plugin skipped
+
+- **GIVEN** a rebase of a pull request on a branch of the plugin doup adds to every repo, which couldn't be loaded
+- **WHEN** it runs
+- **THEN** the repo fails saying doup can't tell whether the pull request is still wanted, & the pull request & its
+  branch are untouched
+
+#### Scenario: Group held back by a skipped plugin
+
+- **GIVEN** a rebase of a grouped pull request whose rule has no `ecosystems`, & the plugin doup adds to every repo
+  couldn't be loaded
+- **WHEN** it runs
+- **THEN** the repo fails saying doup can't tell whether the pull request is still wanted, & the pull request & its
+  branch are untouched

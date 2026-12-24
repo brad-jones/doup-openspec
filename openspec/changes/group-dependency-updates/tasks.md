@@ -1,0 +1,101 @@
+# Tasks
+
+## 1. The repo config's dependency rules
+
+- [ ] 1.1 In `projects/doup_config/src/schemas/repo.schema.json`, add an optional `dependency_rules` array of rules
+      (`additionalProperties: false`), each with a required `group` (pattern `^[a-z][a-z0-9-]*$`) & an optional `match`
+      (`additionalProperties: false`) of `ecosystems`, `names` (non-empty strings) & `kinds` (enum `next`, `latest`),
+      each a list with `minItems: 1`, all described. Verify with schema tests for the spec's "Dependency rules" & "Group
+      names are safe in branch names" scenarios: an unknown kind fails at `/dependency_rules/0/match/kinds/0`, `names:
+      []` at `/dependency_rules/0/match/names`, a rule without `group` at `/dependency_rules/0`, `group_name` at
+      `/dependency_rules/0/group_name`, `Golang_X` at `/dependency_rules/0/group`.
+- [ ] 1.2 In `projects/doup_config/src/repo.go`, add `DependencyRules []DependencyRule` to `DoupRepoConfigFile` with the
+      `DependencyRule` & `DependencyMatch` types (design: "`dependency_rules` in the repo config"), export
+      `ImplicitEcosystemName` (`"doup"`), & check in `hydrate` that every `match.ecosystems` name is an ecosystem
+      plugin's name or `ImplicitEcosystemName`, failing with an `UnknownRuleEcosystemError` naming the rule index & the
+      name. Re-export the new types, constant & error from `lib.go`. Verify with unit tests for the spec's "Rules name
+      ecosystems of the config" scenarios (unknown, named by id, `doup`), the env override
+      `DOUP_REPO_DEPENDENCY_RULES__0__GROUP=all`, & a round trip: a config without rules saves without
+      `dependency_rules`, & one with rules keeps them in order.
+- [ ] 1.3 Make core's `doupEcosystemName` use `doupconfig.ImplicitEcosystemName`, document `dependency_rules` in
+      `projects/doup_config/README.md` beside the other repo config settings, & verify `pixi run -- task lint` passes.
+
+## 2. A group's branch
+
+- [ ] 2.1 Add `GroupBranch{Group string; Latest bool}` to `projects/doup_git/src/update_branch.go`, rendering
+      `doup/group/<kind>/<group>-<hash>` with the NUL-prefixed hash of the design, & re-export it from `lib.go`. Verify
+      with unit tests: names are stable, `next` & `latest` differ only by kind, & a `GroupBranch` never equals the
+      `UpdateBranch` of plugin `group` & dependency of the same name. Document it in `projects/doup_git/README.md`.
+
+## 3. Matching rules & planning grouped updates
+
+- [ ] 3.1 Add `projects/doup_core/src/rules.go` with the rule matcher (whole-name `*`/`?` globs, last match wins) &
+      `groupOf(rules, plugin, dep, kind)`, & carry the merged config's rules into `RepoState.Rules` from `observe`.
+      Verify with unit tests in `rules_test.go` for every scenario of core/grouping's "A rule matches updates by
+      ecosystem, name & kind", "Name patterns are whole-name globs" & "The last matching rule wins".
+- [ ] 3.2 Extend `PlannedUpdate` with `Group` & `Members` (design: "A grouped update is a `PlannedUpdate` with
+      members"), with `IsGroup()`, `Plugins()` & a grouped `describe()`, & add `planUpdates(state)`, which forms grouped
+      updates (members in dependency order, groups by name then kind) with their `GroupBranch`, their `group-<hash>`
+      version & their `Other`. Verify with unit tests for core/grouping's "A group has an update per kind", "A grouped
+      update's updates are in dependency order", "A group's branches are named for the group" & "A grouped update's
+      version covers every update in it" scenarios.
+- [ ] 3.3 Take `observe`'s closed pull request candidates from `planUpdates`, so every grouped & ungrouped update's
+      branch is listed. Verify with a unit test in `observe_test.go` for core/update's "Closed grouped pull request"
+      scenario.
+
+## 4. Reconciling grouped updates
+
+- [ ] 4.1 In `reconcile.go`, decide grouped updates first with the existing switch (foreign, declined, rebuild, create),
+      using `groupFingerprint` (design: "A group's fingerprint combines its plugins") for the rebuild check, & add the
+      `UpdateGroupChanged` reason. Reword `ChangeEcosystem` & `ChangeEcosystemWith`'s sentences to fit groups. Verify
+      with unit tests in `reconcile_test.go` for core/reconciliation's "Grouped updates are reconciled like a
+      dependency's" & "A grouped pull request is rebuilt when its updates change" scenarios, the "Next update grouped"
+      scenario, & core/pull-requests' "One of a group's plugins changed".
+- [ ] 4.2 Order grouped updates before dependency updates within each kind for the limits, & count a grouped update
+      once. Verify with unit tests in `limits_test.go` for "Groups first" & "New group".
+- [ ] 4.3 Add `CloseGrouped`, `CloseGroupEmpty` & `CloseGroupGone`, picked as the design says, & teach `known` about
+      every configured group's branches. Verify with unit tests for the spec's "Moved into a group", "Group with nothing
+      to update" & "Group no longer made" scenarios, & that each reason renders as its spec says.
+- [ ] 4.4 Protect group branches for failed lookups & skipped plugins, with the `SkipHeldBack` reason (design: "Failed
+      lookups & skipped plugins hold a group back"). Verify with unit tests for "Lookup of a group's dependency failed",
+      "doup's ecosystem skipped", "Plugin the rule can't match" & "Reason".
+- [ ] 4.5 Link a group's `next` & `latest` grouped updates in `reconcile`'s `linkPairs` through a `pairBranch` helper.
+      Verify with unit tests for core/pull-requests' "Group's pair" & "Group's other merged" (as reconciled actions).
+- [ ] 4.6 Document grouping (rules, branches, versions, reasons) in `projects/doup_core/README.md`, & verify `pixi
+      run -- task lint` passes for doup_core.
+
+## 5. Building grouped pull requests
+
+- [ ] 5.1 In `content.go`, give a grouped update its title & multi-line commit message, & a grouped body (design: "The
+      grouped body") with the per-member notes budget. Verify with unit tests in `content_test.go` for "Grouped title",
+      "A grouped commit lists its updates", "Grouped body" & "Grouped notes" (body at most 60,000 bytes, every member's
+      newest note in full), & that a body still escapes members' names safely.
+- [ ] 5.2 In `execute.go`, apply a group member by member in one worktree, one container per plugin run, reporting
+      `StepStart` per container & `StepApply` per member, failing on the first member error with its name; make
+      `releaseNotesOf`/`fetch` walk members; & use `pairBranch` & `groupFingerprint` in `execute`'s `linkPairs` &
+      `contentOf`. Verify with integration tests in `projects/doup_core/tests` (fake plugins) for core/grouping's
+      "Applied in one commit", "Two ecosystems", "One update already applied" & "Apply fails", core/update's "Grouped
+      update applied", core/progress's "Grouped update", & core/pull-requests' "Next grouped, latest alone" (notes
+      fetched once).
+
+## 6. Rebasing a grouped pull request
+
+- [ ] 6.1 In `rebase.go`, look up every dependency a rule would put in the target's group (either kind), use
+      `pairBranch` in `narrowToTarget`, & fail a held back target with `PullRequestUndecidedError`. Verify with tests in
+      `rebase_test.go` & `tests/rebase_test.go` for core/rebase's "Grouped pull request" & "Group held back by a skipped
+      plugin" scenarios, & that the existing rebase tests still pass.
+
+## 7. The CLI
+
+- [ ] 7.1 In `projects/doup_cli/cmd/progress_live.go`, label a grouped update's row `group <name> <kind>`. Verify with a
+      unit test in `progress_live_test.go` for cli/progress's "Grouped update" scenario.
+
+## 8. Integration checks
+
+- [ ] 8.1 Run `pixi run -- task lint`, `pixi run -- task test:unit` & `pixi run -- task test:integration`, & check
+      `CGO_ENABLED=0 go build ./...` in doup_config, doup_git, doup_core & doup_cli; fix whatever fails.
+- [ ] 8.2 Run `pixi run -- task tidy` & confirm no module's `go.mod`/`go.sum` changes are left uncommitted.
+
+## Workflow follow-up
+
+- Verify, sync the specs & archive the change, then open the pull request.
