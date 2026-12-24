@@ -244,8 +244,8 @@ const $Node: rpc.TypeDesc = rpc.record("Node", [
 ]);
 
 const $Secret: rpc.TypeDesc = rpc.union("Secret", "kind", {
-  "value": rpc.ref(() => $ValueSecret),
-  "oidc": rpc.ref(() => $OIDCSecret),
+  ["value"]: rpc.ref(() => $ValueSecret),
+  ["oidc"]: rpc.ref(() => $OIDCSecret),
 });
 
 const $ValueSecret: rpc.TypeDesc = rpc.record("ValueSecret", [
@@ -257,9 +257,9 @@ const $OIDCSecret: rpc.TypeDesc = rpc.record("OIDCSecret", [
 ], { name: "kind", value: "oidc" });
 
 const $OIDCCredential: rpc.TypeDesc = rpc.union("OIDCCredential", "provider", {
-  "azure": rpc.ref(() => $OIDCCredentialAzure),
-  "aws": rpc.ref(() => $OIDCCredentialAws),
-  "gcp": rpc.ref(() => $OIDCCredentialGcp),
+  ["azure"]: rpc.ref(() => $OIDCCredentialAzure),
+  ["aws"]: rpc.ref(() => $OIDCCredentialAws),
+  ["gcp"]: rpc.ref(() => $OIDCCredentialGcp),
 });
 
 const $OIDCCredentialAzure: rpc.TypeDesc = rpc.record("OIDCCredentialAzure", [
@@ -277,8 +277,8 @@ const $OIDCCredentialGcp: rpc.TypeDesc = rpc.record("OIDCCredentialGcp", [
 ], { name: "provider", value: "gcp" });
 
 const $EverythingCredential: rpc.TypeDesc = rpc.union("EverythingCredential", "kind", {
-  "value": rpc.ref(() => $ValueSecret),
-  "oidc": rpc.ref(() => $OIDCSecret),
+  ["value"]: rpc.ref(() => $ValueSecret),
+  ["oidc"]: rpc.ref(() => $OIDCSecret),
 });
 
 const $Version: rpc.TypeDesc = rpc.string;

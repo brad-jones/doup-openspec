@@ -387,7 +387,8 @@ func (g *tsGen) namedDesc(n *Named) string {
 		var b strings.Builder
 		fmt.Fprintf(&b, "const $%s: rpc.TypeDesc = rpc.union(%s, %s, {", name, tsString(name), tsString(n.Union.Tag))
 		for _, v := range n.Union.Variants {
-			fmt.Fprintf(&b, "\n  %s: %s,", tsString(v.Value), g.desc(v.Type))
+			// A computed key, so a tag value such as `__proto__` is an entry, not the object's prototype.
+			fmt.Fprintf(&b, "\n  [%s]: %s,", tsString(v.Value), g.desc(v.Type))
 		}
 		b.WriteString("\n});")
 		return b.String()

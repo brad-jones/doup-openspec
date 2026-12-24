@@ -176,6 +176,12 @@ describe("tagged unions", () => {
     expect(err.message).toContain('"okta" is no variant of OIDCCredential');
   });
 
+  test("a variant whose tag value is __proto__ is a variant like any other", () => {
+    const Proto: TypeDesc = record("UProto", [field("n", integer, true)]);
+    const U = union("U", "kind", { ["__proto__"]: Proto, other: record("UOther", []) });
+    expect(decode(U, JSON.parse('{"kind": "__proto__", "n": 1}'))).toEqual(JSON.parse('{"kind": "__proto__", "n": 1}'));
+  });
+
   test("a missing tag fails", () => {
     expect(failure(() => decode(OIDCCredential, { tenantId: "t" })).message).toContain("missing");
   });

@@ -133,6 +133,7 @@ func TestTypeScriptUnionsAndNulls(t *testing.T) {
 		"  | ({ kind: \"remote\" } & SecretRemote);")
 	assert.Contains(t, src, "/**\n * A secret's value, inline.\n */\nexport interface ValueSecret {\n  value: string;\n")
 	assert.Contains(t, src, `const $Secret: rpc.TypeDesc = rpc.union("Secret", "kind", {`)
+	assert.Contains(t, src, `  ["value"]: rpc.ref(() => $ValueSecret),`, "variants are computed keys")
 	assert.Contains(t, src, `], { name: "kind", value: "value" });`)
 
 	// A member that isn't an identifier is quoted, maps & nullable items.
@@ -148,6 +149,24 @@ func TestTypeScriptUnionsAndNulls(t *testing.T) {
 	// A nullable result & a deprecated method.
 	assert.Contains(t, src, "  legacyThing(ctx: Ctx): number | null | Promise<number | null>;")
 	assert.Contains(t, src, "  /**\n   * Does an old thing.\n   * @deprecated")
+}
+
+// A tag value of `__proto__` is a variant like any other, not the descriptor's prototype.
+func TestTypeScriptProtoTagValue(t *testing.T) {
+	src, err := emitTS(t, header+`exports:
+  - name: pick
+    params: []
+    result: {name: r, schema: {$ref: "#/components/schemas/U"}}
+components:
+  schemas:
+    U:
+      oneOf:
+        - {type: object, required: [kind], properties: {kind: {const: __proto__}}}
+        - {type: object, required: [kind], properties: {kind: {const: other}}}
+`)
+	require.NoError(t, err)
+	assert.Contains(t, src, `  ["__proto__"]: rpc.ref(() => $U`)
+	assert.NotContains(t, src, `  "__proto__": `)
 }
 
 func TestTypeScriptReservedNames(t *testing.T) {
