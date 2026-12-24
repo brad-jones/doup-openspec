@@ -80,6 +80,7 @@ Create, accept, reject or supersede ADRs with the `adr` skill. New ADRs start fr
 | [0063](0063-count-pull-request-limits-from-the-platform-per-utc-clock-hour.md)                                       | Count pull request limits from the platform's own record, per UTC clock hour                                                        | accepted               |
 | [0064](0064-group-updates-in-the-host-applying-a-group-one-dependency-at-a-time.md)                                  | Group updates in the host, applying a group one dependency at a time                                                                | accepted               |
 | [0065](0065-match-dependencies-with-ordered-rules-the-last-match-winning.md)                                         | Match dependencies with ordered rules, the last match winning, with whole-name globs                                                | accepted               |
+| [0064](0064-draft-release-notes-with-communique-on-opencode-in-the-release-pr.md)                                    | Draft release notes with communique on OpenCode, in the release PR, falling back to convco's commit list                            | accepted               |
 
 ## Open Questions
 
