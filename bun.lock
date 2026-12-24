@@ -54,6 +54,16 @@
         "@types/bun": "^1.4.4",
       },
     },
+    "projects/doup_plugin_ts": {
+      "name": "@doup/plugin",
+      "version": "0.0.0",
+      "dependencies": {
+        "@doup/jsonrpc": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.4",
+      },
+    },
   },
   "packages": {
     "@actions/attest": ["@actions/attest@3.2.0", "", { "dependencies": { "@actions/core": "^3.0.0", "@actions/github": "^9.0.0", "@actions/http-client": "^4.0.0", "@octokit/plugin-retry": "^8.0.3", "@sigstore/bundle": "^3.1.0", "@sigstore/sign": "^3.1.0", "jose": "^5.10.0" } }, "sha512-Mdpqfyfp4dp7VZt9lVBmQTlnpK0PBrIXSblzeseP4w6Gn4Bbl5bpScJ+8zgwOMfTz1049wPzSUda5XtTYIZloQ=="],
@@ -95,6 +105,8 @@
     "@doup/bindgen-ts-tests": ["@doup/bindgen-ts-tests@workspace:projects/doup_bindgen/tests/gen-ts"],
 
     "@doup/jsonrpc": ["@doup/jsonrpc@workspace:projects/doup_jsonrpc_ts"],
+
+    "@doup/plugin": ["@doup/plugin@workspace:projects/doup_plugin_ts"],
 
     "@gar/promise-retry": ["@gar/promise-retry@1.0.3", "", {}, "sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA=="],
 

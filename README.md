@@ -33,6 +33,12 @@ yourself.
 To install a version with the scripts of that version, use `.../releases/download/v<version>/install.sh`. Once
 installed, `doup self-update` keeps doup current.
 
+## Script plugins
+
+Besides plugins published as images, a repo can keep a plugin of its own as one TypeScript file, run by doup in a Bun
+container with the SDK supplied: `use: ./.doup/ecosystems/tools.ts`, or `doup add ./.doup/ecosystems/tools.ts`. See
+[writing a script plugin](projects/doup_plugin_ts/README.md).
+
 ## Running doup against this repo
 
 doup keeps this repo's own Go dependencies up to date, configured by [`doup.yaml`](doup.yaml). To run a freshly built

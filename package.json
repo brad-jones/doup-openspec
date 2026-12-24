@@ -2,6 +2,7 @@
   "workspaces": [
     "projects/doup_action",
     "projects/doup_jsonrpc_ts",
+    "projects/doup_plugin_ts",
     "projects/doup_bindgen/tests/gen-ts"
   ],
   "dependencies": {

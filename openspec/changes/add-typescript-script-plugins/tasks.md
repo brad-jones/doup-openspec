@@ -46,18 +46,18 @@
 
 ## 3. TypeScript SDK (`@doup/plugin`)
 
-- [ ] 3.1 Create `projects/doup_plugin_ts` as package `@doup/plugin` with a `Taskfile.yaml` whose `generate` task writes
+- [x] 3.1 Create `projects/doup_plugin_ts` as package `@doup/plugin` with a `Taskfile.yaml` whose `generate` task writes
       `gen/{ecosystem,platform,notes}/bindings.ts` from `doup_plugin`'s documents (its `sources` those documents,
       `../doup_bindgen/{lib.go,cmd,src}` & `../doup_openrpc`'s, as `doup_plugin`'s Taskfile has, & `deps:
       [":openrpc:generate"]`), included in the root `Taskfile.yaml` as `plugin_ts`, & add its `package.json` to
       `init:bun`'s `sources`; verify with `task plugin_ts:generate` producing no diff on a second run.
-- [ ] 3.2 Implement `serveEcosystem`, `servePlatform` & `serveNotes` (missing method check, stdio, exit `0` on stdin
+- [x] 3.2 Implement `serveEcosystem`, `servePlatform` & `serveNotes` (missing method check, stdio, exit `0` on stdin
       end, optional methods defaulting to `Unsupported`), the console redirect & `logger` through `host.log` with trace
       context, the stdout & console guard from the SDK's import on, & `PluginError` with a constructor per kind, per D4,
       adding `./projects/doup_plugin_ts/` to `test:unit`'s `bun test` line & its `tsc` step to `task lint`; verify with
       `bun test` over an in-memory duplex against the generated peer, covering every `plugin-sdk/typescript` scenario, &
       `tsc --noEmit -p` in strict mode.
-- [ ] 3.3 Write `projects/doup_plugin_ts/README.md`, a guide to writing a TypeScript script plugin (a full example
+- [x] 3.3 Write `projects/doup_plugin_ts/README.md`, a guide to writing a TypeScript script plugin (a full example
       ecosystem script, inline dependencies, network rules (`network: false` allows only the SDK), the working dir
       `/doup/plugin` & the workspace at `/workspace`, logging & errors, & that a script ecosystem has no notes plugins),
       & link it from `doup_plugin`'s README & the root README; verify by reading it against `plugin-sdk/typescript`

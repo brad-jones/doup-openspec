@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+# https://taskfile.dev
+version: 3
+
+run: when_changed
+set: [pipefail]
+shopt: [globstar]
+
+# This file works on its own (`task generate` in this directory) & included by the root Taskfile as `plugin_ts:`. It
+# runs from this directory either way, so its paths are relative to it. Tasks of other projects are named from the
+# root, eg: `:openrpc:generate`, which the includes below, aliased with a leading colon, only make resolve when this
+# file is the one Task started with: included by another Taskfile, the same name finds the task in that one.
+includes:
+  init: { taskfile: ../../taskfiles/init.yaml, internal: true, aliases: [":init"] }
+  openrpc: { taskfile: ../doup_openrpc/Taskfile.yaml, internal: true, aliases: [":openrpc"] }
+
+tasks:
+  generate:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Regenerate @doup/plugin's TypeScript bindings, from doup_plugin's ecosystem, platform & notes documents, into gen/.
+    deps: [":openrpc:generate"]
+    sources:
+      - ../doup_plugin/ecosystem.openrpc.yaml
+      - ../doup_plugin/platform.openrpc.yaml
+      - ../doup_plugin/notes.openrpc.yaml
+      - ../doup_bindgen/lib.go
+      - ../doup_bindgen/cmd/**/*
+      - ../doup_bindgen/src/**/*
+      - ../doup_openrpc/lib.go
+      - ../doup_openrpc/src/**/*.go
+      - ../doup_openrpc/gen/**/*
+    generates:
+      - gen/**/*
+    cmds:
+      - for: [ecosystem, platform, notes]
+        cmd: go run ../doup_bindgen/cmd --target typescript --out gen/{{.ITEM}} ../doup_plugin/{{.ITEM}}.openrpc.yaml

@@ -17,6 +17,9 @@ runs tools is [ADR-0025](../../docs/decisions/0025-a-plugin-container-serves-one
 
 It is a library. The host's side of every interface is used by [`doup_host`](../doup_host/).
 
+To write a plugin in TypeScript, as a single script in a repository, use the TypeScript SDK,
+[`@doup/plugin`](../doup_plugin_ts/README.md), whose bindings are generated from these same documents.
+
 ## The interfaces
 
 Every document speaks `stdio` + `content-length` + `json`, & every method passes its params by name. Each exports

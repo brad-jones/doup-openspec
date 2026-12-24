@@ -23,6 +23,7 @@ includes:
   cli: projects/doup_cli/Taskfile.yaml
   openrpc: projects/doup_openrpc/Taskfile.yaml
   plugin: projects/doup_plugin/Taskfile.yaml
+  plugin_ts: projects/doup_plugin_ts/Taskfile.yaml
   plugins: projects/doup_plugins/Taskfile.yaml
   proxy: projects/doup_proxy/Taskfile.yaml
 
@@ -107,5 +108,5 @@ tasks:
       - bun scripts/go-workspace.ts tidy-check
       - bun scripts/go-workspace.ts lint
       # TypeScript is only type checked here, in strict mode: bun runs it without checking types.
-      - for: [projects/doup_jsonrpc_ts, projects/doup_bindgen/tests/gen-ts]
+      - for: [projects/doup_jsonrpc_ts, projects/doup_plugin_ts, projects/doup_bindgen/tests/gen-ts]
         cmd: tsc --noEmit -p {{.ITEM}}

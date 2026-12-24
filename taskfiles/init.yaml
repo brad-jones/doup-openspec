@@ -41,6 +41,7 @@ tasks:
       - package.json
       - projects/doup_action/package.json
       - projects/doup_jsonrpc_ts/package.json
+      - projects/doup_plugin_ts/package.json
       - projects/doup_bindgen/tests/gen-ts/package.json
     generates:
       - bun.lock

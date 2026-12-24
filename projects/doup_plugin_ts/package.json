@@ -1,0 +1,17 @@
+{
+  "name": "@doup/plugin",
+  "version": "0.0.0",
+  "private": true,
+  "description": "doup's TypeScript plugin SDK: implement a plugin role's methods, & serve them to the host.",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "main": "index.ts",
+  "dependencies": {
+    "@doup/jsonrpc": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4"
+  }
+}
