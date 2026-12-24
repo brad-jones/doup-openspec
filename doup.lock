@@ -6,6 +6,7 @@ version = 1
 name = 'ghcr.io/brad-jones/doup-openspec/ecosystem-doup'
 
 [[images.versions]]
+requirement = '^0.1'
 tag = '0.1.8'
 digest = 'sha256:783d407b66111974e6a726abe700a216140b743cf9be44c66e819a2ee32adb00'
 
