@@ -83,15 +83,23 @@ function serve<Plugin extends object, Exports, Imports extends { hostLog(params:
     protocolWrite(data, (err) => done(err));
   });
 
-  // The optional methods a plugin leaves out fail as "unsupported", which the host reads as not implemented.
-  const exports: Record<string, unknown> = { ...(role.plugin as Record<string, unknown>) };
+  // The optional methods a plugin leaves out fail as "unsupported", which the host reads as not implemented. The
+  // plugin is wrapped, never copied, so a class instance keeps its prototype's methods & is their `this`.
+  const plugin = role.plugin as Record<string | symbol, unknown>;
+  const defaults: Record<string, () => never> = {};
   for (const name of role.optional) {
-    if (typeof exports[name] !== "function") {
-      exports[name] = () => {
-        throw unsupported(`the ${role.name} plugin doesn't implement ${name}`);
-      };
-    }
+    defaults[name] = () => {
+      throw unsupported(`the ${role.name} plugin doesn't implement ${name}`);
+    };
   }
+  const exports = new Proxy(plugin, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop, target);
+      if (typeof value === "function") return (value as (...args: unknown[]) => unknown).bind(target);
+      if (typeof prop === "string" && Object.hasOwn(defaults, prop)) return defaults[prop];
+      return value;
+    },
+  });
 
   let conn: rpc.Conn;
   try {

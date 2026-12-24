@@ -123,6 +123,33 @@ describe("serving an ecosystem", () => {
   });
 });
 
+describe("a class-based plugin", () => {
+  class Tools implements EcosystemPlugin {
+    readonly version = "2.0.0";
+    discoverDeps() {
+      return [dependency];
+    }
+    lookupVersions() {
+      return { next: this.version };
+    }
+    fetchReleaseNotes() {
+      return [];
+    }
+    applyUpdates() {}
+    resolveSources() {
+      return [{ notes: "github", source: { repository: "cli/cli" }, versions: ["2.0.0"] }];
+    }
+  }
+
+  test("serves its prototype's methods, with itself as this, & keeps its optional ones", async () => {
+    const { exports } = hostFor(new Tools());
+    expect(await exports.discoverDeps()).toEqual([dependency]);
+    expect(await exports.lookupVersions({ dependency })).toEqual({ next: "2.0.0" });
+    const err = await exports.resolveSources({ dependency, versions: ["2.0.0"] }).catch((e: unknown) => e);
+    expect(err).toEqual([{ notes: "github", source: { repository: "cli/cli" }, versions: ["2.0.0"] }]);
+  });
+});
+
 describe("errors", () => {
   test("a declared kind reaches the host with its message & causes", async () => {
     const { exports } = hostFor({

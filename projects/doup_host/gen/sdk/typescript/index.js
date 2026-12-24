@@ -7684,14 +7684,23 @@ function serve2(role, options) {
   const stream = options.stream ?? fromNode(process.stdin, process.stdout, (data, done) => {
     protocolWrite(data, (err) => done(err));
   });
-  const exports = { ...role.plugin };
+  const plugin = role.plugin;
+  const defaults = {};
   for (const name of role.optional) {
-    if (typeof exports[name] !== "function") {
-      exports[name] = () => {
-        throw unsupported(`the ${role.name} plugin doesn't implement ${name}`);
-      };
-    }
+    defaults[name] = () => {
+      throw unsupported(`the ${role.name} plugin doesn't implement ${name}`);
+    };
   }
+  const exports = new Proxy(plugin, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop, target);
+      if (typeof value === "function")
+        return value.bind(target);
+      if (typeof prop === "string" && Object.hasOwn(defaults, prop))
+        return defaults[prop];
+      return value;
+    }
+  });
   let conn;
   try {
     conn = role.newComponent(stream, (imports) => {
