@@ -1,6 +1,7 @@
 {
   "workspaces": [
-    "projects/doup_action"
+    "projects/doup_action",
+    "projects/doup_jsonrpc_ts"
   ],
   "dependencies": {
     "@actions/attest": "^3.2.0",

@@ -34,6 +34,16 @@
         "@types/node": "^26.6.12",
       },
     },
+    "projects/doup_jsonrpc_ts": {
+      "name": "@doup/jsonrpc",
+      "version": "0.0.0",
+      "dependencies": {
+        "vscode-jsonrpc": "^10.0.2",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.4",
+      },
+    },
   },
   "packages": {
     "@actions/attest": ["@actions/attest@3.2.0", "", { "dependencies": { "@actions/core": "^3.0.0", "@actions/github": "^9.0.0", "@actions/http-client": "^4.0.0", "@octokit/plugin-retry": "^8.0.3", "@sigstore/bundle": "^3.1.0", "@sigstore/sign": "^3.1.0", "jose": "^5.10.0" } }, "sha512-Mdpqfyfp4dp7VZt9lVBmQTlnpK0PBrIXSblzeseP4w6Gn4Bbl5bpScJ+8zgwOMfTz1049wPzSUda5XtTYIZloQ=="],
@@ -71,6 +81,8 @@
     "@crustjs/style": ["@crustjs/style@0.4.1", "", { "peerDependencies": { "typescript": ">=5.9.0" }, "optionalPeers": ["typescript"] }, "sha512-wivZ77KOyzqnxVipu9CzVeYIvtSpilt+KVCRdppVpD80wCiJ07h0/MUflQ1Rj3bHuWu8Qkbsf8m8fr940XoXVw=="],
 
     "@crustjs/utils": ["@crustjs/utils@0.3.1", "", {}, "sha512-RWbZ3UWl6Psy9Qvz6JWdip7XMBWNPpn3CA8OR29dzvMVJbfy/U5VaSCSBkqV/0mYcan6YQ31ghK5Bs+Fx2B9Hw=="],
+
+    "@doup/jsonrpc": ["@doup/jsonrpc@workspace:projects/doup_jsonrpc_ts"],
 
     "@gar/promise-retry": ["@gar/promise-retry@1.0.3", "", {}, "sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA=="],
 
@@ -399,6 +411,8 @@
     "universal-github-app-jwt": ["universal-github-app-jwt@2.2.2", "", {}, "sha512-dcmbeSrOdTnsjGjUfAlqNDJrhxXizjAz94ija9Qw8YkZ1uu0d+GoZzyH+Jb9tIIqvGsadUfwg+22k5aDqqwzbw=="],
 
     "universal-user-agent": ["universal-user-agent@7.0.3", "", {}, "sha512-TmnEAEAsBJVZM/AADELsK76llnwcf9vMKuPz8JflO1frO8Lchitr0fNaN9d+Ap0BjKtqWqd/J17qeDnXh8CL2A=="],
+
+    "vscode-jsonrpc": ["vscode-jsonrpc@10.0.2", "", {}, "sha512-U6K7wa1t8jTZf7eoHJLKSNdHE0oi9r/+/4TSXWPSLQ2FSQVMYLR5TvzQHrYjwW/lLjq0eTm+pi8vWz4jSV7o4w=="],
 
     "which": ["which@2.0.2", "", { "dependencies": { "isexe": "^2.0.0" }, "bin": { "node-which": "./bin/node-which" } }, "sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA=="],
 

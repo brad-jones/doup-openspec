@@ -106,3 +106,6 @@ tasks:
       # Builds & tests in the workspace can't tell when a module's go.mod is missing something, see `task tidy`.
       - bun scripts/go-workspace.ts tidy-check
       - bun scripts/go-workspace.ts lint
+      # TypeScript is only type checked here, in strict mode: bun runs it without checking types.
+      - for: [projects/doup_jsonrpc_ts]
+        cmd: tsc --noEmit -p {{.ITEM}}

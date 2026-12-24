@@ -2,23 +2,23 @@
 
 ## 1. TypeScript runtime (`@doup/jsonrpc`)
 
-- [ ] 1.1 Create `projects/doup_jsonrpc_ts` as a Bun workspace package `@doup/jsonrpc` (`package.json`, `tsconfig.json`,
+- [x] 1.1 Create `projects/doup_jsonrpc_ts` as a Bun workspace package `@doup/jsonrpc` (`package.json`, `tsconfig.json`,
       `README.md`, `index.ts`) depending on `vscode-jsonrpc`, add it to the root `package.json`'s workspaces & its
       `package.json` to `init:bun`'s `sources` (`taskfiles/init.yaml`); verify with `bun install` & `bun test
       projects/doup_jsonrpc_ts` finding the package.
-- [ ] 1.2 Implement the type descriptors & their checker (`src/types.ts`: scalars, integer, list, map, record with
+- [x] 1.2 Implement the type descriptors & their checker (`src/types.ts`: scalars, integer, list, map, record with
       required, optional & implied tag, enum, union, any, raw, null, nullable, named refs) with `decode` & `encode` that
       name the path of a mismatch, per D2; verify with unit tests for every row & `bindings/types`'s TypeScript
       scenarios.
-- [ ] 1.3 Implement the Content-Length reader with the stream guard (`-32700`, batch & invalid message `-32600`, the
+- [x] 1.3 Implement the Content-Length reader with the stream guard (`-32700`, batch & invalid message `-32600`, the
       connection kept) & the single-write, queued writer the guard shares, per D3; verify with unit tests over an
       in-memory duplex, including invalid messages sent while responses are being written.
-- [ ] 1.4 Implement `Conn`: star dispatch from a method table (unknown `-32601`, notification kinds, `-32602` on bad
+- [x] 1.4 Implement `Conn`: star dispatch from a method table (unknown `-32601`, notification kinds, `-32602` on bad
       params, `-32603` with the error's message, declared `RpcError`s), `_meta` in & out through `AsyncLocalStorage`,
       by-name & by-position params, `AbortSignal` cancellation without a token, null-result requests, `rpc.discover`,
       `closed` & handler signals on end, & the `GeneratedCodeVersion1` guard, per D3; verify with unit tests for each
       `bindings/calls` requirement.
-- [ ] 1.5 Add `./projects/doup_jsonrpc_ts/` to `task test:unit`'s `bun test` line (`taskfiles/test.yaml`) & a strict
+- [x] 1.5 Add `./projects/doup_jsonrpc_ts/` to `task test:unit`'s `bun test` line (`taskfiles/test.yaml`) & a strict
       `tsc --noEmit -p projects/doup_jsonrpc_ts` step to `task lint` (D2), & document the package in its `README.md`;
       verify `task test:unit` runs the runtime's tests & `task lint` type checks it.
 

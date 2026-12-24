@@ -40,6 +40,7 @@ tasks:
     sources:
       - package.json
       - projects/doup_action/package.json
+      - projects/doup_jsonrpc_ts/package.json
     generates:
       - bun.lock
     cmds:
