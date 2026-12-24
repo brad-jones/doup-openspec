@@ -64,7 +64,8 @@ order: by plugin, then name, then registry.
 
 Every open pull request from a `doup/` branch that no update claims SHALL be closed, eg: one whose dependency was
 removed or is up to date, whose plugin is no longer configured, whose update is now in a group, or that is a group's
-whose updates are all gone or whose group no rule makes any more.
+whose updates are all gone or whose group no rule makes any more. A pull request whose update is now in a group that is
+held back SHALL be kept open until the group can be built.
 
 #### Scenario: Dependency removed
 
@@ -97,6 +98,13 @@ whose updates are all gone or whose group no rule makes any more.
 - **GIVEN** an open pull request on group `types`'s `next` branch, & no rule naming the group `types` any more
 - **WHEN** it is reconciled
 - **THEN** the pull request is closed, saying no dependency rule makes this group any more
+
+#### Scenario: Moved into a held back group
+
+- **GIVEN** an open pull request on `doup/cargo/next/serde-<hash>`, a new rule putting `serde`'s `next` update in group
+  `rust`, & `rust`'s `next` grouped update held back as another member's lookup failed
+- **WHEN** it is reconciled
+- **THEN** the pull request isn't closed & its branch is kept
 
 ### Requirement: A failed lookup protects its dependency
 
@@ -198,3 +206,10 @@ be built in full.
 - **GIVEN** a `next` grouped update of `golang-x` held back as `golang.org/x/net`'s lookup failed
 - **WHEN** its reason is rendered
 - **THEN** it names `golang.org/x/net` & says the group is left as it is until its versions can be looked up
+
+#### Scenario: Skipped plugin's reason
+
+- **GIVEN** a `next` grouped update of `all` held back as the `doup` ecosystem was skipped
+- **WHEN** its reason is rendered
+- **THEN** it names `doup`, says the group is left as it is until the plugin can be loaded, & says to run `doup lock` if
+  its image isn't locked

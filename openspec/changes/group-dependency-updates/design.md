@@ -180,6 +180,10 @@ files at once.
   down occurrences by bisection works unchanged over the flattened list.
 - Release notes: a `### <name>` heading per member, each member's notes rendered by `fitNotes` within `remaining /
   members left` bytes, so a member needing less passes room on.
+- Too large a group: when the head still doesn't fit once every occurrence is cut, the Updates table is cut the same
+  way, by bisection over its rows, keeping the first members in dependency order & ending with "_N more updates in this
+  group._", & the release notes section only has sections for the members listed. This keeps the existing guarantee that
+  a body is at most `MaxBodyLen`, whatever the group's size.
 
 Release notes are still fetched per dependency (`releaseNotesOf` keys by plugin, name & registry): it now walks each
 action's members too, keeping the newest target per dependency, so a dependency whose `next` update is grouped & whose
@@ -201,6 +205,17 @@ plugin, instead of being created or rebuilt, & a protected branch's pull request
 a rebase, `narrowToTarget` treats a held back skip on the target like no action at all: unless a dependency error
 explains it, the repo fails with `PullRequestUndecidedError`, whose message becomes "doup can't tell whether <url> is
 still wanted, as a plugin it depends on couldn't be loaded, so it's left alone", which reads right for both cases.
+
+A dependency's own open pull request whose update moved into a held back group is protected too: `closeKind` would
+otherwise close it as `CloseGrouped`, pointing at a pull request that isn't created or rebuilt this run, leaving the
+update proposed nowhere. It is closed by the first run that builds the group.
+
+The `SkipHeldBack` reason for a skipped plugin adds "run `doup lock` if its image isn't locked", the same hint the
+skipped plugin's warning logs, as the only plugin that can be skipped is the implicit `doup` ecosystem, which is skipped
+when its image isn't locked, eg: after upgrading doup until `doup lock` runs. Rejected for now: protecting a group only
+when its rules could match the skipped plugin's actual dependencies (for `doup`, the config's plugin references). It
+would hold back fewer groups, but needs the host to know a skipped plugin's dependencies without the plugin. It is a
+follow-up if stalled groups after upgrades prove a nuisance.
 
 Rejected: building the group without the failed member. That would rebuild (& drop the member's change from) an open
 pull request every time a registry has a hiccup, & bring it back on the next run.
@@ -269,8 +284,11 @@ release. Grouped pull requests are new.
 - [A dependency's own pull request is closed as its update moves into a group, while the group's new pull request may be
   deferred by `max_new_per_hour`.] → The closed pull request frees its `max_open` slot for the group in the same run, &
   a deferred group is created by a later run. The update is never lost, only delayed, which is what the limits are for.
-- [Rules that put many updates in one group make a large body.] → The body's size limit & per-member note budget already
-  bound it.
+- [While the implicit `doup` ecosystem is skipped (its image not locked, eg: after upgrading doup), every group whose
+  rule leaves out `ecosystems` is held back, often for several runs.] → The held back reason says to run `doup lock`,
+  the dependencies' own pull requests are kept open meanwhile, & narrowing the protection is a follow-up.
+- [Rules that put many updates in one group make a large body.] → The body's size limit, the cut Updates table & the
+  per-member note budget bound it.
 
 ## Migration Plan
 

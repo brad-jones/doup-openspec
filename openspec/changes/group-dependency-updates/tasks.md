@@ -20,9 +20,10 @@
 - [ ] 1.3 Make core's `doupEcosystemName` use `doupconfig.ImplicitEcosystemName`, document `dependency_rules` in
       `projects/doup_config/README.md` beside the other repo config settings, & verify `pixi run -- task lint` passes.
 
-- [ ] 1.4 In `projects/doup_core/src/remove.go`, fail removing an ecosystem any rule's `match.ecosystems` names, with an
-      error naming the ecosystem & each rule's index, before anything is written. Verify with unit tests in
-      `remove_test.go` for core/remove's "Named by a rule" & "Not named by any rule" scenarios.
+- [ ] 1.4 In `projects/doup_core/src/remove.go`, fail removing an ecosystem any rule's `match.ecosystems` names, with a
+      `RuleNamesEcosystemError` naming the ecosystem & each rule's index, before anything is written, re-exported from
+      `projects/doup_core/lib.go`. Verify with unit tests in `remove_test.go` for core/remove's "Named by a rule" & "Not
+      named by any rule" scenarios.
 
 ## 2. A group's branch
 
@@ -60,27 +61,32 @@
       changed", & `reason` tests rendering the grouped `CreateReason`, `UpdatePairChanged` & `SkipClosed`.
 - [ ] 4.2 Order grouped updates before dependency updates within each kind for the limits, & count a grouped update
       once. Verify with unit tests in `limits_test.go` for "Groups first" & "New group".
-- [ ] 4.3 Add `CloseGrouped`, `CloseGroupEmpty` & `CloseGroupGone`, picked as the design says, & teach `known` about
-      every configured group's branches. Verify with unit tests for the spec's "Moved into a group", "Group with nothing
-      to update" & "Group no longer made" scenarios, & that each reason renders as its spec says.
-- [ ] 4.4 Protect group branches for failed lookups & skipped plugins, with the `SkipHeldBack` reason (design: "Failed
-      lookups & skipped plugins hold a group back"). Verify with unit tests for "Lookup of a group's dependency failed",
-      "doup's ecosystem skipped", "Plugin the rule can't match" & "Reason".
+- [ ] 4.3 Add `CloseGrouped`, `CloseGroupEmpty` & `CloseGroupGone`, picked as the design says, teach `known` about every
+      configured group's branches, & re-export the new reasons (& `UpdateGroupChanged`) from
+      `projects/doup_core/lib.go`. Verify with unit tests for the spec's "Moved into a group", "Group with nothing to
+      update" & "Group no longer made" scenarios, & that each reason renders as its spec says.
+- [ ] 4.4 Protect group branches for failed lookups & skipped plugins, & a dependency's own pull request whose update
+      moved into a held back group, with the `SkipHeldBack` reason (design: "Failed lookups & skipped plugins hold a
+      group back"), re-exported from `projects/doup_core/lib.go`. Verify with unit tests for "Lookup of a group's
+      dependency failed", "doup's ecosystem skipped", "Plugin the rule can't match", "Moved into a held back group",
+      "Reason" & "Skipped plugin's reason".
 - [ ] 4.5 Link a group's `next` & `latest` grouped updates, & a lone update to the group its other kind is in, in
       `reconcile`'s `linkPairs` through a `pairBranch` helper (design: "A lone update whose other kind is grouped links
-      to the group"). Verify with unit tests for core/pull-requests' "Group's pair", "Group's other merged" & "Latest
-      alone, next grouped" (as reconciled actions).
+      to the group"). Verify with unit tests for core/pull-requests' "A group's pull requests link to each other"
+      scenarios ("Group's pair", "Group's other merged", "Lone update's group recreated") & "Latest alone, next
+      grouped", as reconciled actions.
 - [ ] 4.6 Document grouping (rules, branches, versions, reasons, & that declines don't carry across a change of
       grouping) in `projects/doup_core/README.md`, & verify `pixi run -- task lint` passes for doup_core.
 
 ## 5. Building grouped pull requests
 
-- [ ] 5.1 In `content.go`, add a `Title(u)` function, used by `contentOf` instead of `CommitMessage`, so a grouped title
-      is one line while its commit message lists its updates; give a grouped update a grouped body (design: "The grouped
-      body") with the per-member notes budget. Verify with unit tests in `content_test.go` for "Grouped title", "A
-      grouped commit lists its updates", "Grouped body", "Grouped notes" (body at most 60,000 bytes, every member's
-      newest note in full), "A member's notes couldn't be fetched" & "A member without notes", & that a body still
-      escapes members' names safely.
+- [ ] 5.1 In `content.go`, add a `Title(u)` function (re-exported from `lib.go`, whose `CommitMessage` doc comment stops
+      calling it the title), used by `contentOf` instead of `CommitMessage`, so a grouped title is one line while its
+      commit message lists its updates; give a grouped update a grouped body (design: "The grouped body") with the
+      per-member notes budget. Verify with unit tests in `content_test.go` for "Grouped title", "A grouped commit lists
+      its updates", "Grouped body", "Grouped notes" (body at most 60,000 bytes, every member's newest note in full), "A
+      member's notes couldn't be fetched", "A member without notes" & "Group too large", & that a body still escapes
+      members' names safely.
 - [ ] 5.2 In `execute.go`, apply a group member by member in one worktree, one container per plugin run, reporting
       `StepStart` per container & `StepApply` per member, failing on the first member error with its name; make
       `releaseNotesOf`/`fetch` walk members; & use `pairBranch` & `groupFingerprint` in `execute`'s `linkPairs` &

@@ -80,6 +80,7 @@ for reviewers & CI, & can leave related packages out of step. Renovate solves th
 - **A group is held back while it can't be built in full.** When the versions of a dependency the rules would put in a
   group couldn't be looked up, or an ecosystem plugin a group's rules could match was skipped, the group's pull request
   is neither created, rebuilt nor closed that run, & its branch is kept, as doup can't tell what the group should hold.
+  The members' own pull requests are kept open meanwhile.
 - **A rule's `ecosystems` must name ecosystems of the config, or `doup`** (doup's implicit ecosystem), so a typo fails
   loading rather than silently matching nothing.
 - **`names` globs match the whole name, case-sensitively, `*` across `/` too**, so `golang.org/x/*` & `@types/*` work as
@@ -99,4 +100,6 @@ for reviewers & CI, & can leave related packages out of step. Renovate solves th
 - **Turning updates off with a rule** (Renovate's `enabled: false`), for a dependency, a group of them or a kind, as the
   issue's comments ask. Rules are designed to take more effects, so it adds an effect, not a new mechanism.
 - Matching by registry, & excluding names (negation), in `match`.
+- Holding back fewer groups while the implicit `doup` ecosystem is skipped, by matching rules against its dependencies
+  (the config's plugin references) rather than every group whose rule leaves out `ecosystems`.
 - Letting an ecosystem plugin apply several of a group's updates in one call, if applying them one by one proves slow.
