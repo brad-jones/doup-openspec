@@ -99,6 +99,25 @@ func TestResolveTypeScriptScript(t *testing.T) {
 	assert.Equal(t, spec.Digest, movedSpec.Digest)
 }
 
+// A symlinked script keeps the name `use` gives it, whose extension says how it is loaded.
+func TestResolveSymlinkedScriptKeepsItsName(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, ".git"), 0o755))
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "real"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "real", "plugin.js"), []byte("const a: number = 1;\n"), 0o644))
+	require.NoError(t, os.Symlink(filepath.Join("real", "plugin.js"), filepath.Join(dir, "plugin.ts")))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "doup.yaml"),
+		[]byte("platform: { use: github@^0.1 }\necosystems:\n  - use: ./plugin.ts\n"), 0o644))
+	loaded, err := doupconfig.Load[doupconfig.DoupRepoConfigFile](doupconfig.WithStartDir(dir),
+		doupconfig.WithEnviron(nil))
+	require.NoError(t, err)
+
+	spec, err := Resolve(&loaded.Merged.Ecosystems[0], nil)
+	require.NoError(t, err)
+	assert.Equal(t, "plugin.ts", spec.Script.File)
+	assert.Equal(t, []byte("const a: number = 1;\n"), spec.Script.Source, "the symlink's target is read")
+}
+
 // Scenario: Edited script.
 func TestResolveScriptDigestFollowsContent(t *testing.T) {
 	a, err := Resolve(scriptPlugin(t, "./a.ts", map[string]string{"a.ts": "a"}), nil)

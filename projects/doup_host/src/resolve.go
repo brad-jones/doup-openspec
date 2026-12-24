@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path"
 	"path/filepath"
 
 	doupconfig "github.com/brad-jones/doup-openspec/projects/doup_config"
@@ -107,7 +108,8 @@ func resolveScript(plugin *doupconfig.DoupRepoPlugin, script *doupconfig.ScriptR
 	sum := sha256.Sum256(source)
 	return PluginSpec{
 		Name: name, Digest: "sha256:" + hex.EncodeToString(sum[:]), With: plugin.With, Network: plugin.Network,
-		Script: &ScriptSpec{File: filepath.Base(script.Path), Source: source, Language: script.Language},
+		// The file is named as `use` names it, not as a symlink resolves, as its extension picks how Bun loads it.
+		Script: &ScriptSpec{File: path.Base(plugin.Use), Source: source, Language: script.Language},
 	}, nil
 }
 
