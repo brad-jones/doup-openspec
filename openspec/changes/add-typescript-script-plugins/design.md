@@ -283,9 +283,11 @@ help drops "Script plugins aren't supported yet" & gains an example.
 - [`--install=fallback` & versioned imports are Bun behaviors that could change] → The host's e2e tests exercise both, &
   a bot admin can pin a Bun that works.
 - [Bun's own install output, written natively during module resolution before any JavaScript runs, could reach stdout,
-  where the SDK's guard can't stop it] → The throwaway check & Bun's docs show it on stderr. The `yaml@2` end to end
-  test asserts the protocol stream holds only frames, so a Bun that changes this fails it, & a bot admin can pin a Bun
-  that doesn't. The fallback, should it be needed, is the host dropping non-frame bytes before the first frame.
+  where the SDK's guard can't stop it] → The throwaway check & Bun's docs show it on stderr. Checked again while
+  verifying: Bun 1.5's auto-install writes nothing at all, so there is no install output to find in standard error, &
+  the scenario only says the stream holds frames. The `yaml@2` end to end test asserts the protocol stream holds only
+  frames, so a Bun that changes this fails it, & a bot admin can pin a Bun that doesn't. The fallback, should it be
+  needed, is the host dropping non-frame bytes before the first frame.
 - [Each container installs a script's packages again] → Through the proxy's response cache, so only the first install
   reaches the registry. Persisting Bun's cache is a later optimisation.
 - [A plugin with `network: false`, or an `allow` list without the package registry, can't install packages] → By design:

@@ -90,8 +90,7 @@ or the package install writes besides SHALL go to standard error, & so to the ho
 #### Scenario: Install progress
 
 - **WHEN** a script's dependencies are installed as its container starts
-- **THEN** the protocol stream holds only protocol messages, the install's output is in the container's standard error,
-  & calls succeed
+- **THEN** the protocol stream holds only protocol messages, & calls succeed
 
 ### Requirement: A script is identified by its content
 
