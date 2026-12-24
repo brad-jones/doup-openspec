@@ -102,3 +102,35 @@ func TestSanitizeRefName(t *testing.T) {
 		assert.Equal(t, want, sanitizeRefName(in), "%q", in)
 	}
 }
+
+// Scenario: "Group branch".
+func TestGroupBranchNames(t *testing.T) {
+	next := GroupBranch{Group: "golang-x"}
+	name := next.String()
+	// Pinned, so the hash never changes by accident & strands every open group branch.
+	assert.Equal(t, "doup/group/next/golang-x-6708c9b8", name)
+	assert.Len(t, name[strings.LastIndexByte(name, '-')+1:], 8)
+	assert.Equal(t, name, GroupBranch{Group: "golang-x"}.String(), "stable")
+	latest := GroupBranch{Group: "golang-x", Latest: true}
+	assert.Equal(t, strings.Replace(name, "/next/", "/latest/", 1), latest.String())
+	assert.Equal(t, 3, strings.Count(name, "/"), "as deep as an update branch")
+	assert.NotEqual(t, name, GroupBranch{Group: "types"}.String())
+}
+
+// Scenario: "Long group name".
+func TestGroupBranchLongNames(t *testing.T) {
+	long := strings.Repeat("a", 150)
+	first, second := GroupBranch{Group: long}.String(), GroupBranch{Group: long[:100] + strings.Repeat("b", 50)}.String()
+	assert.Equal(t, "doup/group/next/"+long[:100]+"-", first[:len(first)-8])
+	assert.NotEqual(t, first, second)
+}
+
+// Scenario: "No clash with a plugin named group".
+func TestGroupBranchNeverClashesWithAnUpdateBranch(t *testing.T) {
+	for _, latest := range []bool{false, true} {
+		group := GroupBranch{Group: "golang-x", Latest: latest}.String()
+		update := UpdateBranch{Plugin: "group", Dependency: "golang-x", Latest: latest}.String()
+		assert.NotEqual(t, update, group)
+		assert.NotEqual(t, update[strings.LastIndexByte(update, '-'):], group[strings.LastIndexByte(group, '-'):])
+	}
+}

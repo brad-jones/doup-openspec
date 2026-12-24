@@ -27,7 +27,7 @@
 
 ## 2. A group's branch
 
-- [ ] 2.1 Add `GroupBranch{Group string; Latest bool}` to `projects/doup_git/src/update_branch.go` (covering
+- [x] 2.1 Add `GroupBranch{Group string; Latest bool}` to `projects/doup_git/src/update_branch.go` (covering
       git/update-branches' "Group branch", "Long group name" & "No clash with a plugin named group"), rendering
       `doup/group/<kind>/<group>-<hash>` with the NUL-prefixed hash of the design, & re-export it from `lib.go`. Verify
       with unit tests: names are stable, `next` & `latest` differ only by kind, & a `GroupBranch` never equals the
