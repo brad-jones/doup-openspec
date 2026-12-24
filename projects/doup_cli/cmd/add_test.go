@@ -107,7 +107,7 @@ func TestAddAddsAScriptPlugin(t *testing.T) {
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.Empty(t, r.add.StartDir)
 	assert.Equal(t, []string{"./.doup/ecosystems/apm.ts"}, r.add.Plugins)
-	assert.Contains(t, r.stdout, "  added      apm  ./.doup/ecosystems/apm.ts\n")
+	assert.Contains(t, r.stdout, "✔ Added ./.doup/ecosystems/apm.ts\n", "a script has no pin, as it is never locked")
 
 	uses, lock := scriptEcosystems(t, dir)
 	assert.Equal(t, []string{"ghcr.io/acme/go@sha256:" + strings.Repeat("a", 64), "./.doup/ecosystems/apm.ts"}, uses)
@@ -121,8 +121,7 @@ func TestAddAddsAScriptPluginFromTheGivenDirectory(t *testing.T) {
 	r := runDoup(t, nil, fakes{add: doupcore.Add}, "add", "./tools/apm.ts", "--dir", filepath.Join(app, "tools"))
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.Equal(t, filepath.Join(app, "tools"), r.add.StartDir)
-	assert.Contains(t, r.stdout, "  added      apm  ./tools/apm.ts\n")
-	assert.Contains(t, r.stdout, "wrote "+filepath.Join(app, "doup.yaml")+"\n")
+	assert.Contains(t, r.stdout, "✔ Added ./tools/apm.ts\n")
 
 	uses, lock := scriptEcosystems(t, app)
 	assert.Equal(t, "./tools/apm.ts", uses[len(uses)-1])

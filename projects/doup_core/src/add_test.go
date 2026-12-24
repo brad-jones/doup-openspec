@@ -379,7 +379,10 @@ func TestAddAScriptAndAnImage(t *testing.T) {
 	report := addOne(t, dir, "./tools/apm.ts", r.image("acme/bun"))
 	assert.Equal(t, []string{"./tools/apm.ts", r.image("acme/bun") + "@^0.1.3"}, ecosystems(t, dir)[1:])
 	assert.Equal(t, []LockedPlugin{
-		{Name: "acme-bun", Image: r.image("acme/bun"), Tag: "0.1.3", Digest: digest, Status: LockAdded},
+		{
+			Name: "acme-bun", Use: r.image("acme/bun") + "@^0.1.3", Image: r.image("acme/bun"), Tag: "0.1.3",
+			Digest: digest, Status: LockAdded,
+		},
 	}, report.Lock.Plugins)
 }
 
