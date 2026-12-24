@@ -15,7 +15,9 @@ See proposal.md for why, & the delta spec (`specs/release/process/spec.md`) for 
   publishes what is left as the GitHub release's notes.
 - [ADR-0035](../../../docs/decisions/0035-release-every-artifact-under-one-version-published-by-merging-a-release-pr-that-commits-the-action.md)
   sets the release process: one version from `convco version --bump`, & a release PR whose description holds the
-  editable notes. This change keeps all of it, & only changes how the notes & the changelog entry are written.
+  editable notes. This change keeps all of it, & only changes how the notes & the changelog entry are written. ADR-0035
+  says the release PR commits "the regenerated `CHANGELOG.md`"; ADR-0064 refines that to one inserted entry, & ADR-0035
+  links to it.
 - [ADR-0050](../../../docs/decisions/0050-resolve-codex-review-threads-with-a-read-only-ai-sdk-agent-on-opencode.md)
   already runs a model on OpenCode from `OPENCODE_API_KEY`, through `https://opencode.ai/inference/openai/v1`, with
   `gpt-6-luna` & tool calls (`taskfiles/review.yaml`).
@@ -29,7 +31,9 @@ are drafted by communique, with a model served by OpenCode, in the release PR, &
 
 **Goals:**
 
-- One run of communique gives the PR's notes, the `CHANGELOG.md` entry & the coverage report, so they can't disagree.
+- One run of communique gives the PR's notes, the `CHANGELOG.md` entry & the coverage report, so they describe the same
+  range of commits. The entry is shorter than the notes, & a reviewer reads it in the PR's diff (see the `CHANGELOG.md`
+  decision).
 - Drafting can never block a release: any failure falls back to today's notes, & says so.
 - The model is set in one place, & the same draft can be made locally with no side effects.
 - The pure parts (reading communique's draft, building the changelog entry, the body & stripping it) are unit tested
@@ -58,7 +62,9 @@ communique generate HEAD --draft <tmp>/draft.json --review-report <tmp>/coverage
 itself. `--draft` makes it write the release body, the concise changelog entry & the coverage to a JSON file, & never
 publish (communique refuses `--github-release` with `HEAD`). Without `--changelog` it doesn't touch `CHANGELOG.md`, so
 the local task changes no tracked file. The script parses the draft with a zod schema (`release_body`, `changelog`,
-`previous_ref`) & reads the coverage report's Markdown, which communique renders with a link per commit.
+`previous_ref`) & reads the coverage report's Markdown, which communique renders with a link per commit. `previous_ref`
+must be `v<last>`, the last release `convco version` reports: otherwise the draft covers a different range than the
+version & the entry's compare link, & it is treated as a failure (so falls back).
 
 Rejected: a Bun script of our own with the AI SDK, as `codex-resolve` is. It would need the read-only repo tools, the
 coverage tracking & the link checking communique already has, & a prompt we'd have to maintain. The owner asked for
@@ -67,11 +73,18 @@ communique on issue #42. A Claude Code Action step was rejected as it needs anot
 ### OpenCode through communique's OpenAI compatible provider, set in `communique.toml`
 
 `communique.toml`'s `[defaults]` sets `provider = "openai"`, `base_url = "https://opencode.ai/inference/openai/v1"`,
-`model = "gpt-6-luna"`, `repo`, `emoji = false` & `match_style = false`. The script maps `OPENCODE_API_KEY` to the
-`OPENAI_API_KEY` communique reads, only in the child process's environment, & fails (so falls back) when it isn't set.
-The provider is set explicitly, so a `claude-*` model also goes through OpenCode rather than to Anthropic, which
-communique would otherwise pick from the name. OpenCode serves every paid text model on that endpoint. `--model` (the
-task's `MODEL` var) overrides the model for one run.
+`model = "gpt-6-luna"`, `max_tokens = 32768`, `repo`, `emoji = false` & `match_style = false`. communique's default of
+16384 has to hold the body, the entry & a coverage row per commit in one response, & a large release could run out &
+fall back; tokens are billed as used, so the higher cap costs nothing on small releases. The script maps
+`OPENCODE_API_KEY` to the `OPENAI_API_KEY` communique reads, only in the child process's environment, & fails (so falls
+back) when it isn't set. The provider is set explicitly, so a `claude-*` model also goes through OpenCode rather than to
+Anthropic, which communique would otherwise pick from the name. OpenCode serves every paid text model on that endpoint.
+`--model` (the task's `MODEL` var) overrides the model for one run.
+
+communique reads GitHub (PR descriptions & diffs) with `GITHUB_TOKEN`, & without one it silently drafts from git alone.
+The script gives the child `COMMUNIQUE_GITHUB_TOKEN` as `GITHUB_TOKEN` when that is set, else `GITHUB_TOKEN`, else `gh
+auth token`, & fails when there is none. In CI `COMMUNIQUE_GITHUB_TOKEN` is the job's own `github.token`, read only (the
+job gets `pull-requests: read`), so the model's tools never hold the App token that can push & edit PRs.
 
 `match_style = false`: the earlier releases are convco commit lists, the style this change moves away from, so
 communique isn't given them as examples. It can be turned on once a few drafted releases exist.
@@ -88,16 +101,29 @@ commit subjects, & that changes only under `.github/`, `scripts/`, `taskfiles/`,
 & `openspec/` are this repo's own tooling, not something users get, unless they change what a release ships (eg: the
 install scripts in `scripts/install/`). `system_extra` adds the style rules issue #42 lists: write for users, scale to
 the release's size, omit dependency, CI & release plumbing unless it affects users, explain impact with short command or
-config examples for big features, use only Keep a Changelog categories, & credit contributors other than the maintainer.
+config examples for big features, & credit contributors other than the maintainer. It also fixes the sections, so the
+spec's "Release notes are drafted for users" holds:
+
+- The notes (`release_body`) group changes under Keep a Changelog's categories (`Added`, `Changed`, `Deprecated`,
+  `Removed`, `Fixed`, `Security`), & may add communique's short summary, `Highlights` (large releases only), a `Breaking
+  Changes` section, which any breaking change (a `!` commit, a `feat!` before 1.0 included) must get, saying what users
+  must change, & `New Contributors`. No other sections.
+- The entry (`changelog`) uses only the six categories: a breaking change goes under `Changed` or `Removed`, marked
+  **Breaking**.
+- Contributors are credited by their GitHub `@handle`, & bots (dependabot, doup's own bot, Copilot, Claude, Codex) never
+  are. The maintainer isn't credited. A mention in the PR body notifies only when it is first added, & GitHub releases
+  show mentioned contributors, so the handle is worth the one notification.
 
 ### The PR body: notes, coverage, artifacts, marker
 
 `prepareRelease` builds the body as the notes, then a new section between `<!-- doup-release-review:start -->` & `<!--
 doup-release-review:end -->`, then the artifacts section & the marker as today. The review section is a `<details>`
-block (collapsed) with the coverage report, cut to a fixed size with a note if it is longer, so a huge release can't
-push the body past GitHub's limit. `stripReleaseMetadata` removes this section as well, so the coverage report never
-reaches the release notes. The same report (or the fallback warning) is appended to `$GITHUB_STEP_SUMMARY` when it is
-set.
+block (collapsed) with the coverage report. GitHub caps a PR body at 65,536 characters, so the notes, the artifacts
+section & the marker are counted first, & the coverage report is cut, at a line, to what keeps the whole body under
+60,000, with a note pointing at the job summary, which always has the whole report. If the notes alone are too long, the
+draft is treated as a failure (so falls back). `stripReleaseMetadata` removes this section as well, so the coverage
+report never reaches the release notes. The same report (or the fallback warning) is appended to `$GITHUB_STEP_SUMMARY`
+when it is set.
 
 communique writes the "Full Changelog" link as `compare/<previous>...HEAD`. The script rewrites `...HEAD` to
 `...v<version>` in the notes & the entry, so the link is right once the tag exists.
@@ -112,24 +138,39 @@ earlier release, & the entry's body with every heading set to `###`: Keep a Chan
 `## Added` or convco's `###`/`####` produced it. `<last>` is `convco version`, the same value the `context` job already
 uses. convco's header stays at the top as it is.
 
+The entry is part of the PR's diff, so the reviewer reads it there, beside the notes. It is not changed by editing the
+PR description. To change it, commit to `release/next` just before merging, as a later refresh rebuilds the branch from
+master & replaces it; `docs/releasing.md` says so. The entry is short, so most releases need no edit.
+
 Rejected: communique's own `--changelog`, which needs a `## [Unreleased]` section the release PR would then have to
 keep, & which writes a second LLM response. The draft already holds the entry.
 
 ### Fallback to convco, with the reason in the PR
 
-Any failure of `draftReleaseNotes` (no key, communique exits non zero, a draft that doesn't parse, an empty body, or a
-timeout of 20 minutes, after which the child is killed) is caught in `prepareRelease`. It then uses convco as today:
-`releaseNotes(convco changelog -m 1)` for the notes, & that text as the entry's body. The review section holds a `>
-[!WARNING]` saying the draft failed & the error message instead of the coverage report. The step logs a warning
-(`::warning::`) & succeeds, so the PR is still refreshed with the new artifacts. The `release-prepare` job's
-`timeout-minutes` goes from 10 to 30, to fit a draft & the rest of the job.
+Any failure of `draftReleaseNotes` (no key or token, communique exits non zero, a draft that doesn't parse, an empty
+body, a `previous_ref` other than `v<last>`, notes too long for the body, or a timeout of 20 minutes, after which the
+child is killed) is caught in `prepareRelease`. It then uses convco as today: `releaseNotes(convco changelog -m 1)` for
+the notes, & that text as the entry's body. The review section holds a `> [!WARNING]` saying the draft failed & the
+error message instead of the coverage report. The step logs a warning (`::warning::`) & succeeds, so the PR is still
+refreshed with the new artifacts. The `release-prepare` job's `timeout-minutes` goes from 10 to 30, to fit a draft & the
+rest of the job.
+
+`prepareRelease` takes the drafting function as an optional argument (defaulting to `draftReleaseNotes`), so a unit test
+runs the fallback with a function that throws, & no model.
+
+### Check master again after drafting
+
+The `🕰️ Is this still the latest commit?` step runs before the draft, which now takes minutes, so master can move on
+while it runs. The same check runs again after `📝 Prepare Release` (a second `id: fresh-again` step), & `🔀 Create or
+Update Release PR` runs only when both say it is the latest, so the baseline requirement "The release pull request
+follows master" still holds: a run outrun by a newer push leaves the PR to the newer run.
 
 ### A local task with no side effects
 
 `task release:notes` runs `bun scripts/release-notes.ts`, which drafts the notes for `HEAD` & prints the notes, the
 changelog entry & the coverage report. The version defaults to `convco version --bump`, & `MODEL` overrides the model.
-It writes only to a temp dir. It needs `OPENCODE_API_KEY` & `GITHUB_TOKEN` (or a `gh` login), & fails with the error
-rather than falling back, as there it is the draft that's wanted.
+It writes only to a temp dir. It needs `OPENCODE_API_KEY`, & a GitHub token as above (a `gh` login is enough), & fails
+with the error rather than falling back, as there it is the draft that's wanted.
 
 ## Risks / Trade-offs
 
@@ -139,11 +180,14 @@ rather than falling back, as there it is the draft that's wanted.
   the release PR's body.
 - [The model invents or misdescribes a change] → communique tells it to describe only what it can verify, a human
   reviews the PR before merging, & the coverage report shows what each commit became.
+- [The editorial scenarios of the spec (internal changes left out, one entry per change, breaking changes called out)
+  describe what a model writes, so no test can prove them] → The style guide asks for each of them, the maintainer
+  checks them on every release PR before merging, & task 4.3 checks a real draft against them when a key is at hand.
 - [Hand edits are lost when a later push refreshes the PR] → Unchanged from today, where convco's notes overwrite the
   body too. `docs/releasing.md` says to edit just before merging.
 - [Text in commits & PR bodies steering the model (prompt injection)] → The model's tools only read the repo & GitHub, &
-  it only writes text that a human reviews before it is published. The API key is only given to `release-prepare`, which
-  runs on pushes to master, never on pull requests.
+  it only writes text that a human reviews before it is published. Its GitHub token is the job's read only one. The API
+  key is only given to `release-prepare`, which runs on pushes to master, never on pull requests.
 - [The draft takes longer than the job allows, or OpenCode is down] → The 20 minute timeout & the fallback; the release
   PR still gets the new artifacts.
 - [A communique upgrade changes its draft format] → It's pinned by `pixi.lock`, the draft is parsed with zod, & a parse

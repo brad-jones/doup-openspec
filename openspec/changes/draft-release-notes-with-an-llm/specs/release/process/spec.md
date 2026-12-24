@@ -25,8 +25,8 @@ produced it.
 
 - **GIVEN** a `feat`, a `fix` & a `docs` commit since the last release, each changing what users get
 - **WHEN** the release pull request is opened
-- **THEN** the notes & the `CHANGELOG.md` entry group them only under Keep a Changelog's categories (`Added`, `Changed`,
-  `Deprecated`, `Removed`, `Fixed` & `Security`), & have no section named after a commit type
+- **THEN** the notes & the `CHANGELOG.md` entry group them under Keep a Changelog's categories (`Added`, `Changed`,
+  `Deprecated`, `Removed`, `Fixed` & `Security`), & neither has a section named after a commit type
 
 ### Requirement: Merging the release pull request publishes it
 
@@ -56,9 +56,9 @@ exception to being built at release time: it is only tagged, see the artifacts s
 ### Requirement: Release notes are drafted for users
 
 The release's notes & its `CHANGELOG.md` entry SHALL be a draft written for doup's users from the changes since the last
-release: the commits, their pull requests & the OpenSpec changes they archive. The draft SHALL group changes by their
-impact on users under Keep a Changelog's categories, SHALL leave out changes that don't affect users, & SHALL NOT list
-the commits one by one. `release` commits SHALL be left out.
+release: the commits, their pull requests & the OpenSpec changes they archive. They SHALL group changes by impact on
+users under Keep a Changelog's categories, leave out changes that don't affect users & `release` commits, & SHALL NOT
+list the commits one by one. Only the notes MAY add a summary, highlights, breaking changes & new contributors.
 
 #### Scenario: Internal changes left out
 
@@ -78,6 +78,13 @@ the commits one by one. `release` commits SHALL be left out.
 - **GIVEN** an earlier `release: v0.1.0` commit since the last release
 - **WHEN** the release pull request is opened
 - **THEN** neither its notes nor its `CHANGELOG.md` entry mention that commit
+
+#### Scenario: Breaking change
+
+- **GIVEN** since the last release, a `feat!` commit that renames a config key
+- **WHEN** the release pull request is opened
+- **THEN** its notes have a `Breaking Changes` section saying what users must change, & its `CHANGELOG.md` entry lists
+  the rename under `Changed` or `Removed`, with no section other than Keep a Changelog's categories
 
 ### Requirement: The release pull request shows what the notes cover
 

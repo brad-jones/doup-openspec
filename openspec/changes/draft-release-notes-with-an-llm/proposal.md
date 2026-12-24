@@ -66,3 +66,9 @@ None.
 - The default model is `gpt-6-luna`, which `codex-resolve` already runs through OpenCode's OpenAI compatible endpoint
   with tool calls. Changing it is a one line edit to `communique.toml`.
 - Earlier `CHANGELOG.md` entries, written by convco, are kept as they are rather than rewritten.
+- The notes may add a short summary, highlights, a `Breaking Changes` section & `New Contributors` around the Keep a
+  Changelog categories, while the `CHANGELOG.md` entry uses only those categories. Breaking changes must be called out
+  in the notes, as pre-1.0 `feat!` changes only bump the minor.
+- Contributors other than the maintainer are credited by `@handle`, never bots.
+- A reviewer reads the `CHANGELOG.md` entry in the release pull request's diff. Editing the description doesn't change
+  it.

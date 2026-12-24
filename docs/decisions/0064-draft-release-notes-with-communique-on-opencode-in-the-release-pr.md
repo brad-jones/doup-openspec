@@ -52,9 +52,11 @@ draft mode that never publishes), runs on the key we have, & keeps the human rev
 - **The provider & model.** `communique.toml` at the repo root sets `provider = "openai"`, OpenCode's
   `https://opencode.ai/inference/openai/v1` & the model, so every model, a `claude-*` one too, goes through OpenCode.
   `OPENCODE_API_KEY` is passed to communique as `OPENAI_API_KEY`. The model is that one line, overridable per run.
+  communique reads GitHub with a read only token, the job's own, never the App token that pushes the release PR.
 - **The prompt.** `communique.toml`'s `context` & `system_extra` say who the notes are for, point the model at the
   OpenSpec changes each commit archives as the best source of intent, & set the style: users first, Keep a Changelog
-  categories, internal changes left out.
+  categories, internal changes left out. The notes may add a summary, highlights, a `Breaking Changes` section (which
+  every breaking change gets) & `New Contributors`; the `CHANGELOG.md` entry uses only the Keep a Changelog categories.
 - **Where.** The draft starts the release PR's description, as convco's notes did, followed by the collapsed coverage
   report, which is stripped like the artifacts table before the notes are published. `CHANGELOG.md` gets the release's
   entry inserted above the earlier ones instead of being regenerated from the whole history. The release job still
@@ -99,5 +101,8 @@ draft was written (its coverage report) or fell back (its warning).
 ## More Information
 
 Accepted as part of the `draft-release-notes-with-an-llm` OpenSpec change, which plans it; it takes effect when that
-change's pull request merges. Prior art: jdx's mise, pitchfork & mr-boxington repos generate their release notes with
-communique after tagging (issue #42 describes how).
+change's pull request merges. It refines one detail of
+[ADR-0035](0035-release-every-artifact-under-one-version-published-by-merging-a-release-pr-that-commits-the-action.md):
+the release PR no longer commits a `CHANGELOG.md` regenerated from the whole history, but master's with the release's
+entry inserted. The rest of ADR-0035 stands. Prior art: jdx's mise, pitchfork & mr-boxington repos generate their
+release notes with communique after tagging (issue #42 describes how).
