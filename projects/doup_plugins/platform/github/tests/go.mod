@@ -24,7 +24,7 @@ require (
 	github.com/brad-jones/doup-openspec/projects/doup_jsonrpc v0.0.0
 	github.com/brad-jones/doup-openspec/projects/doup_plugin v0.0.0-00010101000000-000000000000
 	github.com/brad-jones/doup-openspec/projects/doup_sandbox v0.0.0-00010101000000-000000000000
-	github.com/google/go-github/v93 v93.0.0
+	github.com/google/go-github/v94 v94.0.0
 	github.com/stretchr/testify v1.12.1
 )
 
@@ -77,6 +77,7 @@ require (
 	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/crypto/x509roots/fallback v0.0.0-20261222204925-9fdfd382df7f // indirect
 	golang.org/x/net v0.65.0 // indirect
+	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect

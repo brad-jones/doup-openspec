@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 )
 
 // maxRedirects is how many redirects of the API's own a request follows, as GitHub answers for a renamed repository.
