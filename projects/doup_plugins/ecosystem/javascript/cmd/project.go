@@ -11,7 +11,7 @@ import (
 	"github.com/bmatcuk/doublestar/v4"
 	sdk "github.com/brad-jones/doup-openspec/projects/doup_plugin"
 	gitignore "github.com/sabhiram/go-gitignore"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 type kind string

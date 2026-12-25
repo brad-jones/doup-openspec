@@ -12,7 +12,7 @@ import (
 
 	sdk "github.com/brad-jones/doup-openspec/projects/doup_plugin"
 	"github.com/pelletier/go-toml/v2"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 const defaultRegistry = "https://registry.npmjs.org"
