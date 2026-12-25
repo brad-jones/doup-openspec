@@ -17,7 +17,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/tidwall/gjson v1.22.1
 	github.com/tidwall/sjson v1.2.12
-	go.yaml.in/yaml/v3 v3.0.6
+	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/crypto/x509roots/fallback v0.0.0-20261222204925-9fdfd382df7f
 )
 
@@ -26,4 +26,5 @@ require (
 	github.com/sourcegraph/jsonrpc2 v0.2.5 // indirect
 	github.com/tidwall/match v1.2.2 // indirect
 	github.com/tidwall/pretty v1.3.2 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
 )

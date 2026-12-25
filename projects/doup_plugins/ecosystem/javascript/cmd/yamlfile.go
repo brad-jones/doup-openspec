@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 
 	sdk "github.com/brad-jones/doup-openspec/projects/doup_plugin"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // yamlDecls lists the registry dependencies declared in a pnpm-workspace.yaml or .yarnrc.yml: the definitions of its
