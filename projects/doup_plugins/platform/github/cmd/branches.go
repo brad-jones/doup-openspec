@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 	"golang.org/x/sync/errgroup"
 )
 

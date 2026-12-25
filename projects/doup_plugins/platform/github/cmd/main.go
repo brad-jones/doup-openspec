@@ -9,7 +9,7 @@ import (
 	"os"
 
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 	// A scratch image has no CA roots. With the proxy on, SSL_CERT_FILE names its CA, which wins over these.
 	_ "golang.org/x/crypto/x509roots/fallback"
 )

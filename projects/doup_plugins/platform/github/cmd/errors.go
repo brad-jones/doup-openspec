@@ -10,7 +10,7 @@ import (
 
 	doupjsonrpc "github.com/brad-jones/doup-openspec/projects/doup_jsonrpc"
 	doupplugin "github.com/brad-jones/doup-openspec/projects/doup_plugin"
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 )
 
 // masked is the text the token is replaced with wherever GitHub, or a server between, echoes it.

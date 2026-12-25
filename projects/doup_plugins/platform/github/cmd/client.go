@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 )
 
 // maxInFlight is the most requests to GitHub the plugin has in flight at once, across every call it handles. GitHub's
