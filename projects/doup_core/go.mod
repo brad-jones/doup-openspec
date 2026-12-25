@@ -33,7 +33,7 @@ require (
 	github.com/brad-jones/doup-openspec/projects/doup_sandbox v0.0.0-00010101000000-000000000000
 	github.com/google/go-containerregistry v0.22.1
 	github.com/stretchr/testify v1.12.1
-	github.com/yuin/goldmark v1.8.8
+	github.com/yuin/goldmark/v2 v2.2.1
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/trace v1.48.0
 	go.yaml.in/yaml/v4 v4.0.0
