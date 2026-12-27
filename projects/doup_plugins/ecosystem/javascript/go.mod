@@ -8,7 +8,7 @@ replace github.com/brad-jones/doup-openspec/projects/doup_jsonrpc => ../../../do
 
 require (
 	github.com/Masterminds/semver/v3 v3.5.0
-	github.com/bmatcuk/doublestar/v4 v4.10.7
+	github.com/bmatcuk/doublestar/v4 v4.10.9
 	github.com/brad-jones/doup-openspec/projects/doup_jsonrpc v0.0.0-00010101000000-000000000000
 	github.com/brad-jones/doup-openspec/projects/doup_plugin v0.0.0
 	github.com/distribution/reference v0.6.0
